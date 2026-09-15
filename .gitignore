@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+env/
+venv/
+
+# Data (Raw & Database files)
+data/01_bronze/*
+!data/01_bronze/.gitkeep
+data/02_silver/*
+!data/02_silver/.gitkeep
+data/03_gold/*.duckdb
+data/03_gold/*.wal
+!data/03_gold/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
