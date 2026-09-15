@@ -1,4 +1,4 @@
-"""
-Module 01: Data Engineering & Lakehouse
-Phụ trách: Nhóm trưởng (TV 1)
-"""
+# Module 01: Data Engineering
+from . import config
+
+__all__ = ["config"]
