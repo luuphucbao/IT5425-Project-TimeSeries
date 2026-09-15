@@ -1,0 +1,117 @@
+# ingest_raw.py - script tai du lieu tho (Bronze layer) tu cac nguon API
+# Nhom 8 - IT5425
+
+import sys
+import time
+from pathlib import Path
+import pandas as pd
+import yfinance as yf
+
+# Them thu muc hien tai vao sys.path de chay doc lap hay chay tu root deu nhan
+CURRENT_DIR = Path(__file__).resolve().parent
+if str(CURRENT_DIR) not in sys.path:
+    sys.path.insert(0, str(CURRENT_DIR))
+
+try:
+    from .config import START_DATE, END_DATE, INDICATORS, BRONZE_DIR
+except (ImportError, ValueError):
+    from config import START_DATE, END_DATE, INDICATORS, BRONZE_DIR
+
+
+def fetch_vnstock_data(symbol="VNINDEX", start=None, end=None):
+    # Gan gia tri mac dinh tu config neu khong truyen vao
+    start = start or START_DATE
+    end = end or END_DATE
+
+    print(f"-> Dang tai du lieu {symbol} tu vnstock...")
+    try:
+        from vnstock.api.quote import Quote
+        q = Quote(symbol=symbol, source="VCI")
+        df = q.history(start=start, end=end)
+        if df is not None and not df.empty:
+            print(f"   [OK] Lay duoc {len(df)} dong cho {symbol}")
+            return df
+        else:
+            print(f"   [Canh bao] Khong co du lieu cho {symbol}")
+            return None
+    except Exception as e:
+        print(f"   [Loi] Khong tai duoc {symbol}: {e}")
+        return None
+
+
+def fetch_yfinance_data(symbol, start=None, end=None):
+    # Gan gia tri mac dinh tu config neu khong truyen vao
+    start = start or START_DATE
+    end = end or END_DATE
+
+    print(f"-> Dang tai du lieu {symbol} tu Yahoo Finance...")
+    try:
+        df = yf.download(symbol, start=start, end=end, progress=False)
+        if df is not None and not df.empty:
+            # Xu ly truong hop yfinance tra ve MultiIndex o cot
+            if isinstance(df.columns, pd.MultiIndex):
+                df.columns = df.columns.get_level_values(0)
+            df.reset_index(inplace=True)
+            print(f"   [OK] Lay duoc {len(df)} dong cho {symbol}")
+            return df
+        else:
+            print(f"   [Canh bao] Khong co du lieu cho {symbol}")
+            return None
+    except Exception as e:
+        print(f"   [Loi] Khong tai duoc {symbol}: {e}")
+        return None
+
+
+def fetch_fred_data(url):
+    print(f"-> Dang tai du lieu vi mo tu FRED...")
+    try:
+        df = pd.read_csv(url)
+        if df is not None and not df.empty:
+            print(f"   [OK] Lay duoc {len(df)} dong tu FRED")
+            return df
+        else:
+            print(f"   [Canh bao] Khong co du lieu tu FRED")
+            return None
+    except Exception as e:
+        print(f"   [Loi] Khong tai duoc FRED: {e}")
+        return None
+
+
+def run_ingestion():
+    print("=" * 60)
+    print("BAT DAU CRAWL DU LIEU THO (BRONZE LAYER)")
+    print(f"Thoi gian: {START_DATE} den {END_DATE}")
+    print(f"Thu muc luu: {BRONZE_DIR}")
+    print("=" * 60)
+
+    summary = {}
+
+    for key, info in INDICATORS.items():
+        save_path = BRONZE_DIR / f"{key}_raw.csv"
+        df = None
+
+        if info["source"] == "vnstock":
+            df = fetch_vnstock_data(info["symbol"])
+        elif info["source"] == "yfinance":
+            df = fetch_yfinance_data(info["symbol"])
+        elif info["source"] == "fred_csv":
+            df = fetch_fred_data(info["source_detail"])
+
+        if df is not None:
+            df.to_csv(save_path, index=False)
+            summary[key] = f"{len(df)} dong (da luu vao {save_path.name})"
+        else:
+            summary[key] = "That bai"
+
+        time.sleep(0.5)
+
+    print("\n" + "=" * 60)
+    print("KET QUA TAI DU LIEU THO:")
+    for k, v in summary.items():
+        print(f" - {k:10}: {v}")
+    print("=" * 60)
+    print("Hoan thanh crawl tang Bronze!\n")
+
+
+if __name__ == "__main__":
+    run_ingestion()
