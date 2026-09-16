@@ -1,5 +1,5 @@
 # config.py - file cau hinh cac tham so chung cho phan 1 (data engineering)
-# Nhom 7 - IT5425
+# Nhom 8 - IT5425
 
 from pathlib import Path
 
