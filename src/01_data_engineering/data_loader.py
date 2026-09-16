@@ -1,0 +1,291 @@
+# data_loader.py - lop tien ich SDK giup cac ban trong nhom lay du lieu de dang
+# Nhom 8 - IT5425
+
+import sys
+from pathlib import Path
+import duckdb
+import pandas as pd
+
+# Them thu muc hien tai vao path de import config
+CURRENT_DIR = Path(__file__).resolve().parent
+if str(CURRENT_DIR) not in sys.path:
+    sys.path.insert(0, str(CURRENT_DIR))
+
+try:
+    from .config import (
+        DUCKDB_DATABASE_PATH,
+        SILVER_DIR,
+        START_DATE,
+        END_DATE,
+        INDICATORS,
+    )
+except (ImportError, ValueError):
+    from config import (
+        DUCKDB_DATABASE_PATH,
+        SILVER_DIR,
+        START_DATE,
+        END_DATE,
+        INDICATORS,
+    )
+
+
+class DataLoader:
+    """
+    Class SDK cung cap giao dien truy van du lieu sach tu DuckDB Lakehouse va Silver Parquet.
+    Cac ban trong nhom (P2 -> P8) chi can import DataLoader la lay duoc du lieu ngay.
+    """
+
+    def __init__(self, db_path=None, read_only=True):
+        self.db_path = Path(db_path) if db_path else DUCKDB_DATABASE_PATH
+        self.read_only = read_only
+        self._con = None
+
+        if not self.db_path.exists():
+            print(f"[Canh bao] Chua thay file database tai: {self.db_path}")
+            print("Hay chay script 'python src/01_data_engineering/build_lakehouse.py' truoc!")
+
+    @property
+    def connection(self):
+        # Ket noi DuckDB theo che do read_only de nhieu tien trinh doc dong thoi khong bi lock
+        if self._con is None:
+            if self.db_path.exists():
+                self._con = duckdb.connect(str(self.db_path), read_only=self.read_only)
+            else:
+                self._con = duckdb.connect()  # in-memory fallback
+        return self._con
+
+    def query(self, sql, params=None):
+        """
+        Chay cau lenh SQL truc tiep tren DuckDB va tra ve pandas DataFrame.
+        Ho tro OLAP query sieu nhanh (group by, join, window functions).
+        """
+        con = self.connection
+        if params:
+            return con.execute(sql, params).df()
+        return con.execute(sql).df()
+
+    def get_indicator(self, indicator_key, start=None, end=None, include_ohlcv=True):
+        """
+        Lay chuoi thoi gian cua 1 chi so cu the.
+        Neu la chi so thi truong (VNINDEX, SP500...) va include_ohlcv=True:
+        se tra ve day du cac cot (open, high, low, close, volume, daily_return, log_return).
+        """
+        key = indicator_key.upper().strip()
+        silver_file = SILVER_DIR / f"{key}_clean.parquet"
+
+        # 1. Neu can OHLCV day du va co file Silver rieng
+        if include_ohlcv and silver_file.exists():
+            df = pd.read_parquet(silver_file)
+            df["date"] = pd.to_datetime(df["date"])
+
+            if start:
+                df = df[df["date"] >= pd.to_datetime(start)]
+            if end:
+                df = df[df["date"] <= pd.to_datetime(end)]
+
+            df.sort_values("date", inplace=True)
+            return df.reset_index(drop=True)
+
+        # 2. Neu lay tu bang fact_timeseries trong DuckDB
+        sql = """
+        SELECT
+            d.full_date AS date,
+            f.raw_value,
+            f.log_value,
+            f.daily_return,
+            f.log_return,
+            f.volume
+        FROM fact_timeseries f
+        JOIN dim_date d ON f.date_key = d.date_key
+        WHERE f.indicator_key = ?
+        """
+        params = [key]
+
+        if start:
+            sql += " AND d.full_date >= ?"
+            params.append(str(start))
+        if end:
+            sql += " AND d.full_date <= ?"
+            params.append(str(end))
+
+        sql += " ORDER BY d.full_date ASC;"
+
+        df = self.query(sql, params)
+        if not df.empty:
+            df["date"] = pd.to_datetime(df["date"])
+        return df
+
+    def get_aligned_returns(self, indicator_keys=None, freq="D", start=None, end=None):
+        """
+        Lay ma tran log_return da dong bo lich (Calendar Alignment) giua cac thi truong.
+        - freq='D': Du lieu hang ngay (Mon-Fri) da ffill khong ro ri thong tin.
+        - freq='M': Du lieu hop nhat hang thang (kem bien vi mo) phuc vu mo hinh VAR o Phan 5.
+        """
+        freq_upper = freq.upper().strip()
+
+        if freq_upper == "D":
+            view_or_file = SILVER_DIR / "market_daily.parquet"
+            if not view_or_file.exists():
+                raise FileNotFoundError("Chua tim thay market_daily.parquet tai data/02_silver!")
+            df = pd.read_parquet(view_or_file)
+            df["date"] = pd.to_datetime(df["date"])
+
+            if start:
+                df = df[df["date"] >= pd.to_datetime(start)]
+            if end:
+                df = df[df["date"] <= pd.to_datetime(end)]
+
+            if indicator_keys:
+                cols = ["date"]
+                for k in indicator_keys:
+                    k_upper = k.upper().strip()
+                    ret_col = f"{k_upper}_log_return"
+                    if ret_col in df.columns:
+                        cols.append(ret_col)
+                    elif f"{k_upper}_close" in df.columns:
+                        cols.append(f"{k_upper}_close")
+                df = df[[c for c in cols if c in df.columns]]
+
+            return df.sort_values("date").reset_index(drop=True)
+
+        elif freq_upper == "M":
+            view_or_file = SILVER_DIR / "aligned_monthly.parquet"
+            if not view_or_file.exists():
+                raise FileNotFoundError("Chua tim thay aligned_monthly.parquet tai data/02_silver!")
+            df = pd.read_parquet(view_or_file)
+            df["date"] = pd.to_datetime(df["date"])
+
+            if start:
+                df = df[df["date"] >= pd.to_datetime(start)]
+            if end:
+                df = df[df["date"] <= pd.to_datetime(end)]
+
+            if indicator_keys:
+                cols = ["date"]
+                for k in indicator_keys:
+                    k_clean = k.strip()
+                    # Tim cot phu hop (close, log_return hoac bien vi mo thuong)
+                    candidates = [
+                        f"{k_clean.upper()}_log_return",
+                        f"{k_clean.upper()}_close",
+                        k_clean.lower(),
+                        f"{k_clean.lower()}_yoy",
+                        f"{k_clean.lower()}_diff"
+                    ]
+                    for cand in candidates:
+                        if cand in df.columns and cand not in cols:
+                            cols.append(cand)
+                df = df[[c for c in cols if c in df.columns]]
+
+            return df.sort_values("date").reset_index(drop=True)
+
+        else:
+            raise ValueError(f"freq phai la 'D' (Daily) hoac 'M' (Monthly), nhan duoc: {freq}")
+
+    def get_macro(self, start=None, end=None):
+        """
+        Lay bang so lieu vi mo hang thang (CPI, FEDFUNDS, INDPRO kem bien YoY, MoM).
+        """
+        macro_file = SILVER_DIR / "macro_monthly.parquet"
+        if macro_file.exists():
+            df = pd.read_parquet(macro_file)
+        else:
+            # Fallback truy van tu DuckDB view neu parquet chua san sang
+            df = self.query("SELECT * FROM fact_timeseries WHERE indicator_key IN ('CPI', 'FEDFUNDS', 'INDPRO');")
+
+        df["date"] = pd.to_datetime(df["date"])
+        if start:
+            df = df[df["date"] >= pd.to_datetime(start)]
+        if end:
+            df = df[df["date"] <= pd.to_datetime(end)]
+        return df.sort_values("date").reset_index(drop=True)
+
+    def get_events(self, start=None, end=None, category=None):
+        """
+        Lay danh sach cac moc su kien kinh te (cho Phan 3, 4 kiem dinh Chow test).
+        """
+        sql = "SELECT * FROM dim_events WHERE 1=1"
+        params = []
+        if start:
+            sql += " AND event_date >= ?"
+            params.append(str(start))
+        if end:
+            sql += " AND event_date <= ?"
+            params.append(str(end))
+        if category:
+            sql += " AND category = ?"
+            params.append(str(category))
+        sql += " ORDER BY event_date ASC;"
+        return self.query(sql, params)
+
+    def get_summary(self):
+        """
+        Lay thong ke tong hop so dong, khoang thoi gian va gia tri trung binh cua cac chi so.
+        """
+        return self.query("SELECT * FROM v_indicator_summary;")
+
+    def close(self):
+        """Dong ket noi DuckDB."""
+        if self._con:
+            self._con.close()
+            self._con = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        self.close()
+
+
+# Chay thu nghiem cac tinh nang cua DataLoader
+if __name__ == "__main__":
+    print("=" * 65)
+    print("KIEM TRA CAC HAM CUA DataLoader (SDK DUNG CHUNG CHO NHOM)")
+    print("=" * 65)
+
+    loader = DataLoader()
+
+    # 1. Test lay du lieu VN-INDEX kem OHLCV cho Phan 6 (EDA)
+    print("\n[1] Test get_indicator('VNINDEX', start='2020-01-01', end='2024-12-31'):")
+    df_vn = loader.get_indicator("VNINDEX", start="2020-01-01", end="2024-12-31")
+    print(f"   -> Lay duoc {len(df_vn)} dong, cac cot: {list(df_vn.columns)}")
+    print(df_vn.head(2))
+
+    # 2. Test lay ma tran log_return da dong bo theo ngay cho Phan 5 (VAR)
+    print("\n[2] Test get_aligned_returns(['VNINDEX', 'SP500', 'OIL_WTI'], freq='D'):")
+    df_aligned_d = loader.get_aligned_returns(["VNINDEX", "SP500", "OIL_WTI"], freq="D")
+    print(f"   -> Lay duoc {len(df_aligned_d)} ngay giao dich dong bo:")
+    print(df_aligned_d.head(2))
+
+    # 3. Test lay du lieu hop nhat thang (kem vi mo) cho mo hinh VAR
+    print("\n[3] Test get_aligned_returns(freq='M'):")
+    df_aligned_m = loader.get_aligned_returns(freq="M")
+    print(f"   -> Lay duoc {len(df_aligned_m)} thang, {len(df_aligned_m.columns)} bien:")
+    print(df_aligned_m[["date", "VNINDEX_close", "SP500_close", "cpi", "fedfunds"]].head(2))
+
+    # 4. Test lay su kien kinh te (dim_events) cho Phan 3 Chow test
+    print("\n[4] Test get_events():")
+    df_events = loader.get_events()
+    print(df_events[["event_key", "event_date", "event_name", "impact_level"]])
+
+    # 5. Test chay cau lenh SQL OLAP truc tiep
+    print("\n[5] Test query() SQL OLAP truc tiep:")
+    sql = """
+        SELECT
+            d.year,
+            ROUND(AVG(f.raw_value), 2) AS gia_dau_trung_binh,
+            ROUND(MIN(f.raw_value), 2) AS gia_dau_thap_nhat,
+            ROUND(MAX(f.raw_value), 2) AS gia_dau_cao_nhat
+        FROM fact_timeseries f
+        JOIN dim_date d ON f.date_key = d.date_key
+        WHERE f.indicator_key = 'OIL_WTI'
+        GROUP BY d.year
+        ORDER BY d.year;
+    """
+    df_custom = loader.query(sql)
+    print(df_custom.to_string(index=False))
+
+    loader.close()
+    print("\n" + "=" * 65)
+    print("TAT CA CAC TINH NANG CUA DataLoader DEU HOAT DONG CHUAN XAC!")
+    print("=" * 65)
