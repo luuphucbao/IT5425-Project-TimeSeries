@@ -36,7 +36,8 @@ INDICATORS = {
         "category": "Financial Market",
         "frequency": "Daily",
         "unit": "Diem",
-        "source_detail": "VCI / SSI",
+        "source_detail": "Vietcap Securities / HOSE",
+        "url": "https://trading.vietcap.com.vn/",
         "description": "Chi so chung khoan Viet Nam"
     },
     "SP500": {
@@ -46,7 +47,8 @@ INDICATORS = {
         "category": "Financial Market",
         "frequency": "Daily",
         "unit": "Diem",
-        "source_detail": "Yahoo Finance",
+        "source_detail": "Yahoo Finance (S&P Dow Jones Indices)",
+        "url": "https://finance.yahoo.com/quote/%5EGSPC/",
         "description": "Chi so chung khoan My"
     },
     "OIL_WTI": {
@@ -56,7 +58,8 @@ INDICATORS = {
         "category": "Commodity",
         "frequency": "Daily",
         "unit": "USD/thung",
-        "source_detail": "Yahoo Finance",
+        "source_detail": "Yahoo Finance (NYMEX / CME Group)",
+        "url": "https://finance.yahoo.com/quote/CL=F/",
         "description": "Gia hop dong tuong lai dau tho"
     },
     "US10Y": {
@@ -66,7 +69,8 @@ INDICATORS = {
         "category": "Interest Rate",
         "frequency": "Daily",
         "unit": "%",
-        "source_detail": "Yahoo Finance",
+        "source_detail": "Yahoo Finance (CBOE / U.S. Treasury)",
+        "url": "https://finance.yahoo.com/quote/%5ETNX/",
         "description": "Loi suat trai phieu chinh phu My ky han 10 nam"
     },
     "DXY": {
@@ -76,7 +80,8 @@ INDICATORS = {
         "category": "Currency",
         "frequency": "Daily",
         "unit": "Index",
-        "source_detail": "Yahoo Finance",
+        "source_detail": "Yahoo Finance (ICE - Intercontinental Exchange)",
+        "url": "https://finance.yahoo.com/quote/DX-Y.NYB/",
         "description": "Do suc manh cua dong USD"
     },
 
@@ -89,7 +94,8 @@ INDICATORS = {
         "frequency": "Monthly",
         "unit": "Index",
         "source_detail": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL",
-        "description": "Do muc do lam phat"
+        "url": "https://fred.stlouisfed.org/series/CPIAUCSL",
+        "description": "Do muc do lam phat (U.S. Bureau of Labor Statistics)"
     },
     "FEDFUNDS": {
         "symbol": "FEDFUNDS",
@@ -99,7 +105,8 @@ INDICATORS = {
         "frequency": "Monthly",
         "unit": "%",
         "source_detail": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=FEDFUNDS",
-        "description": "Lai suat dieu hanh cua Fed"
+        "url": "https://fred.stlouisfed.org/series/FEDFUNDS",
+        "description": "Lai suat dieu hanh cua Fed (Federal Reserve Board)"
     },
     "INDPRO": {
         "symbol": "INDPRO",
@@ -109,7 +116,8 @@ INDICATORS = {
         "frequency": "Monthly",
         "unit": "Index",
         "source_detail": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=INDPRO",
-        "description": "San luong san xuat cong nghiep"
+        "url": "https://fred.stlouisfed.org/series/INDPRO",
+        "description": "San luong san xuat cong nghiep (Federal Reserve Board)"
     }
 }
 
