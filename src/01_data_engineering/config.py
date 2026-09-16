@@ -140,3 +140,20 @@ KEY_ECONOMIC_EVENTS = [
         "impact_level": "High"
     }
 ]
+
+__all__ = [
+    "PROJECT_ROOT",
+    "DATA_DIR",
+    "BRONZE_DIR",
+    "SILVER_DIR",
+    "GOLD_DIR",
+    "DUCKDB_DATABASE_PATH",
+    "START_DATE",
+    "END_DATE",
+    "TRAIN_END_DATE",
+    "TEST_START_DATE",
+    "INDICATORS",
+    "VN_BLUECHIPS",
+    "KEY_ECONOMIC_EVENTS",
+]
+

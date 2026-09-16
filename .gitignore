@@ -14,6 +14,8 @@ data/02_silver/*
 !data/02_silver/.gitkeep
 data/03_gold/*.duckdb
 data/03_gold/*.wal
+data/03_gold/*.sqlite
+data/03_gold/*.db
 !data/03_gold/.gitkeep
 
 # IDE & OS
