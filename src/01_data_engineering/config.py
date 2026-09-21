@@ -9,13 +9,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = PROJECT_ROOT / "data"
 BRONZE_DIR = DATA_DIR / "01_bronze"
 SILVER_DIR = DATA_DIR / "02_silver"
+SILVER_PARTITIONED_DIR = SILVER_DIR / "partitioned"
 GOLD_DIR = DATA_DIR / "03_gold"
 
 # File database duckdb chua du lieu sach sau khi xu ly
 DUCKDB_DATABASE_PATH = GOLD_DIR / "financial_macro.duckdb"
 
 # Tu dong tao thu muc neu chua co
-for d in [BRONZE_DIR, SILVER_DIR, GOLD_DIR]:
+for d in [BRONZE_DIR, SILVER_DIR, SILVER_PARTITIONED_DIR, GOLD_DIR]:
     d.mkdir(parents=True, exist_ok=True)
 
 # 2. Thoi gian lay du lieu (10 nam: 2015 - 2024)
@@ -154,6 +155,7 @@ __all__ = [
     "DATA_DIR",
     "BRONZE_DIR",
     "SILVER_DIR",
+    "SILVER_PARTITIONED_DIR",
     "GOLD_DIR",
     "DUCKDB_DATABASE_PATH",
     "START_DATE",

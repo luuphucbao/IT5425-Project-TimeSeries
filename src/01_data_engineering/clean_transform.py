@@ -12,9 +12,23 @@ if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
 
 try:
-    from .config import START_DATE, END_DATE, BRONZE_DIR, SILVER_DIR, INDICATORS
+    from .config import (
+        START_DATE,
+        END_DATE,
+        BRONZE_DIR,
+        SILVER_DIR,
+        SILVER_PARTITIONED_DIR,
+        INDICATORS,
+    )
 except (ImportError, ValueError):
-    from config import START_DATE, END_DATE, BRONZE_DIR, SILVER_DIR, INDICATORS
+    from config import (
+        START_DATE,
+        END_DATE,
+        BRONZE_DIR,
+        SILVER_DIR,
+        SILVER_PARTITIONED_DIR,
+        INDICATORS,
+    )
 
 
 def clean_market_series(filepath, indicator_key):
@@ -120,6 +134,45 @@ def build_aligned_market_daily(market_dfs):
     return master_df
 
 
+def export_hive_partitioned(market_cleaned, macro_cleaned, out_dir=SILVER_PARTITIONED_DIR):
+    """
+    Xuat du lieu tang Silver theo cau truc Hive-style Partitioning:
+    out_dir / indicator={indicator_key} / year={YYYY} / data.parquet
+    Ho tro co che Partition Pruning trong DuckDB va Apache Arrow: khi truy van loc theo
+    indicator hoac year, engine se bo qua hoan toan cac thu muc khong thoa man
+    ma khong phai doc bat ky byte nao tu dia.
+    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    total_partitions = 0
+
+    # 1. Cac chuoi thi truong
+    for key, df in market_cleaned.items():
+        sub_df = df.copy()
+        sub_df["year"] = pd.to_datetime(sub_df["date"]).dt.year
+        for yr, group in sub_df.groupby("year"):
+            part_dir = out_dir / f"indicator={key}" / f"year={yr}"
+            part_dir.mkdir(parents=True, exist_ok=True)
+            part_file = part_dir / "data.parquet"
+            cols_to_save = [c for c in group.columns if c != "year"]
+            group[cols_to_save].to_parquet(part_file, index=False, compression="snappy")
+            total_partitions += 1
+
+    # 2. Cac chuoi vi mo
+    for key, df in macro_cleaned.items():
+        sub_df = df.copy()
+        sub_df["year"] = pd.to_datetime(sub_df["date"]).dt.year
+        for yr, group in sub_df.groupby("year"):
+            part_dir = out_dir / f"indicator={key}" / f"year={yr}"
+            part_dir.mkdir(parents=True, exist_ok=True)
+            part_file = part_dir / "data.parquet"
+            cols_to_save = [c for c in group.columns if c != "year"]
+            group[cols_to_save].to_parquet(part_file, index=False, compression="snappy")
+            total_partitions += 1
+
+    print(f"   [OK] Da tao {total_partitions} phan vung Hive-style tai: {out_dir.name}/")
+    return total_partitions
+
+
 def run_transformation():
     print("=" * 60)
     print("BAT DAU LAM SACH & DONG BO DU LIEU (SILVER LAYER)")
@@ -130,7 +183,7 @@ def run_transformation():
 
     # 1. Xu ly tung chuoi thi truong rieng le va luu parquet
     market_cleaned = {}
-    print("\n[1/3] Dang lam sach cac chuoi tai chinh & xuat parquet...")
+    print("\n[1/4] Dang lam sach cac chuoi tai chinh & xuat parquet...")
     for key in market_keys:
         raw_file = BRONZE_DIR / f"{key}_raw.csv"
         if not raw_file.exists():
@@ -146,7 +199,7 @@ def run_transformation():
         print(f"   -> Da luu {key:10}: {len(df_clean)} dong -> {out_parquet.name}")
 
     # 2. Dong bo lich giao dich tat ca cac ma thi truong (market_daily.parquet)
-    print("\n[2/3] Dang dong bo lich giao dich VN - My (Calendar Synchronization)...")
+    print("\n[2/4] Dang dong bo lich giao dich VN - My (Calendar Synchronization)...")
     if len(market_cleaned) == len(market_keys):
         df_market_daily = build_aligned_market_daily(market_cleaned)
         market_daily_file = SILVER_DIR / "market_daily.parquet"
@@ -156,7 +209,7 @@ def run_transformation():
         print("   [Canh bao] Thieu du lieu thi truong, khong the ghep market_daily.")
 
     # 3. Xu ly du lieu vi mo FRED (macro_monthly.parquet)
-    print("\n[3/3] Dang lam sach du lieu vi mo hang thang tu FRED...")
+    print("\n[3/4] Dang lam sach du lieu vi mo hang thang tu FRED...")
     macro_cleaned = {}
     for key in macro_keys:
         raw_file = BRONZE_DIR / f"{key}_raw.csv"
@@ -215,6 +268,10 @@ def run_transformation():
         print(f"   [OK] Da tao aligned_monthly.parquet: {len(aligned_monthly)} dong voi {len(aligned_monthly.columns)} bien so san sang cho VAR.")
     except Exception as e:
         print(f"   [Chu y] Khong tao duoc aligned_monthly: {e}")
+
+    # 5. Xuat du lieu phan vung Hive-style phuc vu Partition Pruning
+    print("\n[4/4] Dang xuat kho tui Hive-style Partitioning (indicator=.../year=...)...")
+    export_hive_partitioned(market_cleaned, macro_cleaned)
 
     print("\n" + "=" * 60)
     print("HOAN THANH XU LY TANG SILVER (APACHE PARQUET)!")
