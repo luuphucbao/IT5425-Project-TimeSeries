@@ -46,3 +46,89 @@ CREATE TABLE IF NOT EXISTS fact_timeseries (
     volume BIGINT,                        -- Khoi luong giao dich (neu co)
     PRIMARY KEY (date_key, indicator_key)
 );
+
+-- 5. Khung nhin ASOF JOIN: Can chinh chuoi ngay giao dich voi so lieu vi mo cong bo tre (Khong ro ri tuong lai)
+CREATE OR REPLACE VIEW v_market_macro_asof AS
+WITH market_daily_base AS (
+    SELECT 
+        d.full_date,
+        d.date_key,
+        MAX(CASE WHEN f.indicator_key = 'VNINDEX' THEN f.raw_value END) AS vnindex_close,
+        MAX(CASE WHEN f.indicator_key = 'VNINDEX' THEN f.log_return END) AS vnindex_return,
+        MAX(CASE WHEN f.indicator_key = 'SP500' THEN f.log_return END) AS sp500_return,
+        MAX(CASE WHEN f.indicator_key = 'OIL_WTI' THEN f.log_return END) AS oil_return,
+        MAX(CASE WHEN f.indicator_key = 'DXY' THEN f.log_return END) AS dxy_return,
+        MAX(CASE WHEN f.indicator_key = 'US10Y' THEN f.raw_value END) AS us10y_yield
+    FROM fact_timeseries f
+    JOIN dim_date d ON f.date_key = d.date_key
+    WHERE f.indicator_key IN ('VNINDEX', 'SP500', 'OIL_WTI', 'DXY', 'US10Y')
+    GROUP BY d.full_date, d.date_key
+),
+macro_cpi AS (
+    SELECT d.full_date AS release_date, f.raw_value AS cpi_index, f.daily_return AS cpi_mom
+    FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+    WHERE f.indicator_key = 'CPI'
+),
+macro_fed AS (
+    SELECT d.full_date AS release_date, f.raw_value AS fedfunds_rate, f.daily_return AS fedfunds_diff
+    FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+    WHERE f.indicator_key = 'FEDFUNDS'
+)
+SELECT 
+    m.full_date,
+    m.date_key,
+    m.vnindex_close,
+    m.vnindex_return,
+    m.sp500_return,
+    m.oil_return,
+    m.dxy_return,
+    m.us10y_yield,
+    c.cpi_index,
+    c.cpi_mom,
+    f.fedfunds_rate,
+    f.fedfunds_diff
+FROM market_daily_base m
+ASOF LEFT JOIN macro_cpi c 
+    ON m.full_date >= c.release_date
+ASOF LEFT JOIN macro_fed f 
+    ON m.full_date >= f.release_date
+ORDER BY m.full_date;
+
+-- 6. Khung nhin Tinh toan day xuong CSDL (Pushdown Window Functions): SMA-20, Volatility truo.t 20d, Lagged returns
+CREATE OR REPLACE VIEW v_technical_window_features AS
+SELECT 
+    d.full_date,
+    f.date_key,
+    f.indicator_key,
+    f.raw_value,
+    f.log_return,
+    -- 1. Simple Moving Average 20 phien (SMA-20)
+    ROUND(AVG(f.raw_value) OVER (
+        PARTITION BY f.indicator_key 
+        ORDER BY f.date_key 
+        ROWS BETWEEN 19 PRECEDING AND CURRENT ROW
+    ), 4) AS sma_20,
+    -- 2. Simple Moving Average 50 phien (SMA-50)
+    ROUND(AVG(f.raw_value) OVER (
+        PARTITION BY f.indicator_key 
+        ORDER BY f.date_key 
+        ROWS BETWEEN 49 PRECEDING AND CURRENT ROW
+    ), 4) AS sma_50,
+    -- 3. Bien dong lich su truo.t 20 phien (Annualized Rolling Volatility 20d)
+    ROUND(STDDEV(f.log_return) OVER (
+        PARTITION BY f.indicator_key 
+        ORDER BY f.date_key 
+        ROWS BETWEEN 19 PRECEDING AND CURRENT ROW
+    ) * SQRT(252), 4) AS rolling_volatility_20d,
+    -- 4. Loi suat tre 1 phien (Lag 1 return)
+    LAG(f.log_return, 1) OVER (
+        PARTITION BY f.indicator_key 
+        ORDER BY f.date_key
+    ) AS lag_1_return,
+    -- 5. Loi suat tre 5 phien (Lag 5 return)
+    LAG(f.log_return, 5) OVER (
+        PARTITION BY f.indicator_key 
+        ORDER BY f.date_key
+    ) AS lag_5_return
+FROM fact_timeseries f
+JOIN dim_date d ON f.date_key = d.date_key;
