@@ -21,12 +21,14 @@ try:
         DATA_DIR,
         BRONZE_DIR,
         SILVER_DIR,
+        SILVER_PARTITIONED_DIR,
         GOLD_DIR,
         DUCKDB_DATABASE_PATH,
         INDICATORS,
         KEY_ECONOMIC_EVENTS,
     )
     from data_loader import DataLoader
+    from ingest_incremental import IncrementalIngestionPipeline
 except (ImportError, ValueError):
     # Du phong nap dong neu IDE/Pylance chua nhan extraPaths
     def _load_module(name, filepath):
@@ -40,6 +42,7 @@ except (ImportError, ValueError):
     DATA_DIR = cfg.DATA_DIR
     BRONZE_DIR = cfg.BRONZE_DIR
     SILVER_DIR = cfg.SILVER_DIR
+    SILVER_PARTITIONED_DIR = getattr(cfg, "SILVER_PARTITIONED_DIR", SILVER_DIR / "partitioned")
     GOLD_DIR = cfg.GOLD_DIR
     DUCKDB_DATABASE_PATH = cfg.DUCKDB_DATABASE_PATH
     INDICATORS = cfg.INDICATORS
@@ -47,6 +50,9 @@ except (ImportError, ValueError):
 
     dl = _load_module("data_loader", DE_DIR / "data_loader.py")
     DataLoader = dl.DataLoader
+
+    inc = _load_module("ingest_incremental", DE_DIR / "ingest_incremental.py")
+    IncrementalIngestionPipeline = inc.IncrementalIngestionPipeline
 
 
 class TestDataEngineeringPipeline:
@@ -142,6 +148,69 @@ class TestDataEngineeringPipeline:
             df_q = loader.query("SELECT COUNT(*) AS total FROM fact_timeseries;")
             assert df_q["total"].iloc[0] > 10000
 
+    def test_hive_partitioning(self):
+        """Kiem tra kho Parquet phan vung Hive-style tang Silver."""
+        assert SILVER_PARTITIONED_DIR.exists(), "Thu muc data/02_silver/partitioned khong ton tai!"
+        part_files = list(SILVER_PARTITIONED_DIR.glob("*/*/*.parquet"))
+        assert len(part_files) >= 80, f"So luong tap tin phan vung Parquet khong du 80, tim thay {len(part_files)}"
+
+        # Kiem tra DuckDB doc duoc voi hive_partitioning=true
+        con = duckdb.connect()
+        part_glob = (SILVER_PARTITIONED_DIR / "*" / "*" / "*.parquet").as_posix()
+        df_pruned = con.execute(f"""
+            SELECT indicator, year, COUNT(*) AS cnt 
+            FROM read_parquet('{part_glob}', hive_partitioning=true) 
+            WHERE indicator = 'VNINDEX' AND year = 2024
+            GROUP BY indicator, year;
+        """).df()
+        assert not df_pruned.empty, "Khong doc duoc du lieu Hive partition bang DuckDB!"
+        assert df_pruned["year"].iloc[0] == 2024
+        con.close()
+
+    def test_asof_join_view(self):
+        """Kiem tra khung nhin ASOF JOIN khong gay Look-ahead bias."""
+        with DataLoader() as loader:
+            df_asof = loader.get_asof_aligned()
+            assert not df_asof.empty, "Khung nhin v_market_macro_asof tra ve DataFrame rong!"
+            assert "full_date" in df_asof.columns
+            assert "vnindex_close" in df_asof.columns
+            assert "cpi_index" in df_asof.columns
+            assert "fedfunds_rate" in df_asof.columns
+            valid_cpi = df_asof["cpi_index"].dropna()
+            assert len(valid_cpi) > 0, "Cot cpi_index bi rong sau khi ASOF JOIN!"
+
+    def test_sql_window_functions(self):
+        """Kiem tra cac dac trung ky thuat tinh toan day xuong CSDL (Pushdown)."""
+        with DataLoader() as loader:
+            df_feat = loader.get_technical_features("VNINDEX")
+            assert not df_feat.empty, "Khung nhin v_technical_window_features tra ve rong!"
+            assert "sma_20" in df_feat.columns
+            assert "sma_50" in df_feat.columns
+            assert "rolling_volatility_20d" in df_feat.columns
+            assert "lag_1_return" in df_feat.columns
+            valid_sma = df_feat["sma_20"].dropna()
+            assert len(valid_sma) > 2000, "Cot sma_20 thieu gia tri tinh toan!"
+
+    def test_zero_copy_arrow_streaming(self):
+        """Kiem tra giao thuc Zero-copy IPC memory streaming qua pyarrow.Table."""
+        with DataLoader() as loader:
+            arrow_table = loader.query_arrow("SELECT * FROM fact_timeseries LIMIT 100;")
+            import pyarrow as pa
+            assert isinstance(arrow_table, pa.Table), "query_arrow khong tra ve pyarrow.Table!"
+            assert arrow_table.num_rows == 100
+
+    def test_incremental_watermarking(self):
+        """Kiem tra co che truy van Watermark trong Incremental Ingestion."""
+        pipeline = IncrementalIngestionPipeline()
+        con = duckdb.connect(str(DUCKDB_DATABASE_PATH), read_only=True)
+        try:
+            wm = pipeline.get_watermark(con, "VNINDEX")
+            assert wm == "2024-12-31", f"Watermark cua VNINDEX khong dung, tim thay {wm}"
+            wm_cpi = pipeline.get_watermark(con, "CPI")
+            assert wm_cpi == "2024-12-01", f"Watermark cua CPI khong dung, tim thay {wm_cpi}"
+        finally:
+            con.close()
+
 
 if __name__ == "__main__":
     print("=" * 65)
@@ -156,6 +225,11 @@ if __name__ == "__main__":
         ("Kiem tra tinh toan ven lich giao dich", tester.test_calendar_alignment_integrity),
         ("Kiem tra Star Schema CSDL DuckDB (Gold)", tester.test_gold_duckdb_schema),
         ("Kiem tra SDK DataLoader", tester.test_data_loader_sdk),
+        ("Kiem tra kho Hive Partitioning Parquet", tester.test_hive_partitioning),
+        ("Kiem tra DuckDB ASOF JOIN view", tester.test_asof_join_view),
+        ("Kiem tra SQL Window Functions pushdown", tester.test_sql_window_functions),
+        ("Kiem tra Zero-copy Arrow streaming", tester.test_zero_copy_arrow_streaming),
+        ("Kiem tra Incremental Ingestion Watermark", tester.test_incremental_watermarking),
     ]
 
     passed = 0

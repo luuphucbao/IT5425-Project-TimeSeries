@@ -64,6 +64,17 @@ class DataLoader:
             return con.execute(sql, params).df()
         return con.execute(sql).df()
 
+    def query_arrow(self, sql, params=None):
+        """
+        Chay cau lenh SQL truc tiep tren DuckDB va tra ve pyarrow.Table.
+        Tich hop giao thuc Apache Arrow C Data Interface cho phep Zero-copy IPC
+        memory streaming, khong tieu ton them RAM khi truyen du lieu sang tien trinh khac.
+        """
+        con = self.connection
+        rel = con.execute(sql, params) if params else con.execute(sql)
+        reader = rel.arrow()
+        return reader.read_all() if hasattr(reader, "read_all") else reader
+
     def get_indicator(self, indicator_key, start=None, end=None, include_ohlcv=True):
         """
         Lay chuoi thoi gian cua 1 chi so cu the.
@@ -223,6 +234,47 @@ class DataLoader:
         Lay thong ke tong hop so dong, khoang thoi gian va gia tri trung binh cua cac chi so.
         """
         return self.query("SELECT * FROM v_indicator_summary;")
+
+    def get_asof_aligned(self, start=None, end=None):
+        """
+        Lay du lieu can chinh da tan so qua toan tu ASOF JOIN trong DuckDB (chong Look-ahead bias).
+        Ghep chuoi ngay thi truong voi cac dot cong bo vi mo (CPI, Fed Funds) gan nhat trong qua khu.
+        """
+        sql = "SELECT * FROM v_market_macro_asof WHERE 1=1"
+        params = []
+        if start:
+            sql += " AND full_date >= ?"
+            params.append(str(start))
+        if end:
+            sql += " AND full_date <= ?"
+            params.append(str(end))
+        sql += " ORDER BY full_date ASC;"
+        df = self.query(sql, params)
+        if not df.empty and "full_date" in df.columns:
+            df["full_date"] = pd.to_datetime(df["full_date"])
+        return df
+
+    def get_technical_features(self, indicator_key="VNINDEX", start=None, end=None):
+        """
+        Lay cac dac trung ky thuat duoc tinh toan day xuong CSDL (Pushdown Window Functions):
+        SMA-20, SMA-50, Bien dong truot 20 phien (annualized volatility), va cac do tre return.
+        """
+        sql = "SELECT * FROM v_technical_window_features WHERE 1=1"
+        params = []
+        if indicator_key:
+            sql += " AND indicator_key = ?"
+            params.append(indicator_key.upper().strip())
+        if start:
+            sql += " AND full_date >= ?"
+            params.append(str(start))
+        if end:
+            sql += " AND full_date <= ?"
+            params.append(str(end))
+        sql += " ORDER BY full_date ASC;"
+        df = self.query(sql, params)
+        if not df.empty and "full_date" in df.columns:
+            df["full_date"] = pd.to_datetime(df["full_date"])
+        return df
 
     def close(self):
         """Dong ket noi DuckDB."""

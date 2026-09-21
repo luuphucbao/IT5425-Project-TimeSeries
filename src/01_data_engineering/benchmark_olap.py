@@ -219,6 +219,54 @@ def run_benchmark():
 
     print(results_df.to_string(index=False))
 
+    # ---------------------------------------------------------------------------
+    # SO SANH 3: HIEU QUA PARTITION PRUNING & ASOF JOIN
+    # ---------------------------------------------------------------------------
+    print("\n" + "-" * 70)
+    print("PHAN 3: THUC NGHIEM PARTITION PRUNING & ASOF JOIN")
+    print("-" * 70)
+
+    # 1. Partition Pruning tren Parquet phan vung Hive-style
+    part_glob = (SILVER_DIR / "partitioned" / "*" / "*" / "*.parquet").as_posix()
+    has_partitions = (SILVER_DIR / "partitioned").exists()
+
+    if has_partitions:
+        # Query co partition pruning (chi doc year=2024)
+        sql_pruned = f"""
+            SELECT COUNT(*) 
+            FROM read_parquet('{part_glob}', hive_partitioning=true) 
+            WHERE year = 2024;
+        """
+        # Query scan toan bo (khong loc partition)
+        sql_full_scan = f"""
+            SELECT COUNT(*) 
+            FROM read_parquet('{part_glob}', hive_partitioning=true);
+        """
+        t_pruned = measure_time(lambda: duck_con.execute(sql_pruned).fetchall())
+        t_full_scan = measure_time(lambda: duck_con.execute(sql_full_scan).fetchall())
+        print(f" -> Scan toan bo tat ca cac nam (Full Scan): {t_full_scan:.3f} ms")
+        print(f" -> Quet co Partition Pruning (WHERE year=2024): {t_pruned:.3f} ms")
+        print(f" -> Hieu qua Partition Pruning: Tiet kiem ~{((t_full_scan - t_pruned) / t_full_scan) * 100:.1f}% thoi gian I/O doc dia.")
+    else:
+        t_pruned, t_full_scan = 0, 0
+
+    # 2. So sanh DuckDB ASOF JOIN vs Pandas merge_asof
+    def pd_asof():
+        df_m = df_fact[df_fact["indicator_key"] == "VNINDEX"].copy()
+        df_m = df_m.merge(df_date[["date_key", "full_date"]], on="date_key").sort_values("full_date")
+        df_c = df_fact[df_fact["indicator_key"] == "CPI"].copy()
+        df_c = df_c.merge(df_date[["date_key", "full_date"]], on="date_key").sort_values("full_date")
+        df_m["full_date"] = pd.to_datetime(df_m["full_date"])
+        df_c["full_date"] = pd.to_datetime(df_c["full_date"])
+        return pd.merge_asof(df_m, df_c, on="full_date", direction="backward")
+
+    t_duck_asof = measure_time(lambda: duck_con.execute("SELECT * FROM v_market_macro_asof;").fetchall())
+    t_pd_asof = measure_time(pd_asof)
+
+    print(f"\n -> DuckDB v_market_macro_asof (Vectorized ASOF JOIN): {t_duck_asof:.3f} ms")
+    print(f" -> Pandas merge_asof (In-memory sorting & merging): {t_pd_asof:.3f} ms")
+    print(f" -> DuckDB ASOF JOIN nhanh hon Pandas: {t_pd_asof / t_duck_asof:.1f}x lan")
+
     # Dong ket noi va don dep file tam
     sqlite_con.close()
     duck_con.close()
