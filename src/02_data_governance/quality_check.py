@@ -1,45 +1,56 @@
-# quality_check.py - Script thuc thi kiem tra chat luong du lieu tu dong (Data Quality Audit Engine)
-# Nhom 8 - IT5425 | Thanh vien 2: Nguyen Thanh Long (20235142)
+# quality_check.py - Script kiem tra chat luong du lieu tu dong bang Pandera
+# Nhom 8 - IT5425 | Nguyen Thanh Long (20235142)
 
 import os
 os.environ["DISABLE_PANDERA_IMPORT_WARNING"] = "True"
 
 import sys
+import importlib.util
 from pathlib import Path
 import pandas as pd
 import duckdb
 import pandera as pa
 
-# Thiet lap duong dan import
+# 1. Thiet lap sys.path cho module 01 va 02
 CURRENT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = CURRENT_DIR.parents[1]
 DE_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
 
-if str(CURRENT_DIR) not in sys.path:
-    sys.path.insert(0, str(CURRENT_DIR))
-if str(DE_DIR) not in sys.path:
-    sys.path.insert(0, str(DE_DIR))
+for d in [CURRENT_DIR, DE_DIR, PROJECT_ROOT]:
+    if str(d) not in sys.path:
+        sys.path.insert(0, str(d))
 
-from schemas import (
-    MarketSeriesCleanSchema,
-    AlignedMarketDailySchema,
-    MacroMonthlySchema,
-    FactTimeseriesSchema,
-)
+# 2. Nap module an toan tranh canh bao Pylance/IDE
+try:
+    from schemas import (  # type: ignore
+        MarketSeriesCleanSchema,
+        AlignedMarketDailySchema,
+        MacroMonthlySchema,
+        FactTimeseriesSchema,
+    )
+except (ImportError, ValueError):
+    def _load_mod(name, path):
+        spec = importlib.util.spec_from_file_location(name, str(path))
+        mod = importlib.util.module_from_spec(spec)
+        sys.modules[name] = mod
+        spec.loader.exec_module(mod)
+        return mod
+
+    schemas_mod = _load_mod("schemas", CURRENT_DIR / "schemas.py")
+    MarketSeriesCleanSchema = schemas_mod.MarketSeriesCleanSchema
+    AlignedMarketDailySchema = schemas_mod.AlignedMarketDailySchema
+    MacroMonthlySchema = schemas_mod.MacroMonthlySchema
+    FactTimeseriesSchema = schemas_mod.FactTimeseriesSchema
 
 try:
-    from config import SILVER_DIR, DUCKDB_DATABASE_PATH, INDICATORS
+    from config import SILVER_DIR, DUCKDB_DATABASE_PATH  # type: ignore
 except (ImportError, ValueError):
     SILVER_DIR = PROJECT_ROOT / "data" / "02_silver"
     DUCKDB_DATABASE_PATH = PROJECT_ROOT / "data" / "03_gold" / "financial_macro.duckdb"
-    INDICATORS = {}
 
 
 class DataQualityAuditor:
-    """
-    Bo kiem toan chat luong du lieu tu dong su dung Pandera Schema Contracts.
-    Kiem tra toan dien 8 chuoi so lieu o tang Silver va bang Fact o tang Gold.
-    """
+    """Kiem toan chat luong du lieu Silver va Gold bang Pandera Schema Contracts."""
 
     def __init__(self):
         self.silver_dir = SILVER_DIR
@@ -56,20 +67,17 @@ class DataQualityAuditor:
         })
 
     def validate_market_individual(self):
-        """
-        Kiem tra 5 chuoi tai chinh rieng le tai data/02_silver/{key}_clean.parquet
-        Doi chieu: Rule 1, 2, 3, 4, 6, 7, 8, 12, 13, 14, 17
-        """
+        """Kiem tra 5 chuoi tai chinh rieng le tai data/02_silver/{key}_clean.parquet."""
         market_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY"]
-        print("\n" + "=" * 70)
+        print("\n" + "=" * 65)
         print("[1/4] KIEM TRA 5 CHUOI TAI CHINH RIENG LE (SILVER LAYER)")
-        print("=" * 70)
+        print("=" * 65)
 
         for key in market_keys:
             file_path = self.silver_dir / f"{key}_clean.parquet"
             if not file_path.exists():
                 self.log_result(f"{key}_clean.parquet", 0, 1.0, "FAILED", "Tep khong ton tai")
-                print(f" [FAIL] Khong tim thay tệp: {file_path.name}")
+                print(f" [FAIL] Khong tim thay: {file_path.name}")
                 continue
 
             df = pd.read_parquet(file_path)
@@ -78,24 +86,21 @@ class DataQualityAuditor:
 
             try:
                 MarketSeriesCleanSchema.validate(df, lazy=True)
-                msg = f"Hop le 100% | Gia min: {df['close'].min():.2f} - max: {df['close'].max():.2f}"
+                msg = f"Hop le | Min: {df['close'].min():.2f}, Max: {df['close'].max():.2f}"
                 self.log_result(f"{key}_clean.parquet", len(df), null_rate, "PASSED", msg)
-                print(f" [PASS] {key:10}: {len(df):5d} dong | Null rate: {null_rate:.2%} | Min: {df['close'].min():8.2f} | Max: {df['close'].max():8.2f}")
+                print(f" [PASS] {key:10}: {len(df):5d} dong | Null: {null_rate:.2%} | Min: {df['close'].min():8.2f} | Max: {df['close'].max():8.2f}")
             except (pa.errors.SchemaErrors, pa.errors.SchemaError) as err:
                 failure_cases = getattr(err, "failure_cases", None)
                 count = len(failure_cases) if failure_cases is not None else 1
-                err_msg = f"Vi pham {count} quy tac schema"
+                err_msg = f"Vi pham {count} quy tac"
                 self.log_result(f"{key}_clean.parquet", len(df), null_rate, "FAILED", err_msg)
-                print(f" [FAIL] {key:10}: Vi pham schema -> {err_msg}")
+                print(f" [FAIL] {key:10}: {err_msg}")
 
     def validate_aligned_daily(self):
-        """
-        Kiem tra tep market_daily.parquet da dong bo lich giao dich bang forward-fill
-        Doi chieu: Rule 9, 15, 16 (Null rate sau ffill phai bang 0%)
-        """
-        print("\n" + "=" * 70)
+        """Kiem tra market_daily.parquet da dong bo lich giao dich bang forward-fill."""
+        print("\n" + "=" * 65)
         print("[2/4] KIEM TRA TEP DONG BO LICH GIAO DICH (market_daily.parquet)")
-        print("=" * 70)
+        print("=" * 65)
 
         file_path = self.silver_dir / "market_daily.parquet"
         if not file_path.exists():
@@ -105,28 +110,24 @@ class DataQualityAuditor:
 
         df = pd.read_parquet(file_path)
         close_cols = [c for c in df.columns if c.endswith("_close")]
-        total_cells = len(df) * len(close_cols)
         null_cells = df[close_cols].isnull().sum().sum()
-        null_rate = null_cells / total_cells if total_cells > 0 else 1.0
+        null_rate = null_cells / (len(df) * len(close_cols)) if len(df) > 0 else 1.0
 
         try:
             AlignedMarketDailySchema.validate(df, lazy=True)
             max_gap = df["date"].diff().dt.days.max()
             msg = f"Dong bo {len(close_cols)} chi so | Max gap: {max_gap:.0f} ngay"
             self.log_result("market_daily.parquet", len(df), null_rate, "PASSED", msg)
-            print(f" [PASS] market_daily.parquet: {len(df):5d} ngay giao dich hop nhat | Null rate: {null_rate:.2%} | Max gap: {max_gap:.0f} ngay")
+            print(f" [PASS] market_daily.parquet: {len(df):5d} dong | Null: {null_rate:.2%} | Max gap: {max_gap:.0f} ngay")
         except (pa.errors.SchemaErrors, pa.errors.SchemaError) as err:
             self.log_result("market_daily.parquet", len(df), null_rate, "FAILED", "Loi rang buoc lich")
             print(f" [FAIL] market_daily.parquet: {err}")
 
     def validate_macro_monthly(self):
-        """
-        Kiem tra du lieu vi mo FRED (macro_monthly.parquet)
-        Doi chieu: Rule 10, 11 (Chi so CPI, INDPRO, FEDFUNDS va Lam phat YoY)
-        """
-        print("\n" + "=" * 70)
+        """Kiem tra macro_monthly.parquet tu FRED."""
+        print("\n" + "=" * 65)
         print("[3/4] KIEM TRA DU LIEU VI MO HANG THANG (macro_monthly.parquet)")
-        print("=" * 70)
+        print("=" * 65)
 
         file_path = self.silver_dir / "macro_monthly.parquet"
         if not file_path.exists():
@@ -135,7 +136,6 @@ class DataQualityAuditor:
             return
 
         df = pd.read_parquet(file_path)
-        # Kiem tra null tren cac cot chi so goc (cpi, fedfunds, indpro)
         core_cols = ["cpi", "fedfunds", "indpro"]
         null_count = df[core_cols].isnull().sum().sum()
         null_rate = null_count / (len(df) * len(core_cols))
@@ -144,21 +144,18 @@ class DataQualityAuditor:
             MacroMonthlySchema.validate(df, lazy=True)
             min_date = df["date"].min().strftime("%Y-%m")
             max_date = df["date"].max().strftime("%Y-%m")
-            msg = f"Tu {min_date} den {max_date} | Day du 120 thang quan sat"
+            msg = f"Tu {min_date} den {max_date} | Du {len(df)} thang"
             self.log_result("macro_monthly.parquet", len(df), null_rate, "PASSED", msg)
-            print(f" [PASS] macro_monthly.parquet: {len(df):5d} thang quan sat | Core null rate: {null_rate:.2%} ({min_date} -> {max_date})")
+            print(f" [PASS] macro_monthly.parquet: {len(df):5d} thang | Null core: {null_rate:.2%} ({min_date} -> {max_date})")
         except (pa.errors.SchemaErrors, pa.errors.SchemaError) as err:
             self.log_result("macro_monthly.parquet", len(df), null_rate, "FAILED", "Loi chi so vi mo")
             print(f" [FAIL] macro_monthly.parquet: {err}")
 
     def validate_gold_lakehouse(self):
-        """
-        Kiem tra toan ven bang Fact trung tam tren CSDL DuckDB Gold
-        Doi chieu: Rule 5, 18 (Khoa ngoai va Star Schema Integrity)
-        """
-        print("\n" + "=" * 70)
+        """Kiem tra toan ven bang Fact tren CSDL DuckDB Gold."""
+        print("\n" + "=" * 65)
         print("[4/4] KIEM TRA DU LIEU HO DUCKDB GOLD (fact_timeseries)")
-        print("=" * 70)
+        print("=" * 65)
 
         if not self.duckdb_path.exists():
             self.log_result("fact_timeseries (DuckDB)", 0, 1.0, "FAILED", "Database khong ton tai")
@@ -167,16 +164,16 @@ class DataQualityAuditor:
 
         conn = duckdb.connect(str(self.duckdb_path), read_only=True)
         try:
-            df_fact = conn.execute("SELECT * FROM fact_timeseries").fetchdf()
+            df_fact = conn.execute("SELECT * FROM fact_timeseries;").fetchdf()
             null_count = df_fact["raw_value"].isnull().sum()
             null_rate = null_count / len(df_fact) if len(df_fact) > 0 else 1.0
 
             FactTimeseriesSchema.validate(df_fact, lazy=True)
 
-            indicators_in_fact = set(df_fact["indicator_key"].unique())
-            msg = f"Toan ven Star Schema ({len(indicators_in_fact)} chi so) | {len(df_fact):,} ban ghi"
+            indicators = set(df_fact["indicator_key"].unique())
+            msg = f"Toan ven Star Schema ({len(indicators)} chi so) | {len(df_fact):,} ban ghi"
             self.log_result("fact_timeseries (DuckDB)", len(df_fact), null_rate, "PASSED", msg)
-            print(f" [PASS] fact_timeseries: {len(df_fact):5d} ban ghi | 100% dat tieu chuan khoa chinh/ngoai Star Schema")
+            print(f" [PASS] fact_timeseries: {len(df_fact):5d} ban ghi | 100% dat tieu chuan Star Schema")
         except (pa.errors.SchemaErrors, pa.errors.SchemaError) as err:
             self.log_result("fact_timeseries (DuckDB)", len(df_fact), null_rate, "FAILED", "Loi rang buoc bang Fact")
             print(f" [FAIL] fact_timeseries: {err}")
@@ -187,16 +184,14 @@ class DataQualityAuditor:
             conn.close()
 
     def print_summary_report(self):
-        """
-        In bang tong hop kiem toan Data Governance (Data Quality Audit Report)
-        """
+        """In bang tong hop kiem toan Data Governance."""
         df_report = pd.DataFrame(self.results)
-        print("\n" + "=" * 90)
+        print("\n" + "=" * 85)
         print("      BAO CAO KIEM SOAT CHAT LUONG DU LIEU (DATA QUALITY AUDIT REPORT - PHAN 2)")
         print("      Sinh vien thuc hien: Nguyen Thanh Long - MSSV: 20235142")
-        print("=" * 90)
+        print("=" * 85)
         print(df_report.to_string(index=False))
-        print("=" * 90)
+        print("=" * 85)
 
         failed_count = sum(1 for r in self.results if r["Pandera Status"] == "FAILED")
         if failed_count == 0:
