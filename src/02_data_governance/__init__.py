@@ -8,6 +8,18 @@ from .schemas import (
     FactTimeseriesSchema,
 )
 from .quality_check import DataQualityAuditor, run_audit
+from .outlier_detector import (
+    rolling_hampel_filter,
+    rolling_zscore_filter,
+    detect_series_outliers,
+    audit_all_market_outliers,
+)
+from .visualize_data_health import (
+    plot_missing_data_matrix,
+    plot_yearly_return_distribution,
+    plot_hampel_bounds,
+    generate_all_health_figures,
+)
 
 __all__ = [
     "MarketSeriesCleanSchema",
@@ -16,5 +28,13 @@ __all__ = [
     "FactTimeseriesSchema",
     "DataQualityAuditor",
     "run_audit",
+    "rolling_hampel_filter",
+    "rolling_zscore_filter",
+    "detect_series_outliers",
+    "audit_all_market_outliers",
+    "plot_missing_data_matrix",
+    "plot_yearly_return_distribution",
+    "plot_hampel_bounds",
+    "generate_all_health_figures",
 ]
 

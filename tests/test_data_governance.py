@@ -57,6 +57,8 @@ class TestDataGovernancePipeline:
         assert DG_DIR.exists(), "Thieu thu muc src/02_data_governance"
         assert (DG_DIR / "schemas.py").exists(), "Thieu schemas.py"
         assert (DG_DIR / "quality_check.py").exists(), "Thieu quality_check.py"
+        assert (DG_DIR / "outlier_detector.py").exists(), "Thieu outlier_detector.py"
+        assert (DG_DIR / "visualize_data_health.py").exists(), "Thieu visualize_data_health.py"
 
     @pytest.mark.parametrize("symbol", ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY"])
     def test_market_individual_series_schema(self, symbol):
@@ -141,6 +143,46 @@ class TestDataGovernancePipeline:
             assert orphaned_indicators == 0, f"Co {orphaned_indicators} ban ghi mo coi ve indicator_key"
         finally:
             conn.close()
+
+    def test_rolling_hampel_outlier_detection(self):
+        """Kiem tra thuat toan Rolling Hampel Filter phat hien dung cu soc Dau WTI thang 4/2020."""
+        try:
+            from outlier_detector import detect_series_outliers
+        except ImportError:
+            mod = _load_mod("outlier_detector", DG_DIR / "outlier_detector.py")
+            detect_series_outliers = mod.detect_series_outliers
+
+        file_path = SILVER_DIR / "OIL_WTI_clean.parquet"
+        assert file_path.exists()
+        df = pd.read_parquet(file_path)
+
+        res = detect_series_outliers(df, column="log_return", symbol="OIL_WTI")
+        assert "OutlierFlag" in res.columns
+        assert "hampel_median" in res.columns
+        assert "hampel_lower" in res.columns
+        assert "hampel_upper" in res.columns
+
+        # Kiem tra cu soc ngay 2020-04-21 bi bat la outlier
+        shock_row = res[res["date"] == pd.Timestamp("2020-04-21")]
+        assert len(shock_row) == 1
+        assert shock_row["OutlierFlag"].values[0] == 1
+        assert shock_row["log_return"].values[0] < -0.5
+
+    def test_data_health_visualizations_and_json_report(self):
+        """Kiem tra sinh day du bo ba bieu do va bien ban nghiem thu JSON."""
+        figures_dir = PROJECT_ROOT / "reports" / "figures"
+        report_json = PROJECT_ROOT / "reports" / "data_health_report.json"
+
+        assert (figures_dir / "missing_matrix.png").exists(), "Thieu missing_matrix.png"
+        assert (figures_dir / "return_distribution_yearly.png").exists(), "Thieu return_distribution_yearly.png"
+        assert (figures_dir / "hampel_oil_wti.png").exists(), "Thieu hampel_oil_wti.png"
+        assert report_json.exists(), "Thieu data_health_report.json"
+
+        import json
+        with open(report_json, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        assert data["status"] == "VALIDATED"
+        assert data["summary"]["passed_targets"] == 8
 
 
 if __name__ == "__main__":
