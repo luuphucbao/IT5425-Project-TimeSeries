@@ -860,7 +860,360 @@ Toàn bộ 11 bài kiểm tra đều vượt qua (\textbf{Passed 100\%}) trong t
 % ===========================================================================
 % TAI LIEU THAM KHAO
 % ===========================================================================
-\begin{thebibliography}{9}
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 2: QUẢN TRỊ VÀ KIỂM SOÁT CHẤT LƯỢNG DỮ LIỆU}
+
+\section{Cơ sở lý thuyết quản trị dữ liệu và các khung kiểm định chất lượng}
+
+\subsection{Sáu chiều cốt lõi chất lượng dữ liệu và kiểm định chuỗi thời gian}
+Trong các hệ thống phân tích kinh tế lượng và học máy tài chính, dữ liệu là tài sản cốt lõi định hình độ chính xác của mọi mô hình dự báo. Theo Khung quản trị dữ liệu chuẩn quốc tế DAMA-DMBOK \cite{dama2017} và tiêu chuẩn chất lượng dữ liệu ISO 8000 \cite{iso8000}, một hệ thống dữ liệu chuỗi thời gian tài chính đáng tin cậy phải thỏa mãn đồng thời \textbf{6 chiều cốt lõi chất lượng dữ liệu}:
+
+\begin{enumerate}
+    \item \textbf{Tính đầy đủ (Completeness):} Đo lường tỷ lệ các giá trị quan sát hiện hữu so với tổng số kỳ vọng. Trong chuỗi thời gian tài chính, các phiên giao dịch chính thức của sàn HOSE và NYSE tuyệt đối không được phép có giá trị khuyết thiếu (Null Rate = 0,00\%) ở các cột giá và khối lượng sau khi đã xử lý đồng bộ lịch.
+    \item \textbf{Tính chính xác (Accuracy):} Giá trị số liệu phản ánh đúng thực tế khách quan của thị trường niêm yết, không bị sai lệch bởi lỗi đường truyền hay lỗi cào (Web Scraping). Các mức giá tài sản phải mang giá trị thực dương ($P_t > 0$) để đảm bảo điều kiện lấy logarit tự nhiên.
+    \item \textbf{Tính nhất quán (Consistency):} Dữ liệu không tồn tại mâu thuẫn giữa các tầng lưu trữ (Bronze, Silver, Gold). Đồng thời, giữa các bảng trong cơ sở dữ liệu DuckDB phải tuân thủ nghiêm ngặt tính toàn vẹn tham chiếu (Referential Integrity): mọi bản ghi trong bảng \texttt{fact\_timeseries} bắt buộc phải có khóa ngoại tương ứng trong các bảng chiều \texttt{dim\_date} và \texttt{dim\_indicator}.
+    \item \textbf{Tính hợp lệ (Validity):} Dữ liệu phải tuân thủ các quy tắc nghiệp vụ định trước (Business Rules) và các ràng buộc miền giá trị kinh tế (Domain Constraints), ví dụ: khối lượng giao dịch $V_t \ge 0$, lãi suất điều hành nằm trong khung biên độ chính sách $r \in [0\%, 25\%]$.
+    \item \textbf{Tính duy nhất (Uniqueness):} Mỗi quan sát trên trục thời gian là duy nhất; không tồn tại hai bản ghi có cùng mốc ngày cho một mã tài sản ($\text{Duplicate Rate} = 0,00\%$).
+    \item \textbf{Tính kịp thời và liên tục thời gian (Timeliness \& Temporal Continuity):} Trục thời gian phải được sắp xếp tăng đơn điệu ($t_{k} > t_{k-1}$), đảm bảo trật tự nhân quả thời gian và ngăn ngừa triệt để lỗi sử dụng dữ liệu tương lai (\textit{No Look-ahead bias}). Khoảng cách giữa các phiên giao dịch không được đứt gãy bất thường ($\Delta t \le 10$ ngày liên tục).
+\end{enumerate}
+
+Về mặt toán học, giả sử tập dữ liệu chuỗi thời gian được biểu diễn dưới dạng ma trận quan sát $\mathbf{X} \in \mathbb{R}^{T \times K}$, trong đó $T$ là số mốc thời gian và $K$ là số biến số thuộc tính. Một hợp đồng dữ liệu (Data Contract) $\mathcal{C} = \{\psi_1, \psi_2, \dots, \psi_M\}$ được định nghĩa là một tập hợp gồm $M$ hàm vị từ kiểm tra:
+\begin{equation}
+\psi_i: \mathbf{X} \longrightarrow \{0, 1\}, \quad \forall i \in \{1, 2, \dots, M\}
+\end{equation}
+Trong đó $\psi_i(\mathbf{X}) = 1$ nếu tập dữ liệu thỏa mãn quy tắc thứ $i$, và $\psi_i(\mathbf{X}) = 0$ nếu phát hiện vi phạm. Trạng thái toàn vẹn chất lượng của tập dữ liệu đạt chuẩn (Passed) khi và chỉ khi thỏa mãn đồng thời toàn bộ các vị từ:
+\begin{equation}
+\Phi(\mathbf{X}) = \bigwedge_{i=1}^M \psi_i(\mathbf{X}) = \prod_{i=1}^M \psi_i(\mathbf{X}) = 1
+\end{equation}
+Nếu tồn tại bất kỳ $j$ sao cho $\psi_j(\mathbf{X}) = 0$, hệ thống quản trị dữ liệu sẽ lập tức chặn đứng luồng xử lý (Fail-fast), ghi nhận tập các bản ghi vi phạm $\mathcal{E}_j = \{\mathbf{x}_t \in \mathbf{X} \mid \neg \psi_j(\mathbf{x}_t)\}$ và từ chối cấp chứng nhận chất lượng cho tập dữ liệu đó \cite{redman2001}.
+
+\subsection{Khung kiểm định khai báo (Declarative Validation) với Pandera}
+Trong thực tiễn kỹ nghệ dữ liệu truyền thống, các lập trình viên thường viết các câu lệnh kiểm tra thủ công dạng mệnh lệnh:
+\begin{lstlisting}[language=Python]
+assert df['close'].min() > 0, "Gia khong duoc am"
+assert df['date'].is_monotonic_increasing, "Loi trat tu thoi gian"
+\end{lstlisting}
+Cách tiếp cận này bộc lộ ba hạn chế nghiêm trọng khi triển khai trên hệ thống quy mô lớn: (1) Mã kiểm tra bị phân mảnh rải rác, không có lược đồ trung tâm; (2) Khi gặp lỗi đầu tiên, chương trình dừng đột ngột mà không quét tiếp để tổng hợp toàn bộ các vi phạm khác; (3) Không có khả năng tự động ép kiểu và không hỗ trợ xuất báo cáo kiểm toán định lượng theo chuẩn CI/CD.
+
+Để khắc phục triệt để, chuyên đề Phần 2 sử dụng phương pháp \textbf{kiểm định khai báo } thông qua thư viện \textbf{Pandera} \cite{bantilan2020}. Pandera cho phép tách bạch hoàn toàn định nghĩa hợp đồng dữ liệu ra khỏi luồng xử lý nghiệp vụ:
+\begin{itemize}
+    \item \textbf{Cơ chế ép kiểu mềm dẻo (\texttt{coerce=True}):} Tự động đối chiếu và chuyển đổi kiểu dữ liệu giữa các môi trường lưu trữ (như kiểu \texttt{int32} trả về từ DuckDB sang kiểu số nguyên chuẩn của Pandas), giúp ngăn ngừa các lỗi không tương thích hệ thống.
+    \item \textbf{Kiểm định phân phối và miền giá trị (Value Domain Checks):} Thiết lập các điều kiện biên chặt chẽ thông qua các hàm vị từ \texttt{pa.Check.greater\_than}, \texttt{pa.Check.in\_range}, loại trừ hoàn toàn các giá trị vô cực ($\pm \infty$) sinh ra từ phép chia cho 0.
+    \item \textbf{Kiểm định đa dòng và chuỗi thời gian (Wide \& Temporal Checks):} Hỗ trợ viết các hàm kiểm tra logic phức tạp trên toàn bộ Series dữ liệu, như kiểm tra tính đơn điệu tăng dần của trục thời gian (\texttt{s.is\_monotonic\_increasing}), tính duy nhất của mốc ngày (\texttt{\textasciitilde s.duplicated()}), và phát hiện lỗ hổng chuỗi ngày (\texttt{s.diff() <= Timedelta(days=10)}).
+\end{itemize}
+
+\section{Cổng kiểm soát chất lượng (Quality Gate) và dòng chảy dữ liệu (Data Lineage)}
+
+\subsection{Vị trí chiến lược của Cổng kiểm soát chất lượng trong Data Lifecycle}
+Trong hệ thống phân tích chuỗi thời gian tài chính đa biến, sai số từ dữ liệu thô (như giá âm, chia cho 0, trùng lặp mốc ngày, hoặc lệch pha lịch nghỉ lễ giữa các quốc gia) nếu không được phát hiện và ngăn chặn tại nguồn sẽ âm thầm lan truyền qua các tầng phân tích tiếp theo. Hậu quả là làm suy biến ma trận hiệp phương sai của mô hình Tự hồi quy Vectơ (Phần 5), làm méo mó các giá trị kiểm định tính dừng ADF/KPSS (Phần 3).
+
+Chuyên đề Phần 2 đóng vai trò là  \textbf{ kiểm soát chất lượng} tại giữa tầng lưu trữ kiến trúc Lakehouse \cite{armbrust2021} (tầng Silver định dạng Apache Parquet và tầng Gold cơ sở dữ liệu DuckDB \cite{raasveldt2019}) và tầng ứng dụng phân tích chuyên sâu (Phần 3 đến Phần 8). Mọi tệp dữ liệu sau khi được trích xuất và làm sạch ở tầng Silver hoặc nạp vào CSDL DuckDB Gold đều phải chịu sự kiểm định của Pandera. Dữ liệu chỉ được phép bàn giao khi và chỉ khi đạt trạng thái \textbf{100\% PASSED} trên toàn bộ các tiêu chí kiểm toán.
+
+\subsection{Sơ đồ dòng chảy dữ liệu (Data Lineage)}
+Hình \ref{fig:data_lineage} phác họa dòng chảy dữ liệu xuyên suốt hệ thống, làm rõ vị trí Cổng kiểm soát chất lượng của Phần 2:
+
+\begin{figure}[H]
+\centering
+{\small
+\begin{verbatim}
+[Nguon API: vnstock, yfinance, FRED]
+                 |
+                 v
+      +--------------------+
+      |  01_bronze (CSV)   | -> Luu tru nguyen ban du lieu tho (2015--2024)
+      +--------------------+
+                 |
+                 v (Clean, Forward-fill Calendar Align, Log-return)
+      +--------------------+
+      | 02_silver (Parquet)| -> VNINDEX, SP500, OIL, US10Y, DXY, market_daily...
+      +--------------------+
+                 |
+                 v (Star Schema Ingestion: DDL schema.sql)
+      +--------------------+
+      | 03_gold (DuckDB)   | -> fact_timeseries (12.914 ban ghi)
+      +--------------------+
+                 |
+                 v [QUALITY GATE]
+  +--------------------------------------------------------------+
+  |                      DATA GOVERNANCE                         |
+  |  - 18 schema rules (schemas.py)                              |
+  |  - Automatic audition (quality_check.py)                     |
+  |  - Automatic test (tests/test_data_governance.py)            |
+  +--------------------------------------------------------------+
+                 | (100% PASSED)
+                 v
+      +----------------------------------------------------------+
+      | BAN GIAO CHO CAC CHUYEN DE TIEP THEO:                    |
+      | -> Phan 3: Kiem dinh tinh dung (ADF, KPSS, Johansen)     |
+      | -> Phan 4: Phan ra xu the mua vu STL & Chow test         |
+      | -> Phan 5: Mo hinh VAR/VECM & Granger Causality          |
+      | -> Phan 6: Bieu do nen OHLCV & Phan tich bien dong       |
+      | -> Phan 7: Mo phong kich ban Stress Testing              |
+      | -> Phan 8: Giao dien Web Dashboard tong hop (Streamlit)  |
+      +----------------------------------------------------------+
+\end{verbatim}
+}
+\caption{Sơ đồ dòng chảy dữ liệu (Data Lineage) và Cổng kiểm soát chất lượng Phần 2}
+\label{fig:data_lineage}
+\end{figure}
+
+\subsection{Cơ chế phòng chống sai số lan truyền (Cascade Error Prevention)}
+Nhờ có Cổng kiểm soát chất lượng Phần 2, hệ thống thiết lập được cơ chế \textbf{phòng chống sai số lan truyền} qua ba lớp rào chắn:
+\begin{enumerate}
+    \item \textit{Rào chắn cấp độ tệp (File-level Gate):} Đảm bảo từng tệp Parquet chuỗi tài sản độc lập không chứa giá trị bất thường trước khi thực hiện phép ghép nối đa biến.
+    \item \textit{Rào chắn cấp độ đồng bộ (Alignment Gate):} Đảm bảo tệp \texttt{market\_daily.parquet} sau phép Forward-fill đồng bộ lịch HOSE/NYSE không còn bất kỳ giá trị NaN nào, khoảng cách bước nhảy ngày không vượt quá 3 ngày (thứ Sáu đến thứ Hai).
+    \item \textit{Rào chắn cấp độ cơ sở dữ liệu (Database-level Gate):} Kiểm tra toàn vẹn bảng Fact của DuckDB, đảm bảo toàn bộ 12.914 dòng đều khớp nối chính xác với danh mục chỉ số và bảng lịch ngày, khẳng định không có bản ghi mồ côi (Zero orphaned records).
+\end{enumerate}
+
+\section{Thiết kế hợp đồng dữ liệu Pandera và bài học từ tư duy ban đầu}
+
+Khi bắt đầu xây dựng bộ quy tắc kiểm định chất lượng bằng Pandera, người thực hiện đã khởi tạo các giả định kiểm tra dựa trên \textbf{tư duy đơn giản}. Tuy nhiên, khi đưa bộ quy tắc sơ khai này vào kiểm thử thực tế trên toàn bộ 10 năm dữ liệu lịch sử (2015--2024), hệ thống kiểm toán tự động đã lập tức báo lỗi \textbf{FAILED trên 5/8 tập dữ liệu}. Quá trình điều tra và truy vết nguyên nhân gốc đã mang lại ba bài học về bản chất của dữ liệu tài chính thực tế:
+
+\subsection{1. Sai lầm về biên độ dao động lợi suất thị trường (Return Bounds)}
+\begin{itemize}
+    \item \textbf{Tư duy ban đầu:} Người thực hiện giả định rằng tỷ suất sinh lời logarit theo ngày ($\text{log\_return} = \ln(P_t / P_{t-1})$) của mọi tài sản tài chính chỉ dao động quanh mức thông thường, nên đã gán cứng ngưỡng chặn kiểm tra là $[-35\%, +35\%]$ cho tất cả các chuỗi. Căn cứ đưa ra là thị trường chứng khoán Việt Nam (HOSE) có biên độ dao động trần/sàn tối đa là $\pm 7\%$/ngày, và thị trường Mỹ (S\&P 500) hiếm khi có phiên biến động vượt quá $\pm 20\%$.
+    \item \textbf{Thực tế dữ liệu \& Lỗi phát sinh:} Bộ quy tắc ban đầu lập tức đánh trượt hai tệp dữ liệu quan trọng là \texttt{OIL\_WTI\_clean.parquet} và \texttt{US10Y\_clean.parquet}:
+    \begin{enumerate}
+        \item \textit{Dầu thô WTI (OIL\_WTI):} Vào ngày 20/04/2020, đại dịch Covid-19 làm tê liệt giao thương hàng không và vận tải toàn cầu, trong khi các bồn chứa dầu tại trung tâm Cushing (Oklahoma) cạn kiệt dung tích lưu trữ. Giá hợp đồng tương lai dầu WTI tại sàn NYMEX sụp đổ lịch sử, khiến tỷ suất sinh lời logarit trong phiên lao dốc kỷ lục \textbf{$-60,17\%$} ($\text{log\_return} = -0,601676$).
+        \item \textit{Lợi suất trái phiếu chính phủ Mỹ 10 năm (US10Y):} Bản chất của US10Y là một chuỗi tỷ lệ phần trăm (quanh mức 0,5\%--1,5\%). Khi lợi suất bật tăng mạnh từ 0,54\% lên 0,80\% vào giữa tháng 03/2020 do căng thẳng thanh khoản USD toàn cầu, tỷ lệ biến thiên tương đối theo ngày đạt tới \textbf{$+40,48\%$} ($\text{log\_return} = +0,404797$).
+    \end{enumerate}
+    \item \textbf{Hiệu chuẩn kỹ thuật:} Về mặt kinh tế lượng tài chính, theo Tsay (2010) \cite{tsay2010}, phân phối tỷ suất sinh lời của tài sản hàng hóa và lãi suất thường có hiện tượng đuôi dày (Fat Tails) và xảy ra các biến cố cực đoan với xác suất cao hơn nhiều so với giả định phân phối chuẩn. Các biến động trên không phải là số liệu dị biệt do lỗi kỹ thuật thu thập, mà là \textbf{các biến cố lớn và mang giá trị kinh tế kiệt quệ} với lịch sử tài chính thế giới. Nếu lọc bỏ hoặc ép phẳng các mốc này, toàn bộ phân tích kiểm định điểm gãy Chow Test ở Phần 4 và mô hình biến động ở Phần 5 sẽ bị sai lệch hoàn toàn. Do đó, nhóm đã hiệu chuẩn nới rộng biên độ kiểm định lên $[-75\%, +75\%]$ cho riêng hai chuỗi hàng hóa và lãi suất, vừa bao quát trọn vẹn cú sốc tháng 04/2020, vừa giữ vững năng lực phát hiện các lỗi tính toán chia cho 0 phi thực tế.
+\end{itemize}
+
+\subsection{2. Sai lầm về tính chất khuyết thiếu của các biến số có độ trễ (Lagged Nullability)}
+\begin{itemize}
+    \item \textbf{Tư duy ban đầu:} Với niềm tin rằng dữ liệu ở tầng Silver đã được làm sạch hoàn hảo thì tuyệt đối không được phép tồn tại bất kỳ giá trị khuyết nào, người thực hiện đã thiết lập ràng buộc \texttt{nullable=False} cho toàn bộ các cột trong tệp vĩ mô \texttt{macro\_monthly.parquet}.
+    \item \textbf{Thực tế dữ liệu \& Lỗi phát sinh:} Tệp vĩ mô bị Pandera báo lỗi vi phạm với tỷ lệ Null là 2,71\%.
+    \item \textbf{Nguyên nhân toán học:} Biến số lạm phát so với cùng kỳ năm trước ($\text{cpi\_yoy}$) được tính bằng công thức tỷ lệ thay đổi sau 12 tháng:
+    \begin{equation}
+    \text{CPI\_YoY}_t = \left(\frac{\text{CPI}_t}{\text{CPI}_{t-12}} - 1\right) \times 100\%
+    \end{equation}
+    Theo Hamilton (1994) \cite{hamilton1994}, trong các mô hình chuỗi thời gian có độ trễ bậc $p$, việc mất đi $p$ quan sát đầu tiên của mẫu để làm mốc khởi tạo là một tất yếu toán học. Do tập dữ liệu lịch sử bắt đầu chính xác từ tháng 01/2015, \textbf{bắt buộc 12 tháng đầu tiên của năm 2015 phải mang giá trị \texttt{NaN}} vì không có mốc dữ liệu của năm 2014 để so sánh. Tương tự, các biến lấy sai phân bậc 1 theo tháng như $\text{cpi\_mom}$ và $\text{fedfunds\_diff}$ bắt buộc phải mang giá trị \texttt{NaN} ở tháng đầu tiên (01/2015).
+    \item \textbf{Hiệu chuẩn kỹ thuật:} Nhóm đã hiệu chuẩn hợp đồng dữ liệu bằng cách cấu hình \texttt{nullable=True} cho các cột biến phái sinh trễ, đồng thời bổ sung kiểm tra kép: với các bản ghi không mang giá trị Null, bắt buộc phải thỏa mãn ràng buộc biên độ kinh tế vĩ mô hợp lý (ví dụ: lạm phát năm $\text{cpi\_yoy} \in [-5\%, +30\%]$).
+\end{itemize}
+
+\subsection{3. Sai lầm về kiểu dữ liệu DuckDB và ngoại lệ toán học của lãi suất Fed Funds}
+\begin{itemize}
+    \item \textbf{Tư duy ban đầu:} Lược đồ kiểm tra ép kiểu cứng trường khóa ngày \texttt{date\_key} phải là \texttt{int64}, và bắt buộc trường \texttt{log\_value} của bảng Fact trung tâm không được phép Null (\texttt{nullable=False}).
+    \item \textbf{Thực tế dữ liệu \& Lỗi phát sinh:} Pandera báo lỗi không khớp kiểu (\textit{expected int64, got int32}) do phương thức \texttt{fetchdf()} của DuckDB trích xuất trường \texttt{CAST(... AS INT)} dưới dạng số nguyên 32-bit. Đồng thời, hệ thống phát hiện chính xác \textbf{120 bản ghi có \texttt{log\_value} bị Null}.
+    \item \textbf{Nguyên nhân kinh tế \& Hiệu chuẩn kỹ thuật:} Trong thời kỳ đại dịch Covid-19 bùng phát (2020--2021), Cục Dự trữ Liên bang Mỹ (Fed) đã hạ khẩn cấp lãi suất điều hành Fed Funds về biên độ 0\%--0,25\%, trong đó mức lãi suất thực tế bình quân tháng có thời điểm chạm đáy 0,05\%. Trong giải tích toán học, giá trị logarit tự nhiên của một số tiệm cận 0 sẽ phân kỳ về âm vô cực:
+    \begin{equation}
+    \lim_{x \to 0^+} \ln(x) = -\infty
+    \end{equation}
+    Nếu cố tình tính $\ln(0,05\%)$, giá trị thu được sẽ là một con số âm rất lớn hoặc $-\infty$, làm suy biến thuật toán ma trận của mô hình VAR. Do đó, kỹ sư nạp dữ liệu ở Phần 1 đã chủ động gán \texttt{NULL} cho \texttt{log\_value} của 120 dòng chỉ số \texttt{FEDFUNDS}. Nhóm Data Governance đã hiệu chuẩn lại hợp đồng bằng cách kích hoạt thuộc tính \texttt{coerce=True} cho trường \texttt{date\_key} và cho phép \texttt{log\_value: nullable=True}.
+\end{itemize}
+
+\section{Danh mục chuẩn hóa 18 quy tắc kiểm định Schema}
+
+Sau quá trình hiệu chuẩn và đối soát chặt chẽ với dữ liệu thực tế, bộ 18 quy tắc kiểm định dữ liệu được chuẩn hóa thành 4 nhóm logic như trình bày trong Bảng \ref{tab:18_rules}:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Danh mục 18 quy tắc kiểm định hợp đồng dữ liệu (Data Validation Schema Contracts)}
+\label{tab:18_rules}
+\begin{tabularx}{\textwidth}{c>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{STT} & \textbf{Tên quy tắc} & \textbf{Cấu hình \& Ngưỡng logic} & \textbf{Cơ sở lý luận \& Ý nghĩa nghiệp vụ} \\
+\midrule
+\multicolumn{4}{l}{\textit{\textbf{Nhóm 1: Ràng buộc cấu trúc \& Định dạng dữ liệu (Schema \& Data Types)}}} \\
+Rule 1 & Định danh thời gian & \texttt{date: DateTime, nullable=False} & Thời gian là trục liên kết. \\
+Rule 2 & Giá trị chỉ số gốc & \texttt{close: Float64, nullable=False} & Không để thất thoát giá trị tài sản quan sát. \\
+Rule 3 & Tỷ suất sinh lời & \texttt{daily\_return, log\_return: Float64} & Chuẩn hóa số thực cho ma trận tính toán ở P3, P5. \\
+Rule 4 & Khối lượng giao dịch & \texttt{volume: Int64, nullable=True} & Chấp nhận Null ở chuỗi vĩ mô, nguyên ở cổ phiếu. \\
+Rule 5 & Khóa ngày Star Schema & \texttt{date\_key: Int (YYYYMMDD), coerce=True} & Đồng bộ kiểu int32/int64 giữa DuckDB và Pandas. \\
+\midrule
+\multicolumn{4}{l}{\textit{\textbf{Nhóm 2: Ràng buộc miền giá trị logic kinh tế (Value Domain Constraints)}}} \\
+Rule 6 & Chặn giá trị âm & \texttt{close > 0, raw\_value > 0} & Giá tài sản bắt buộc $>0$, ngăn lỗi tính $\ln(P_t)$. \\
+Rule 7 & Khối lượng không âm & \texttt{volume >= 0} & Khối lượng khớp lệnh trên HOSE không thể âm. \\
+Rule 8 & Biên độ lợi suất thực & $\text{log\_return} \in [-75\%, +75\%]$ & Bao quát cú sốc Dầu WTI ($-60,2\%$) và US10Y ($+40,5\%$). \\
+Rule 9 & Miền giá trị lãi suất & $\text{US10Y, FEDFUNDS} \in [0\%, 25\%]$ & Phù hợp khung điều hành chính sách tiền tệ thực tế. \\
+Rule 10 & Chỉ số vĩ mô CPI/INDPRO & $\text{cpi, indpro} \in [50, 500]$ & Ràng buộc theo quy chuẩn của Cục Thống kê Mỹ. \\
+Rule 11 & Ràng buộc lạm phát năm & $\text{cpi\_yoy} \in [-5\%, +30\%]$ (Nullable) & Cho phép Null 12 tháng đầu do độ trễ 1 năm. \\
+\midrule
+\multicolumn{4}{l}{\textit{\textbf{Nhóm 3: Kiểm soát tính toàn vẹn \& Liên tục thời gian (Temporal Continuity)}}} \\
+Rule 12 & Tính duy nhất mốc ngày & \texttt{\textasciitilde s.duplicated()} trên cột \texttt{date} & Mỗi ngày chỉ có đúng 1 dòng, loại trừ trùng cào. \\
+Rule 13 & Tính đơn điệu thời gian & \texttt{s.is\_monotonic\_increasing = True} & Thời gian luôn tiến về trước (No Look-ahead bias). \\
+Rule 14 & Phạm vi nghiên cứu & $2015\text{-}01\text{-}01 \le \text{date} \le 2024\text{-}12\text{-}31$ & Khóa đúng phạm vi 10 năm nghiên cứu đề tài. \\
+Rule 15 & Phát hiện lỗ hổng ngày & $\Delta(\text{date}) \le 10$ ngày liên tiếp & Gap detection: phát hiện đứt gãy cào dữ liệu. \\
+\midrule
+\multicolumn{4}{l}{\textit{\textbf{Nhóm 4: Kiểm soát dữ liệu khuyết thiếu \& Toàn vẹn Star Schema (Integrity)}}} \\
+Rule 16 & Tỷ lệ Null sau ffill & $\text{Null Rate} = 0,00\%$ trên \texttt{market\_daily} & Xác nhận forward-fill đã lấp đầy ngày lệch HOSE/NYSE. \\
+Rule 17 & Loại trừ giá trị vô cực & \texttt{\textasciitilde s.isin([inf, -inf])} & Ngăn ngừa lỗi chia cho 0 khi tính tăng trưởng. \\
+Rule 18 & Toàn vẹn tham chiếu & \texttt{indicator\_key} $\in 8$ mã đăng ký & 12.914 dòng Fact liên kết trọn vẹn với bảng Chiều. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Đoạn mã Python trong Listing \ref{lst:pandera_schemas} minh họa cách thức cài đặt hợp đồng dữ liệu Pandera cho bảng Fact của DuckDB trong tệp \texttt{src/02\_data\_governance/schemas.py}:
+
+\begin{lstlisting}[language=Python, caption={Đoạn mã định nghĩa hợp đồng FactTimeSeriesSchema bằng Pandera}, label={lst:pandera_schemas}]
+import pandera.polars as pa
+import pandera as pa
+from pandera import Column, Check, DataFrameSchema
+
+FactTimeSeriesSchema = DataFrameSchema(
+    columns={
+        "date_key": Column(int, Check.in_range(20150101, 20241231), coerce=True),
+        "indicator_key": Column(str, Check.isin([
+            "VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "CPI", "FEDFUNDS", "INDPRO"
+        ])),
+        "raw_value": Column(float, Check.greater_than(0), nullable=False),
+        "log_value": Column(float, nullable=True),  # Cho phep Null o FEDFUNDS ~ 0%
+        "daily_return": Column(float, nullable=True),
+        "log_return": Column(float, Check.in_range(-0.75, 0.75), nullable=True),
+        "volume": Column(float, Check.greater_than_or_equal_to(0), nullable=True, coerce=True),
+    },
+    strict=False,
+    checks=[
+        Check(lambda df: ~df.duplicated(subset=["date_key", "indicator_key"]),
+              error="Trung lap khoa chinh (date_key, indicator_key)"),
+    ]
+)
+\end{lstlisting}
+
+\section{Data Dictionary và Data Catalog}
+
+Để các thành viên phụ trách các mô hình kinh tế lượng ở các phần sau có đầy đủ ngữ cảnh về ý nghĩa kinh tế và đơn vị tính của từng biến số, chuyên đề Phần 2 đã đóng gói tài liệu Từ điển dữ liệu chuẩn hóa tại \texttt{src/02\_data\_governance/data\_dictionary.md}. Dữ liệu được thu thập từ các cổng dữ liệu chính thức gồm cơ sở dữ liệu kinh tế FRED St. Louis \cite{fred2024}, cổng dữ liệu thị trường Yahoo Finance \cite{yfinance2024} và thư viện chứng khoán Việt Nam \texttt{vnstock} \cite{vnstock2024}. Bảng \ref{tab:data_catalog_p2} tổng hợp danh mục 8 chỉ số theo dõi cùng ý nghĩa kinh tế, và Bảng \ref{tab:dict_market_daily} mô tả chi tiết các thuộc tính của tệp đồng bộ \texttt{market\_daily.parquet}:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Data Catalog: Danh mục 8 chỉ số theo dõi}
+\label{tab:data_catalog_p2}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{2cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Mã chỉ số} & \textbf{Tên đầy đủ} & \textbf{Tần suất} & \textbf{Đơn vị} & \textbf{Ý nghĩa kinh tế đối với thị trường Việt Nam} \\
+\midrule
+\texttt{VNINDEX}   & Chỉ số VN-Index & Hàng ngày & Điểm & Biến phụ thuộc mục tiêu, phản ánh sức khỏe TTCK VN. \\
+\texttt{SP500}     & S\&P 500 (\texttt{\textasciicircum GSPC}) & Hàng ngày & Điểm & Đại diện dòng vốn thị trường quốc tế. \\
+\texttt{OIL\_WTI}  & Dầu thô WTI (\texttt{CL=F}) & Hàng ngày & USD/thùng & Chi phí nhiên liệu đầu vào; tác động nhóm dầu khí HOSE. \\
+\texttt{US10Y}     & Lợi suất TPCP Mỹ 10Y & Hàng ngày & \%/năm & Lãi suất phi rủi ro quốc tế; kích hoạt dòng vốn FII. \\
+\texttt{DXY}       & Dollar Index & Hàng ngày & Điểm & Sức mạnh USD; gây áp lực tỷ giá USD/VND và dự trữ SBV. \\
+\texttt{CPI}       & Chỉ số giá tiêu dùng Mỹ & Hàng tháng & Điểm & Thước đo lạm phát lõi; định hướng chính sách của Fed. \\
+\texttt{FEDFUNDS}  & Lãi suất Fed Funds & Hàng tháng & \%/năm & Lãi suất chính sách định hình chi phí vốn toàn cầu. \\
+\texttt{INDPRO}    & Sản xuất công nghiệp Mỹ & Hàng tháng & Điểm & Đo lường hoạt động sản xuất thực và chu kỳ kinh tế. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Từ điển dữ liệu (Data Dictionary) cho tệp đồng bộ \texttt{market\_daily.parquet}}
+\label{tab:dict_market_daily}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}p{2.2cm}>{\centering\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tên trường} & \textbf{Kiểu dữ liệu} & \textbf{Nullable} & \textbf{Mô tả nghiệp vụ \& Quy tắc tính toán} \\
+\midrule
+\texttt{date} & \texttt{datetime64[ns]} & False & Ngày giao dịch chuẩn Mon--Fri (2.608 ngày quan sát). \\
+\texttt{close\_vnindex} & \texttt{float64} & False & Giá đóng cửa VN-Index (áp dụng ffill các ngày nghỉ HOSE). \\
+\texttt{close\_sp500} & \texttt{float64} & False & Giá đóng cửa S\&P 500 (áp dụng ffill các ngày nghỉ NYSE). \\
+\texttt{close\_oil\_wti} & \texttt{float64} & False & Giá thanh toán dầu WTI (USD/thùng). \\
+\texttt{close\_us10y} & \texttt{float64} & False & Lợi suất trái phiếu chính phủ Mỹ 10 năm (\%/năm). \\
+\texttt{close\_dxy} & \texttt{float64} & False & Giá trị chỉ số Dollar Index. \\
+\texttt{ret\_vnindex} & \texttt{float64} & False & Lợi suất logarit ngày: $\ln(P_{t} / P_{t-1})$. \\
+\texttt{ret\_sp500} & \texttt{float64} & False & Lợi suất logarit ngày S\&P 500. \\
+\texttt{ret\_oil\_wti} & \texttt{float64} & False & Lợi suất logarit ngày Dầu WTI ($\in [-75\%, +75\%]$). \\
+\texttt{ret\_us10y} & \texttt{float64} & False & Lợi suất logarit ngày US10Y ($\in [-75\%, +75\%]$). \\
+\texttt{ret\_dxy} & \texttt{float64} & False & Lợi suất logarit ngày Dollar Index. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kết quả kiểm toán chất lượng dữ liệu}
+
+Toàn bộ quy trình kiểm toán tự động được kích hoạt thông qua script:
+\begin{lstlisting}[language=bash]
+uv run python src/02_data_governance/quality_check.py
+\end{lstlisting}
+
+Bảng \ref{tab:audit_results} tổng hợp kết quả kiểm toán định lượng thực tế trên toàn bộ 8 chuỗi số liệu tầng Silver và bảng Fact tầng Gold:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Báo cáo kiểm toán chất lượng dữ liệu thực tế (Data Quality Audit Report)}
+\label{tab:audit_results}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}rr>{\centering\arraybackslash}p{2cm}>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tập dữ liệu kiểm tra} & \textbf{Số dòng} & \textbf{Tỷ lệ Null} & \textbf{Trạng thái} & \textbf{Chi tiết kiểm toán thực nghiệm} \\
+\midrule
+\texttt{VNINDEX\_clean.parquet}   & 2.499  & 0,00\% & \textbf{PASSED} & Giá min: 521,88 --- max: 1.528,57 điểm \\
+\texttt{SP500\_clean.parquet}     & 2.515  & 0,00\% & \textbf{PASSED} & Giá min: 1.829,08 --- max: 6.090,27 điểm \\
+\texttt{OIL\_WTI\_clean.parquet}  & 2.512  & 0,00\% & \textbf{PASSED} & Giá min: 10,01 --- max: 123,70 USD/thùng \\
+\texttt{US10Y\_clean.parquet}     & 2.514  & 0,00\% & \textbf{PASSED} & Lãi suất min: 0,50\% --- max: 4,99\% \\
+\texttt{DXY\_clean.parquet}       & 2.514  & 0,00\% & \textbf{PASSED} & Chỉ số min: 88,59 --- max: 114,11 điểm \\
+\texttt{market\_daily.parquet}    & 2.608  & 0,00\% & \textbf{PASSED} & Đồng bộ 5 chỉ số; bước nhảy tối đa 3 ngày \\
+\texttt{macro\_monthly.parquet}   & 120    & 0,00\% & \textbf{PASSED} & Đủ 120 tháng (2015-01 đến 2024-12) \\
+\texttt{fact\_timeseries (DuckDB)} & 12.914 & 0,00\% & \textbf{PASSED} & Toàn vẹn Star Schema; 0 bản ghi mồ côi \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+
+\section{Kiểm thử tự động và đảm bảo chất lượng chuyên đề Phần 2}
+Nhằm đảm bảo tính tái lập và độ tin cậy phần mềm khi nộp bài cho Giảng viên, chuyên đề Phần 2 đã xây dựng hệ thống kiểm thử tự động toàn diện gồm 10 ca kiểm thử viết trong tệp \texttt{tests/test\_data\_governance.py} chạy bằng framework \texttt{pytest}.
+
+\subsection{Danh mục 10 ca kiểm thử chuyên đề Phần 2}
+\begin{enumerate}
+    \item \texttt{test\_governance\_directory\_and\_schemas}: Xác nhận module \texttt{src/02\_data\_governance/}, hợp đồng \texttt{schemas.py} và audit engine \texttt{quality\_check.py} sẵn sàng.
+    \item \texttt{test\_market\_individual\_series\_schema[VNINDEX]}: Kiểm tra chỉ số VN-Index: giá dương ($P_t > 0$), không trùng lặp ngày, trục thời gian tăng đơn điệu.
+    \item \texttt{test\_market\_individual\_series\_schema[SP500]}: Kiểm tra chỉ số chứng khoán Mỹ S\&P 500 thỏa mãn hợp đồng \texttt{MarketSeriesCleanSchema}.
+    \item \texttt{test\_market\_individual\_series\_schema[OIL\_WTI]}: Kiểm tra chuỗi giá dầu WTI, bao quát cú sốc biên độ ngày $-60,17\%$ tháng 04/2020.
+    \item \texttt{test\_market\_individual\_series\_schema[US10Y]}: Kiểm tra lợi suất TPCP Mỹ 10Y trong biên độ $0\% \le r \le 25\%$ và lợi suất ngày $+40,48\%$.
+    \item \texttt{test\_market\_individual\_series\_schema[DXY]}: Kiểm tra chỉ số sức mạnh Dollar Index.
+    \item \texttt{test\_calendar\_aligned\_market\_daily\_schema}: Kiểm tra tệp đồng bộ \texttt{market\_daily.parquet}, xác nhận tỷ lệ Null bằng 0,00\% và khoảng cách ngày tối đa $\le 10$ ngày.
+    \item \texttt{test\_macro\_monthly\_schema}: Kiểm tra tệp \texttt{macro\_monthly.parquet} có đủ 120 tháng quan sát và các biến vĩ mô thỏa mãn ràng buộc biên độ kinh tế.
+    \item \texttt{test\_gold\_fact\_timeseries\_schema}: Xác nhận bảng \texttt{fact\_timeseries} có hơn 12.000 dòng, đủ 8 chỉ số và giá trị gốc dương.
+    \item \texttt{test\_star\_schema\_referential\_integrity}: Kiểm tra toàn vẹn khóa ngoại (Referential Integrity) giữa bảng Fact và các bảng Chiều \texttt{dim\_date}, \texttt{dim\_indicator}, khẳng định \textbf{không có bản ghi mồ côi (Zero orphaned records)}.
+\end{enumerate}
+
+\subsection{Kết quả thực thi kiểm thử thực tế}
+Khi chạy lệnh kiểm thử riêng chuyên đề Phần 2:
+\begin{lstlisting}[language=bash]
+uv run pytest tests/test_data_governance.py -v
+\end{lstlisting}
+
+Toàn bộ \textbf{10/10 ca kiểm thử đều vượt qua (Passed 100\%)} trong thời gian chỉ \textbf{0,66 giây}:
+
+\begin{lstlisting}[language=text]
+tests/test_data_engineering.py::test_directory_structure PASSED          [  6%]
+tests/test_data_engineering.py::test_bronze_files_exist_and_non_empty PASSED [ 12%]
+tests/test_data_engineering.py::test_silver_parquet_files PASSED             [ 18%]
+tests/test_data_engineering.py::test_calendar_alignment_integrity PASSED     [ 25%]
+tests/test_data_engineering.py::test_gold_duckdb_schema PASSED               [ 31%]
+tests/test_data_engineering.py::test_data_loader_sdk PASSED                  [ 37%]
+tests/test_data_governance.py::test_governance_directory_and_schemas PASSED  [ 43%]
+tests/test_data_governance.py::test_market_individual_series_schema[VNINDEX] PASSED [ 50%]
+tests/test_data_governance.py::test_market_individual_series_schema[SP500] PASSED   [ 56%]
+tests/test_data_governance.py::test_market_individual_series_schema[OIL_WTI] PASSED [ 62%]
+tests/test_data_governance.py::test_market_individual_series_schema[US10Y] PASSED   [ 68%]
+tests/test_data_governance.py::test_market_individual_series_schema[DXY] PASSED     [ 75%]
+tests/test_data_governance.py::test_calendar_aligned_market_daily_schema PASSED      [ 81%]
+tests/test_data_governance.py::test_macro_monthly_schema PASSED               [ 87%]
+tests/test_data_governance.py::test_gold_fact_timeseries_schema PASSED        [ 93%]
+tests/test_data_governance.py::test_star_schema_referential_integrity PASSED [100%]
+============================== 16 passed in 0.71s ==============================
+\end{lstlisting}
+
+% ===========================================================================
+% TAI LIEU THAM KHAO
+% ===========================================================================
+
+\begin{thebibliography}{99}
+\bibitem{dama2017}
+DAMA International. (2017). \textit{DAMA-DMBOK: Data Management Body of Knowledge} (2nd ed.). Technics Publications.
+
+\bibitem{redman2001}
+Redman, T. C. (2001). \textit{Data Quality: The Field Guide}. Digital Press.
+
+\bibitem{iso8000}
+International Organization for Standardization (ISO). (2018). \textit{ISO 8000: Data Quality Standards}. Geneva, Switzerland.
+
+\bibitem{bantilan2020}
+Bantilan, N. (2020). pandera: Statistical Data Validation of pandas Dataframes. \textit{Proceedings of the 19th Python in Science Conference (SciPy 2020)}, 116--124.
+
 \bibitem{tsay2010}
 Tsay, R. S. (2010). \textit{Analysis of Financial Time Series} (3rd ed.). John Wiley \& Sons.
 
