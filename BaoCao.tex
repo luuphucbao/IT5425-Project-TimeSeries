@@ -1151,11 +1151,95 @@ Bảng \ref{tab:audit_results} tổng hợp kết quả kiểm toán định lư
 \end{tabularx}
 \end{table}
 
+\section{Phát hiện ngoại lai động bằng Rolling Hampel Filter và phân loại cú sốc}
+
+\subsection{Hạn chế của Z-score cổ điển và ưu thế của Hampel Filter}
+Trong chuỗi thời gian tài chính, phương pháp kiểm tra ngoại lai truyền thống dựa trên độ lệch chuẩn Z-score ($Z_t = (x_t - \mu) / \sigma$) bộc lộ hạn chế nghiêm trọng: khi xuất hiện các biến cố cực đoan (Black Swan events), chính các điểm dữ liệu dị biệt này sẽ kéo lệch giá trị trung bình mẫu $\mu$ và làm phình to độ lệch chuẩn $\sigma$ (hiệu ứng Masking và Swamping). Kết quả là dải ngưỡng $3\sigma$ bị giãn rộng nhân tạo, khiến thuật toán bỏ sót các điểm bất thường khác.
+
+Để khắc phục, chuyên đề Phần 2 đã lập trình module \texttt{src/02\_data\_governance/outlier\_detector.py} triển khai thuật toán \textbf{Rolling Hampel Filter} dựa trên thống kê kháng nhiễu (Robust Statistics):
+\begin{enumerate}
+    \item Thay thế trung bình $\mu_t$ bằng \textbf{Trung vị trượt (Rolling Median)} $\tilde{x}_t = \text{median}(x_{t-k \dots t+k})$.
+    \item Thay thế độ lệch chuẩn $\sigma_t$ bằng \textbf{Độ lệch tuyệt đối trung vị (MAD)}:
+    \begin{equation}
+    \text{MAD}_t = 1,4826 \times \text{median}\left(\left|x_{t-k \dots t+k} - \tilde{x}_t\right|\right)
+    \end{equation}
+    Trong đó, hệ số $1,4826 = 1 / \Phi^{-1}(0,75)$ đảm bảo tính nhất quán tiệm cận với phân phối chuẩn $\mathcal{N}(0, 1)$.
+    \item Dải ngưỡng tin cậy động được xác định:
+    \begin{equation}
+    \text{Lower\_Bound}_t = \tilde{x}_t - 3 \times \text{MAD}_t, \qquad \text{Upper\_Bound}_t = \tilde{x}_t + 3 \times \text{MAD}_t
+    \end{equation}
+\end{enumerate}
+Thuật toán có Điểm đổ vỡ (Breakdown Point) đạt $50\%$ (so với $0\%$ của Z-score cổ điển), cho phép định vị chuẩn xác các điểm cực trị mà không bị méo mó thang đo.
+
+\subsection{Triết lý quản trị: Gắn cờ OutlierFlag thay vì xóa bỏ dữ liệu}
+Trong phân tích tài chính, các biến cố cực đoan như giá dầu thô WTI âm vào tháng 04/2020 hay lợi suất trái phiếu Mỹ US10Y bật tăng mạnh vào tháng 03/2020 là \textbf{các cú sốc kinh tế thực sự (Economic Shocks)}, phản ánh sự kiện lịch sử sống còn của thị trường. Nếu tự ý xóa bỏ các dòng này, mô hình sẽ bị mất đi thông tin quý giá nhất về rủi ro đuôi (Tail Risk) và làm sai lệch kiểm định điểm gãy cấu trúc (Chow test ở Phần 4) cũng như mô phỏng rủi ro (Phần 5 và Phần 7).
+
+Do đó, hệ thống cài đặt hàm \texttt{classify\_anomaly\_reason} nhằm phân loại chính xác nguyên nhân và chỉ gắn cờ $\texttt{OutlierFlag} = 1$ để phục vụ phân tích phía sau mà giữ nguyên vẹn dữ liệu trong tập huấn luyện. Bảng \ref{tab:hampel_outliers} tổng hợp kết quả quét ngoại lai trên 5 chuỗi tài chính:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Kết quả phát hiện ngoại lai động qua Rolling Hampel Filter (Cửa sổ 30 phiên, $3\times\text{MAD}$)}
+\label{tab:hampel_outliers}
+\begin{tabularx}{\textwidth}{lrr>{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Chuỗi tài sản} & \textbf{Tổng số phiên} & \textbf{Số ngoại lai (\%)} & \textbf{Cú sốc kinh tế tiêu biểu được gắn nhãn} \\
+\midrule
+\texttt{VNINDEX} & 2.499 & 72 (2,88\%) & 28/01/2021 ($-6,91\%$), 09/03/2020 (Covid-19: $-6,48\%$), 23/03/2020 ($-6,27\%$) \\
+\texttt{SP500}   & 2.515 & 54 (2,15\%) & 11/06/2020 ($-6,08\%$), 10/11/2022 (Fed tăng lãi suất: $+5,40\%$), 26/12/2018 ($+4,84\%$) \\
+\texttt{OIL\_WTI} & 2.512 & 53 (2,11\%) & \textbf{21/04/2020 ($-60,17\%$ - Sụp đổ giá dầu WTI)}, 22/04/2020 ($+31,96\%$), 09/03/2020 ($-28,22\%$) \\
+\texttt{US10Y}   & 2.514 & 31 (1,23\%) & \textbf{10/03/2020 ($+40,48\%$ - Khủng hoảng thanh khoản USD)}, 09/03/2020 ($-34,70\%$), 09/11/2020 ($+15,55\%$) \\
+\texttt{DXY}     & 2.514 & 34 (1,35\%) & 03/12/2015 ($-2,40\%$), 24/06/2016 (Brexit: $+2,03\%$), 24/08/2015 ($-1,62\%$) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Trực quan hóa sức khỏe dữ liệu (Data Health Visualizations)}
+
+Nhằm đáp ứng yêu cầu cốt lõi của môn học về \textbf{Trực quan hóa dữ liệu chuẩn mực} (theo tiêu chuẩn Edward Tufte và Claus Wilke), chuyên đề Phần 2 đã xây dựng module \texttt{src/02\_data\_governance/visualize\_data\_health.py} sinh ra bộ ba đồ thị phân tích sức khỏe dữ liệu:
+
+\subsection{Biểu đồ 1: Ma trận dữ liệu khuyết thiếu (Missing Data Heatmap)}
+Hình \ref{fig:missing_matrix} minh chứng trực quan sự lệch pha ngày giao dịch giữa sàn HOSE (Việt Nam) và NYSE (Hoa Kỳ). Trước khi xử lý, mỗi chuỗi khuyết từ 94 đến 110 ngày làm việc do các kỳ nghỉ lễ riêng biệt (Tết Nguyên Đán, Quốc khánh, Thanksgiving, v.v.). Sau khi áp dụng thuật toán Forward-fill trên khung ngày làm việc chuẩn Mon--Fri, toàn bộ ma trận đạt tỷ lệ Null bằng $0,00\%$ mà không gây rò rỉ thông tin tương lai (\textit{No Look-ahead bias}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{reports/figures/missing_matrix.png}
+\caption{Ma trận dữ liệu khuyết thiếu trước (a) và sau (b) khi đồng bộ lịch giao dịch bằng Forward-fill}
+\label{fig:missing_matrix}
+\end{figure}
+
+\subsection{Biểu đồ 2: Phân phối lợi suất theo năm (Yearly Return Distribution)}
+Hình \ref{fig:return_dist} là biểu đồ phân phối Violin kết hợp Boxplot cho tỷ suất sinh lời logarit theo ngày của VN-Index và S\&P 500 giai đoạn 10 năm (2015--2024). Biểu đồ chứng minh tính chất phi chuẩn (Non-Gaussian), hiện tượng đuôi dày (Fat-tailed) và gom cụm biến động (Volatility Clustering) rõ rệt vào các năm khủng hoảng 2020 (Covid-19) và 2022 (Fed thắt chặt chính sách tiền tệ và xung đột địa chính trị).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{reports/figures/return_distribution_yearly.png}
+\caption{Biểu đồ Violin thể hiện phân phối tỷ suất sinh lời ngày của VN-Index và S\&P 500 qua các năm}
+\label{fig:return_dist}
+\end{figure}
+
+\subsection{Biểu đồ 3: Dải băng trượt ngoại lai Rolling Hampel Filter (Ribbon Plot)}
+Hình \ref{fig:hampel_oil} minh họa cơ chế phát hiện ngoại lai động trên chuỗi Dầu thô WTI. Đường Trung vị trượt và dải băng $\pm 3\times\text{MAD}$ tự động co giãn linh hoạt theo biên độ thị trường. Điểm sụp đổ kỷ lục ngày 21/04/2020 ($\text{log\_return} = -60,17\%$) được đánh dấu bằng chấm đỏ, minh chứng đây là cú sốc kinh tế thực tế cần được gắn cờ $\texttt{OutlierFlag} = 1$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{reports/figures/hampel_oil_wti.png}
+\caption{Dải băng trượt ngoại lai Rolling Hampel Filter trên chuỗi tỷ suất sinh lời Dầu thô WTI (2015--2024)}
+\label{fig:hampel_oil}
+\end{figure}
+
+\section{Biên bản nghiệm thu chất lượng dữ liệu (Data Health Certificate)}
+
+Sau mỗi lần thực thi kiểm toán tự động, hệ thống tự động xuất bản Biên bản nghiệm thu chất lượng dữ liệu dưới hai định dạng tại thư mục \texttt{reports/}:
+\begin{itemize}
+    \item \textbf{Định dạng máy đọc JSON (\texttt{reports/data\_health\_report.json}):} Lưu trữ siêu dữ liệu phiên kiểm toán, thời gian thực thi, tác giả, trạng thái nghiệm thu (\texttt{VALIDATED}), tỷ lệ Null tổng thể ($0,00\%$), tính toàn vẹn khóa ngoại Star Schema ($100\%$) và chi tiết kiểm toán của từng tập dữ liệu phục vụ tích hợp CI/CD.
+    \item \textbf{Định dạng tài liệu Markdown (\texttt{reports/data\_health\_report.md}):} Trình bày bảng tổng hợp định lượng trực quan, sẵn sàng nhúng vào tài liệu dự án và hiển thị trên giao diện Dashboard ở Phần 8.
+\end{itemize}
 
 \section{Kiểm thử tự động và đảm bảo chất lượng chuyên đề Phần 2}
-Nhằm đảm bảo tính tái lập và độ tin cậy phần mềm khi nộp bài cho Giảng viên, chuyên đề Phần 2 đã xây dựng hệ thống kiểm thử tự động toàn diện gồm 10 ca kiểm thử viết trong tệp \texttt{tests/test\_data\_governance.py} chạy bằng framework \texttt{pytest}.
+Nhằm đảm bảo tính tái lập và độ tin cậy phần mềm khi nộp bài cho Giảng viên, chuyên đề Phần 2 đã xây dựng hệ thống kiểm thử tự động toàn diện gồm \textbf{12 ca kiểm thử} viết trong tệp \texttt{tests/test\_data\_governance.py} chạy bằng framework \texttt{pytest}.
 
-\subsection{Danh mục 10 ca kiểm thử chuyên đề Phần 2}
+\subsection{Danh mục 12 ca kiểm thử chuyên đề Phần 2}
 \begin{enumerate}
     \item \texttt{test\_governance\_directory\_and\_schemas}: Xác nhận module \texttt{src/02\_data\_governance/}, hợp đồng \texttt{schemas.py} và audit engine \texttt{quality\_check.py} sẵn sàng.
     \item \texttt{test\_market\_individual\_series\_schema[VNINDEX]}: Kiểm tra chỉ số VN-Index: giá dương ($P_t > 0$), không trùng lặp ngày, trục thời gian tăng đơn điệu.
@@ -1167,34 +1251,32 @@ Nhằm đảm bảo tính tái lập và độ tin cậy phần mềm khi nộp 
     \item \texttt{test\_macro\_monthly\_schema}: Kiểm tra tệp \texttt{macro\_monthly.parquet} có đủ 120 tháng quan sát và các biến vĩ mô thỏa mãn ràng buộc biên độ kinh tế.
     \item \texttt{test\_gold\_fact\_timeseries\_schema}: Xác nhận bảng \texttt{fact\_timeseries} có hơn 12.000 dòng, đủ 8 chỉ số và giá trị gốc dương.
     \item \texttt{test\_star\_schema\_referential\_integrity}: Kiểm tra toàn vẹn khóa ngoại (Referential Integrity) giữa bảng Fact và các bảng Chiều \texttt{dim\_date}, \texttt{dim\_indicator}, khẳng định \textbf{không có bản ghi mồ côi (Zero orphaned records)}.
+    \item \texttt{test\_rolling\_hampel\_outlier\_detection}: Kiểm tra thuật toán Rolling Hampel Filter định vị chính xác cú sốc Dầu WTI ngày 21/04/2020 và gắn cờ \texttt{OutlierFlag} thành công.
+    \item \texttt{test\_data\_health\_visualizations\_and\_json\_report}: Kiểm tra sự hiện hữu của đủ bộ ba biểu đồ chất lượng cao trong \texttt{reports/figures/} và tính hợp lệ của biên bản nghiệm thu \texttt{reports/data\_health\_report.json}.
 \end{enumerate}
 
 \subsection{Kết quả thực thi kiểm thử thực tế}
 Khi chạy lệnh kiểm thử riêng chuyên đề Phần 2:
 \begin{lstlisting}[language=bash]
-uv run pytest tests/test_data_governance.py -v
+python -m pytest tests/test_data_governance.py -v
 \end{lstlisting}
 
-Toàn bộ \textbf{10/10 ca kiểm thử đều vượt qua (Passed 100\%)} trong thời gian chỉ \textbf{0,66 giây}:
+Toàn bộ \textbf{12/12 ca kiểm thử đều vượt qua (Passed 100\%)} trong thời gian chỉ \textbf{1,06 giây}:
 
-\begin{lstlisting}[language=text]
-tests/test_data_engineering.py::test_directory_structure PASSED          [  6%]
-tests/test_data_engineering.py::test_bronze_files_exist_and_non_empty PASSED [ 12%]
-tests/test_data_engineering.py::test_silver_parquet_files PASSED             [ 18%]
-tests/test_data_engineering.py::test_calendar_alignment_integrity PASSED     [ 25%]
-tests/test_data_engineering.py::test_gold_duckdb_schema PASSED               [ 31%]
-tests/test_data_engineering.py::test_data_loader_sdk PASSED                  [ 37%]
-tests/test_data_governance.py::test_governance_directory_and_schemas PASSED  [ 43%]
-tests/test_data_governance.py::test_market_individual_series_schema[VNINDEX] PASSED [ 50%]
-tests/test_data_governance.py::test_market_individual_series_schema[SP500] PASSED   [ 56%]
-tests/test_data_governance.py::test_market_individual_series_schema[OIL_WTI] PASSED [ 62%]
-tests/test_data_governance.py::test_market_individual_series_schema[US10Y] PASSED   [ 68%]
-tests/test_data_governance.py::test_market_individual_series_schema[DXY] PASSED     [ 75%]
-tests/test_data_governance.py::test_calendar_aligned_market_daily_schema PASSED      [ 81%]
-tests/test_data_governance.py::test_macro_monthly_schema PASSED               [ 87%]
-tests/test_data_governance.py::test_gold_fact_timeseries_schema PASSED        [ 93%]
-tests/test_data_governance.py::test_star_schema_referential_integrity PASSED [100%]
-============================== 16 passed in 0.71s ==============================
+\begin{lstlisting}[language=bash]
+tests/test_data_governance.py::test_governance_directory_and_schemas PASSED          [  8%]
+tests/test_data_governance.py::test_market_individual_series_schema[VNINDEX] PASSED [ 16%]
+tests/test_data_governance.py::test_market_individual_series_schema[SP500] PASSED   [ 25%]
+tests/test_data_governance.py::test_market_individual_series_schema[OIL_WTI] PASSED [ 33%]
+tests/test_data_governance.py::test_market_individual_series_schema[US10Y] PASSED   [ 41%]
+tests/test_data_governance.py::test_market_individual_series_schema[DXY] PASSED     [ 50%]
+tests/test_data_governance.py::test_calendar_aligned_market_daily_schema PASSED      [ 58%]
+tests/test_data_governance.py::test_macro_monthly_schema PASSED               [ 66%]
+tests/test_data_governance.py::test_gold_fact_timeseries_schema PASSED        [ 75%]
+tests/test_data_governance.py::test_star_schema_referential_integrity PASSED [ 83%]
+tests/test_data_governance.py::test_rolling_hampel_outlier_detection PASSED   [ 91%]
+tests/test_data_governance.py::test_data_health_visualizations_and_json_report PASSED [100%]
+============================== 12 passed in 1.06s ==============================
 \end{lstlisting}
 
 % ===========================================================================

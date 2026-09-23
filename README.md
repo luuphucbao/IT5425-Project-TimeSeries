@@ -76,19 +76,35 @@ IT5425-Project-TimeSeries/
 |   |   |-- ingest_incremental.py   # Pipeline nap tang dan voi Watermarking va Idempotent Merge
 |   |   |-- data_loader.py          # SDK tien ich Zero-copy Arrow streaming cho ca nhom
 |   |   +-- benchmark_olap.py       # Do luong toc do DuckDB vs SQLite vs Pandas & Partition Pruning
-|   |-- 02_data_governance/         # Phan 2: Kiem dinh chat luong Pandera & Data Catalog (TV 2)
-|   |-- 03_stationary_process/      # Phan 3: Kiem dinh tinh dung & dong tich hop (TV 3)
-|   |-- 04_trend_seasonality/       # Phan 4: Phan ra xu the & bien dong mua vu (TV 4)
-|   |-- 05_multidim_var/            # Phan 5: Mo hinh VAR & Granger Causality (TV 5)
-|   |-- 06_market_viz/              # Phan 6: Bieu do nen ky thuat & EDA thi truong (Nhóm trưởng)
-|   |-- 07_scenario_sim_viz/        # Phan 7: Mo phong kich ban kinh te & PyVis Network (TV 6)
-|   +-- 08_web_dashboard/           # Phan 8: Dashboard tong hop Streamlit (TV 7)
+|   |-- 02_data_governance/         # PHẦN 2: DATA GOVERNANCE & PROFILING (NGUYỄN THÀNH LONG)
+|   |   |-- __init__.py             # Đóng gói API module Data Governance
+|   |   |-- schemas.py              # Bộ 18 quy tắc Pandera Data Contracts trên Silver và Gold
+|   |   |-- quality_check.py        # Audit Engine kiểm toán tự động & xuất chứng nhận Data Health
+|   |   |-- outlier_detector.py     # Rolling Hampel Filter (Median & MAD) & phân loại cú sốc
+|   |   |-- visualize_data_health.py# Bộ ba biểu đồ Missing Matrix, Return Distribution, Hampel Bounds
+|   |   +-- data_dictionary.md      # Data Catalog 8 chỉ số, từ điển trường & sơ đồ Data Lineage
+|   |-- 03_stationary_process/      # Phần 3: Kiểm định tính dừng & đồng tích hợp (TV 3)
+|   |-- 04_trend_seasonality/       # Phần 4: Phân rã xu thế & biến động mùa vụ (TV 4)
+|   |-- 05_multidim_var/            # Phần 5: Mô hình VAR & Granger Causality (TV 5)
+|   |-- 06_market_viz/              # Phần 6: Biểu đồ nến kỹ thuật & EDA thị trường (Nhóm trưởng)
+|   |-- 07_scenario_sim_viz/        # Phần 7: Mô phỏng kịch bản kinh tế & PyVis Network (TV 6)
+|   +-- 08_web_dashboard/           # Phần 8: Dashboard tổng hợp Streamlit (TV 7)
+|-- reports/
+|   |-- data_health_report.json     # Chứng nhận nghiệm thu dữ liệu máy đọc (Data Health Certificate)
+|   |-- data_health_report.md       # Báo cáo kiểm toán chất lượng định dạng Markdown
+|   +-- figures/                    # Kho ảnh biểu đồ phân giải cao (300 DPI) cho báo cáo
+|       |-- missing_matrix.png      # Ma trận khuyết thiếu trước vs sau Forward-fill
+|       |-- return_distribution_yearly.png # Phân phối Violin lợi suất VNINDEX vs SP500 (2015-2024)
+|       |-- hampel_oil_wti.png      # Dải băng Hampel Bounds phát hiện WTI crash -60.17%
+|       |-- hampel_vnindex.png      # Dải băng Hampel Bounds VN-Index
+|       +-- hampel_sp500.png        # Dải băng Hampel Bounds S&P 500
 |-- tests/
-|   +-- test_data_engineering.py    # Bo kiem thu tu dong 11 Unit Tests (pytest)
-|-- BaoCao.tex                      # Bao cao LaTeX chinh cua de tai
-|-- BaoCao.pdf                      # Ban in PDF hoan thien cua bao cao
-|-- requirements.txt                # Danh sach thu vien Python can thiet
-+-- README.md                       # Huong dan su dung va ban giao du an
+|   |-- test_data_engineering.py    # Bộ kiểm thử 6 Unit Tests cho Data Pipeline (Phần 1)
+|   +-- test_data_governance.py     # Bộ kiểm thử 12 Unit Tests cho Data Governance (Phần 2)
+|-- BaoCao.tex                      # Báo cáo LaTeX chính của đề tài (53 trang)
+|-- BaoCao.pdf                      # Bản in PDF hoàn thiện của báo cáo
+|-- requirements.txt                # Danh sách thư viện Python cần thiết
++-- README.md                       # Hướng dẫn sử dụng và bàn giao dự án
 ```
 
 ---
@@ -107,13 +123,13 @@ pip install -r requirements.txt
 Bạn có thể chạy tuần tự 3 bước sau để tự động tải dữ liệu và xây dựng lại CSDL DuckDB:
 
 ```bash
-# Buoc 1: Crawl du lieu tho tu API ve data/01_bronze/
+# Bước 1: Crawl dữ liệu thô từ API về data/01_bronze/
 python src/01_data_engineering/ingest_raw.py
 
-# Buoc 2: Lam sach, dong bo lich giao dich va xuat ra Parquet + Hive-style partitions
+# Bước 2: Làm sạch, đồng bộ lịch giao dịch và xuất ra Parquet + Hive-style partitions
 python src/01_data_engineering/clean_transform.py
 
-# Buoc 3: Khoi tao Star Schema, Views va nap du lieu vao DuckDB Gold
+# Bước 3: Khởi tạo Star Schema, Views và nạp dữ liệu vào DuckDB Gold
 python src/01_data_engineering/build_lakehouse.py
 ```
 
@@ -127,14 +143,20 @@ python src/01_data_engineering/ingest_incremental.py
 
 ### 3.4. Chạy kiểm thử tự động (Unit Tests)
 
-Dự án trang bị bộ **11 bài unit test** bao phủ 100% các thành phần dữ liệu, schema, views, tính năng nạp tăng dần và Zero-copy Arrow streaming:
+Dự án trang bị hệ thống kiểm thử tự động toàn diện gồm **18 ca kiểm thử**:
 
 ```bash
-# Chay bang pytest
+# Kiểm thử toàn bộ dự án
+python -m pytest -v
+
+# Kiểm thử riêng phân hệ Data Engineering (Phần 1 - 6 tests)
 python -m pytest tests/test_data_engineering.py -v
+
+# Kiểm thử riêng phân hệ Data Governance (Phần 2 - 12 tests)
+python -m pytest tests/test_data_governance.py -v
 ```
 
-Kết quả: **11/11 tests passed (100%)** trong thời gian dưới **0.9 giây**.
+Kết quả: **18/18 tests passed (100%)** trong thời gian chỉ **1.03 giây**.
 
 ---
 
@@ -150,22 +172,22 @@ sys.path.insert(0, "src/01_data_engineering")
 from data_loader import DataLoader
 
 with DataLoader() as loader:
-    # 1. Lay chuoi nen OHLCV VN-INDEX phuc vu EDA (Phan 6)
+    # 1. Lấy chuỗi nến OHLCV VN-INDEX phục vụ EDA (Phần 6)
     df_vn = loader.get_indicator("VNINDEX", start="2020-01-01", end="2024-12-31")
 
-    # 2. Lay ma tran log return da dong bo theo ngay giua VN va My (Phan 3, 4, 5)
+    # 2. Lấy ma trận log return đã đồng bộ theo ngày giữa VN và Mỹ (Phần 3, 4, 5)
     df_returns = loader.get_aligned_returns(["VNINDEX", "SP500", "OIL_WTI"], freq="D")
 
-    # 3. Lay du lieu can chinh da tan so qua toan tu ASOF JOIN khong ro ri tuong lai (Phan 5)
+    # 3. Lấy dữ liệu căn chỉnh đa tần số qua toán tử ASOF JOIN không rò rỉ tương lai (Phần 5)
     df_asof = loader.get_asof_aligned(start="2020-01-01")
 
-    # 4. Lay dac trung ky thuat tinh toan day xuong CSDL (Pushdown Window Functions)
+    # 4. Lấy đặc trưng kỹ thuật tính toán đẩy xuống CSDL (Pushdown Window Functions)
     df_feat = loader.get_technical_features("VNINDEX")
 
-    # 5. Truy van Zero-copy Arrow IPC memory streaming khong ton RAM
+    # 5. Truy vấn Zero-copy Arrow IPC memory streaming không tốn RAM
     table_arrow = loader.query_arrow("SELECT * FROM fact_timeseries LIMIT 1000;")
 
-    # 6. Lay danh sach cac moc su kien kinh te lon cho kiem dinh Chow test (Phan 4)
+    # 6. Lấy danh sách các mốc sự kiện kinh tế lớn cho kiểm định Chow test (Phần 4)
     df_events = loader.get_events()
 ```
 
@@ -199,9 +221,52 @@ python src/01_data_engineering/benchmark_olap.py
 
 ---
 
-## 6. Kế Hoạch Bàn Giao (Handoff) Cho Phần 2 (Thành viên 2)
+## 6. Quản Trị Dữ Liệu, Kiểm Định Chất Lượng & Trực Quan Hóa (Phần 2 - Data Governance)
 
-- **Hạ tầng đã sẵn sàng:** Toàn bộ dữ liệu Bronze (CSV), Silver (Parquet đơn bản và Hive-style Partitioned) và Gold (`financial_macro.duckdb`) đã hoàn tất và được bảo vệ bởi 11 unit tests.
-- **Bàn giao cho Thành viên 2 (Data Governance):**
-  - Sử dụng tệp `data/02_silver/` và CSDL DuckDB Gold để xây dựng bộ kiểm định chất lượng tự động bằng thư viện **Pandera** theo khung DAMA-DMBOK 6 chiều.
-  - Khởi tạo Data Catalog, từ điển dữ liệu (Data Dictionary) và sơ đồ dòng dữ liệu (Data Lineage).
+Chuyên môn Phần 2 do **Nguyễn Thành Long (20235142)** phụ trách, đóng vai trò là **Cổng kiểm soát chất lượng (Quality Gate)** khép kín giữa hạ tầng lưu trữ và các mô hình phân tích kinh tế lượng tiếp theo.
+
+### 6.1. Kiến trúc Hợp đồng Dữ liệu (18 Quy tắc Pandera Schema Contracts)
+Phân hệ xây dựng 4 lược đồ kiểm định nghiêm ngặt theo khung DAMA-DMBOK 6 chiều:
+1. `MarketSeriesCleanSchema`: Ràng buộc giá dương ($P_t > 0$), không trùng lặp ngày, trục thời gian tăng đơn điệu và biên độ lợi suất thực tế.
+2. `AlignedMarketDailySchema`: Ràng buộc 0.00% Null sau Forward-fill và bước nhảy thời gian tối đa $\le 10$ ngày.
+3. `MacroMonthlySchema`: Đủ 120 tháng quan sát (2015–2024) và ràng buộc biên độ lạm phát, lãi suất.
+4. `FactTimeseriesSchema`: Toàn vẹn khóa ngoại Star Schema và kiểm tra toàn vẹn hơn 12.900 bản ghi.
+
+### 6.2. Phát hiện Ngoại lai Động qua Rolling Hampel Filter (Robust Statistics)
+* **Giải quyết bài toán:** Z-score $3\sigma$ cổ điển bị hiệu ứng Masking / Swamping khi gặp cú sốc lớn. Phân hệ triển khai **Rolling Hampel Filter** dựa trên Rolling Median và Rolling MAD ($\times 1.4826$), đạt Breakdown Point 50%.
+* **Triết lý quản trị:** Không xóa bỏ điểm ngoại lai mà phân loại nguyên nhân và gắn cờ `OutlierFlag = 1`. Giúp nhận diện chính xác các sự kiện lịch sử như Dầu WTI âm ngày 21/04/2020 ($-60.17\%$) và khủng hoảng thanh khoản US10Y tháng 03/2020 ($+40.48\%$), bảo toàn dữ liệu cho kiểm định Chow test (Phần 4) và mô hình VAR (Phần 5).
+
+### 6.3. Bộ Ba Trực Quan Hóa Sức Khỏe Dữ Liệu (Data Health Visualizations)
+Tự động xuất 5 biểu đồ chất lượng cao (300 DPI) tại `reports/figures/`:
+1. **Heatmap ma trận khuyết thiếu (`missing_matrix.png`):** Minh chứng lệch pha lịch HOSE/NYSE và hiệu quả lấp đầy của Forward-fill.
+2. **Violin & Boxplot phân phối lợi suất (`return_distribution_yearly.png`):** Kiểm chứng tính chất phi chuẩn, đuôi dày (*Fat-tailed*) và gom cụm biến động (*Volatility clustering*) trong các năm 2020 và 2022.
+3. **Dải băng trượt Hampel Bounds (`hampel_oil_wti.png`, `hampel_vnindex.png`, `hampel_sp500.png`):** Đường Trung vị trượt và dải tin cậy động $\pm 3\text{ MAD}$, làm nổi bật các cú sốc hệ thống.
+
+### 6.4. Hướng dẫn Thực thi Phân hệ Data Governance
+
+```bash
+# 1. Chay kiem toan toan dien va xuat bien ban Data Health Certificate
+python src/02_data_governance/quality_check.py
+
+# 2. Quet ngoai lai dong bang Rolling Hampel Filter tren toan bo cac chuoi
+python src/02_data_governance/outlier_detector.py
+
+# 3. Sinh bo ba bieu do truc quan hoa suc khoe du lieu (reports/figures/)
+python src/02_data_governance/visualize_data_health.py
+
+# 4. Chay 12 Unit Tests kiem thu chat luong du lieu
+python -m pytest tests/test_data_governance.py -v
+```
+
+### 6.5. Sản phẩm Đầu ra Bàn giao (Handoff Artifacts)
+* **Chứng nhận nghiệm thu dữ liệu:** `reports/data_health_report.json` (máy đọc) và `reports/data_health_report.md` (trực quan) xác nhận **STATUS: VALIDATED** (8/8 targets PASSED, 0.00% Null, 0 orphan records).
+* **Data Catalog & Lineage:** `src/02_data_governance/data_dictionary.md`.
+* **Bộ ảnh đồ thị:** `reports/figures/*.png` sẵn sàng cho Báo cáo LaTeX và Dashboard Streamlit (Phần 8).
+
+---
+
+## 7. Bàn Giao Cho Các Chuyên Đề Tiếp Theo (Phần 3 - Phần 8)
+
+* **Phần 3 (Kiểm định tính dừng - TV 3) & Phần 4 (Phân rã STL - TV 4):** Sử dụng `DataLoader` để lấy chuỗi lợi suất sạch và các mốc sự kiện kinh tế đã được gắn nhãn `OutlierFlag`.
+* **Phần 5 (Mô hình VAR - TV 5):** Sử dụng ma trận chuỗi dừng $I(0)$ và dữ liệu ASOF JOIN vĩ mô.
+* **Phần 6 (Thị trường EDA - Nhóm trưởng) & Phần 8 (Dashboard - TV 7):** Tích hợp chuỗi nến OHLCV, ma trận tương quan và các biểu đồ Data Health vào giao diện Web Streamlit.
