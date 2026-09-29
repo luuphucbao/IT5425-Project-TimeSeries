@@ -2,7 +2,8 @@
 # Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
 # Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
 
-from typing import Dict, Any, List
+from pathlib import Path
+from typing import Dict, Any, List, Optional
 
 # ==============================================================================
 # 1. DESIGN TOKENS: QUY CHUAN MAU SAC (THEO CHUAN WILKE, TUFTE & KNAFLIC)
@@ -106,6 +107,96 @@ ASSET_METADATA: Dict[str, Dict[str, Any]] = {
         "color": "#7C3AED",
     },
 }
+
+
+def get_available_assets(loader: Optional[Any] = None) -> List[str]:
+    """
+    Tu dong quet danh sach ma tai san co san tu Lakehouse va Silver Parquet.
+    Dam bao kien truc Data-driven: Khi Phan 1 nap them ma moi (vi du FPT, VIC...),
+    Phan 6 tu dong nhan dien ma khong can sua code.
+    """
+    assets = set(DEFAULT_ASSETS)
+    project_root = Path(__file__).resolve().parents[2]
+    silver_dir = project_root / "data" / "02_silver"
+
+    if silver_dir.exists():
+        for p in silver_dir.glob("*_clean.parquet"):
+            key = p.name.replace("_clean.parquet", "").upper().strip()
+            if key not in ("MARKET_DAILY", "ALIGNED_MONTHLY", "MACRO_MONTHLY"):
+                assets.add(key)
+
+    # Thu truy van dim_indicator neu ket noi duoc DuckDB
+    try:
+        if loader is not None and hasattr(loader, "query"):
+            df_ind = loader.query("SELECT indicator_key FROM dim_indicator WHERE frequency = 'Daily'")
+            if not df_ind.empty and "indicator_key" in df_ind.columns:
+                for k in df_ind["indicator_key"].dropna():
+                    assets.add(str(k).upper().strip())
+        else:
+            db_path = project_root / "data" / "03_gold" / "financial_macro.duckdb"
+            if db_path.exists():
+                import duckdb
+                con = duckdb.connect(str(db_path), read_only=True)
+                df_ind = con.execute("SELECT indicator_key FROM dim_indicator WHERE frequency = 'Daily'").df()
+                con.close()
+                if not df_ind.empty and "indicator_key" in df_ind.columns:
+                    for k in df_ind["indicator_key"].dropna():
+                        assets.add(str(k).upper().strip())
+    except Exception:
+        pass
+
+    return sorted(list(assets))
+
+
+def get_asset_metadata(indicator_key: str, loader: Optional[Any] = None) -> Dict[str, Any]:
+    """
+    Lay thong tin metadata cua tai san tu DuckDB dim_indicator hoac fallback tu dien mau.
+    Dam bao tu dong dong bo khi Phan 1 nap them bat ky ma tai san nao vao Lakehouse.
+    """
+    key = indicator_key.upper().strip()
+    if key in ASSET_METADATA:
+        return ASSET_METADATA[key]
+
+    # Thu truy van tu DuckDB dim_indicator
+    project_root = Path(__file__).resolve().parents[2]
+    db_path = project_root / "data" / "03_gold" / "financial_macro.duckdb"
+    try:
+        row = None
+        if loader is not None and hasattr(loader, "query"):
+            df = loader.query("SELECT * FROM dim_indicator WHERE indicator_key = ?", [key])
+            if not df.empty:
+                row = df.iloc[0]
+        elif db_path.exists():
+            import duckdb
+            con = duckdb.connect(str(db_path), read_only=True)
+            df = con.execute("SELECT * FROM dim_indicator WHERE indicator_key = ?", [key]).df()
+            con.close()
+            if not df.empty:
+                row = df.iloc[0]
+
+        if row is not None:
+            return {
+                "name": str(row.get("indicator_name", key)),
+                "full_name": str(row.get("indicator_name", key)),
+                "category": str(row.get("category", "Market")),
+                "unit": str(row.get("unit", "Diem")),
+                "freq": str(row.get("frequency", "Daily")),
+                "has_ohlcv": True,
+                "color": COLOR_PRIMARY,
+            }
+    except Exception:
+        pass
+
+    return {
+        "name": key,
+        "full_name": key,
+        "category": "Market",
+        "unit": "Diem",
+        "freq": "Daily",
+        "has_ohlcv": True,
+        "color": COLOR_PRIMARY,
+    }
+
 
 # ==============================================================================
 # 3. CHU KY KINH TE & MOC BIEN CO LICH SU (ECONOMIC REGIMES & BREAKS)

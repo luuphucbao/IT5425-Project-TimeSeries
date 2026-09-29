@@ -16,6 +16,15 @@ from .constants import (
     ECONOMIC_REGIMES,
     KEY_HISTORICAL_EVENTS,
     get_tufte_layout,
+    get_available_assets,
+    get_asset_metadata,
+)
+from .candlestick import (
+    load_candlestick_data,
+    resample_ohlcv,
+    calculate_technical_indicators,
+    plot_candlestick,
+    create_candlestick_chart,
 )
 
 __all__ = [
@@ -30,4 +39,11 @@ __all__ = [
     "ECONOMIC_REGIMES",
     "KEY_HISTORICAL_EVENTS",
     "get_tufte_layout",
+    "get_available_assets",
+    "get_asset_metadata",
+    "load_candlestick_data",
+    "resample_ohlcv",
+    "calculate_technical_indicators",
+    "plot_candlestick",
+    "create_candlestick_chart",
 ]
