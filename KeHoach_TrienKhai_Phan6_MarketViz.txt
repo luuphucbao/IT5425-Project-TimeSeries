@@ -1,0 +1,163 @@
+================================================================================
+KẾ HOẠCH TRIỂN KHAI CHI TIẾT TỪNG COMMIT CHO MẢNG CHUYÊN MÔN 6 (PHẦN 6)
+DỰ ÁN BÀI TẬP LỚN: HỌC PHẦN QUẢN TRỊ DỮ LIỆU VÀ TRỰC QUAN HÓA (IT5425)
+================================================================================
+
+Chuyên đề: PHẦN 6 - TRỰC QUAN HÓA KHÁM PHÁ (EDA) & GIÁM SÁT THỊ TRƯỜNG TÀI CHÍNH - VĨ MÔ
+            (Exploratory Data Visualization & Interactive Financial Market Monitor)
+Người phụ trách: Nhóm trưởng (TV 1 - Lead)
+Nhánh Git làm việc: feature/p06-market-viz
+Thư mục mã nguồn: src/06_market_viz/
+Thư mục kiểm thử: tests/test_market_viz.py
+Báo cáo tiến độ: BaoCao_TienDo_Market_Viz.tex / reports/figures/
+
+--------------------------------------------------------------------------------
+I. TỔNG QUAN VÀ RÀNG BUỘC KỸ THUẬT (THEO ĐỀ CƯƠNG VÀ KẾ HOẠCH BTL)
+--------------------------------------------------------------------------------
+1. Định hướng cốt lõi từ Giảng viên:
+   - Tập trung vào nguyên lý thị giác chuẩn mực (Claus Wilke, Edward Tufte, Stephen Few).
+   - Tối ưu tỷ lệ Data-to-Ink, loại bỏ các chi tiết thừa, gán nhãn trực tiếp (Direct Labeling).
+   - Biểu đồ tương tác cao (Plotly Graph Objects) kết nối trực tiếp với backend DuckDB.
+   - Thể hiện sự hiểu biết sâu sắc về nghiệp vụ kinh tế - tài chính thực tế khi vấn đáp.
+
+2. Điều kiện tiên quyết (Prerequisites):
+   - ĐÃ ĐẠT: Phần 1 (Lakehouse DuckDB, Parquet Silver/Gold, DataLoader SDK).
+   - ĐÃ ĐẠT: Phần 2 (Data Governance, 18 hợp đồng dữ liệu Pandera, Hampel Filter, Validated Gold Dataset).
+   - ĐỘC LẬP: Không phụ thuộc vào kết quả mô hình của P3, P4, P5; có thể triển khai song song ngay trong Sprint 2.
+
+3. Chuẩn mực đồ họa & Quy ước màu sắc (Wilke & Knaflic):
+   - Nến tăng/giảm: Bullish Green (#00A86B) / Bearish Red (#D32F2F).
+   - Đường lưới: Nhạt (Alpha = 0.15 - 0.20), loại bỏ viền hộp thừa.
+   - Ma trận tương quan (Heatmap): Bắt buộc dùng bảng màu phân kỳ (Diverging Coolwarm: Xanh dương -> Trắng tại 0 -> Đỏ cam).
+   - Đa chuỗi so sánh: Tối đa không quá 5 màu phân biệt, tránh tuyệt đối palette Rainbow/Jet.
+
+--------------------------------------------------------------------------------
+II. LỘ TRÌNH 8 COMMIT CHI TIẾT (CHUẨN CONVENTIONAL COMMITS)
+--------------------------------------------------------------------------------
+
+[COMMIT 1]
+- Mã thông điệp: chore(p06): khoi tao module market viz va quy chuan thiet ke thi giac
+- Mục tiêu: Thiết lập môi trường, cấu trúc thư mục và hệ thống quy chuẩn thiết kế thị giác.
+- Tệp tác động:
+  + requirements.txt (bổ sung/khóa version plotly>=5.20.0, streamlit>=1.35.0)
+  + src/06_market_viz/__init__.py
+  + src/06_market_viz/constants.py
+- Nội dung kỹ thuật:
+  + Cài đặt thư viện đồ họa tương tác plotly và streamlit.
+  + Định nghĩa bảng mã màu chuẩn (Design Tokens): màu nến, màu dải Bollinger, màu lưới, bảng màu phân kỳ Coolwarm.
+  + Danh mục chỉ số tài chính - vĩ mô theo dõi (VNINDEX, SP500, OIL_WTI, US10Y, DXY).
+  + Định nghĩa các mốc chu kỳ kinh tế mẫu (Bình thường, Đại dịch Covid-19 2020-2021, Lạm phát & Thắt chặt 2022-2023, Phục hồi 2024).
+
+--------------------------------------------------------------------------------
+
+[COMMIT 2]
+- Mã thông điệp: feat(p06): xay dung bieu do nen tuong tac ohlcv va volume subplot da khung thoi gian
+- Mục tiêu: Xây dựng biểu đồ nến kỹ thuật OHLCV kết hợp khối lượng giao dịch đa khung thời gian.
+- Tệp tác động:
+  + src/06_market_viz/candlestick.py
+- Nội dung kỹ thuật:
+  + Kết nối DataLoader SDK qua phương thức get_indicator(..., include_ohlcv=True) để tải dữ liệu sạch.
+  + Tính toán các chỉ báo kỹ thuật: Đường trung bình động (SMA 20, SMA 50), dải Bollinger Bands (chu kỳ 20, độ lệch 2 std).
+  + Tạo Subplot 2 tầng chia sẻ chung trục X (Shared X-axis) bằng Plotly Graph Objects:
+    * Tầng 1 (70% chiều cao): Biểu đồ nến Candlestick, dải Bollinger mờ (fillcolor), đường SMA, Direct Labeling giá gần nhất.
+    * Tầng 2 (30% chiều cao): Cột Volume Bar mã hóa màu theo phiên tăng (xanh) hoặc giảm (đỏ).
+  + Tích hợp thanh trượt thời gian (Range Slider), các nút chọn nhanh (1M, 6M, 1Y, 5Y, ALL).
+  + Hỗ trợ hàm Resampling gộp nến từ Ngày (Daily) sang Tuần (Weekly) và Tháng (Monthly).
+
+--------------------------------------------------------------------------------
+
+[COMMIT 3]
+- Mã thông điệp: feat(p06): xay dung ma tran tuong quan dong rolling correlation heatmap va time series
+- Mục tiêu: Phân tích và trực quan hóa tương quan động đa tài sản qua các cửa sổ trượt.
+- Tệp tác động:
+  + src/06_market_viz/correlation.py
+- Nội dung kỹ thuật:
+  + Trích xuất ma trận log_return đã căn chỉnh lịch giao dịch từ DataLoader.get_aligned_returns(freq='D').
+  + Lập trình thuật toán tính ma trận tương quan lăn (Rolling Correlation) với cửa sổ trượt linh hoạt (W = 30, 60, 90, 180 ngày).
+  + Xây dựng 2 cấu phần trực quan hóa:
+    * Interactive Heatmap: Ma trận tương quan chéo 5 tài sản tại ngày được chọn, sử dụng dải màu Coolwarm Diverging chuẩn Wilke, hiển thị số liệu tương quan 2 chữ số thập phân trên từng ô.
+    * Rolling Correlation Time Series: Đồ thị đường theo dõi biến động tương quan cặp (ví dụ: VN-Index vs S&P500, VN-Index vs US10Y) qua 10 năm kèm dải ngưỡng chẩn đoán +-0.5.
+
+--------------------------------------------------------------------------------
+
+[COMMIT 4]
+- Mã thông điệp: feat(p06): truc quan hoa phan phoi loi suat da chieu bang violin va ridge plots
+- Mục tiêu: Trực quan hóa phân phối biến thiên đa chiều, làm nổi bật rủi ro đuôi (Fat tails).
+- Tệp tác động:
+  + src/06_market_viz/distribution.py
+- Nội dung kỹ thuật:
+  + Phân đoạn dữ liệu theo chu kỳ kinh tế (Bình thường vs Khủng hoảng/Thắt chặt tiền tệ).
+  + Xây dựng biểu đồ Violin Plot tích hợp Boxplot nhúng bên trong:
+    * Phản ánh chính xác mật độ xác suất, độ xiên (Skewness) và hiện tượng đuôi dày (Fat-tailed / Kurtosis) của lợi suất tài sản.
+    * Trả lời trực tiếp câu hỏi vấn đáp của Giảng viên về hạn chế của biểu đồ cột trung bình truyền thống.
+  + Xây dựng Ridge Plot (phân bố mật độ KDE nhiều tầng) so sánh phân phối lợi suất hàng năm qua các năm từ 2015 đến 2024.
+
+--------------------------------------------------------------------------------
+
+[COMMIT 5]
+- Mã thông điệp: feat(p06): tich hop loc lien ket linked views va chu thich su kien vi mo
+- Mục tiêu: Tích hợp kỹ thuật tương tác Linked Views và chú thích các sự kiện vĩ mô lịch sử.
+- Tệp tác động:
+  + src/06_market_viz/events_linked.py
+- Nội dung kỹ thuật:
+  + Truy vấn danh mục sự kiện từ dim_events trong DuckDB qua DataLoader.get_events().
+  + Tự động vẽ đường đứt nét và nhãn ghi chú (Event Annotations) trực tiếp trên biểu đồ nến tại các mốc lịch sử then chốt (Covid-19 bùng phát 03/2020, Fed bắt đầu chu kỳ tăng lãi suất 03/2022, VN-Index lập đỉnh 1500 điểm...).
+  + Hiện thực hóa cơ chế lọc liên kết Brush-and-Link:
+    * Khi người dùng nhấp chọn 1 sự kiện hoặc quét 1 vùng thời gian trên đồ thị chính, hệ thống tự động đồng bộ phóng to và tính toán nhanh thống kê lợi suất / độ biến động trong tuần tương ứng.
+
+--------------------------------------------------------------------------------
+
+[COMMIT 6]
+- Mã thông điệp: feat(p06): dong goi component market explorer san sang tich hop dashboard
+- Mục tiêu: Đóng gói toàn bộ module thành một giao diện ứng dụng hoàn chỉnh đạt chuẩn Stephen Few.
+- Tệp tác động:
+  + src/06_market_viz/market_explorer.py
+- Nội dung kỹ thuật:
+  + Đóng gói thành class/hàm giao diện UI (Streamlit component) sẵn sàng để Thành viên 7 nhúng làm Tab 1 của ứng dụng chính (src/08_web_dashboard/).
+  + Phân cấp thị giác chuẩn Stephen Few:
+    * Hàng trên (Top Cards): 4 thẻ KPI tóm tắt (Giá mới nhất, % thay đổi ngày, % thay đổi năm, Độ biến động lịch sử 30 phiên).
+    * Khu vực trung tâm: Biểu đồ nến tương tác Candlestick + Volume tích hợp Event Annotations.
+    * Khu vực chuyên sâu: Bố cục 2 cột song song hiển thị Dynamic Correlation Heatmap và Violin Distribution Plot.
+    * Thanh điều hướng bên (Sidebar): Tùy chọn tài sản (VNINDEX, SP500, OIL, US10Y), tùy chọn khung ngày và độ rộng rolling window.
+
+--------------------------------------------------------------------------------
+
+[COMMIT 7]
+- Mã thông điệp: test(p06): them bo kiem thu tu dong toan dien cho module market viz
+- Mục tiêu: Xây dựng bộ kiểm thử tự động toàn diện đảm bảo độ tin cậy và không lỗi hồi quy.
+- Tệp tác động:
+  + tests/test_market_viz.py
+- Nội dung kỹ thuật:
+  + Test kiểm tra tính đúng đắn của dữ liệu nến OHLCV và công thức tính chỉ báo (SMA, Bollinger Bands).
+  + Test kiểm tra ma trận tương quan: Tính đối xứng, đường chéo chính bằng 1.0, các giá trị thuộc đoạn [-1, 1].
+  + Test kiểm tra tính hợp lệ của đối tượng đồ họa trả về từ Plotly (plotly.graph_objects.Figure), kiểm tra số lượng traces và cấu trúc layout.
+  + Chạy toàn bộ test suite dự án bằng pytest, đảm bảo 100% tests vượt qua cả 3 phân hệ (P1, P2, P6).
+
+--------------------------------------------------------------------------------
+
+[COMMIT 8]
+- Mã thông điệp: docs(p06): xuat anh bieu do mau, viet bao cao tien do va cap nhat readme
+- Mục tiêu: Xuất bản bộ ảnh minh họa, soạn thảo báo cáo tiến độ chi tiết và cập nhật hướng dẫn sử dụng.
+- Tệp tác động:
+  + reports/figures/p06_candlestick_vnindex.png
+  + reports/figures/p06_rolling_correlation_heatmap.png
+  + reports/figures/p06_return_distribution_violin.png
+  + reports/figures/p06_macro_event_linked_view.png
+  + BaoCao_TienDo_Market_Viz.tex (hoặc BaoCao_TienDo_Market_Viz.md)
+  + README.md
+- Nội dung kỹ thuật:
+  + Tự động render và lưu các biểu đồ mẫu có độ phân giải cao vào thư mục reports/figures/.
+  + Soạn thảo báo cáo chuyên môn chi tiết bằng LaTeX/Markdown: Bối cảnh nghiệp vụ, cơ sở lý thuyết thị giác, kiến trúc module, kết quả phân tích khám phá và bộ câu hỏi vấn đáp cá nhân trước Giảng viên.
+  + Cập nhật README.md bổ sung hướng dẫn chạy demo module src/06_market_viz/.
+
+--------------------------------------------------------------------------------
+III. HƯỚNG DẪN BẮT ĐẦU THỰC HIỆN
+--------------------------------------------------------------------------------
+1. Tạo nhánh tính năng mới:
+   git checkout -b feature/p06-market-viz
+
+2. Cài đặt các thư viện cần thiết:
+   pip install plotly streamlit
+
+3. Tiến hành thực hiện tuần tự từ Commit 1 đến Commit 8.
+================================================================================
