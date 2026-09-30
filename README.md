@@ -86,7 +86,15 @@ IT5425-Project-TimeSeries/
 |   |-- 03_stationary_process/      # Phần 3: Kiểm định tính dừng & đồng tích hợp (TV 3)
 |   |-- 04_trend_seasonality/       # Phần 4: Phân rã xu thế & biến động mùa vụ (TV 4)
 |   |-- 05_multidim_var/            # Phần 5: Mô hình VAR & Granger Causality (TV 5)
-|   |-- 06_market_viz/              # Phần 6: Biểu đồ nến kỹ thuật & EDA thị trường (Nhóm trưởng)
+|   |-- 06_market_viz/              # PHẦN 6: TRỰC QUAN HÓA EDA & GIÁM SÁT THỊ TRƯỜNG (NHÓM TRƯỞNG)
+|   |   |-- __init__.py             # Đóng gói Public API module Market Viz
+|   |   |-- constants.py            # Design Tokens: Bảng mã màu, Template Tufte, 4 Chu kỳ kinh tế
+|   |   |-- candlestick.py          # Nến OHLCV, Volume Subplot, SMA 20/50, Bollinger Bands, Resample D/W/M
+|   |   |-- correlation.py          # Rolling Correlation Matrix (30-180D), Coolwarm Heatmap, Time Series
+|   |   |-- distribution.py         # Phân phối Violin Plot tích hợp Boxplot, Skewness/Kurtosis, Ridgeline
+|   |   |-- events_linked.py        # Linked Views Master 10Y - Detail 14D & Đo lường tác động vĩ mô
+|   |   |-- market_explorer.py      # Component giao diện hoàn chỉnh chuẩn Stephen Few nhúng Dashboard
+|   |   +-- export_figures.py       # Script xuất tự động 4 biểu đồ độ phân giải cao cho báo cáo
 |   |-- 07_scenario_sim_viz/        # Phần 7: Mô phỏng kịch bản kinh tế & PyVis Network (TV 6)
 |   +-- 08_web_dashboard/           # Phần 8: Dashboard tổng hợp Streamlit (TV 7)
 |-- reports/
@@ -97,10 +105,17 @@ IT5425-Project-TimeSeries/
 |       |-- return_distribution_yearly.png # Phân phối Violin lợi suất VNINDEX vs SP500 (2015-2024)
 |       |-- hampel_oil_wti.png      # Dải băng Hampel Bounds phát hiện WTI crash -60.17%
 |       |-- hampel_vnindex.png      # Dải băng Hampel Bounds VN-Index
-|       +-- hampel_sp500.png        # Dải băng Hampel Bounds S&P 500
+|       |-- hampel_sp500.png        # Dải băng Hampel Bounds S&P 500
+|       |-- p06_candlestick_vnindex.png           # Biểu đồ nến OHLCV & Volume Subplot VN-Index (2023-2024)
+|       |-- p06_rolling_correlation_heatmap.png   # Ma trận tương quan động 60 phiên (Coolwarm Wilke)
+|       |-- p06_return_distribution_violin.png    # Phân phối lợi suất Violin theo 4 chu kỳ kinh tế
+|       +-- p06_macro_event_linked_view.png       # Biểu đồ lọc liên kết Linked Views cú sốc Covid-19
 |-- tests/
-|   |-- test_data_engineering.py    # Bộ kiểm thử 6 Unit Tests cho Data Pipeline (Phần 1)
-|   +-- test_data_governance.py     # Bộ kiểm thử 12 Unit Tests cho Data Governance (Phần 2)
+|   |-- test_data_engineering.py    # Bộ kiểm thử 11 Unit Tests cho Data Pipeline (Phần 1)
+|   |-- test_data_governance.py     # Bộ kiểm thử 12 Unit Tests cho Data Governance (Phần 2)
+|   +-- test_market_viz.py          # Bộ kiểm thử 26 Unit Tests cho Market Viz & EDA (Phần 6)
+|-- BaoCao_TienDo_Market_Viz.tex    # Báo cáo chuyên môn & tiến độ chi tiết Phần 6 (LaTeX)
+|-- BaoCao_TienDo_Market_Viz.md     # Báo cáo chuyên môn định dạng Markdown trực quan
 |-- BaoCao.tex                      # Báo cáo LaTeX chính của đề tài (53 trang)
 |-- BaoCao.pdf                      # Bản in PDF hoàn thiện của báo cáo
 |-- requirements.txt                # Danh sách thư viện Python cần thiết
@@ -143,20 +158,23 @@ python src/01_data_engineering/ingest_incremental.py
 
 ### 3.4. Chạy kiểm thử tự động (Unit Tests)
 
-Dự án trang bị hệ thống kiểm thử tự động toàn diện gồm **18 ca kiểm thử**:
+Dự án trang bị hệ thống kiểm thử tự động toàn diện gồm **49 ca kiểm thử** bao phủ cả 3 phân hệ đã hoàn thành:
 
 ```bash
-# Kiểm thử toàn bộ dự án
+# Kiểm thử toàn bộ dự án (49 tests)
 python -m pytest -v
 
-# Kiểm thử riêng phân hệ Data Engineering (Phần 1 - 6 tests)
+# Kiểm thử riêng phân hệ Data Engineering (Phần 1 - 11 tests)
 python -m pytest tests/test_data_engineering.py -v
 
 # Kiểm thử riêng phân hệ Data Governance (Phần 2 - 12 tests)
 python -m pytest tests/test_data_governance.py -v
+
+# Kiểm thử riêng phân hệ Market Viz & EDA (Phần 6 - 26 tests)
+python -m pytest tests/test_market_viz.py -v
 ```
 
-Kết quả: **18/18 tests passed (100%)** trong thời gian chỉ **1.03 giây**.
+Kết quả: **49/49 tests passed (100%)** trong thời gian chỉ **3.21 giây**.
 
 ---
 
@@ -265,8 +283,67 @@ python -m pytest tests/test_data_governance.py -v
 
 ---
 
-## 7. Bàn Giao Cho Các Chuyên Đề Tiếp Theo (Phần 3 - Phần 8)
+## 7. Trực Quan Hóa Khám Phá (EDA) & Giám Sát Thị Trường Tài Chính - Vĩ Mô (Phần 6 - Market Viz)
+
+Chuyên môn Phần 6 do **Lưu Phúc Bảo (202416131 - Nhóm trưởng)** phụ trách, đóng vai trò là cây cầu nối thị giác tương tác giữa hồ dữ liệu Medallion Lakehouse (Phần 1), chứng nhận chất lượng Pandera (Phần 2) với các mô hình kinh tế lượng chuyên sâu (Phần 3, 4, 5).
+
+### 7.1. Ba Trụ Cột Lý Thuyết Thị Giác Học Thuật Chuẩn Mực
+Toàn bộ hệ thống đồ họa tương tác tuân thủ nghiêm ngặt các nguyên lý thiết kế kinh điển:
+1. **Edward Tufte (1983) - Tối đa hóa tỷ lệ Data-to-Ink:** Loại bỏ triệt để rác đồ họa ("Chartjunk"), giảm độ đậm đường lưới ($\alpha = 0.15 - 0.20$), gán nhãn trực tiếp (*Direct Labeling*) giá đóng cửa mới nhất và tên sự kiện ngay trên đường đồ thị thay vì bắt mắt dịch chuyển sang bảng chú giải.
+2. **Claus O. Wilke (2019) - Chuẩn mực bảng màu khoa học:** Bắt buộc sử dụng bảng màu phân kỳ **Coolwarm (Diverging)** cho ma trận tương quan (Xanh navy tại -1.0, Trắng ngà tại 0.0, Đỏ thẫm tại +1.0). Tuyệt đối bài trừ bảng màu Cầu vồng (Rainbow/Jet) do độ sáng không đơn điệu. Mã hóa màu nến chuẩn tài chính: Bullish Green (`#00A86B`) và Bearish Red (`#D32F2F`).
+3. **Stephen Few (2006, 2013) - Phân cấp thị giác & Thiết kế Dashboard:** Bố cục không gian theo thứ tự ưu tiên nhận thức (Top KPI Cards $\to$ Nến trung tâm $\to$ Ma trận tương quan & Violin Plot song song). Hiện thực hóa cơ chế lọc liên kết **Linked Views (Brush-and-Link)** phân tầng Master - Detail.
+
+### 7.2. Bộ Tứ Trực Quan Hóa Khám Phá Chuyên Nghiệp (300 DPI)
+Hệ thống tự động xuất 4 biểu đồ độ phân giải cao tại `reports/figures/`:
+1. **Biểu đồ nến kỹ thuật OHLCV & Volume Subplot (`p06_candlestick_vnindex.png`):** Tầng 1 thể hiện nến Nhật, đường xu hướng SMA 20, SMA 50 và dải biến động Bollinger Bands ($20, 2\sigma$); tầng 2 thể hiện cột khối lượng mã hóa màu theo phiên tăng/giảm. Tích hợp công cụ gộp nến Resampling (Daily $\to$ Weekly $\to$ Monthly).
+2. **Ma trận tương quan động lăn Heatmap (`p06_rolling_correlation_heatmap.png`):** Ma trận tương quan chéo $5 \times 5$ giữa VN-Index, S&P 500, Dầu WTI, US10Y và DXY qua cửa sổ trượt $W=60$ phiên, hiển thị số liệu 2 chữ số thập phân trên từng ô kèm chữ tự động đảo màu tương phản.
+3. **Phân phối lợi suất Violin Plot tích hợp Boxplot nhúng (`p06_return_distribution_violin.png`):** So sánh hình thái biến động qua 4 chu kỳ kinh tế mẫu (Bình thường mới, Đại dịch Covid-19, Thắt chặt tiền tệ 2022-2023, Phục hồi 2024), khắc phục triệt để nhược điểm "giấu rủi ro đuôi" (Fat tails / Leptokurtic) của biểu đồ cột trung bình.
+4. **Lọc liên kết Linked Views đối với biến cố vĩ mô (`p06_macro_event_linked_view.png`):** Cơ chế Brush-and-Link đồng bộ giữa biểu đồ toàn cảnh 10 năm (Master Overview) và cửa sổ phóng to $\pm 14$ ngày (Detail Zoom View) đối với cú sốc Covid-19 (03/2020), tự động đo lường Lợi suất tích lũy, Realized Volatility và Max Drawdown.
+
+### 7.3. Hướng Dẫn Thực Thi Phân Hệ Market Viz
+Bạn có thể chạy thử nghiệm độc lập từng cấu phần hoặc xuất toàn bộ tài nguyên:
+
+```bash
+# 1. Chạy demo biểu đồ nến OHLCV & Volume Subplot (Hỗ trợ tham số --asset, --timeframe D/W/M, --show)
+python src/06_market_viz/candlestick.py --asset VNINDEX --timeframe D
+
+# 2. Chạy demo ma trận tương quan động Rolling Correlation (Hỗ trợ --window 30/60/90/180)
+python src/06_market_viz/correlation.py --window 60
+
+# 3. Chạy demo phân phối lợi suất Violin Plot & Ridgeline KDE
+python src/06_market_viz/distribution.py --group-by regime
+
+# 4. Chạy demo lọc liên kết Linked Views phân tích cú sốc vĩ mô
+python src/06_market_viz/events_linked.py --event EVT_COVID19_CRASH
+
+# 5. Tự động kết xuất toàn bộ 4 ảnh biểu đồ độ phân giải cao vào reports/figures/
+python src/06_market_viz/export_figures.py
+
+# 6. Chạy bộ kiểm thử tự động 26 tests của Phần 6
+python -m pytest tests/test_market_viz.py -v
+```
+
+### 7.4. Đóng Gói Component Sẵn Sàng Tích Hợp Streamlit Dashboard (Phần 8)
+Thành viên phụ trách Web Dashboard (TV 7) có thể nhúng trực tiếp toàn bộ giao diện khám phá thị trường làm Tab 1 chỉ với 3 dòng lệnh:
+
+```python
+import streamlit as st
+from src.06_market_viz import render_market_explorer
+
+# Nhúng toàn bộ giao diện chuẩn Stephen Few vào Tab 1 của ứng dụng
+render_market_explorer()
+```
+
+### 7.5. Sản Phẩm Bàn Giao Của Phân Hệ (Handoff Artifacts)
+* **Báo cáo chuyên môn & tiến độ chi tiết:** `BaoCao_TienDo_Market_Viz.tex` (bản in LaTeX học thuật đầy đủ bìa, mục lục, bảng biểu, hình vẽ và 5 câu hỏi vấn đáp) và `BaoCao_TienDo_Market_Viz.md` (định dạng Markdown trực quan).
+* **Bộ 4 ảnh biểu đồ chất lượng cao:** `reports/figures/p06_*.png`.
+* **Bộ kiểm thử tự động:** `tests/test_market_viz.py` đạt **26/26 tests passed (100%)**.
+
+---
+
+## 8. Bàn Giao Cho Các Chuyên Đề Tiếp Theo (Phần 3 - Phần 8)
 
 * **Phần 3 (Kiểm định tính dừng - TV 3) & Phần 4 (Phân rã STL - TV 4):** Sử dụng `DataLoader` để lấy chuỗi lợi suất sạch và các mốc sự kiện kinh tế đã được gắn nhãn `OutlierFlag`.
-* **Phần 5 (Mô hình VAR - TV 5):** Sử dụng ma trận chuỗi dừng $I(0)$ và dữ liệu ASOF JOIN vĩ mô.
-* **Phần 6 (Thị trường EDA - Nhóm trưởng) & Phần 8 (Dashboard - TV 7):** Tích hợp chuỗi nến OHLCV, ma trận tương quan và các biểu đồ Data Health vào giao diện Web Streamlit.
+* **Phần 5 (Mô hình VAR - TV 5):** Sử dụng ma trận chuỗi dừng $I(0)$, dữ liệu ASOF JOIN vĩ mô và ma trận tương quan động rolling.
+* **Phần 7 (Mô phỏng kịch bản - TV 6):** Sử dụng các mốc chu kỳ kinh tế `ECONOMIC_REGIMES` và thông số đo lường tác động sự kiện (`calculate_event_window_metrics`) để mô phỏng kịch bản sốc.
+* **Phần 8 (Web Dashboard - TV 7):** Tích hợp component `MarketExplorerComponent` làm Tab Giám sát Thị trường & EDA trung tâm của toàn bộ ứng dụng web.

@@ -26,6 +26,36 @@ from .candlestick import (
     plot_candlestick,
     create_candlestick_chart,
 )
+from .correlation import (
+    load_aligned_returns,
+    calculate_rolling_correlations,
+    calculate_pairwise_rolling_correlation,
+    get_correlation_matrix_at_date,
+    validate_correlation_matrix,
+    plot_correlation_heatmap,
+    plot_rolling_correlation_series,
+)
+from .distribution import (
+    assign_economic_regime,
+    compute_distribution_statistics,
+    load_distribution_data,
+    load_multi_asset_returns,
+    plot_distribution_violin,
+    plot_ridgeline_distribution,
+)
+from .events_linked import (
+    load_macro_events,
+    calculate_event_window_metrics,
+    calculate_all_events_impact,
+    add_event_annotations_to_figure,
+    plot_linked_event_view,
+    filter_event_window,
+)
+from .market_explorer import (
+    compute_summary_kpis,
+    render_market_explorer,
+    MarketExplorerComponent,
+)
 
 __all__ = [
     "COLOR_BULLISH",
@@ -46,4 +76,27 @@ __all__ = [
     "calculate_technical_indicators",
     "plot_candlestick",
     "create_candlestick_chart",
+    "load_aligned_returns",
+    "calculate_rolling_correlations",
+    "calculate_pairwise_rolling_correlation",
+    "get_correlation_matrix_at_date",
+    "validate_correlation_matrix",
+    "plot_correlation_heatmap",
+    "plot_rolling_correlation_series",
+    "assign_economic_regime",
+    "compute_distribution_statistics",
+    "load_distribution_data",
+    "load_multi_asset_returns",
+    "plot_distribution_violin",
+    "plot_ridgeline_distribution",
+    "load_macro_events",
+    "calculate_event_window_metrics",
+    "calculate_all_events_impact",
+    "add_event_annotations_to_figure",
+    "plot_linked_event_view",
+    "filter_event_window",
+    "compute_summary_kpis",
+    "render_market_explorer",
+    "MarketExplorerComponent",
 ]
+

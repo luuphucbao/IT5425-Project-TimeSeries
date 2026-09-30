@@ -1280,6 +1280,322 @@ tests/test_data_governance.py::test_data_health_visualizations_and_json_report P
 \end{lstlisting}
 
 % ===========================================================================
+% CHUONG 6: CHI TIET CHUYEN MON PHAN 6: TRUC QUAN HOA KHAM PHA (EDA) VA GIAM SAT THI TRUONG
+% ===========================================================================
+
+\setcounter{chapter}{5}
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 6: TRỰC QUAN HÓA KHÁM PHÁ (EDA) VÀ GIÁM SÁT THỊ TRƯỜNG TÀI CHÍNH - VĨ MÔ}
+
+\section{Bối cảnh nghiệp vụ tài chính và cơ sở lý thuyết thị giác học thuật}
+
+\subsection{Bối cảnh nghiên cứu chuỗi thời gian đa biến và mục tiêu phân hệ}
+Trong kiến trúc tổng thể của hệ thống Hồ Dữ liệu Đa tầng (Time-Series Medallion Lakehouse), phân hệ \textbf{Phần 6: Trực quan hóa Khám phá (EDA) và Giám sát Thị trường Tài chính - Vĩ mô} do \textbf{Lưu Phúc Bảo (Nhóm trưởng)} trực tiếp phụ trách. Phân hệ giữ vai trò bản lề trong việc chuyển hóa toàn bộ lớp dữ liệu sạch (Validated Gold Dataset) thành các giao diện phân tích thị giác tương tác cao, tạo tiền đề kiểm chứng trực quan trước khi đưa dữ liệu vào các mô hình kinh tế lượng chuyên sâu ở Phần 3, 4, 5.
+
+Dữ liệu chuỗi thời gian tài chính và kinh tế vĩ mô 10 năm (2015--2024) của dự án bao gồm 8 chuỗi chỉ số (VN-Index, S\&P 500, Dầu thô WTI, Trái phiếu US10Y, USD Index DXY cùng 3 biến vĩ mô CPI, Fed Funds Rate, INDPRO) mang các đặc tính phức tạp:
+\begin{itemize}
+    \item \textbf{Đa tần số và lệch pha giao dịch:} Chuỗi tài sản thị trường biến động theo từng phiên giao dịch (Daily), trong khi chuỗi kinh tế vĩ mô công bố theo tháng (Monthly). Các kỳ nghỉ lễ riêng biệt giữa sàn HOSE (Việt Nam) và NYSE (Hoa Kỳ) tạo ra sự lệch pha lịch sử buộc hệ thống trực quan hóa phải căn chỉnh trơn tru.
+    \item \textbf{Đặc tính phi chuẩn và rủi ro đuôi dày (Fat-tailed / Leptokurtic):} Phân phối tỷ suất sinh lời thực tế của các tài sản tài chính luôn có độ nhọn vượt xa phân phối chuẩn Gauss ($\text{Kurtosis} > 3$) và xuất hiện hiện tượng gom cụm biến động (\textit{Volatility Clustering}) khi xảy ra các cú sốc hệ thống \cite{tsay2010}.
+    \item \textbf{Tương quan phi tuyến tính thay đổi theo thời gian (\textit{Time-varying Correlations}):} Mối quan hệ tương quan giữa thị trường cổ phiếu trong nước với thị trường quốc tế và các biến vĩ mô không cố định mà biến thiên mạnh mẽ qua các chu kỳ kinh tế khác nhau.
+\end{itemize}
+
+Mục tiêu của Phần 6 là hiện thực hóa một hệ thống đồ họa phân tích tương tác (Interactive Visual Analytics), kết nối trực tiếp với backend DuckDB thông qua SDK \texttt{DataLoader}, tuân thủ nghiêm ngặt các nguyên tắc thiết kế thị giác khoa học quốc tế.
+
+\subsection{Ba trụ cột lý thuyết thị giác học thuật chuẩn mực}
+Để đáp ứng định hướng chất lượng cao từ Giảng viên hướng dẫn, toàn bộ module \texttt{src/06\_market\_viz/} được xây dựng dựa trên ba trụ cột lý thuyết thị giác kinh điển:
+
+\subsubsection{1. Tỷ lệ dữ liệu trên mực (Data-to-Ink Ratio) - Edward Tufte (1983)}
+Edward Tufte định nghĩa tỷ lệ Data-to-Ink là thước đo hiệu quả truyền đạt thông tin của một biểu đồ thống kê \cite{tufte1983}:
+\begin{equation}
+\text{Data-to-Ink Ratio} = \frac{\text{Lượng mực truyền tải dữ liệu thực tế (Data-ink)}}{\text{Tổng lượng mực sử dụng để in toàn bộ biểu đồ (Total ink)}}
+\end{equation}
+Trong thiết kế của phân hệ Phần 6:
+\begin{itemize}
+    \item \textbf{Loại bỏ triệt để rác đồ họa (Eliminate Chartjunk):} Xóa bỏ các khung viền hộp đóng kín 4 phía (Border lines), không sử dụng các hiệu ứng bóng mờ 3D nhân tạo, phông nền xám gây nhiễu thị giác.
+    \item \textbf{Tối giản hóa đường lưới tọa độ (Subtle Gridlines):} Đường lưới tọa độ trục X và Y được hạ độ đậm với mức Alpha cực thấp ($0,15 - 0,20$, mã màu \texttt{\#E2E8F0}), vừa đủ làm mốc tham chiếu cho mắt người xem nhưng không tranh chấp thị giác với đường giá và dải biến động.
+    \item \textbf{Gán nhãn trực tiếp (Direct Labeling):} Thay vì bắt mắt người đọc phải liên tục dịch chuyển qua lại giữa đường đồ thị và bảng chú giải (Legend) xa xôi, các mốc giá mới nhất, tên sự kiện lịch sử và các ngưỡng chẩn đoán quan trọng đều được gán nhãn trực tiếp ngay tại điểm cuối của cây nến hoặc đường cong.
+\end{itemize}
+
+\subsubsection{2. Nguyên tắc thiết kế đồ họa khoa học - Claus O. Wilke (2019)}
+Claus Wilke trong công trình \textit{``Fundamentals of Data Visualization''} nhấn mạnh tầm quan trọng của việc lựa chọn thang màu phù hợp với bản chất toán học của dữ liệu \cite{wilke2019}:
+\begin{itemize}
+    \item \textbf{Chuẩn mực bảng màu phân kỳ (Diverging Color Scale):} Đối với các đại lượng đối xứng qua điểm mốc tự nhiên (như hệ số tương quan Pearson $r \in [-1, 1]$ với điểm trung hòa $r = 0$), bắt buộc phải sử dụng bảng màu phân kỳ Coolwarm: Gam màu lạnh Xanh dương (\texttt{\#1D4ED8}) đại diện cho tương quan nghịch, màu trắng ngà (\texttt{\#F8FAFC}) tại 0 đại diện cho tính độc lập, và gam màu nóng Đỏ thẫm (\texttt{\#B91C1C}) đại diện cho tương quan thuận.
+    \item \textbf{Tuyệt đối bài trừ bảng màu Cầu vồng (Rainbow / Jet Palette):} Bảng màu Rainbow không có tính đơn điệu về độ sáng thị giác (\textit{Perceptually uniform}), tạo ra các vạch sáng giả tạo (false boundaries) ở vùng màu vàng và xanh lục, gây hiểu lầm nghiêm trọng về độ lớn số liệu và làm sai lệch nhận thức khoa học.
+    \item \textbf{Phối màu nến chuẩn tài chính quốc tế:} Nến tăng (Bullish) sử dụng mã màu xanh lá ngọc bảo \texttt{\#00A86B} (Emerald Green), nến giảm (Bearish) sử dụng mã màu đỏ thẫm \texttt{\#D32F2F} (Crimson Red), đạt độ tương phản cao và tuân thủ tiêu chuẩn trợ năng Web Accessibility WCAG 2.1.
+\end{itemize}
+
+\subsubsection{3. Phân cấp thông tin và thiết kế Bảng điều khiển - Stephen Few (2006, 2013)}
+Stephen Few chỉ rõ nguyên tắc tổ chức không gian thị giác trong việc giám sát dữ liệu chuyên sâu \cite{few2013}:
+\begin{itemize}
+    \item \textbf{Phân cấp thị giác theo luồng nhận thức (Visual Hierarchy):} Thông tin tổng hợp quan trọng nhất (Top KPI Cards tóm tắt giá hiện tại, biến động ngày, biến động năm, độ biến động 30 phiên) được đặt trên đỉnh; khu vực trung tâm dành cho biểu đồ nến kỹ thuật OHLCV; khu vực chuyên sâu bên dưới dành cho ma trận tương quan và phân phối lợi suất song song.
+    \item \textbf{Kỹ thuật lọc liên kết (Linked Views / Brush-and-Link):} Phân tầng không gian thành Master Overview (toàn cảnh 10 năm) và Detail Zoom View (cửa sổ phóng to $\pm 14$ ngày). Khi người dùng nhấp chọn hoặc quét vùng sự kiện trên đồ thị chính, đồ thị phụ đồng thời tự động cập nhật và tính toán các chỉ số tác động định lượng.
+\end{itemize}
+
+\subsection{Cơ sở toán học tài chính: Ưu thế của Log Return và hạn chế của biểu đồ cột}
+
+\subsubsection{Ưu thế vượt trội của Lợi suất Logarit (Log Return)}
+Gọi $P_t$ là mức giá đóng cửa của tài sản tại phiên $t$. Lợi suất logarit (liên tục) được tính bằng:
+\begin{equation}
+r_t = \ln\left(\frac{P_t}{P_{t-1}}\right) = \ln(P_t) - \ln(P_{t-1})
+\end{equation}
+So với tỷ suất sinh lời phần trăm đơn giản $R_t = (P_t - P_{t-1})/P_{t-1}$, lợi suất logarit sở hữu hai đặc tính toán học mang tính quyết định:
+\begin{enumerate}
+    \item \textbf{Tính cộng dồn theo thời gian (Time-additivity):} Tỷ suất sinh lời logarit tích lũy qua $k$ phiên liên tiếp chính bằng tổng đại số các tỷ suất sinh lời thành phần:
+    \begin{equation}
+    r_{t, k} = \ln\left(\frac{P_t}{P_{t-k}}\right) = \sum_{i=0}^{k-1} r_{t-i}
+    \end{equation}
+    Đặc tính này cho phép thuật toán Resampling gộp nến từ Ngày (Daily) sang Tuần (Weekly) hoặc Tháng (Monthly) được thực hiện chính xác tuyệt đối mà không gặp phải sai số nhân chéo phức tạp như Simple Return.
+    \item \textbf{Xấp xỉ phân phối chuẩn tốt hơn:} Lợi suất logarit có miền biến thiên đối xứng trên $(-\infty, +\infty)$, phù hợp với các giả định kinh tế lượng của dải dải biến động Bollinger Bands và mô hình đa biến VAR.
+\end{enumerate}
+
+\subsubsection{Hạn chế của biểu đồ cột trung bình và sự cần thiết của Violin Plot}
+Trong các bài báo cáo phân tích tài chính truyền thống, việc sử dụng biểu đồ cột (Bar chart with Error bars) để so sánh lợi suất trung bình bộc lộ hai điểm yếu chết người:
+\begin{itemize}
+    \item \textbf{Che giấu rủi ro đuôi (Fat-tails):} Tỷ suất sinh lời trung bình của cổ phiếu thường xấp xỉ 0 ($\mu \approx 0$). Một tài sản có lợi suất trung bình bằng $0\%$ nhưng hoàn toàn có thể chứa các phiên giảm sàn $-6\%$ đến $-7\%$ nằm ở vùng đuôi phân phối. Biểu đồ cột chỉ vẽ thân cột đến giá trị trung bình đã hoàn toàn ``giấu nhẹm'' thảm họa phá sản này.
+    \item \textbf{Vi phạm tỷ lệ Data-to-Ink:} Toàn bộ chiều cao của thân cột từ 0 đến giá trị trung bình là ``mực chết'' không mang bất kỳ thông tin phân bố nào.
+\end{itemize}
+Ngược lại, \textbf{Violin Plot tích hợp Boxplot nhúng bên trong} kết hợp đồng thời đường cong mật độ xác suất hạt nhân (Kernel Density Estimation - KDE) phản ánh đầy đủ độ xiên (\textit{Skewness}) và độ nhọn (\textit{Kurtosis}), cùng với hộp Boxplot thể hiện vững chắc Trung vị (\textit{Median}), Khoảng tứ phân vị ($\text{IQR} = Q_3 - Q_1$) và các điểm ngoại lai cực đoan (\textit{Outliers}).
+
+% ===========================================================================
+\section{Kiến trúc hệ thống và giải pháp kỹ thuật module \texttt{src/06\_market\_viz/}}
+
+\subsection{Cấu trúc module và phân định trách nhiệm}
+Module \texttt{src/06\_market\_viz/} được thiết kế theo nguyên lý trách nhiệm đơn lẻ (Single Responsibility Principle) gồm 7 tệp mã nguồn độc lập và 1 tệp khởi tạo:
+
+\begin{table}[H]
+\centering
+\caption{Cấu trúc và chức năng các tệp mã nguồn trong module \texttt{src/06\_market\_viz/}}
+\label{tab:p06_files}
+\small
+\begin{tabularx}{\textwidth}{l p{3.5cm} X}
+\toprule
+\textbf{Tệp mã nguồn} & \textbf{Dung lượng} & \textbf{Trách nhiệm chuyên môn} \\
+\midrule
+\texttt{constants.py} & 348 lines (12,0 KB) & Design Tokens: Bảng mã màu, Template Tufte, Danh mục tài sản và 4 mốc chu kỳ kinh tế mẫu. \\
+\texttt{candlestick.py} & 749 lines (26,7 KB) & Biểu đồ nến OHLCV, Volume Subplot, SMA 20/50, Bollinger Bands, Resampling D/W/M. \\
+\texttt{correlation.py} & 777 lines (27,8 KB) & Rolling Correlation Matrix ($W \in \{30, 60, 90, 180\}$), Coolwarm Heatmap, Time Series 10 năm. \\
+\texttt{distribution.py} & 795 lines (29,6 KB) & Phân phối lợi suất Violin Plot tích hợp Boxplot, tính toán Skewness/Kurtosis, Ridgeline KDE. \\
+\texttt{events\_linked.py} & 833 lines (30,3 KB) & Lọc liên kết Linked Views (Master 10Y \& Detail $\pm 14$D), định lượng tác động biến cố vĩ mô. \\
+\texttt{market\_explorer.py} & 580 lines (20,6 KB) & Đóng gói Component giao diện tổng hợp chuẩn Stephen Few sẵn sàng tích hợp Dashboard. \\
+\texttt{export\_figures.py} & 188 lines (6,8 KB) & Tự động kết xuất 4 ảnh biểu đồ mẫu độ phân giải cao (300 DPI) vào \texttt{reports/figures/}. \\
+\texttt{\_\_init\_\_.py} & 103 lines (2,8 KB) & Đóng gói public API xuất khẩu toàn bộ hàm vẽ và cấu trúc dữ liệu của module. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Chi tiết kỹ thuật từng cấu phần trực quan hóa}
+
+\subsubsection{1. Hệ thống Design Tokens và Template Tufte (\texttt{constants.py})}
+Định nghĩa tập trung các thông số nhận diện thị giác:
+\begin{itemize}
+    \item \texttt{COLOR\_BULLISH} (\texttt{\#00A86B}), \texttt{COLOR\_BEARISH} (\texttt{\#D32F2F}): Cặp màu chuẩn nến tăng/giảm.
+    \item \texttt{COLOR\_SMA20} (\texttt{\#F59E0B}), \texttt{COLOR\_SMA50} (\texttt{\#6366F1}): Đường trung bình động 20 và 50 phiên.
+    \item \texttt{COLOR\_BB\_LINE} (\texttt{\#94A3B8}), \texttt{COLOR\_BB\_FILL} (\texttt{rgba(148, 163, 184, 0.12)}): Dải biến động Bollinger Bands mờ mờ tinh tế.
+    \item \texttt{COOLWARM\_DIVERGING\_SCALE}: Thang màu phân kỳ 9 điểm từ Xanh Navy qua Trắng ngà đến Đỏ cờ.
+    \item \texttt{ECONOMIC\_REGIMES}: 4 mốc chu kỳ kinh tế mẫu chuẩn hóa:
+    \begin{enumerate}
+        \item \textit{Bình thường mới (Pre-Covid):} 01/01/2015 –- 31/12/2019.
+        \item \textit{Đại dịch Covid-19 \& Bơm tiền:} 01/01/2020 –- 31/12/2021.
+        \item \textit{Lạm phát \& Thắt chặt tiền tệ:} 01/01/2022 –- 31/12/2023.
+        \item \textit{Phục hồi \& Ổn định vĩ mô:} 01/01/2024 –- 31/12/2024.
+    \end{enumerate}
+\end{itemize}
+
+\subsubsection{2. Biểu đồ nến OHLCV và Volume Subplot đa khung thời gian (\texttt{candlestick.py})}
+Cấu trúc biểu đồ gồm 2 tầng subplot chia sẻ trục X chung (\texttt{shared\_xaxes=True}):
+\begin{itemize}
+    \item \textbf{Tầng 1 (70\% chiều cao):} Nến Nhật Candlestick, dải Bollinger Bands ($N=20, K=2\sigma$), đường trung bình động SMA 20 và SMA 50. Điểm cuối chuỗi có nhãn Direct Labeling gán giá đóng cửa gần nhất kèm mức thay đổi phần trăm.
+    \item \textbf{Tầng 2 (30\% chiều cao):} Cột khối lượng Volume mã hóa màu theo phiên tăng (xanh nhạt) hoặc phiên giảm (đỏ nhạt).
+    \item \textbf{Resampling Engine (\texttt{resample\_ohlcv}):} Hỗ trợ chuyển đổi chuỗi từ Ngày (Daily) sang Tuần (Weekly) và Tháng (Monthly) với quy tắc tổng hợp chuẩn tài chính:
+    \begin{equation}
+    P_{\text{Open}} = P_{\text{Open}, 1}, \quad P_{\text{High}} = \max_i(P_{\text{High}, i}), \quad P_{\text{Low}} = \min_i(P_{\text{Low}, i}), \quad P_{\text{Close}} = P_{\text{Close}, N}
+    \end{equation}
+    \item \textbf{Điều hướng thời gian:} Tích hợp thanh trượt Plotly Range Slider và các nút lọc nhanh \texttt{1M, 6M, 1Y, 5Y, ALL}.
+\end{itemize}
+
+\subsubsection{3. Ma trận tương quan động lăn và chuỗi thời gian tương quan (\texttt{correlation.py})}
+Đo lường mối liên kết động giữa 5 tài sản tài chính (VN-Index, S\&P 500, Dầu WTI, US10Y, DXY):
+\begin{itemize}
+    \item \textbf{Thuật toán Rolling Correlation:} Tính toán ma trận tương quan trượt với cửa sổ $W$ phiên ($W \in \{30, 60, 90, 180\}$, mặc định $W=60$ phiên $\approx 3$ tháng giao dịch):
+    \begin{equation}
+    r_{xy, t} = \frac{\sum_{i=0}^{W-1} (R_{x, t-i} - \bar{R}_{x, t}) (R_{y, t-i} - \bar{R}_{y, t})}{\sqrt{\sum_{i=0}^{W-1} (R_{x, t-i} - \bar{R}_{x, t})^2 \sum_{i=0}^{W-1} (R_{y, t-i} - \bar{R}_{y, t})^2}}
+    \end{equation}
+    \item \textbf{Interactive Heatmap chuẩn Wilke:} Ma trận $5 \times 5$ đối xứng tại ngày được chọn, đường chéo chính bằng $1,0$. Số liệu tương quan hiển thị trực tiếp 2 chữ số thập phân trên từng ô, màu chữ tự động đảo tương phản (chữ trắng khi $|r| \ge 0,55$, chữ đen khi $|r| < 0,55$).
+    \item \textbf{Chuỗi thời gian tương quan 10 năm:} Đồ thị đường theo dõi biến động tương quan cặp (ví dụ VN-Index vs S\&P 500) kèm dải ngưỡng chẩn đoán $\pm 0,5$.
+\end{itemize}
+
+\subsubsection{4. Phân phối lợi suất đa chiều bằng Violin Plot (\texttt{distribution.py})}
+Phân tích hình thái phân phối lợi suất và phát hiện rủi ro đuôi:
+\begin{itemize}
+    \item \textbf{Tích hợp KDE và Boxplot nhúng:} Biểu diễn hàm mật độ xác suất hạt nhân (KDE) kết hợp hộp Boxplot bên trong, làm rõ Trung vị, khoảng IQR và các phiên sụp đổ ngoại lai.
+    \item \textbf{Đo lường mô-men phân phối tự động:} Tự động tính toán các chỉ số hình thái phân phối và nhúng vào nhãn Hover:
+    \begin{align}
+    \text{Skewness} &= \frac{\frac{1}{N}\sum_{t=1}^N (r_t - \bar{r})^3}{\left(\frac{1}{N}\sum_{t=1}^N (r_t - \bar{r})^2\right)^{3/2}} \\
+    \text{Kurtosis} &= \frac{\frac{1}{N}\sum_{t=1}^N (r_t - \bar{r})^4}{\left(\frac{1}{N}\sum_{t=1}^N (r_t - \bar{r})^2\right)^2}
+    \end{align}
+    \item \textbf{Ridge Plot (Ridgeline KDE):} Biểu đồ mật độ nhiều tầng so sánh sự dịch chuyển phân phối lợi suất qua 10 năm từ 2015 đến 2024.
+\end{itemize}
+
+\subsubsection{5. Lọc liên kết Linked Views và định lượng biến cố vĩ mô (\texttt{events\_linked.py})}
+Hiện thực hóa kỹ thuật phân tầng Master-Detail (Stephen Few):
+\begin{itemize}
+    \item \textbf{Tầng Master (Overview - 52\% chiều cao):} Toàn cảnh chuỗi giá 10 năm của tài sản kết hợp hệ thống đường đứt nét và nhãn chú thích các sự kiện lịch sử (truy vấn từ bảng \texttt{dim\_events} của DuckDB Lakehouse). Cửa sổ sự kiện được chọn được tự động tô bóng nổi bật (\texttt{add\_vrect}).
+    \item \textbf{Tầng Detail (Zoom View - 48\% chiều cao):} Phóng to chi tiết toàn bộ các cây nến OHLCV và khối lượng giao dịch trong cửa sổ $\pm 14$ ngày xung quanh ngày xảy ra cú sốc.
+    \item \textbf{Bộ thẻ KPI đo lường tác động tự động:} Tự động lượng hóa mức độ ảnh hưởng của cú sốc: Lợi suất tích lũy (\textit{Cumulative Return}), Lợi suất sau sự kiện (\textit{Post Return}), Độ biến động thường niên hóa (\textit{Realized Volatility}), Mức sụt giảm tối đa (\textit{Max Drawdown}) và Tỷ lệ bùng nổ thanh khoản (\textit{Volume Surge Ratio}).
+\end{itemize}
+
+% ===========================================================================
+\section{Kết quả thực nghiệm trực quan hóa và phân tích khám phá thị trường (EDA)}
+
+\subsection{Bộ ảnh trực quan hóa mẫu có độ phân giải cao}
+Toàn bộ 4 biểu đồ mẫu chuẩn mực của Phần 6 được kết xuất tự động bằng script \texttt{src/06\_market\_viz/export\_figures.py} và lưu trữ tại thư mục \texttt{reports/figures/}:
+
+\subsubsection{1. Biểu đồ nến kỹ thuật OHLCV và Khối lượng giao dịch VN-Index}
+Hình \ref{fig:p06_candlestick_vnindex} là biểu đồ nến kỹ thuật và khối lượng giao dịch của chỉ số VN-Index giai đoạn 2023--2024.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{reports/figures/p06_candlestick_vnindex.png}
+    \caption{Biểu đồ nến tương tác OHLCV và Volume Subplot VN-Index (2023--2024) tích hợp SMA 20, SMA 50 và Bollinger Bands}
+    \label{fig:p06_candlestick_vnindex}
+\end{figure}
+
+\textbf{Nhận định kinh tế lượng từ đồ thị:}
+\begin{itemize}
+    \item Giai đoạn 2023--2024 chứng kiến quá trình phục hồi rõ nét của VN-Index từ vùng đáy 1.020 điểm lên tiệm cận ngưỡng kháng cự tâm lý 1.300 điểm.
+    \item Dải Bollinger Bands ($20, 2\sigma$) co thắt mạnh (Bollinger Squeeze) vào các tháng 05/2023 và 04/2024, dự báo chính xác các đợt bùng nổ biến động giá lớn ngay sau đó.
+    \item Tín hiệu giao cắt vàng (Golden Cross - SMA 20 cắt lên trên SMA 50 vào tháng 06/2023) xác nhận xu hướng tăng trung hạn của thị trường chứng khoán Việt Nam.
+\end{itemize}
+
+\subsubsection{2. Ma trận tương quan động giữa 5 tài sản cốt lõi}
+Hình \ref{fig:p06_rolling_correlation_heatmap} thể hiện ma trận tương quan chéo lăn 60 phiên tại ngày 31/12/2024.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{reports/figures/p06_rolling_correlation_heatmap.png}
+    \caption{Ma trận tương quan động 60 phiên giữa 5 chỉ số tài sản - vĩ mô tại ngày 31/12/2024 (Bảng màu Coolwarm Wilke)}
+    \label{fig:p06_rolling_correlation_heatmap}
+\end{figure}
+
+\textbf{Nhận định tương quan đa tài sản:}
+\begin{itemize}
+    \item Hệ số tương quan giữa VN-Index và S\&P 500 đạt mức dương vừa phải ($r \approx +0,32$), phản ánh mức độ liên thông tài chính toàn cầu nhưng vẫn duy trì tính độc lập tương đối của thị trường cận biên Việt Nam.
+    \item Chỉ số Dollar Index (DXY) duy trì tương quan nghịch với VN-Index ($r \approx -0,28$), minh chứng rõ ràng quy luật dòng vốn: Khi đồng Dollar tăng giá mạnh gây áp lực lên tỷ giá USD/VND, khối ngoại có xu hướng bán ròng trên thị trường chứng khoán Việt Nam.
+    \item Lợi suất trái phiếu chính phủ Mỹ 10 năm (US10Y) và giá Dầu WTI thể hiện mức tương quan thấp với cổ phiếu nội địa, mở ra tiềm năng tối ưu hóa danh mục đầu tư đa tài sản.
+\end{itemize}
+
+\subsubsection{3. Phân phối lợi suất VN-Index qua 4 chu kỳ kinh tế}
+Hình \ref{fig:p06_return_distribution_violin} biểu diễn phân phối tỷ suất sinh lời logarit của VN-Index theo 4 chu kỳ kinh tế mẫu.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{reports/figures/p06_return_distribution_violin.png}
+    \caption{Phân phối lợi suất logarit VN-Index theo 4 chu kỳ kinh tế mẫu bằng Violin Plot tích hợp Boxplot nhúng}
+    \label{fig:p06_return_distribution_violin}
+\end{figure}
+
+\textbf{Kiểm chứng hình thái phân phối và rủi ro đuôi:}
+\begin{itemize}
+    \item \textbf{Chu kỳ Covid-19 (2020--2021):} Thân Violin phình to nhất, phản ánh độ biến động lịch sử tăng vọt. Xuất hiện các chấm ngoại lai âm sâu (các phiên giảm sàn la liệt $-5\%$ đến $-6\%$) kéo theo độ nhọn Kurtosis vượt trên $6,0$ (phân phối đuôi rất dày - Leptokurtic).
+    \item \textbf{Chu kỳ Thắt chặt 2022--2023:} Phân phối lệch âm rõ rệt (\textit{Negative Skewness} $< 0$), thể hiện áp lực giảm giá chiếm ưu thế khi Ngân hàng Nhà nước tăng lãi suất điều hành và thị trường trái phiếu doanh nghiệp gặp khó khăn thanh khoản.
+    \item \textbf{Chu kỳ Phục hồi 2024:} Phân phối co hẹp dần về tâm, độ lệch chuẩn giảm mạnh, trung vị tiến sát về mức dương, phản ánh sự bình ổn vĩ mô.
+\end{itemize}
+
+\subsubsection{4. Lọc liên kết Linked Views đối với cú sốc Covid-19}
+Hình \ref{fig:p06_macro_event_linked_view} thể hiện cơ chế lọc liên kết Master-Detail phân tích cú sốc Covid-19 tháng 03/2020.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{reports/figures/p06_macro_event_linked_view.png}
+    \caption{Biểu đồ liên kết Linked Views (Master 10Y \& Detail $\pm 14$ ngày) phân tích cú sốc Covid-19 tháng 03/2020}
+    \label{fig:p06_macro_event_linked_view}
+\end{figure}
+
+\textbf{Phân tích vi mô sự kiện lịch sử:}
+\begin{itemize}
+    \item Tại mốc WHO công bố đại dịch toàn cầu (11/03/2020), cửa sổ phóng to $\pm 14$ ngày bộc lộ rõ mức sụt giảm tối đa (\textit{Max Drawdown}) lên tới $-26,8\%$.
+    \item Độ biến động thường niên hóa (\textit{Realized Volatility}) trong cửa sổ sự kiện tăng vọt lên mức kỷ lục $> 65\%$/năm.
+    \item Thanh khoản thị trường tăng đột biến (\textit{Volume Surge Ratio} $> 1,8\times$) khi lực bán tháo hoảng loạn của nhà đầu tư cá nhân gặp lực bắt đáy của dòng tiền tổ chức tại vùng đáy 650 điểm ngày 23/03/2020.
+\end{itemize}
+
+% ===========================================================================
+\section{Kiểm thử tự động và đảm bảo chất lượng chuyên đề Phần 6}
+Nhằm đảm bảo tính tái lập và loại trừ hoàn toàn lỗi hồi quy, chuyên đề Phần 6 đã xây dựng bộ kiểm thử tự động toàn diện gồm \textbf{26 ca kiểm thử} trong tệp \texttt{tests/test\_market\_viz.py}:
+
+\begin{lstlisting}[language=bash]
+python -m pytest tests/test_market_viz.py -v
+\end{lstlisting}
+
+Kết quả thực thi thực tế khẳng định \textbf{100\% ca kiểm thử đều vượt qua (26/26 PASSED)}:
+
+\begin{lstlisting}[language=bash]
+tests/test_market_viz.py::TestMarketVizConstants::test_color_tokens_hex_format PASSED      [  3%]
+tests/test_market_viz.py::TestMarketVizConstants::test_tufte_layout_structure PASSED       [  7%]
+tests/test_market_viz.py::TestMarketVizConstants::test_get_available_assets PASSED        [ 11%]
+tests/test_market_viz.py::TestMarketVizConstants::test_get_asset_metadata PASSED          [ 15%]
+tests/test_market_viz.py::TestMarketVizConstants::test_economic_regimes_configuration PASSED [ 19%]
+tests/test_market_viz.py::TestCandlestickModule::test_load_candlestick_data_schema PASSED  [ 23%]
+tests/test_market_viz.py::TestCandlestickModule::test_resample_ohlcv_logic PASSED         [ 26%]
+tests/test_market_viz.py::TestCandlestickModule::test_calculate_technical_indicators PASSED [ 30%]
+tests/test_market_viz.py::TestCandlestickModule::test_candlestick_figure_validity PASSED   [ 34%]
+tests/test_market_viz.py::TestCorrelationModule::test_load_aligned_returns_integrity PASSED [ 38%]
+tests/test_market_viz.py::TestCorrelationModule::test_correlation_matrix_mathematical_properties PASSED [ 42%]
+tests/test_market_viz.py::TestCorrelationModule::test_validate_correlation_matrix_function PASSED [ 46%]
+tests/test_market_viz.py::TestCorrelationModule::test_pairwise_rolling_correlation PASSED [ 50%]
+tests/test_market_viz.py::TestCorrelationModule::test_plot_correlation_heatmap_figure PASSED [ 53%]
+tests/test_market_viz.py::TestDistributionModule::test_assign_economic_regime PASSED     [ 57%]
+tests/test_market_viz.py::TestDistributionModule::test_compute_distribution_statistics PASSED [ 61%]
+tests/test_market_viz.py::TestDistributionModule::test_plot_distribution_violin_figure PASSED [ 65%]
+tests/test_market_viz.py::TestDistributionModule::test_plot_ridgeline_distribution_figure PASSED [ 69%]
+tests/test_market_viz.py::TestMacroEventsModule::test_load_macro_events_schema PASSED     [ 73%]
+tests/test_market_viz.py::TestMacroEventsModule::test_filter_event_window PASSED          [ 76%]
+tests/test_market_viz.py::TestMacroEventsModule::test_calculate_event_window_metrics PASSED [ 80%]
+tests/test_market_viz.py::TestMacroEventsModule::test_add_event_annotations_to_figure PASSED [ 84%]
+tests/test_market_viz.py::TestMacroEventsModule::test_plot_linked_event_view_figure PASSED [ 88%]
+tests/test_market_viz.py::TestMarketExplorerComponent::test_compute_summary_kpis_valid_data PASSED [ 92%]
+tests/test_market_viz.py::TestMarketExplorerComponent::test_compute_summary_kpis_edge_case PASSED [ 96%]
+tests/test_market_viz.py::TestMarketExplorerComponent::test_component_class_interface PASSED [100%]
+============================== 26 passed in 2.29s ==============================
+\end{lstlisting}
+
+% ===========================================================================
+\section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
+
+\subsection{Câu hỏi 1: Tại sao nhóm lại chọn biểu đồ Violin kết hợp Boxplot thay vì biểu đồ cột trung bình (Bar chart) truyền thống?}
+\textbf{Trả lời:}
+\begin{enumerate}
+    \item \textit{Về mặt thống kê tài chính:} Lợi suất chuỗi thời gian không tuân theo phân phối chuẩn Gauss. Biểu đồ cột chỉ thể hiện giá trị trung bình $\mu \approx 0$, che giấu hoàn toàn hiện tượng đuôi dày (\textit{Fat tails / Kurtosis $> 3$}) và độ lệch (\textit{Skewness}). Một tài sản có lợi suất trung bình bằng $0\%$ nhưng hoàn toàn có thể chứa các phiên giảm sàn $-7\%$ nằm ở vùng đuôi khiến nhà đầu tư thua lỗ nặng nề. Violin Plot khắc phục nhược điểm này bằng cách hiển thị toàn bộ hàm mật độ xác suất hạt nhân (KDE).
+    \item \textit{Về mặt tỷ lệ Data-to-Ink (Edward Tufte):} Biểu đồ cột vi phạm nghiêm trọng nguyên tắc Data-to-Ink vì toàn bộ chiều cao của thân cột từ $0$ đến giá trị trung bình là ``mực chết'' không mang bất kỳ thông tin phân bố nào. Violin Plot kết hợp Boxplot nhúng tối đa hóa Data-to-Ink khi đồng thời biểu diễn KDE, Median, IQR ($Q_3 - Q_1$) và các điểm ngoại lai chỉ trong một diện tích nhỏ gọn.
+\end{enumerate}
+
+\subsection{Câu hỏi 2: Tại sao ma trận tương quan bắt buộc phải sử dụng bảng màu phân kỳ (Diverging Palette) thay vì thang màu tuần tự (Sequential) hoặc bảng màu Cầu vồng (Rainbow/Jet)?}
+\textbf{Trả lời:}
+\begin{enumerate}
+    \item \textit{Bản chất toán học của hệ số tương quan:} Hệ số Pearson $r$ đối xứng qua điểm mốc tự nhiên $r = 0$ (tính độc lập tuyến tính) và biến thiên từ $-1,0$ (nghịch tuyệt đối) đến $+1,0$ (thuận tuyệt đối). Thang màu phân kỳ Coolwarm có màu trung tính (trắng xám) ở giá trị 0 và phân kỳ về 2 gam màu đối lập (Xanh cho âm, Đỏ cho dương), giúp não bộ người xem nhận diện ngay chiều hướng và cường độ tương quan.
+    \item \textit{Hạn chế nguy hiểm của bảng màu Rainbow (Claus Wilke):} Bảng màu Rainbow không có tính đơn điệu về độ sáng (\textit{Perceptually uniform}), tạo ra các vệt sáng giả tạo (như dải màu vàng sáng giữa màu xanh lá và đỏ), đánh lừa trực giác người đọc rằng có một sự đột biến số liệu tại vùng đó dù giá trị thực tế biến thiên liên tục.
+\end{enumerate}
+
+\subsection{Câu hỏi 3: Hãy giải thích kỹ thuật Brush-and-Link (Linked Views) trong biểu đồ sự kiện và lợi ích của việc phân tầng Master-Detail?}
+\textbf{Trả lời:}
+\begin{enumerate}
+    \item \textit{Cơ chế hoạt động:} Hệ thống chia không gian hiển thị thành 2 tầng liên kết phụ thuộc: Tầng Master (Overview) cung cấp bức tranh toàn cảnh 10 năm của chuỗi thời gian để giữ nguyên bối cảnh vĩ mô tổng thể. Khi người dùng nhấp chọn một sự kiện (Brush), tầng Detail (Zoom View) lập tức phóng to cửa sổ $\pm 14$ ngày xung quanh biến cố.
+    \item \textit{Lợi ích nhận thức (Stephen Few):} Giải quyết triệt để nghịch lý giữa ``nhìn bao quát'' và ``soi chi tiết''. Nếu chỉ nhìn 10 năm, các phiên nến đơn lẻ trong tuần khủng hoảng bị nén lại thành một chấm nhỏ không thể đọc được OHLCV. Ngược lại, nếu chỉ phóng to 1 tháng, người xem mất hoàn toàn cảm nhận về chu kỳ và xu hướng dài hạn.
+\end{enumerate}
+
+\subsection{Câu hỏi 4: Tại sao phân hệ lại sử dụng Log Return thay vì Simple Return cho phân tích trực quan hóa và kiểm định thống kê?}
+\textbf{Trả lời:}
+\begin{enumerate}
+    \item \textit{Tính cộng dồn theo thời gian (Time-additivity):} Lợi suất logarit có tính chất cộng tuyến tính qua các chu kỳ: $\sum_{t=1}^T r_t = \ln(P_T / P_0)$, giúp cho việc gộp nến từ Ngày sang Tuần/Tháng hoặc tính toán lợi suất tích lũy của cửa sổ sự kiện diễn ra hoàn toàn chính xác mà không gặp sai số nhân chéo như Simple Return.
+    \item \textit{Xấp xỉ phân phối chuẩn tốt hơn:} Lợi suất logarit có miền giá trị đối xứng $(-\infty, +\infty)$ và tiệm cận phân phối chuẩn tốt hơn giá trị thô, phù hợp với giả định của các chỉ báo biến động và mô hình kinh tế lượng ở các phần tiếp theo.
+\end{enumerate}
+
+\subsection{Câu hỏi 5: Nguyên lý Data-to-Ink của Edward Tufte đã được hiện thực hóa cụ thể như thế nào trong mã nguồn của nhóm?}
+\textbf{Trả lời:}
+\begin{enumerate}
+    \item \textit{Loại bỏ khung viền và đường lưới đậm:} Hàm \texttt{get\_tufte\_layout()} loại bỏ hoàn toàn viền trục đen đậm bao quanh đồ thị, chỉ giữ lại một trục mờ nhạt. Đường lưới tọa độ hạ độ đậm xuống $\alpha = 0,15$.
+    \item \textit{Gán nhãn trực tiếp (Direct Labeling):} Thay vì sử dụng bảng chú thích góc xa, giá đóng cửa mới nhất được vẽ trực tiếp tại điểm cuối của cây nến cuối cùng. Trên ma trận Heatmap, con số tương quan được in trực tiếp trên từng ô với màu chữ tự động đảo ngược theo độ sáng nền để đạt chuẩn tương phản WCAG 2.1.
+\end{enumerate}
+
+% ===========================================================================
 % TAI LIEU THAM KHAO
 % ===========================================================================
 
@@ -1295,6 +1611,21 @@ International Organization for Standardization (ISO). (2018). \textit{ISO 8000: 
 
 \bibitem{bantilan2020}
 Bantilan, N. (2020). pandera: Statistical Data Validation of pandas Dataframes. \textit{Proceedings of the 19th Python in Science Conference (SciPy 2020)}, 116--124.
+
+\bibitem{tufte1983}
+Tufte, E. R. (1983). \textit{The Visual Display of Quantitative Information}. Graphics Press, Cheshire, Connecticut.
+
+\bibitem{wilke2019}
+Wilke, C. O. (2019). \textit{Fundamentals of Data Visualization: A Primer on Making Informative and Compelling Figures}. O'Reilly Media.
+
+\bibitem{few2013}
+Few, S. (2013). \textit{Information Dashboard Design: Displaying Data for At-a-Glance Monitoring} (2nd ed.). Analytics Press.
+
+\bibitem{knaflic2015}
+Knaflic, C. N. (2015). \textit{Storytelling with Data: A Data Visualization Guide for Business Professionals}. John Wiley \& Sons.
+
+\bibitem{plotly2024}
+Plotly Technologies Inc. (2024). \textit{Plotly Open Source Graphing Libraries for Python}. \url{https://plotly.com/python/}
 
 \bibitem{tsay2010}
 Tsay, R. S. (2010). \textit{Analysis of Financial Time Series} (3rd ed.). John Wiley \& Sons.
