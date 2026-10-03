@@ -126,6 +126,61 @@ class DataLoader:
             df["date"] = pd.to_datetime(df["date"])
         return df
 
+    def get_stationary_series(self, indicator_keys=None, start=None, end=None):
+        """Get Part 3 series confirmed as I(0), in long format for downstream models.
+
+        The method deliberately does not align daily and monthly observations;
+        callers should model compatible frequencies separately.
+        """
+        output_exists = self.query(
+            """
+            SELECT COUNT(*) AS n
+            FROM information_schema.tables
+            WHERE table_schema = 'main'
+              AND table_name = 'p3_stationarity_diagnostics';
+            """
+        ).iloc[0]["n"]
+        if not output_exists:
+            raise RuntimeError(
+                "Part 3 outputs are not available yet. Run "
+                "src/03_stationarity/run_pipeline.py first."
+            )
+
+        sql = """
+        SELECT
+            calendar.full_date AS date,
+            fact.indicator_key,
+            indicator.frequency,
+            fact.stationary_value,
+            diagnostics.transform_name
+        FROM fact_timeseries AS fact
+        JOIN dim_date AS calendar ON calendar.date_key = fact.date_key
+        JOIN dim_indicator AS indicator ON indicator.indicator_key = fact.indicator_key
+        JOIN p3_stationarity_diagnostics AS diagnostics
+          ON diagnostics.indicator_key = fact.indicator_key
+         AND diagnostics.selected_for_p5 = TRUE
+         AND diagnostics.stationarity_status = 'stationary'
+        WHERE fact.stationary_value IS NOT NULL
+        """
+        params = []
+        if indicator_keys:
+            keys = [str(key).upper().strip() for key in indicator_keys]
+            placeholders = ", ".join("?" for _ in keys)
+            sql += f" AND fact.indicator_key IN ({placeholders})"
+            params.extend(keys)
+        if start:
+            sql += " AND calendar.full_date >= ?"
+            params.append(str(start))
+        if end:
+            sql += " AND calendar.full_date <= ?"
+            params.append(str(end))
+        sql += " ORDER BY indicator.frequency, fact.indicator_key, calendar.full_date;"
+
+        frame = self.query(sql, params)
+        if not frame.empty:
+            frame["date"] = pd.to_datetime(frame["date"])
+        return frame
+
     def get_aligned_returns(self, indicator_keys=None, freq="D", start=None, end=None):
         """
         Lay ma tran log_return da dong bo lich (Calendar Alignment) giua cac thi truong.
