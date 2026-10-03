@@ -1,0 +1,38 @@
+"""CLI entry point for the Part 3 stationarity pipeline."""
+
+from pathlib import Path
+import sys
+
+MODULE_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = MODULE_DIR.parents[1]
+if str(MODULE_DIR) not in sys.path:
+    sys.path.insert(0, str(MODULE_DIR))
+
+from data_transformation import plot_acf_pacf, run_pipeline  # noqa: E402
+
+
+def main() -> None:
+    result = run_pipeline()
+    figure_dir = PROJECT_ROOT / "reports" / "figures" / "p03_stationarity"
+    figures = plot_acf_pacf(result.acf_pacf, figure_dir)
+
+    selected = result.diagnostics[result.diagnostics["selected_for_p5"]]
+    print("Part 3 stationarity pipeline complete.")
+    print(f"Confirmed I(0) series: {len(selected)}")
+    if not selected.empty:
+        print(selected[["indicator_key", "transform_name", "nobs", "adf_pvalue", "kpss_pvalue"]].to_string(index=False))
+
+    unresolved = result.diagnostics[
+        result.diagnostics["stationarity_status"].isin(["inconclusive", "nonstationary", "insufficient_data", "test_error"])
+    ]
+    if not unresolved.empty:
+        print("\nCandidates not confirmed as I(0):")
+        print(unresolved[["indicator_key", "transform_name", "stationarity_status"]].to_string(index=False))
+
+    print(f"ACF/PACF figures: {len(figures)} saved to {figure_dir}")
+    print("DuckDB outputs: fact_timeseries(diff_value, stationary_value), ")
+    print("p3_stationarity_diagnostics, p3_acf_pacf")
+
+
+if __name__ == "__main__":
+    main()
