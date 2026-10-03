@@ -71,6 +71,8 @@ CREATE TABLE IF NOT EXISTS fact_timeseries (
     indicator_key VARCHAR(50) NOT NULL REFERENCES dim_indicator(indicator_key),
     raw_value DOUBLE,
     log_value DOUBLE,
+    diff_value DOUBLE,
+    stationary_value DOUBLE,
     daily_return DOUBLE,
     log_return DOUBLE,
     volume BIGINT,
