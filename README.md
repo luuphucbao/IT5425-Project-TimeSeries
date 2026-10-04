@@ -83,7 +83,14 @@ IT5425-Project-TimeSeries/
 |   |   |-- outlier_detector.py     # Rolling Hampel Filter (Median & MAD) & phân loại cú sốc
 |   |   |-- visualize_data_health.py# Bộ ba biểu đồ Missing Matrix, Return Distribution, Hampel Bounds
 |   |   +-- data_dictionary.md      # Data Catalog 8 chỉ số, từ điển trường & sơ đồ Data Lineage
-|   |-- 03_stationary_process/      # Phần 3: Kiểm định tính dừng & đồng tích hợp (TV 3)
+|   |-- 03_stationarity/            # PHẦN 3: BIẾN ĐỔI DỮ LIỆU, KIỂM ĐỊNH DỪNG & BARTLETT (VŨ HOÀNG DƯƠNG)
+|   |   |-- __init__.py             # Đóng gói Public API module Stationarity
+|   |   |-- data_transformation.py  # Pipeline biến đổi Log/Diff, kiểm định ADF/KPSS & dải Bartlett ±1.96/√T
+|   |   |-- stationarity_visualization.py # Bộ ba biểu đồ Plotly: Before-After, Correlogram, Heatmap p-value
+|   |   |-- stationarity_dashboard.py # Component Streamlit nhúng trực tiếp vào Dashboard Phần 8
+|   |   |-- run_pipeline.py         # CLI thực thi tự động, ghi DuckDB Gold & xuất ảnh PNG báo cáo
+|   |   |-- transformation_policy.md# Chính sách biến đổi dữ liệu chi tiết cho 8 chuỗi
+|   |   +-- README.md               # Hướng dẫn chạy và tích hợp Phần 3
 |   |-- 04_trend_seasonality/       # Phần 4: Phân rã xu thế & biến động mùa vụ (TV 4)
 |   |-- 05_multidim_var/            # Phần 5: Mô hình VAR & Granger Causality (TV 5)
 |   |-- 06_market_viz/              # PHẦN 6: TRỰC QUAN HÓA EDA & GIÁM SÁT THỊ TRƯỜNG (NHÓM TRƯỞNG)
@@ -106,6 +113,14 @@ IT5425-Project-TimeSeries/
 |       |-- hampel_oil_wti.png      # Dải băng Hampel Bounds phát hiện WTI crash -60.17%
 |       |-- hampel_vnindex.png      # Dải băng Hampel Bounds VN-Index
 |       |-- hampel_sp500.png        # Dải băng Hampel Bounds S&P 500
+|       |-- p03_stationarity/       # Bộ 7 biểu đồ Correlogram ACF/PACF có dải Bartlett cho Báo cáo
+|       |   |-- p3_acf_pacf_vnindex.png
+|       |   |-- p3_acf_pacf_sp500.png
+|       |   |-- p3_acf_pacf_oil_wti.png
+|       |   |-- p3_acf_pacf_us10y.png
+|       |   |-- p3_acf_pacf_dxy.png
+|       |   |-- p3_acf_pacf_cpi.png
+|       |   +-- p3_acf_pacf_indpro.png
 |       |-- p06_candlestick_vnindex.png           # Biểu đồ nến OHLCV & Volume Subplot VN-Index (2023-2024)
 |       |-- p06_rolling_correlation_heatmap.png   # Ma trận tương quan động 60 phiên (Coolwarm Wilke)
 |       |-- p06_return_distribution_violin.png    # Phân phối lợi suất Violin theo 4 chu kỳ kinh tế
@@ -113,6 +128,8 @@ IT5425-Project-TimeSeries/
 |-- tests/
 |   |-- test_data_engineering.py    # Bộ kiểm thử 11 Unit Tests cho Data Pipeline (Phần 1)
 |   |-- test_data_governance.py     # Bộ kiểm thử 12 Unit Tests cho Data Governance (Phần 2)
+|   |-- test_stationarity.py        # Bộ kiểm thử 5 Unit Tests cho Transformation & Kiểm định dừng (Phần 3)
+|   |-- test_stationarity_visualization.py # Bộ kiểm thử 3 Unit Tests cho Trực quan hóa & DuckDB handoff (Phần 3)
 |   +-- test_market_viz.py          # Bộ kiểm thử 26 Unit Tests cho Market Viz & EDA (Phần 6)
 |-- BaoCao_TienDo_Market_Viz.tex    # Báo cáo chuyên môn & tiến độ chi tiết Phần 6 (LaTeX)
 |-- BaoCao_TienDo_Market_Viz.md     # Báo cáo chuyên môn định dạng Markdown trực quan
@@ -158,10 +175,10 @@ python src/01_data_engineering/ingest_incremental.py
 
 ### 3.4. Chạy kiểm thử tự động (Unit Tests)
 
-Dự án trang bị hệ thống kiểm thử tự động toàn diện gồm **49 ca kiểm thử** bao phủ cả 3 phân hệ đã hoàn thành:
+Dự án trang bị hệ thống kiểm thử tự động toàn diện gồm **57 ca kiểm thử** bao phủ cả 4 phân hệ đã hoàn thành:
 
 ```bash
-# Kiểm thử toàn bộ dự án (49 tests)
+# Kiểm thử toàn bộ dự án (57 tests)
 python -m pytest -v
 
 # Kiểm thử riêng phân hệ Data Engineering (Phần 1 - 11 tests)
@@ -170,11 +187,14 @@ python -m pytest tests/test_data_engineering.py -v
 # Kiểm thử riêng phân hệ Data Governance (Phần 2 - 12 tests)
 python -m pytest tests/test_data_governance.py -v
 
+# Kiểm thử riêng phân hệ Kiểm định tính dừng & Bartlett (Phần 3 - 8 tests)
+python -m pytest tests/test_stationarity.py tests/test_stationarity_visualization.py -v
+
 # Kiểm thử riêng phân hệ Market Viz & EDA (Phần 6 - 26 tests)
 python -m pytest tests/test_market_viz.py -v
 ```
 
-Kết quả: **49/49 tests passed (100%)** trong thời gian chỉ **3.21 giây**.
+Kết quả: **57/57 tests passed (100%)** trong thời gian chỉ **5.31 giây**.
 
 ---
 
@@ -207,6 +227,9 @@ with DataLoader() as loader:
 
     # 6. Lấy danh sách các mốc sự kiện kinh tế lớn cho kiểm định Chow test (Phần 4)
     df_events = loader.get_events()
+
+    # 7. Lấy chuỗi dừng I(0) chuẩn hóa đã qua kiểm định chéo ADF/KPSS (Phần 3 -> Phục vụ Mô hình VAR Phần 5)
+    df_stationary = loader.get_stationary_series(["VNINDEX", "SP500", "US10Y", "OIL_WTI", "DXY"])
 ```
 
 ---
@@ -248,7 +271,7 @@ Phân hệ xây dựng 4 lược đồ kiểm định nghiêm ngặt theo khung 
 1. `MarketSeriesCleanSchema`: Ràng buộc giá dương ($P_t > 0$), không trùng lặp ngày, trục thời gian tăng đơn điệu và biên độ lợi suất thực tế.
 2. `AlignedMarketDailySchema`: Ràng buộc 0.00% Null sau Forward-fill và bước nhảy thời gian tối đa $\le 10$ ngày.
 3. `MacroMonthlySchema`: Đủ 120 tháng quan sát (2015–2024) và ràng buộc biên độ lạm phát, lãi suất.
-4. `FactTimeseriesSchema`: Toàn vẹn khóa ngoại Star Schema và kiểm tra toàn vẹn hơn 12.900 bản ghi.
+4. `FactTimeseriesSchema`: Toàn vẹn khóa ngoại Star Schema, kiểm tra toàn vẹn hơn 12.900 bản ghi và bao quát 2 trường mở rộng `diff_value`, `stationary_value` (nullable=True) theo chuẩn `strict=True` phục vụ bàn giao dữ liệu cho Phần 3 và Phần 5.
 
 ### 6.2. Phát hiện Ngoại lai Động qua Rolling Hampel Filter (Robust Statistics)
 * **Giải quyết bài toán:** Z-score $3\sigma$ cổ điển bị hiệu ứng Masking / Swamping khi gặp cú sốc lớn. Phân hệ triển khai **Rolling Hampel Filter** dựa trên Rolling Median và Rolling MAD ($\times 1.4826$), đạt Breakdown Point 50%.
@@ -283,24 +306,100 @@ python -m pytest tests/test_data_governance.py -v
 
 ---
 
-## 7. Trực Quan Hóa Khám Phá (EDA) & Giám Sát Thị Trường Tài Chính - Vĩ Mô (Phần 6 - Market Viz)
+## 7. Biến Đổi Dữ Liệu, Kiểm Định Tính Dừng & Trực Quan Hóa Chẩn Đoán (Phần 3 - Stationarity & Bartlett Asymptotics)
+
+Chuyên môn Phần 3 do **Vũ Hoàng Dương (202416175)** phụ trách, đóng vai trò là **Bộ tiền xử lý toán - kinh tế lượng cốt lõi**, chuyển hóa các chuỗi tài chính - vĩ mô gốc có xu thế trôi dạt thành các chuỗi dừng $I(0)$ chuẩn hóa, ngăn chặn triệt để hiện tượng hồi quy giả mạo (*Spurious Regression*) trước khi đưa vào Mô hình VAR đa biến (Phần 5).
+
+### 7.1. Cơ Sở Lý Thuyết & Quy Chuẩn Kiểm Định Chéo (ADF vs KPSS)
+* **Nguy cơ của chuỗi không dừng:** Chuỗi có xu thế trôi dạt (Stochastic Drift / Unit Root) làm mất tính ổn định của kỳ vọng và hiệp phương sai theo thời gian, khiến hai chuỗi độc lập hoàn toàn vẫn có hệ số tương quan ảo rất cao ($R^2 \approx 1$).
+* **Quy tắc biến đổi có kiểm soát:** Không áp dụng máy móc phép biến đổi cho mọi chuỗi. Phân hệ định nghĩa chính sách biến đổi phù hợp (`src/03_stationarity/transformation_policy.md`):
+  - Chuỗi mức giá dương (`VNINDEX`, `SP500`, `OIL_WTI`, `DXY`): Áp dụng sai phân log (`log_diff_value` tương đương log return).
+  - Chuỗi lãi suất, điểm phần trăm (`US10Y`, `FEDFUNDS`): Áp dụng sai phân thường theo đơn vị gốc (`diff_value = X_t - X_{t-1}`).
+  - Chuỗi vĩ mô lạm phát (`CPI`): Áp dụng sai phân log bậc 2 (`log_diff2_value`).
+* **Chiến lược kiểm định chéo đối ngẫu (Dual Hypothesis Testing):**
+  - **ADF test:** $H_0$: Chuỗi có nghiệm đơn vị (không dừng) $\to$ Đạt tính dừng khi $p < \alpha$ ($\alpha = 0.05$).
+  - **KPSS test:** $H_0$: Chuỗi dừng quanh một hằng số $\to$ Đạt tính dừng khi $p \ge \alpha$.
+  - **Nguyên tắc phân loại:** Chỉ xác nhận `stationary` khi **cả hai kiểm định cùng đồng thuận**. Nếu kết quả mâu thuẫn hoặc không đủ độ tin cậy thống kê (như chuỗi `FEDFUNDS`), hệ thống ghi nhận trung thực là `inconclusive`, kiên quyết không ép chuỗi vào danh sách đầu vào $I(0)$ của Phần 5.
+
+### 7.2. Ý Nghĩa Tiệm Cận Của Công Thức Bartlett ($\pm 1.96 / \sqrt{T}$)
+* Với giả thiết chuỗi là nhiễu trắng thuần túy (White Noise), các hệ số tự tương quan mẫu $\hat{\rho}_k$ tuân theo phân phối chuẩn tiệm cận: $\hat{\rho}_k \sim \mathcal{N}(0, 1/T)$.
+* Khoảng tin cậy 95% tiệm cận Bartlett đóng vai trò là **ngưỡng chẩn đoán trực quan (Diagnostic Threshold)**:
+  $$\text{Bartlett Band} = \left[ -\frac{1.96}{\sqrt{T}}, +\frac{1.96}{\sqrt{T}} \right]$$
+* Bất kỳ độ trễ nào ($k \ge 1$) có cột tự tương quan vượt ra ngoài dải này được highlight cảnh báo màu cam (Amber), chứng minh chuỗi vẫn còn phụ thuộc thời gian (Autocorrelation) cần tiếp tục xử lý.
+
+### 7.3. Bộ Ba Trực Quan Hóa Chẩn Đoán Tính Dừng (Plotly Interactive)
+1. **Biểu đồ Trước ↔ Sau Biến đổi (`build_before_after_chart`):** Hai đồ thị con liên kết đồng bộ trục thời gian (`shared_xaxes=True`), giữ nguyên trục tung riêng biệt. Đường nét đứt màu hổ phách biểu diễn mốc 0 (đối với chuỗi sai phân) hoặc trung bình mẫu (đối với chuỗi mức), làm nổi bật sự chuyển đổi từ chuỗi trôi dạt sang chuỗi dao động dừng quanh 0.
+2. **Interactive Correlogram ACF/PACF (`build_correlogram_chart`):** Hiển thị song song hàm tự tương quan (ACF) và tự tương quan riêng phần (PACF). Tích hợp dải bóng mờ trong suốt và đường nét đứt biểu diễn ngưỡng Bartlett $\pm 1.96/\sqrt{T}$. Tự động ẩn độ trễ $k=0$ để tối đa hóa tỷ lệ Data-to-Ink (Edward Tufte).
+3. **Ma trận nhiệt p-value ADF vs KPSS (`build_pvalue_heatmap`):** Trực quan hóa chẩn đoán chéo theo bảng màu phân kỳ 3 trạng thái: Xanh lá (Đạt tiêu chuẩn), Đỏ nhạt (Chưa đạt), Xám (Thiếu dữ liệu). Mỗi ô hiển thị giá trị p-value thực tế kèm ký hiệu $\bigstar$ tại hàng được chọn bàn giao cho Phần 5.
+
+### 7.4. Hướng Dẫn Sử Dụng & Tích Hợp Dành Cho Các Thành Viên Tiếp Theo
+
+#### A. Dành cho Thành viên 5 (Mô hình VAR):
+Lấy chuỗi dừng $I(0)$ chuẩn hóa thông qua SDK `DataLoader` mà không cần xử lý sai phân thủ công:
+```python
+from data_loader import DataLoader
+
+with DataLoader() as loader:
+    # Truy vấn chuỗi dừng I(0) dài ngày (long format) đã được kiểm định chéo
+    df_stationary = loader.get_stationary_series(["VNINDEX", "SP500", "US10Y", "OIL_WTI"])
+    
+    # Chuyển đổi sang ma trận đa biến (wide format) sẵn sàng nạp vào statsmodels VAR:
+    var_matrix = df_stationary.pivot(index="date", columns="indicator_key", values="stationary_value").dropna()
+```
+
+#### B. Dành cho Thành viên 8 (Web Dashboard):
+Nhúng trực tiếp phân hệ chẩn đoán tính dừng vào Tab Chuyên môn của Dashboard tổng hợp:
+```python
+import streamlit as st
+import sys
+sys.path.insert(0, "src/03_stationarity")
+from stationarity_dashboard import render_stationarity_dashboard
+
+# Nhúng vào Tab của Streamlit
+with st.tab("Kiểm định Tính Dừng"):
+    render_stationarity_dashboard(in_tab=True)
+```
+
+#### C. Lệnh Thực thi Pipeline & Dashboard Độc lập:
+```bash
+# 1. Chạy pipeline biến đổi dữ liệu, kiểm định ADF/KPSS và lưu kết quả vào DuckDB
+python src/03_stationarity/run_pipeline.py
+
+# 2. Khởi chạy giao diện Stationarity Lab tương tác (Streamlit + Plotly)
+streamlit run src/03_stationarity/stationarity_dashboard.py
+
+# 3. Chạy toàn bộ 8 bài Unit Test của Phần 3
+python -m pytest tests/test_stationarity.py tests/test_stationarity_visualization.py -v
+```
+
+### 7.5. Sản Phẩm Bàn Giao Của Phân Hệ (Handoff Artifacts)
+* **Cơ sở dữ liệu DuckDB Gold:**
+  - Bổ sung 2 cột `diff_value` và `stationary_value` trong bảng `fact_timeseries`.
+  - Bảng chẩn đoán cấp chuỗi `p3_stationarity_diagnostics` (7 chuỗi đạt chuẩn $I(0)$: VNINDEX, SP500, OIL_WTI, US10Y, DXY, CPI, INDPRO).
+  - Bảng lưu hệ số tự tương quan `p3_acf_pacf` kèm dải tin cậy Bartlett theo từng độ trễ.
+* **Bộ ảnh đồ thị học thuật:** 7 biểu đồ Correlogram ACF/PACF chuẩn mực lưu tại `reports/figures/p03_stationarity/`.
+* **Bộ kiểm thử tự động:** `tests/test_stationarity.py` & `tests/test_stationarity_visualization.py` đạt **8/8 tests passed (100%)**.
+
+---
+
+## 8. Trực Quan Hóa Khám Phá (EDA) & Giám Sát Thị Trường Tài Chính - Vĩ Mô (Phần 6 - Market Viz)
 
 Chuyên môn Phần 6 do **Lưu Phúc Bảo (202416131 - Nhóm trưởng)** phụ trách, đóng vai trò là cây cầu nối thị giác tương tác giữa hồ dữ liệu Medallion Lakehouse (Phần 1), chứng nhận chất lượng Pandera (Phần 2) với các mô hình kinh tế lượng chuyên sâu (Phần 3, 4, 5).
 
-### 7.1. Ba Trụ Cột Lý Thuyết Thị Giác Học Thuật Chuẩn Mực
+### 8.1. Ba Trụ Cột Lý Thuyết Thị Giác Học Thuật Chuẩn Mực
 Toàn bộ hệ thống đồ họa tương tác tuân thủ nghiêm ngặt các nguyên lý thiết kế kinh điển:
 1. **Edward Tufte (1983) - Tối đa hóa tỷ lệ Data-to-Ink:** Loại bỏ triệt để rác đồ họa ("Chartjunk"), giảm độ đậm đường lưới ($\alpha = 0.15 - 0.20$), gán nhãn trực tiếp (*Direct Labeling*) giá đóng cửa mới nhất và tên sự kiện ngay trên đường đồ thị thay vì bắt mắt dịch chuyển sang bảng chú giải.
 2. **Claus O. Wilke (2019) - Chuẩn mực bảng màu khoa học:** Bắt buộc sử dụng bảng màu phân kỳ **Coolwarm (Diverging)** cho ma trận tương quan (Xanh navy tại -1.0, Trắng ngà tại 0.0, Đỏ thẫm tại +1.0). Tuyệt đối bài trừ bảng màu Cầu vồng (Rainbow/Jet) do độ sáng không đơn điệu. Mã hóa màu nến chuẩn tài chính: Bullish Green (`#00A86B`) và Bearish Red (`#D32F2F`).
 3. **Stephen Few (2006, 2013) - Phân cấp thị giác & Thiết kế Dashboard:** Bố cục không gian theo thứ tự ưu tiên nhận thức (Top KPI Cards $\to$ Nến trung tâm $\to$ Ma trận tương quan & Violin Plot song song). Hiện thực hóa cơ chế lọc liên kết **Linked Views (Brush-and-Link)** phân tầng Master - Detail.
 
-### 7.2. Bộ Tứ Trực Quan Hóa Khám Phá Chuyên Nghiệp (300 DPI)
+### 8.2. Bộ Tứ Trực Quan Hóa Khám Phá Chuyên Nghiệp (300 DPI)
 Hệ thống tự động xuất 4 biểu đồ độ phân giải cao tại `reports/figures/`:
 1. **Biểu đồ nến kỹ thuật OHLCV & Volume Subplot (`p06_candlestick_vnindex.png`):** Tầng 1 thể hiện nến Nhật, đường xu hướng SMA 20, SMA 50 và dải biến động Bollinger Bands ($20, 2\sigma$); tầng 2 thể hiện cột khối lượng mã hóa màu theo phiên tăng/giảm. Tích hợp công cụ gộp nến Resampling (Daily $\to$ Weekly $\to$ Monthly).
 2. **Ma trận tương quan động lăn Heatmap (`p06_rolling_correlation_heatmap.png`):** Ma trận tương quan chéo $5 \times 5$ giữa VN-Index, S&P 500, Dầu WTI, US10Y và DXY qua cửa sổ trượt $W=60$ phiên, hiển thị số liệu 2 chữ số thập phân trên từng ô kèm chữ tự động đảo màu tương phản.
 3. **Phân phối lợi suất Violin Plot tích hợp Boxplot nhúng (`p06_return_distribution_violin.png`):** So sánh hình thái biến động qua 4 chu kỳ kinh tế mẫu (Bình thường mới, Đại dịch Covid-19, Thắt chặt tiền tệ 2022-2023, Phục hồi 2024), khắc phục triệt để nhược điểm "giấu rủi ro đuôi" (Fat tails / Leptokurtic) của biểu đồ cột trung bình.
 4. **Lọc liên kết Linked Views đối với biến cố vĩ mô (`p06_macro_event_linked_view.png`):** Cơ chế Brush-and-Link đồng bộ giữa biểu đồ toàn cảnh 10 năm (Master Overview) và cửa sổ phóng to $\pm 14$ ngày (Detail Zoom View) đối với cú sốc Covid-19 (03/2020), tự động đo lường Lợi suất tích lũy, Realized Volatility và Max Drawdown.
 
-### 7.3. Hướng Dẫn Thực Thi Phân Hệ Market Viz
+### 8.3. Hướng Dẫn Thực Thi Phân Hệ Market Viz
 Bạn có thể chạy thử nghiệm độc lập từng cấu phần hoặc xuất toàn bộ tài nguyên:
 
 ```bash
@@ -323,7 +422,7 @@ python src/06_market_viz/export_figures.py
 python -m pytest tests/test_market_viz.py -v
 ```
 
-### 7.4. Đóng Gói Component Sẵn Sàng Tích Hợp Streamlit Dashboard (Phần 8)
+### 8.4. Đóng Gói Component Sẵn Sàng Tích Hợp Streamlit Dashboard (Phần 8)
 Thành viên phụ trách Web Dashboard (TV 7) có thể nhúng trực tiếp toàn bộ giao diện khám phá thị trường làm Tab 1 chỉ với 3 dòng lệnh:
 
 ```python
@@ -334,16 +433,16 @@ from src.06_market_viz import render_market_explorer
 render_market_explorer()
 ```
 
-### 7.5. Sản Phẩm Bàn Giao Của Phân Hệ (Handoff Artifacts)
+### 8.5. Sản Phẩm Bàn Giao Của Phân Hệ (Handoff Artifacts)
 * **Báo cáo chuyên môn & tiến độ chi tiết:** `BaoCao_TienDo_Market_Viz.tex` (bản in LaTeX học thuật đầy đủ bìa, mục lục, bảng biểu, hình vẽ và 5 câu hỏi vấn đáp) và `BaoCao_TienDo_Market_Viz.md` (định dạng Markdown trực quan).
 * **Bộ 4 ảnh biểu đồ chất lượng cao:** `reports/figures/p06_*.png`.
 * **Bộ kiểm thử tự động:** `tests/test_market_viz.py` đạt **26/26 tests passed (100%)**.
 
 ---
 
-## 8. Bàn Giao Cho Các Chuyên Đề Tiếp Theo (Phần 3 - Phần 8)
+## 9. Bàn Giao Cho Các Chuyên Đề Tiếp Theo (Phần 4 - Phần 8)
 
-* **Phần 3 (Kiểm định tính dừng - TV 3) & Phần 4 (Phân rã STL - TV 4):** Sử dụng `DataLoader` để lấy chuỗi lợi suất sạch và các mốc sự kiện kinh tế đã được gắn nhãn `OutlierFlag`.
-* **Phần 5 (Mô hình VAR - TV 5):** Sử dụng ma trận chuỗi dừng $I(0)$, dữ liệu ASOF JOIN vĩ mô và ma trận tương quan động rolling.
-* **Phần 7 (Mô phỏng kịch bản - TV 6):** Sử dụng các mốc chu kỳ kinh tế `ECONOMIC_REGIMES` và thông số đo lường tác động sự kiện (`calculate_event_window_metrics`) để mô phỏng kịch bản sốc.
-* **Phần 8 (Web Dashboard - TV 7):** Tích hợp component `MarketExplorerComponent` làm Tab Giám sát Thị trường & EDA trung tâm của toàn bộ ứng dụng web.
+* **Phần 4 (Phân rã STL & Mùa vụ - TV 4):** Sử dụng `DataLoader` để lấy chuỗi giá sạch, chuỗi sai phân `diff_value` từ Phần 3 và các mốc sự kiện kinh tế đã được gắn nhãn `OutlierFlag` (Phần 2) phục vụ Chow test.
+* **Phần 5 (Mô hình VAR - TV 5):** Gọi trực tiếp `loader.get_stationary_series(...)` để nhận ma trận chuỗi dừng $I(0)$ chuẩn hóa đã kiểm định chéo ADF/KPSS từ Phần 3, kết hợp dữ liệu ASOF JOIN vĩ mô và ma trận tương quan động rolling (Phần 6).
+* **Phần 7 (Mô phỏng kịch bản - TV 6):** Sử dụng các mốc chu kỳ kinh tế `ECONOMIC_REGIMES` và thông số đo lường tác động sự kiện (`calculate_event_window_metrics`) để mô phỏng kịch bản sốc chính sách.
+* **Phần 8 (Web Dashboard - TV 7):** Tích hợp component `StationarityDashboardComponent` (Phần 3) làm Tab Kiểm định Tính Dừng và component `MarketExplorerComponent` (Phần 6) làm Tab Giám sát Thị trường & EDA trung tâm của toàn bộ ứng dụng web.

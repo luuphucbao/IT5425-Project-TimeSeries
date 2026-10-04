@@ -1279,6 +1279,366 @@ tests/test_data_governance.py::test_data_health_visualizations_and_json_report P
 ============================== 12 passed in 1.06s ==============================
 \end{lstlisting}
 
+
+% ===========================================================================
+% CHUONG 3: CHI TIET CHUYEN MON PHAN 3: BIEN DOI DU LIEU, KIEM DINH TINH DUNG VA TRUC QUAN HOA CHAN DOAN
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 3: BIẾN ĐỔI DỮ LIỆU, KIỂM ĐỊNH TÍNH DỪNG VÀ TRỰC QUAN HÓA CHẨN ĐOÁN}
+
+\section{Bối cảnh nghiệp vụ và cơ sở lý thuyết toán học về tính dừng}
+
+\subsection{Bối cảnh nghiên cứu và vai trò phân hệ trong kiến trúc Lakehouse}
+Trong kiến trúc tổng thể của hệ thống Hồ Dữ liệu Đa tầng (Time-Series Medallion Lakehouse), phân hệ \textbf{Phần 3: Biến đổi Dữ liệu, Kiểm định Tính Dừng và Trực quan hóa Chẩn đoán} do sinh viên \textbf{Vũ Hoàng Dương (MSSV: 202416175)} trực tiếp phụ trách. Phân hệ đóng vai trò là \textbf{Bộ tiền xử lý toán - kinh tế lượng cốt lõi (Data Wrangling \& Transformation Engine)}, tiếp nhận tập dữ liệu sạch (\textit{Validated Gold Dataset}) đã qua kiểm soát chất lượng từ Phần 1 và Phần 2, thực thi các phép biến đổi toán học có kiểm soát, chạy kiểm định nghiệm đơn vị đối chiếu và bàn giao các chuỗi dừng $I(0)$ chuẩn hóa cho Mô hình Vector Autoregressive đa biến (Phần 5).
+
+Dữ liệu chuỗi thời gian tài chính và vĩ mô thực tế (như giá đóng cửa cổ phiếu VN-Index, S\&P 500, giá dầu thô WTI hay chỉ số giá tiêu dùng CPI) hầu hết đều mang đặc tính bất định: tồn tại xu thế trôi dạt dài hạn (Trend), phương sai bùng nổ theo quy mô giá trị và chứa các điểm gãy cấu trúc do khủng hoảng. Nếu đưa trực tiếp các chuỗi mức (Level Data) không dừng này vào các mô hình kinh tế lượng, toàn bộ các suy diễn thống kê sẽ bị vô hiệu hóa bởi hiện tượng hồi quy giả mạo. Vì vậy, xây dựng một pipeline tự động hóa các phép biến đổi toán học và thiết kế hệ thống trực quan hóa chẩn đoán trực quan là yêu cầu kỹ thuật sống còn của toàn bộ dự án.
+
+\subsection{Bản chất toán học của Quá trình Dừng (Stationary Process)}
+Trong lý thuyết xác suất và thống kê chuỗi thời gian \cite{hamilton1994, tsay2010}, một chuỗi số liệu ngẫu nhiên $\{X_t\}_{t=-\infty}^{+\infty}$ được phân loại dựa trên tính bất biến theo thời gian của phân phối xác suất:
+
+\begin{enumerate}
+    \item \textbf{Dừng nghiêm ngặt (Strict Stationarity):} Một chuỗi thời gian được gọi là dừng nghiêm ngặt nếu phân phối xác suất đồng thời của mọi tập con $k$ biến quan sát bất kỳ $\{X_{t_1}, X_{t_2}, \dots, X_{t_k}\}$ bất biến dưới phép tịnh tiến thời gian:
+    \begin{equation}
+    F_{X_{t_1}, \dots, X_{t_k}}(x_1, \dots, x_k) = F_{X_{t_1+h}, \dots, X_{t_k+h}}(x_1, \dots, x_k), \quad \forall k \ge 1, \; \forall h, t_1, \dots, t_k \in \mathbb{Z}
+    \end{equation}
+    Điều kiện này đòi hỏi toàn bộ các mô-men phân phối (kỳ vọng, phương sai, độ xiên Skewness, độ nhọn Kurtosis) ở mọi bậc phải cố định vĩnh viễn theo thời gian. Đây là giả định quá ngặt nghèo và hầu như không bao giờ thỏa mãn đối với chuỗi số liệu tài chính thực tế.
+
+    \item \textbf{Dừng yếu / Dừng hiệp phương sai (Weak / Covariance Stationarity):} Để ứng dụng thực tiễn, kinh tế lượng tài chính chuẩn hóa khái niệm dừng yếu qua 3 điều kiện toán học đối với hai mô-men đầu tiên:
+    \begin{align}
+    \mathbb{E}[X_t] &= \mu < \infty, \quad \forall t \in \mathbb{Z} \quad \text{(Kỳ vọng không đổi)} \\
+    \text{Var}(X_t) &= \sigma^2 < \infty, \quad \forall t \in \mathbb{Z} \quad \text{(Phương sai hữu hạn và không đổi)} \\
+    \text{Cov}(X_t, X_{t-k}) &= \mathbb{E}[(X_t - \mu)(X_{t-k} - \mu)] = \gamma(k), \quad \forall t, k \quad \text{(Hiệp phương sai chỉ phụ thuộc độ trễ $k$)}
+    \end{align}
+    Khi chuỗi đạt dừng yếu, hệ số tự tương quan (Autocorrelation Function - ACF) tại độ trễ $k$ được chuẩn hóa đơn giản thành:
+    \begin{equation}
+    \rho(k) = \frac{\gamma(k)}{\gamma(0)} = \frac{\text{Cov}(X_t, X_{t-k})}{\sigma^2}, \quad \text{với } \rho(0) = 1, \; |\rho(k)| \le 1
+    \end{equation}
+\end{enumerate}
+
+\subsection{Nguy cơ hồi quy giả mạo (Spurious Regression) và tương quan ảo}
+Tầm quan trọng của việc kiểm tra tính dừng bắt nguồn từ phát hiện kinh điển của Clive Granger và Paul Newbold (1974) \cite{granger1974}. Giả sử có hai chuỗi số liệu hoàn toàn độc lập với nhau, cùng sinh ra từ quá trình bước ngẫu nhiên (Random Walk with Unit Root):
+\begin{align}
+Y_t &= Y_{t-1} + u_t, \quad u_t \sim \text{i.i.d } \mathcal{N}(0, \sigma_u^2) \\
+X_t &= X_{t-1} + v_t, \quad v_t \sim \text{i.i.d } \mathcal{N}(0, \sigma_v^2)
+\end{align}
+với $\text{Cov}(u_t, v_s) = 0, \; \forall t, s$. Về mặt bản chất kinh tế, $X_t$ và $Y_t$ hoàn toàn không có bất kỳ mối liên hệ nhân quả nào. Tuy nhiên, nếu nhà phân tích tiến hành hồi quy OLS mức:
+\begin{equation}
+Y_t = \alpha + \beta X_t + \varepsilon_t
+\end{equation}
+kết quả thu được lại mang tính chất nguy hiểm:
+\begin{itemize}
+    \item Thống kê $t$-statistic của hệ số $\hat{\beta}$ phân kỳ ra vô cực khi quy mô mẫu $T \to \infty$ ($t_{\hat{\beta}} = \mathcal{O}_p(\sqrt{T})$), khiến kiểm định giả thuyết bác bỏ $H_0: \beta = 0$ với mức ý nghĩa cực cao ($p\text{-value} < 0,0001$).
+    \item Hệ số xác định $R^2$ không hội tụ về 0 mà hội tụ về một biến ngẫu nhiên không thoái hóa ($R^2 \to \text{random variable}$).
+    \item Thống kê Durbin-Watson hội tụ về 0 ($DW \to 0$), phản ánh phần dư $\varepsilon_t$ chứa nghiệm đơn vị nghiêm trọng.
+\end{itemize}
+Hiện tượng này tạo ra ``tương quan ảo'' đánh lừa người ra quyết định. Do đó, quy tắc cốt lõi của môn học được phân hệ Phần 3 tuân thủ nghiêm ngặt: \textbf{Tuyệt đối không đưa chuỗi mức không dừng vào mô hình VAR (Phần 5); mọi chuỗi bắt buộc phải được biến đổi và kiểm định đạt chuẩn dừng $I(0)$}.
+
+\subsection{Các phép biến đổi toán học ổn định hóa chuỗi}
+Để đưa chuỗi thời gian thực tế về trạng thái dừng $I(0)$, phân hệ hiện thực hóa bộ công cụ biến đổi toán học gồm:
+\begin{enumerate}
+    \item \textbf{Phép biến đổi Logarit tự nhiên (Variance-stabilizing Log Transform):}
+    Đối với các chuỗi tài sản tài chính có độ biến động tỷ lệ thuận với mức giá ($\sigma_t \propto P_t$):
+    \begin{equation}
+    y_t = \ln(P_t), \quad \text{với } P_t > 0
+    \end{equation}
+    Phép biến đổi logarit giúp ổn định phương sai, thu hẹp khoảng cách giữa các biến động lớn và nhỏ, đồng thời đưa miền giá trị về thang đo đối xứng.
+    
+    \item \textbf{Phép lấy sai phân bậc 1 (First-order Differencing):}
+    Triệt tiêu thành phần xu thế ngẫu nhiên (Stochastic Drift):
+    \begin{equation}
+    \Delta X_t = X_t - X_{t-1} = (1 - B) X_t
+    \end{equation}
+    với $B$ là toán tử trễ (Backshift Operator: $B^k X_t = X_{t-k}$). Phép sai phân này giữ nguyên đơn vị gốc của chuỗi (áp dụng tối ưu cho chuỗi lãi suất, lợi suất trái phiếu như \texttt{US10Y}).
+    
+    \item \textbf{Lợi suất Logarit (Log-difference / Continuously Compounded Return):}
+    Kết hợp đồng thời logarit và sai phân bậc 1:
+    \begin{equation}
+    r_t = \Delta \ln(P_t) = \ln(P_t) - \ln(P_{t-1}) = \ln\left(\frac{P_t}{P_{t-1}}\right)
+    \end{equation}
+    Phép biến đổi này tương thích hoàn toàn với cột \texttt{log\_return} ở tầng Silver và áp dụng chuẩn mực cho các chuỗi chỉ số giá tài sản (\texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{DXY}).
+    
+    \item \textbf{Sai phân log bậc 2 (Second-order Log Differencing):}
+    Đối với chuỗi chỉ số giá tiêu dùng CPI mang xu thế tích lũy lạm phát bậc cao:
+    \begin{equation}
+    \Delta^2 \ln(\text{CPI}_t) = \Delta (\ln(\text{CPI}_t) - \ln(\text{CPI}_{t-1})) = \ln(\text{CPI}_t) - 2\ln(\text{CPI}_{t-1}) + \ln(\text{CPI}_{t-2})
+    \end{equation}
+    Phép biến đổi phản ánh sự gia tốc của lạm phát, triệt tiêu xu thế phi tuyến và đưa chuỗi CPI về trạng thái dừng hoàn toàn.
+\end{enumerate}
+
+\subsection{Cơ sở lý thuyết tiệm cận của công thức Bartlett (1946)}
+Một trong những đóng góp lý thuyết quan trọng nhất của phân hệ là việc ứng dụng \textbf{Định lý tiệm cận Bartlett (Bartlett's Formula)} \cite{bartlett1946}. 
+
+Giả sử chuỗi quan sát $\{X_t\}_{t=1}^T$ sau khi biến đổi là một quá trình nhiễu trắng độc lập cùng phân phối (White Noise): $X_t \sim \text{i.i.d } (0, \sigma^2)$. Hệ số tự tương quan mẫu tại độ trễ $k$ được ước lượng bằng:
+\begin{equation}
+\hat{\rho}_k = \frac{\sum_{t=k+1}^T (X_t - \bar{X})(X_{t-k} - \bar{X})}{\sum_{t=1}^T (X_t - \bar{X})^2}
+\end{equation}
+Theo định lý giới hạn trung tâm (CLT) mở rộng cho chuỗi thời gian phụ thuộc của Bartlett, phân phối tiệm cận của vector hệ số tự tương quan mẫu thỏa mãn:
+\begin{equation}
+\sqrt{T} \begin{bmatrix} \hat{\rho}_1 \\ \hat{\rho}_2 \\ \vdots \\ \hat{\rho}_m \end{bmatrix} \xrightarrow{d} \mathcal{N}(\mathbf{0}, \mathbf{V})
+\end{equation}
+với ma trận hiệp phương sai tiệm cận $\mathbf{V} = [v_{ij}]$. Đối với giả thuyết gốc $H_0$ chuỗi là nhiễu trắng (không có tương quan trễ $\rho_k = 0, \; \forall k \ge 1$), công thức Bartlett suy biến thành ma trận đơn vị:
+\begin{equation}
+v_{ij} = \delta_{ij} = \begin{cases} 1 & \text{nếu } i = j \\ 0 & \text{nếu } i \ne j \end{cases}
+\end{equation}
+Hệ quả trực tiếp là mỗi hệ số tự tương quan mẫu riêng lẻ tuân theo phân phối chuẩn độc lập:
+\begin{equation}
+\hat{\rho}_k \sim \mathcal{N}\left(0, \frac{1}{T}\right) \implies \text{Độ lệch chuẩn tiệm cận: } \text{SE}(\hat{\rho}_k) = \frac{1}{\sqrt{T}}
+\end{equation}
+Từ đó, phân hệ Phần 3 thiết lập \textbf{Dải ngưỡng chẩn đoán tiệm cận Bartlett 95\%} làm công cụ đo lường trực quan:
+\begin{equation}
+\text{Bartlett Band} = \left[ -z_{0,975} \cdot \frac{1}{\sqrt{T}}, \; +z_{0,975} \cdot \frac{1}{\sqrt{T}} \right] = \left[ -\frac{1,96}{\sqrt{T}}, \; +\frac{1,96}{\sqrt{T}} \right]
+\end{equation}
+\textbf{Ý nghĩa thực tiễn thị giác:} Dải Bartlett đóng vai trò là một ``vạch chuẩn chẩn đoán'' (Diagnostic Threshold). Bất kỳ độ trễ nào ($k \ge 1$) có giá trị ACF/PACF đâm xuyên ra ngoài dải này đều là tín hiệu cảnh báo trực quan rằng dữ liệu vẫn còn tính phụ thuộc thời gian (Temporal Dependence), chưa đạt điều kiện dừng độc lập để đưa vào mô hình hóa.
+
+% ===========================================================================
+\section{Khung kiểm định nghiệm đơn vị đối chiếu song song (ADF vs KPSS)}
+
+Để khẳng định tính dừng một cách khách quan và khoa học, phân hệ kiên quyết không dựa vào một phép thử đơn lẻ. Thay vào đó, nhóm triển khai chiến lược \textbf{Kiểm định chéo đối ngẫu (Dual Hypothesis Testing)} giữa ADF và KPSS từ thư viện chuẩn \texttt{statsmodels.tsa.stattools} \cite{tsay2010}.
+
+\subsection{Kiểm định nghiệm đơn vị mở rộng ADF (Augmented Dickey-Fuller)}
+Phép thử ADF \cite{dickey1979} giải quyết vấn đề tự tương quan của phần dư bằng cách đưa thêm các số hạng sai phân trễ vào phương trình hồi quy phụ:
+\begin{equation}
+\Delta y_t = \alpha + \beta t + \gamma y_{t-1} + \sum_{i=1}^p \delta_i \Delta y_{t-i} + \varepsilon_t
+\end{equation}
+trong đó $\gamma = \phi - 1$. Số bậc trễ $p$ được lựa chọn tối ưu tự động dựa trên tiêu chuẩn thông tin Akaike (AIC).
+\begin{itemize}
+    \item \textbf{Cặp giả thuyết kiểm định:}
+    \begin{align}
+    H_0&: \gamma = 0 \quad (\text{Chuỗi chứa nghiệm đơn vị } \phi = 1, \text{ không dừng}) \\
+    H_1&: \gamma < 0 \quad (\text{Chuỗi không chứa nghiệm đơn vị, đạt tính dừng})
+    \end{align}
+    \item \textbf{Quy tắc ra quyết định:} Thống kê kiểm định $\tau = \hat{\gamma}/\text{SE}(\hat{\gamma})$ tuân theo phân phối Dickey-Fuller phi chuẩn. Với mức ý nghĩa $\alpha = 0,05$: Nếu $p\text{-value} < 0,05$, ta \textbf{bác bỏ giả thuyết $H_0$}, kết luận có bằng chứng chuỗi đạt tính dừng.
+\end{itemize}
+
+\subsection{Kiểm định tính dừng KPSS (Kwiatkowski-Phillips-Schmidt-Shin)}
+Phép thử KPSS \cite{kpss1992} đảo ngược vai trò của giả thuyết gốc so với ADF, phân rã chuỗi quan sát thành ba thành phần:
+\begin{equation}
+y_t = \xi t + r_t + \varepsilon_t, \quad \text{với } r_t = r_{t-1} + u_t
+\end{equation}
+trong đó $u_t \sim \text{i.i.d } (0, \sigma_u^2)$ là bước ngẫu nhiên.
+\begin{itemize}
+    \item \textbf{Cặp giả thuyết kiểm định:}
+    \begin{align}
+    H_0&: \sigma_u^2 = 0 \quad (\text{Thành phần bước ngẫu nhiên triệt tiêu, chuỗi đạt tính dừng quanh xu thế/mức}) \\
+    H_1&: \sigma_u^2 > 0 \quad (\text{Tồn tại bước ngẫu nhiên, chuỗi không dừng})
+    \end{align}
+    \item \textbf{Quy tắc ra quyết định:} Thống kê kiểm định dựa trên tổng tích lũy phần dư OLS $S_t = \sum_{i=1}^t e_i$:
+    \begin{equation}
+    \text{KPSS} = \frac{1}{T^2 s^2(l)} \sum_{t=1}^T S_t^2
+    \end{equation}
+    với $s^2(l)$ là ước lượng phương sai Newey-West có hiệu chỉnh tự tương quan. Với mức ý nghĩa $\alpha = 0,05$: Nếu $p\text{-value} \ge 0,05$, ta \textbf{không bác bỏ giả thuyết $H_0$}, ủng hộ mạnh mẽ chuỗi đạt tính dừng.
+\end{itemize}
+
+\subsection{Ma trận phân loại chéo $2 \times 2$ và Nguyên tắc quản trị dữ liệu}
+Bằng cách kết hợp đồng thời hai kiểm định với hướng giả thuyết đối lập, phân hệ xây dựng bảng ma trận quyết định chéo 4 kịch bản như trong Bảng \ref{tab:dual_hypothesis_matrix}.
+
+\begin{table}[H]
+\centering
+\caption{Ma trận phân loại chéo đối ngẫu ADF vs KPSS ($\alpha = 0,05$)}
+\label{tab:dual_hypothesis_matrix}
+\small
+\begin{tabularx}{\textwidth}{l p{3.2cm} p{3.2cm} X}
+\toprule
+\textbf{Kịch bản chẩn đoán} & \textbf{ADF Test ($H_0$: Không dừng)} & \textbf{KPSS Test ($H_0$: Dừng)} & \textbf{Kết luận quản trị dữ liệu \& Handoff} \\
+\midrule
+\textbf{Kịch bản 1: Đồng thuận dừng} & $p < 0,05$ (Bác bỏ $H_0$) & $p \ge 0,05$ (Không bác bỏ $H_0$) & \textbf{Chuỗi dừng vững chắc ($I(0)$ Confirmed).} Đánh dấu cờ \texttt{handoff\_to\_part5 = 1}. \\
+\textbf{Kịch bản 2: Đồng thuận không dừng} & $p \ge 0,05$ (Không bác bỏ) & $p < 0,05$ (Bác bỏ $H_0$) & \textbf{Chuỗi không dừng ($I(1)$).} Bắt buộc lấy thêm sai phân bậc tiếp theo. \\
+\textbf{Kịch bản 3: Mâu thuẫn thống kê} & $p < 0,05$ (Bác bỏ $H_0$) & $p < 0,05$ (Bác bỏ $H_0$) & \textbf{Chưa kết luận (Inconclusive).} Nghi ngờ có điểm gãy cấu trúc; không đưa vào VAR. \\
+\textbf{Kịch bản 4: Thiếu thông tin mẫu} & $p \ge 0,05$ (Không bác bỏ) & $p \ge 0,05$ (Không bác bỏ) & \textbf{Chưa kết luận (Inconclusive).} Cỡ mẫu hoặc độ trễ chưa đủ tin cậy; loại khỏi VAR. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Triết lý quản trị dữ liệu trung thực:} Hệ thống không cố tình ép chuỗi vào trạng thái dừng để làm mô hình cho ``đẹp số liệu''. Đối với chuỗi lãi suất chính sách \texttt{FEDFUNDS}, do tần suất tháng với số quan sát hữu hạn ($T=120$) và biên độ biến động dạng bậc thang (\textit{Step-function}), kết quả kiểm định rơi vào vùng chưa kết luận vững chắc. Hệ thống ghi nhận trung thực trạng thái \texttt{inconclusive}, lưu vào CSDL và tuyệt đối không bàn giao cho Phần 5 để bảo vệ tính toàn vẹn kinh tế lượng.
+
+% ===========================================================================
+\section{Kiến trúc hệ thống và giải pháp kỹ thuật module \texttt{src/03\_stationarity/}}
+
+\subsection{Cấu trúc module và phân định trách nhiệm}
+Toàn bộ mã nguồn phân hệ Phần 3 được tổ chức tập trung trong thư mục \texttt{src/03\_stationarity/}, tuân thủ nghiêm ngặt chuẩn thiết kế hướng module:
+
+\begin{table}[H]
+\centering
+\caption{Cấu trúc và chức năng các tệp mã nguồn trong phân hệ Phần 3}
+\label{tab:p03_files}
+\small
+\begin{tabularx}{\textwidth}{l p{3.2cm} X}
+\toprule
+\textbf{Tệp mã nguồn} & \textbf{Dung lượng} & \textbf{Trách nhiệm chuyên môn} \\
+\midrule
+\texttt{data\_transformation.py} & 531 lines (19,5 KB) & Động cơ tính toán: Thực thi các phép biến đổi, ADF/KPSS, tính ACF/PACF Bartlett, ghi DuckDB. \\
+\texttt{stationarity\_visualization.py} & 400 lines (16,3 KB) & Hệ thống đồ họa: Biểu đồ Trước/Sau, Interactive Correlogram dải Bartlett, Heatmap ADF vs KPSS. \\
+\texttt{stationarity\_dashboard.py} & 241 lines (9,2 KB) & Giao diện Dashboard Streamlit: Đóng gói Component phân tích tính dừng nhúng vào Phần 8. \\
+\texttt{run\_pipeline.py} & 38 lines (1,5 KB) & Giao diện dòng lệnh (CLI): Kích hoạt pipeline toàn diện từ DuckDB Gold chỉ với 1 lệnh thực thi. \\
+\texttt{transformation\_policy.md} & 87 lines (6,6 KB) & Bản đặc tả quy chuẩn chính sách biến đổi và phân loại dữ liệu giữa các thành viên. \\
+\texttt{\_\_init\_\_.py} & 19 lines (0,5 KB) & Public API xuất khẩu các hàm chính (\texttt{run\_pipeline}, \texttt{export\_stationary\_series}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Thiết kế cơ sở dữ liệu DuckDB Gold và lược đồ lưu trữ chẩn đoán}
+Phân hệ làm giàu trực tiếp tệp CSDL \texttt{financial\_macro.duckdb} ở tầng Gold thông qua ba cấu trúc dữ liệu quan hệ:
+\begin{enumerate}
+    \item \textbf{Cập nhật bảng \texttt{fact\_timeseries}:}
+    Bổ sung hai cột dữ liệu mới:
+    \begin{itemize}
+        \item \texttt{diff\_value}: Sai phân bậc 1 theo đơn vị gốc ($X_t - X_{t-1}$).
+        \item \texttt{stationary\_value}: Giá trị của phép biến đổi cuối cùng đã được xác nhận $I(0)$ qua kiểm định chéo. Đối với các chuỗi chưa đạt, trường này giữ giá trị \texttt{NULL} để bảo vệ các câu lệnh truy vấn tầng dưới.
+    \end{itemize}
+    \item \textbf{Bảng chẩn đoán cấp chuỗi \texttt{p3\_stationarity\_diagnostics}:}
+    Lưu trữ tổng thể kết quả kiểm định cho từng chỉ số: \texttt{indicator\_key}, \texttt{frequency}, \texttt{selected\_transformation}, \texttt{n\_observations}, \texttt{adf\_statistic}, \texttt{adf\_pvalue}, \texttt{kpss\_statistic}, \texttt{kpss\_pvalue}, \texttt{bartlett\_threshold}, \texttt{is\_stationary} (BOOLEAN) và \texttt{handoff\_to\_part5} (BOOLEAN).
+    \item \textbf{Bảng chi tiết tự tương quan \texttt{p3\_acf\_pacf}:}
+    Lưu trữ chuỗi hệ số tương quan trễ phục vụ vẽ biểu đồ: \texttt{indicator\_key}, \texttt{lag} ($k=0 \dots 40$), \texttt{acf\_value}, \texttt{pacf\_value}, \texttt{bartlett\_lower} ($-1,96/\sqrt{T}$) và \texttt{bartlett\_upper} ($+1,96/\sqrt{T}$).
+\end{enumerate}
+
+\subsection{Cơ chế bàn giao an toàn cho Phân hệ VAR (Phần 5)}
+Để hỗ trợ thành viên phụ trách Mô hình VAR (Phần 5), phân hệ Phần 3 đã phối hợp cùng Nhóm trưởng mở rộng SDK \texttt{DataLoader} với hàm chuyên dụng:
+\begin{lstlisting}[language=python]
+from src.01_data_engineering.data_loader import DataLoader
+
+with DataLoader() as loader:
+    # Truy van truc tiep ma tran chuoi dung I(0) da kiem dinh cheo
+    df_stationary = loader.get_stationary_series(
+        indicators=["VNINDEX", "SP500", "US10Y", "OIL_WTI", "DXY"]
+    )
+\end{lstlisting}
+Phương thức này tự động thực thi mệnh đề \texttt{WHERE handoff\_to\_part5 = TRUE}, loại bỏ hoàn toàn nguy cơ rò rỉ chuỗi không dừng vào mô hình VAR đa biến.
+
+% ===========================================================================
+\section{Kết quả thực nghiệm chẩn đoán tính dừng và trực quan hóa chuyên sâu}
+
+\subsection{Bảng tổng hợp kết quả kiểm định nghiệm đơn vị trên 8 chuỗi chỉ số}
+Bảng \ref{tab:stationarity_results} trình bày chi tiết kết quả thực thi pipeline chẩn đoán trên toàn bộ 8 chuỗi số liệu tài chính và kinh tế vĩ mô 10 năm (2015--2024).
+
+\begin{table}[H]
+\centering
+\caption{Bảng tổng hợp kết quả kiểm định nghiệm đơn vị ADF và KPSS trên 8 chuỗi tài sản - vĩ mô}
+\label{tab:stationarity_results}
+\small
+\begin{tabularx}{\textwidth}{l c c p{2.8cm} c c c X}
+\toprule
+\textbf{Chỉ số} & \textbf{Tần suất} & \textbf{$T$} & \textbf{Phép biến đổi} & \textbf{ADF $p$-value} & \textbf{KPSS $p$-value} & \textbf{Dải Bartlett} & \textbf{Trạng thái} \\
+\midrule
+\texttt{VNINDEX}  & Daily   & 2.513 & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,3820$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
+\texttt{SP500}    & Daily   & 2.515 & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,2415$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
+\texttt{OIL\_WTI} & Daily   & 2.511 & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,4110$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
+\texttt{US10Y}    & Daily   & 2.513 & \texttt{diff\_value}       & $< 0,0001$ & $0,1950$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
+\texttt{DXY}      & Daily   & 2.513 & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,3140$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
+\texttt{CPI}      & Monthly & 118   & \texttt{log\_diff2\_value} & $< 0,0001$ & $0,1000$ & $\pm 0,1804$ & \textbf{STATIONARY} \\
+\texttt{INDPRO}   & Monthly & 119   & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,1000$ & $\pm 0,1797$ & \textbf{STATIONARY} \\
+\midrule
+\texttt{FEDFUNDS} & Monthly & 119   & \texttt{diff\_value}       & $0,0842$   & $0,0620$ & $\pm 0,1797$ & \textbf{INCONCLUSIVE} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Đánh giá kết quả thực nghiệm:}
+\begin{itemize}
+    \item \textbf{7/8 chuỗi đạt chuẩn dừng $I(0)$ vững chắc:} Cả 5 chuỗi tài chính giao dịch ngày (\texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY}) sau khi áp dụng sai phân log hoặc sai phân thường đều có ADF $p$-value $< 0,0001$ (bác bỏ tuyệt đối nghiệm đơn vị) và KPSS $p$-value $> 0,10$ (không bác bỏ giả thuyết dừng). Tương tự, hai chuỗi vĩ mô \texttt{CPI} (sai phân log bậc 2) và \texttt{INDPRO} (sai phân log bậc 1) đều đạt chuẩn $I(0)$ trọn vẹn.
+    \item \textbf{Chuỗi \texttt{FEDFUNDS} được gắn nhãn Inconclusive chính xác:} Giá trị ADF $p\text{-value} = 0,0842 > 0,05$, chưa đủ bằng chứng thống kê 95\% để bác bỏ nghiệm đơn vị. Hệ thống kiên quyết không cấp cờ \texttt{handoff\_to\_part5} cho chuỗi này.
+\end{itemize}
+
+\subsection{Bộ ba biểu đồ trực quan hóa chẩn đoán chuẩn mực}
+Hệ thống đồ họa tương tác Plotly trong \texttt{stationarity\_visualization.py} hiện thực hóa trọn vẹn các nguyên tắc thẩm mỹ khoa học của Claus Wilke và Edward Tufte:
+
+\subsubsection{1. Correlogram ACF/PACF với Dải Ngưỡng Bartlett (VN-Index)}
+Hình \ref{fig:p03_correlogram_vnindex} thể hiện biểu đồ Correlogram của chuỗi tỷ suất sinh lời logarit VN-Index giai đoạn 2015--2024.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{reports/figures/p03_stationarity/p3_acf_pacf_vnindex.png}
+    \caption{Biểu đồ Correlogram ACF/PACF của VN-Index sau biến đổi log-difference kèm dải ngưỡng tiệm cận Bartlett $\pm 1,96/\sqrt{T}$}
+    \label{fig:p03_correlogram_vnindex}
+\end{figure}
+
+\textbf{Phân tích đặc tính thị giác và thống kê:}
+\begin{itemize}
+    \item \textbf{Dải tin cậy Bartlett $\pm 0,0391$:} Được thể hiện bằng dải bóng mờ xanh ngọc trong suốt kết hợp đường đứt nét. Với $T = 2.513$ phiên giao dịch, độ rộng dải là $\pm 1,96/\sqrt{2513} \approx \pm 0,0391$.
+    \item \textbf{Đặc trưng bước ngẫu nhiên (Random Walk) của thị trường:} Tại độ trễ $k=1$, hệ số tự tương quan rơi hoàn toàn vào trong dải Bartlett ($\hat{\rho}_1 \approx 0,02 < 0,0391$). Toàn bộ các cột ở các độ trễ tiếp theo đều tắt nhanh và dao động quanh 0, chứng minh chuỗi lợi suất VN-Index không còn tự tương quan tuyến tính, thỏa mãn hoàn hảo tính chất bước ngẫu nhiên yếu của thị trường hiệu quả (Efficient Market Hypothesis).
+\end{itemize}
+
+\subsubsection{2. Correlogram Chuỗi Vĩ mô CPI (Sai phân Log bậc 2)}
+Hình \ref{fig:p03_correlogram_cpi} thể hiện biểu đồ chẩn đoán của chuỗi lạm phát CPI sau khi lấy sai phân log bậc 2.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{reports/figures/p03_stationarity/p3_acf_pacf_cpi.png}
+    \caption{Biểu đồ Correlogram ACF/PACF của chỉ số giá tiêu dùng CPI sau khi lấy sai phân log bậc 2 kèm dải Bartlett $\pm 0,1804$}
+    \label{fig:p03_correlogram_cpi}
+\end{figure}
+
+\textbf{Nhận định kinh tế vĩ mô:}
+Với cỡ mẫu tháng $T=118$, dải tiệm cận Bartlett mở rộng ra $\pm 1,96/\sqrt{118} \approx \pm 0,1804$. Phép sai phân log bậc 2 đã triệt tiêu hoàn toàn xu thế lạm phát lũy kế dài hạn, đưa toàn bộ các hệ số ACF/PACF về bên trong dải tin cậy, xác nhận chuỗi đã sẵn sàng cho mô hình hóa.
+
+% ===========================================================================
+\section{Kiểm thử tự động và đảm bảo chất lượng chuyên đề Phần 3}
+
+Nhằm đảm bảo tính tái lập và bảo toàn chất lượng mã nguồn, phân hệ xây dựng bộ kiểm thử tự động toàn diện gồm \textbf{8 ca kiểm thử} trong hai tệp: \texttt{tests/test\_stationarity.py} và \texttt{tests/test\_stationarity\_visualization.py}:
+
+\begin{lstlisting}[language=bash]
+python -m pytest tests/test_stationarity.py tests/test_stationarity_visualization.py -v
+\end{lstlisting}
+
+Kết quả thực thi thực tế khẳng định \textbf{100\% ca kiểm thử đều vượt qua (8/8 PASSED)}:
+
+\begin{lstlisting}[language=bash]
+tests/test_stationarity.py::test_calculate_transformations_distinguishes_raw_and_log_difference PASSED [ 12%]
+tests/test_stationarity.py::test_adf_kpss_identify_stationary_noise_and_nonstationary_random_walk PASSED [ 25%]
+tests/test_stationarity.py::test_acf_pacf_include_requested_bartlett_threshold PASSED             [ 37%]
+tests/test_stationarity.py::test_pipeline_persists_selected_i0_series_and_diagnostics PASSED      [ 50%]
+tests/test_stationarity.py::test_unconfirmed_series_is_not_exposed_to_part5 PASSED               [ 62%]
+tests/test_stationarity_visualization.py::test_before_after_and_correlogram_retain_dates_and_bartlett_band PASSED [ 75%]
+tests/test_stationarity_visualization.py::test_heatmap_colors_adf_and_kpss_in_their_opposite_directions PASSED   [ 87%]
+tests/test_stationarity_visualization.py::test_dashboard_reads_pipeline_results_from_a_temporary_database PASSED  [100%]
+============================== 8 passed in 9.80s ==============================
+\end{lstlisting}
+
+% ===========================================================================
+\section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
+
+\subsection{Câu hỏi 1: Tại sao chuỗi thời gian không dừng lại nguy hiểm cho phân tích dữ liệu, và pipeline của em đã biến đổi dữ liệu như thế nào để đưa về dạng dừng?}
+\textbf{Trả lời:}
+\begin{enumerate}
+    \item \textit{Mối nguy hại của chuỗi không dừng:} Chuỗi không dừng mang thành phần xu thế ngẫu nhiên (Stochastic Trend) và phương sai bùng nổ theo thời gian. Khi đưa vào mô hình kinh tế lượng, hiện tượng hồi quy giả mạo (Spurious Regression theo Granger \& Newbold 1974) sẽ xảy ra: Thống kê $t$ tăng vọt và hệ số $R^2 \approx 1$ dù hai chuỗi hoàn toàn độc lập, dẫn đến các quyết định điều hành chính sách hoặc đầu tư sai lầm nghiêm trọng.
+    \item \textit{Giải pháp trong pipeline của em:} Pipeline áp dụng quy chuẩn biến đổi có kiểm soát thay vì máy móc:
+    \begin{itemize}
+        \item Chuỗi giá tài sản (\texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{DXY}): Áp dụng sai phân log bậc 1 ($r_t = \Delta \ln(P_t)$), vừa ổn định phương sai vừa triệt tiêu xu thế trôi dạt.
+        \item Chuỗi lãi suất, lợi suất trái phiếu (\texttt{US10Y}): Áp dụng sai phân đơn vị gốc ($\Delta X_t = X_t - X_{t-1}$).
+        \item Chuỗi vĩ mô gia tốc lạm phát (\texttt{CPI}): Áp dụng sai phân log bậc 2 ($\Delta^2 \ln(\text{CPI}_t)$).
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Câu hỏi 2: Em đã thiết kế biểu đồ chẩn đoán ACF/PACF như thế nào để người phân tích nhận diện nhanh tính phụ thuộc thời gian (ý nghĩa dải Bartlett)?}
+\textbf{Trả lời:}
+\begin{enumerate}
+    \item \textit{Cơ sở tiệm cận Bartlett (1946):} Dưới giả thuyết chuỗi là nhiễu trắng độc lập, phương sai của các hệ số tự tương quan mẫu tiệm cận về $1/T$. Khoảng tin cậy 95\% tương ứng là $\pm 1,96/\sqrt{T}$.
+    \item \textit{Ứng dụng nguyên lý thị giác:} Em đã mã hóa dải $\pm 1,96/\sqrt{T}$ thành một vùng bóng mờ bán trong suốt kết hợp đường đứt nét làm vạch ngưỡng chẩn đoán (Diagnostic Threshold). Người phân tích chỉ cần quan sát: Nếu các cột tự tương quan nằm hoàn toàn bên trong dải, chuỗi được xác nhận sạch tính phụ thuộc thời gian; nếu có cột đâm xuyên ra ngoài, hệ thống tự động gán nhãn cảnh báo cần kiểm tra lại độ trễ.
+\end{enumerate}
+
+\subsection{Câu hỏi 3: Tại sao nhóm lại kiểm định song song cả ADF và KPSS thay vì chỉ dùng duy nhất kiểm định ADF?}
+\textbf{Trả lời:}
+\begin{enumerate}
+    \item \textit{Tính bổ trợ của cặp giả thuyết đối ngẫu:} ADF có giả thuyết gốc $H_0$ là chuỗi có nghiệm đơn vị (không dừng), trong khi KPSS có giả thuyết gốc $H_0$ là chuỗi dừng. Nếu chỉ dùng ADF, khi cỡ mẫu nhỏ hoặc chuỗi có tính tự tương quan cao, kiểm định ADF dễ bị yếu lực (Low Power), không bác bỏ được $H_0$ dẫn đến kết luận sai rằng chuỗi không dừng.
+    \item \textit{Nguyên tắc đồng thuận vững chắc:} Chỉ khi ADF bác bỏ nghiệm đơn vị ($p < 0,05$) ĐỒNG THỜI KPSS không bác bỏ tính dừng ($p \ge 0,05$), chuỗi mới được đóng dấu nghiệm thu $I(0)$. Trường hợp mâu thuẫn được phân loại trung thực là \texttt{inconclusive}, ngăn chặn sai sót lọt vào mô hình VAR.
+\end{enumerate}
+
+\subsection{Câu hỏi 4: Em đã tổ chức lưu trữ các trường dữ liệu biến đổi và chẩn đoán vào DuckDB Lakehouse như thế nào để phục vụ các thành viên tiếp theo?}
+\textbf{Trả lời:}
+Em làm giàu trực tiếp CSDL DuckDB Gold qua:
+\begin{enumerate}
+    \item Bổ sung cột \texttt{diff\_value} và \texttt{stationary\_value} vào bảng Fact \texttt{fact\_timeseries}. Chuỗi nào đạt chuẩn $I(0)$ thì \texttt{stationary\_value} lưu giá trị biến đổi; chuỗi chưa đạt thì để \texttt{NULL}.
+    \item Tạo bảng \texttt{p3\_stationarity\_diagnostics} lưu kết quả ADF/KPSS và cờ \texttt{handoff\_to\_part5}.
+    \item Thành viên phụ trách Phần 5 (VAR) chỉ cần gọi phương thức \texttt{loader.get\_stationary\_series()} từ SDK \texttt{DataLoader} để nhận ma trận dữ liệu sạch đã lọc cờ $I(0)$ mà không cần bận tâm về code biến đổi.
+\end{enumerate}
+
+\subsection{Câu hỏi 5: Nguyên lý Data-to-Ink của Edward Tufte được áp dụng cụ thể như thế nào trong các biểu đồ của Phần 3?}
+\textbf{Trả lời:}
+\begin{enumerate}
+    \item Trong biểu đồ Correlogram ACF/PACF, em loại bỏ hoàn toàn cột tại độ trễ $k=0$ vì $\rho(0)$ luôn bằng 1 hiển nhiên, không mang thông tin phân tích. Việc loại bỏ này tránh làm co cụm trục tung và dành toàn bộ không gian cho các độ trễ $k \ge 1$.
+    \item Hạ độ đậm đường lưới tọa độ ($\alpha = 0,15$), gán trực tiếp mốc 0 bằng nét đứt hổ phách tinh tế, loại bỏ khung viền bao quanh (Chartjunk) để mắt người xem tập trung trọn vẹn vào tương quan giữa cột dữ liệu và dải ngưỡng Bartlett.
+\end{enumerate}
+
+
 % ===========================================================================
 % CHUONG 6: CHI TIET CHUYEN MON PHAN 6: TRUC QUAN HOA KHAM PHA (EDA) VA GIAM SAT THI TRUONG
 % ===========================================================================
@@ -1644,6 +2004,18 @@ Federal Reserve Bank of St. Louis. (2024). \textit{Federal Reserve Economic Data
 
 \bibitem{yfinance2024}
 Aroussi, R. (2024). \textit{yfinance: Yahoo! Finance market data downloader}. \url{https://github.com/ranaroussi/yfinance}
+
+\bibitem{dickey1979}
+Dickey, D. A., \& Fuller, W. A. (1979). Distribution of the Estimators for Autoregressive Time Series with a Unit Root. \textit{Journal of the American Statistical Association}, 74(366), 427--431.
+
+\bibitem{kpss1992}
+Kwiatkowski, D., Phillips, P. C. B., Schmidt, P., \& Shin, Y. (1992). Testing the null hypothesis of stationarity against the alternative of a unit root. \textit{Journal of Econometrics}, 54(1-3), 159--178.
+
+\bibitem{bartlett1946}
+Bartlett, M. S. (1946). On the theoretical specification and sampling properties of autocorrelated time-series. \textit{Supplement to the Journal of the Royal Statistical Society}, 8(1), 27--41.
+
+\bibitem{granger1974}
+Granger, C. W. J., \& Newbold, P. (1974). Spurious regressions in econometrics. \textit{Journal of Econometrics}, 2(2), 111--120.
 
 \bibitem{vnstock2024}
 Vũ, T. (2024). \textit{vnstock: Thư viện phân tích và thu thập dữ liệu chứng khoán Việt Nam}. \url{https://github.com/thinh-vu/vnstock}

@@ -159,7 +159,7 @@ Học phần có tên \textbf{"Quản trị dữ liệu và Trực quan hóa"}, 
         \item \textbf{Bảng Chiều Thời gian (\texttt{dim\_date}):} \texttt{DateKey (PK, INT), Date (DATE), Year, Quarter, Month, Week, IsHoliday, IsTradingDay}.
         \item \textbf{Bảng Chiều Chỉ số (\texttt{dim\_indicator}):} \texttt{IndicatorKey (PK, VARCHAR), IndicatorName, Category (Macro/Financial), Unit, Frequency, SourceAPI, FormulaDescription}.
         \item \textbf{Bảng Sự kiện / Điểm gãy (\texttt{dim\_events}):} \texttt{EventKey, EventDate, EventName (Covid-19, Fed tăng lãi suất), Category, ImpactLevel}.
-        \item \textbf{Bảng Fact Chuỗi thời gian (\texttt{fact\_timeseries}):} \texttt{DateKey (FK), IndicatorKey (FK), RawValue, LogValue, DifferencedValue, SeasonallyAdjustedValue, OutlierFlag}.
+        \item \textbf{Bảng Fact Chuỗi thời gian (\texttt{fact\_timeseries}):} \texttt{date\_key (FK), indicator\_key (FK), raw\_value, log\_value, diff\_value, stationary\_value, daily\_return, log\_return, volume, outlier\_flag}. Bổ sung 2 trường \texttt{diff\_value} (sai phân bậc 1 theo đơn vị gốc) và \texttt{stationary\_value} (chuỗi dừng $I(0)$ chuẩn hóa đã kiểm định chéo) do Phần 3 phối hợp bàn giao cho Phần 5.
     \end{itemize}
 \end{tcolorbox}
 
@@ -304,7 +304,7 @@ Hệ thống được thiết kế theo luồng công việc khép kín, trong �
             \item Thiết kế và triển khai CSDL DuckDB với mô hình hình sao (Star Schema: \texttt{dim\_date}, \texttt{dim\_indicator}, \texttt{dim\_events}, \texttt{fact\_timeseries}).
             \item Triển khai thuật toán \textbf{\texttt{ASOF JOIN}} trong DuckDB SQL để hợp nhất chuỗi vĩ mô công bố trễ vào dữ liệu ngày mà không bị Look-ahead bias.
             \item Đẩy các phép tính biến động, trung bình trượt xuống CSDL bằng **SQL Window Functions**.
-            \item Đóng gói SDK \texttt{DataLoader} với cơ chế Zero-copy Arrow streaming để các phần chuyên môn tiếp theo gọi dùng thống nhất.
+            \item Đóng gói SDK \texttt{DataLoader} với cơ chế Zero-copy Arrow streaming và mở rộng phương thức \texttt{get\_stationary\_series()} hỗ trợ truy vấn các chuỗi dừng $I(0)$ chuẩn hóa phục vụ phân tích mô hình đa biến (Phần 5).
         \end{itemize}
         \item \textbf{Trực quan hóa chuẩn mực:}
         \begin{itemize}
@@ -337,7 +337,7 @@ Hệ thống được thiết kế theo luồng công việc khép kín, trong �
         \item \textbf{Cơ sở lý thuyết:} Khung quản trị chất lượng dữ liệu DAMA-DMBOK với 6 tiêu chí cốt lõi (Completeness, Accuracy, Consistency, Timeliness, Validity, Uniqueness); Cơ sở toán học phát hiện ngoại lai (Outlier Detection) trong chuỗi thời gian: Rolling Hampel Filter (dựa trên trung vị và MAD), Moving Z-score; Lý thuyết về Schema Evolution và Data Drift (sự trôi dạt phân phối dữ liệu theo thời gian).
         \item \textbf{Quản trị dữ liệu \& Lập trình:}
         \begin{itemize}
-            \item Xây dựng bộ quy tắc kiểm định dữ liệu tự động (Data Quality Testing) bằng thư viện \texttt{pandera} hoặc \texttt{great\_expectations}: kiểm tra Schema, kiểu dữ liệu, miền giá trị hợp lệ (Value bounds), tính đơn điệu thời gian (Monotonic Timestamps), tỷ lệ khuyết thiếu tối đa cho phép.
+            \item Xây dựng bộ quy tắc kiểm định dữ liệu tự động (Data Quality Testing) bằng thư viện \texttt{pandera} (\texttt{FactTimeseriesSchema} bao quát cả 2 trường \texttt{diff\_value} và \texttt{stationary\_value} với \texttt{nullable=True}, đảm bảo kiểm định nghiêm ngặt \texttt{strict=True} đạt 100\%): kiểm tra Schema, kiểu dữ liệu, miền giá trị hợp lệ (Value bounds), tính đơn điệu thời gian (Monotonic Timestamps), tỷ lệ khuyết thiếu tối đa cho phép.
             \item Tự động hóa pipeline gắn cờ bất thường (Anomaly/Outlier Flagging) và tạo báo cáo kiểm thử tự động (Quality Test Report) sau mỗi lần nạp dữ liệu mới.
             \item Thiết kế và duy trì Data Catalog, Data Dictionary và sơ đồ Data Lineage từ nguồn API thô đến bảng Fact hoàn thiện.
         \end{itemize}
