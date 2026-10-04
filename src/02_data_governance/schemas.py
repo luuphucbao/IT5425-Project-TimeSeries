@@ -119,6 +119,8 @@ FactTimeseriesSchema = DataFrameSchema(
         ),
         "raw_value": Column(pa.Float64, nullable=False, checks=[Check.greater_than(0)]),
         "log_value": Column(pa.Float64, nullable=True),
+        "diff_value": Column(pa.Float64, nullable=True),
+        "stationary_value": Column(pa.Float64, nullable=True),
         "daily_return": Column(pa.Float64, nullable=True),
         "log_return": Column(pa.Float64, nullable=True),
         "volume": Column(pa.Int64, nullable=True, required=False, coerce=False)

@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS fact_timeseries (
     indicator_key VARCHAR(50) NOT NULL REFERENCES dim_indicator(indicator_key),
     raw_value DOUBLE,                     -- Gia tri dong cua hoac chi so goc
     log_value DOUBLE,                     -- ln(raw_value) phuc vu mo hinh kinh te
+    diff_value DOUBLE,                    -- raw_value_t - raw_value_(t-1), within each indicator
+    stationary_value DOUBLE,              -- selected Part 3 series confirmed I(0); NULL otherwise
     daily_return DOUBLE,                  -- (Value_t / Value_{t-1}) - 1
     log_return DOUBLE,                    -- ln(Value_t) - ln(Value_{t-1})
     volume BIGINT,                        -- Khoi luong giao dich (neu co)
