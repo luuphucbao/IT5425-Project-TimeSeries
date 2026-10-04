@@ -1,0 +1,87 @@
+\chapter{Phân rã Dữ liệu thành các Chiều Phân tích và Trực quan hóa Mùa vụ}
+\section{Mục tiêu}
+Phần 4 phân rã chuỗi thời gian thành xu hướng (Trend), mùa vụ (Seasonal) và phần dư (Residual) bằng Robust STL. Kiểm định Chow trên mô hình AR(1) được dùng để đánh giá gãy cấu trúc tại các sự kiện kinh tế đã xác định trước.
+
+\section{Dữ liệu và trạng thái}
+Dữ liệu được đọc từ tầng Gold của Lakehouse. Lần chạy hiện tại xử lý 8/8 chỉ số kỳ vọng. Trạng thái: \textbf{COMPLETE}. Chỉ số chưa xử lý: Không có.
+
+\section{Phương pháp}
+\subsection{Robust STL}
+Chu kỳ mùa vụ được đặt bằng 12 cho dữ liệu tháng và 252 cho dữ liệu giao dịch ngày. Chế độ robust làm giảm ảnh hưởng của ngoại lai lên ước lượng xu hướng và mùa vụ.
+
+\subsection{Parametric baseline}
+Baseline sử dụng xu hướng đa thức bậc hai và biến giả mùa vụ. Với dữ liệu ngày, mô hình dùng 11 biến giả tháng thay cho 251 biến giả phiên giao dịch để tránh ma trận thiết kế quá lớn.
+
+\subsection{Chow Test}
+Kiểm định dùng mô hình AR(1), ưu tiên chuỗi \texttt{daily\_return} hoặc \texttt{log\_return}. Giả thuyết $H_0$ là cấu trúc mô hình không đổi trước và sau sự kiện.
+
+\section{Kết quả phân rã}
+Sai số tái dựng lớn nhất trên toàn bộ kết quả là 9.09e-13, xấp xỉ độ chính xác máy. Đây là kiểm tra toàn vẹn của phép phân rã, không phải thước đo dự báo. RMSE/MAE của baseline được dùng làm đối chứng mô hình tham số.
+
+\begin{table}[htbp]
+\centering
+\caption{Kiểm tra toàn vẹn Robust STL và đối chứng tham số}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrlrrr}
+\toprule
+Chỉ số & Tần suất & Chu kỳ & Số quan sát & Lỗi tái dựng lớn nhất & Residual SD & Baseline RMSE & Baseline MAE \\
+\midrule
+CPI & monthly & 12 & 120 & 0.00e+00 & 1.4780 & 3.6934 & 2.8590 \\
+DXY & daily & 252 & 2514 & 1.42e-14 & 2.5434 & 3.5691 & 2.7649 \\
+FEDFUNDS & monthly & 12 & 120 & 4.44e-16 & 0.3881 & 1.1715 & 1.0148 \\
+INDPRO & monthly & 12 & 120 & 0.00e+00 & 2.2802 & 2.6883 & 1.7626 \\
+OIL\_WTI & daily & 252 & 2512 & 1.42e-14 & 8.2076 & 13.2083 & 9.4032 \\
+SP500 & daily & 252 & 2515 & 9.09e-13 & 240.0026 & 295.6852 & 219.8600 \\
+US10Y & daily & 252 & 2514 & 8.88e-16 & 0.2953 & 0.7262 & 0.6121 \\
+VNINDEX & daily & 252 & 2499 & 2.27e-13 & 110.8989 & 129.3952 & 95.5098 \\
+\bottomrule
+\end{tabular}
+
+}
+\end{table}
+
+\section{Kết quả Chow Test}
+\begin{table}[htbp]
+\centering
+\caption{Kiểm định gãy cấu trúc ở mức ý nghĩa $\alpha=0.05$}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lllrrr}
+\toprule
+Chỉ số & Sự kiện & Biến kiểm định & F & p-value & Ý nghĩa 5\% \\
+\midrule
+CPI & EVT\_COVID19\_CRASH & monthly\_return & 4.3294 & 0.0154 & True \\
+CPI & EVT\_FED\_RATE\_HIKE\_2022 & monthly\_return & 4.9389 & 0.0088 & True \\
+DXY & EVT\_COVID19\_CRASH & daily\_return & 0.3941 & 0.6743 & False \\
+DXY & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 0.1305 & 0.8776 & False \\
+DXY & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 0.2640 & 0.7680 & False \\
+FEDFUNDS & EVT\_COVID19\_CRASH & monthly\_return & 1.9132 & 0.1523 & False \\
+FEDFUNDS & EVT\_FED\_RATE\_HIKE\_2022 & monthly\_return & 4.0034 & 0.0209 & True \\
+INDPRO & EVT\_COVID19\_CRASH & monthly\_return & 0.4535 & 0.6367 & False \\
+INDPRO & EVT\_FED\_RATE\_HIKE\_2022 & monthly\_return & 0.2009 & 0.8183 & False \\
+OIL\_WTI & EVT\_COVID19\_CRASH & daily\_return & 1.1875 & 0.3052 & False \\
+OIL\_WTI & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 1.0417 & 0.3530 & False \\
+OIL\_WTI & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 0.9684 & 0.3798 & False \\
+SP500 & EVT\_COVID19\_CRASH & daily\_return & 4.7211 & 0.0090 & True \\
+SP500 & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 9.5869 & 0.0001 & True \\
+SP500 & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 4.7436 & 0.0088 & True \\
+US10Y & EVT\_COVID19\_CRASH & daily\_return & 5.5307 & 0.0040 & True \\
+US10Y & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 0.2038 & 0.8156 & False \\
+US10Y & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 0.0981 & 0.9066 & False \\
+VNINDEX & EVT\_COVID19\_CRASH & daily\_return & 0.0625 & 0.9395 & False \\
+VNINDEX & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 0.9859 & 0.3733 & False \\
+VNINDEX & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 0.7273 & 0.4833 & False \\
+\bottomrule
+\end{tabular}
+
+}
+\end{table}
+
+\section{Trực quan hóa}
+Mỗi chỉ số có bốn biểu đồ HTML tương tác tại \texttt{reports/figures/04\_decomposition}. Các tệp dùng chung một Plotly runtime cục bộ nên có thể mở ngoại tuyến và không lặp lại thư viện trong từng HTML. PNG tĩnh không thuộc hợp đồng bàn giao của pipeline này.
+
+\section{Hạn chế}
+\begin{itemize}
+    \item STL toàn mẫu mang tính mô tả; Trend và Seasonal tại thời điểm $t$ có look-ahead bias nên không được dùng trực tiếp làm đặc trưng dự báo ngoài mẫu.
+    \item Chow Test AR(1) chỉ kiểm định các mốc sự kiện đã biết và không thay thế phương pháp tự phát hiện điểm gãy.
+    \item Trạng thái chỉ đạt COMPLETE khi đủ 8 chỉ số kỳ vọng trong Gold và toàn bộ artifact được sinh thành công.
+\end{itemize}

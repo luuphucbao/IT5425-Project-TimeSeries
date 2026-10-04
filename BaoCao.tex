@@ -274,13 +274,13 @@ Nhằm giúp Giảng viên hướng dẫn thuận tiện theo dõi và đánh gi
 \textbf{Sinh viên thực hiện:} & \textbf{Nguyễn Minh Tuấn} --- MSSV: \textbf{20232356} \\
 \textbf{Phần việc đảm nhiệm:} & Phần 4: Phân rã dữ liệu thành các chiều phân tích và trực quan hóa mùa vụ (Data Decomposition) \\
 \textbf{Công nghệ \& Thư viện:} & Python, statsmodels.tsa.seasonal (STL), scipy.stats, Plotly Subplots, Matplotlib, Seaborn \\
-\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Chuỗi giá thị trường và bảng sự kiện lịch sử \texttt{dim\_events} từ Phần 1 (thông qua tầng quản trị Phần 2). \newline \textbf{Bàn giao:} 3 trường dữ liệu bóc tách (Trend, Seasonality, Residual) lưu trực tiếp vào bảng Fact trong DuckDB Gold, phục vụ truy vấn OLAP cho Phần 5 và hiển thị trực quan chuyên đề trên Web Dashboard ở Phần 8. \\
-\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/04\_decomposition/}, kiểm thử \texttt{tests/test\_decomposition.py} \\
+\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Chuỗi giá thị trường và bảng sự kiện lịch sử \texttt{dim\_events} từ Phần 1 (thông qua tầng quản trị Phần 2). \newline \textbf{Bàn giao:} các thành phần Trend, Seasonal, Residual và chuỗi điều chỉnh mùa vụ trong bảng \texttt{fact\_decomposition} của DuckDB Gold, phục vụ truy vấn OLAP cho Phần 5 và hiển thị trực quan chuyên đề trên Web Dashboard ở Phần 8. \\
+\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/04\_decomposition/}; các kiểm thử phân rã, Chow test, tích hợp và tính lặp lại trong \texttt{tests/}. \\
 \textbf{Nhiệm vụ chính:} & Triển khai thuật toán bóc tách đặc trưng (Feature Engineering) bằng Robust STL để tách chuỗi thành 3 chiều: Xu thế dài hạn, Chu kỳ mùa vụ và Nhiễu bất thường; thực hiện kiểm định Chow Test phát hiện điểm gãy cấu trúc; thiết kế trực quan hóa mùa vụ theo kỹ thuật Small Multiples. \\
 \textbf{Giải pháp kỹ thuật:} & Làm giàu hồ dữ liệu Lakehouse bằng cách lưu các thành phần phân rã vào DuckDB Gold, giúp người dùng dễ dàng truy vấn chuỗi đã khử mùa vụ (\texttt{seasonally\_adjusted = raw - seasonal}); áp dụng nguyên lý thị giác Claus Wilke để thiết kế biểu đồ Seasonal Subseries Plot chia nhỏ theo từng tháng/quý qua 10 năm. \\
 \textbf{Khó khăn \& Cách xử lý:} & Dữ liệu tài chính có tính phi tuyến và biến cố đột ngột (khủng hoảng) dễ làm méo mó thành phần xu thế; giải quyết bằng phân rã Robust STL kháng nhiễu và truy xuất mốc sự kiện từ bảng \texttt{dim\_events} để gắn nhãn điểm gãy (Event Annotations) trực tiếp trên đồ thị. \\
-\textbf{Kết quả \& Bàn giao:} & Bổ sung 3 cột phân rã vào CSDL DuckDB Gold; bộ biểu đồ 4 tầng liên kết trục thời gian; biểu đồ Small Multiples mùa vụ 10 năm; kết quả kiểm định Chow Test khẳng định sự thay đổi cấu trúc có ý nghĩa ($p < 0,01$) tại các mốc Covid-19 và chu kỳ tăng lãi suất 2022. \\
-\textbf{Tình trạng:} & Hoàn thành 100\% (Đã bàn giao các chiều dữ liệu phân rã vào DuckDB và module biểu đồ mùa vụ). \\
+\textbf{Kết quả \& Bàn giao:} & Xử lý đủ 8/8 chỉ số với 12.914 quan sát phân rã; lưu 21 kết quả Chow test vào DuckDB Gold; sinh 32 biểu đồ HTML tương tác, gồm đầy đủ bộ biểu đồ VN-Index. \\
+\textbf{Tình trạng:} & \textbf{COMPLETE --- sẵn sàng bàn giao}: dữ liệu đầu vào đã đạt kiểm định Phần 2, pipeline xử lý đủ 8/8 chỉ số, kiểm thử và toàn bộ artifact đã hoàn thiện. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1106,7 +1106,7 @@ FactTimeSeriesSchema = DataFrameSchema(
 \toprule
 \textbf{Tên trường} & \textbf{Kiểu dữ liệu} & \textbf{Nullable} & \textbf{Mô tả nghiệp vụ \& Quy tắc tính toán} \\
 \midrule
-\texttt{date} & \texttt{datetime64[ns]} & False & Ngày giao dịch chuẩn Mon--Fri (2.608 ngày quan sát). \\
+\texttt{date} & \texttt{datetime64[ns]} & False & Ngày giao dịch chuẩn Mon--Fri (2.606 ngày quan sát), bắt đầu sau khi cả 5 chuỗi đều có dữ liệu để tránh điền ngược từ tương lai. \\
 \texttt{close\_vnindex} & \texttt{float64} & False & Giá đóng cửa VN-Index (áp dụng ffill các ngày nghỉ HOSE). \\
 \texttt{close\_sp500} & \texttt{float64} & False & Giá đóng cửa S\&P 500 (áp dụng ffill các ngày nghỉ NYSE). \\
 \texttt{close\_oil\_wti} & \texttt{float64} & False & Giá thanh toán dầu WTI (USD/thùng). \\
@@ -1144,7 +1144,7 @@ Bảng \ref{tab:audit_results} tổng hợp kết quả kiểm toán định lư
 \texttt{OIL\_WTI\_clean.parquet}  & 2.512  & 0,00\% & \textbf{PASSED} & Giá min: 10,01 --- max: 123,70 USD/thùng \\
 \texttt{US10Y\_clean.parquet}     & 2.514  & 0,00\% & \textbf{PASSED} & Lãi suất min: 0,50\% --- max: 4,99\% \\
 \texttt{DXY\_clean.parquet}       & 2.514  & 0,00\% & \textbf{PASSED} & Chỉ số min: 88,59 --- max: 114,11 điểm \\
-\texttt{market\_daily.parquet}    & 2.608  & 0,00\% & \textbf{PASSED} & Đồng bộ 5 chỉ số; bước nhảy tối đa 3 ngày \\
+\texttt{market\_daily.parquet}    & 2.606  & 0,00\% & \textbf{PASSED} & Đồng bộ 5 chỉ số chỉ bằng forward-fill; bước nhảy tối đa 3 ngày \\
 \texttt{macro\_monthly.parquet}   & 120    & 0,00\% & \textbf{PASSED} & Đủ 120 tháng (2015-01 đến 2024-12) \\
 \texttt{fact\_timeseries (DuckDB)} & 12.914 & 0,00\% & \textbf{PASSED} & Toàn vẹn Star Schema; 0 bản ghi mồ côi \\
 \bottomrule
@@ -1278,6 +1278,11 @@ tests/test_data_governance.py::test_rolling_hampel_outlier_detection PASSED   [ 
 tests/test_data_governance.py::test_data_health_visualizations_and_json_report PASSED [100%]
 ============================== 12 passed in 1.06s ==============================
 \end{lstlisting}
+
+% ===========================================================================
+% CHUONG 4: PHAN RA DU LIEU VA KIEM DINH DIEM GAY
+% ===========================================================================
+\input{reports/chapters/04_decomposition.tex}
 
 % ===========================================================================
 % TAI LIEU THAM KHAO
