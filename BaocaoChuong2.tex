@@ -715,7 +715,7 @@ FactTimeSeriesSchema = DataFrameSchema(
 \toprule
 \textbf{Tên trường} & \textbf{Kiểu dữ liệu} & \textbf{Nullable} & \textbf{Mô tả nghiệp vụ \& Quy tắc tính toán} \\
 \midrule
-\texttt{date} & \texttt{datetime64[ns]} & False & Ngày giao dịch chuẩn Mon--Fri (2.608 ngày quan sát). \\
+\texttt{date} & \texttt{datetime64[ns]} & False & Ngày giao dịch chuẩn Mon--Fri (2.606 ngày quan sát), không điền ngược dữ liệu từ tương lai. \\
 \texttt{close\_vnindex} & \texttt{float64} & False & Giá đóng cửa VN-Index (áp dụng ffill các ngày nghỉ HOSE). \\
 \texttt{close\_sp500} & \texttt{float64} & False & Giá đóng cửa S\&P 500 (áp dụng ffill các ngày nghỉ NYSE). \\
 \texttt{close\_oil\_wti} & \texttt{float64} & False & Giá thanh toán dầu WTI (USD/thùng). \\
@@ -753,7 +753,7 @@ Bảng \ref{tab:audit_results} tổng hợp kết quả kiểm toán định lư
 \texttt{OIL\_WTI\_clean.parquet}  & 2.512  & 0,00\% & \textbf{PASSED} & Giá min: 10,01 --- max: 123,70 USD/thùng \\
 \texttt{US10Y\_clean.parquet}     & 2.514  & 0,00\% & \textbf{PASSED} & Lãi suất min: 0,50\% --- max: 4,99\% \\
 \texttt{DXY\_clean.parquet}       & 2.514  & 0,00\% & \textbf{PASSED} & Chỉ số min: 88,59 --- max: 114,11 điểm \\
-\texttt{market\_daily.parquet}    & 2.608  & 0,00\% & \textbf{PASSED} & Đồng bộ 5 chỉ số; bước nhảy tối đa 3 ngày \\
+\texttt{market\_daily.parquet}    & 2.606  & 0,00\% & \textbf{PASSED} & Đồng bộ 5 chỉ số chỉ bằng forward-fill; bước nhảy tối đa 3 ngày \\
 \texttt{macro\_monthly.parquet}   & 120    & 0,00\% & \textbf{PASSED} & Đủ 120 tháng (2015-01 đến 2024-12) \\
 \texttt{fact\_timeseries (DuckDB)} & 12.914 & 0,00\% & \textbf{PASSED} & Toàn vẹn Star Schema; 0 bản ghi mồ côi \\
 \bottomrule

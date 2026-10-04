@@ -3,7 +3,7 @@
 - **Người thực hiện:** Nguyễn Thành Long — MSSV: 20235142
 - **Học phần:** IT5425 - Quản trị và Trực quan hóa Dữ liệu (Kỳ 2026.1)
 - **Chuyên môn:** Phần 2 — Data Governance, Automated Quality Profiling & Metadata Catalog
-- **Thời gian kiểm toán:** 2026-09-23 21:05:14
+- **Thời gian kiểm toán:** 2026-10-01 16:33:42
 - **Trạng thái:** **VALIDATED** (100% Hợp đồng dữ liệu hợp lệ)
 
 ## 1. Tóm tắt các chỉ số sức khỏe dữ liệu
@@ -24,7 +24,7 @@
 | `OIL_WTI_clean.parquet` | 2,512 | 0.00% | **PASSED** | Hop le | Min: 10.01, Max: 123.70 |
 | `US10Y_clean.parquet` | 2,514 | 0.00% | **PASSED** | Hop le | Min: 0.50, Max: 4.99 |
 | `DXY_clean.parquet` | 2,514 | 0.00% | **PASSED** | Hop le | Min: 88.59, Max: 114.11 |
-| `market_daily.parquet` | 2,608 | 0.00% | **PASSED** | Dong bo 5 chi so | Max gap: 3 ngay |
+| `market_daily.parquet` | 2,606 | 0.00% | **PASSED** | Dong bo 5 chi so | Max gap: 3 ngay |
 | `macro_monthly.parquet` | 120 | 0.00% | **PASSED** | Tu 2015-01 den 2024-12 | Du 120 thang |
 | `fact_timeseries (DuckDB)` | 12,914 | 0.00% | **PASSED** | Toan ven Star Schema (8 chi so) | 12,914 ban ghi |
 

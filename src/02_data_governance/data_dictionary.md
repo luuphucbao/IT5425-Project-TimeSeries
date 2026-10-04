@@ -96,7 +96,7 @@ flowchart TD
 ---
 
 ### 3.2. Chuỗi đồng bộ lịch giao dịch (`data/02_silver/market_daily.parquet`)
-Hợp nhất lịch giao dịch lệch nhau giữa sàn HOSE và NYSE bằng kỹ thuật Forward-fill (`ffill`).
+Hợp nhất lịch giao dịch lệch nhau giữa sàn HOSE và NYSE bằng kỹ thuật Forward-fill (`ffill`). Chuỗi bắt đầu khi cả 5 chỉ số đều đã có quan sát; không dùng backward-fill nên không đưa thông tin tương lai về đầu kỳ.
 
 | Tên trường | Kiểu dữ liệu | Null | Ràng buộc Pandera | Ý nghĩa |
 | :--- | :--- | :---: | :--- | :--- |
@@ -152,7 +152,7 @@ Thực thi kiểm toán tự động bởi `src/02_data_governance/quality_check
 | `OIL_WTI_clean.parquet` | 2.512 | 0.00% | **PASSED** | Giá min: 10.01 — max: 123.70 |
 | `US10Y_clean.parquet` | 2.514 | 0.00% | **PASSED** | Lãi suất min: 0.50% — max: 4.99% |
 | `DXY_clean.parquet` | 2.514 | 0.00% | **PASSED** | Chỉ số min: 88.59 — max: 114.11 |
-| `market_daily.parquet` | 2.608 | 0.00% | **PASSED** | Đồng bộ 5 chỉ số; khoảng cách tối đa: 3 ngày |
+| `market_daily.parquet` | 2.606 | 0.00% | **PASSED** | Đồng bộ 5 chỉ số chỉ bằng forward-fill; khoảng cách tối đa: 3 ngày |
 | `macro_monthly.parquet` | 120 | 0.00% | **PASSED** | Đủ 120 tháng quan sát (2015-01 $\to$ 2024-12) |
 | `fact_timeseries` (DuckDB) | 12.914 | 0.00% | **PASSED** | Toàn vẹn Star Schema (8 chỉ số); 12.914 bản ghi |
 

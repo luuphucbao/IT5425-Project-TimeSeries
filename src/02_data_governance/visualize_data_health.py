@@ -79,7 +79,9 @@ def plot_missing_data_matrix(silver_dir: Path = SILVER_DIR, output_dir: Path = O
         df_after = df_market.set_index("date")[close_cols].isnull().astype(int)
         df_after.columns = symbols
     else:
-        df_after = df_raw.set_index("date")[symbols].ffill().bfill().isnull().astype(int)
+        common_start = max(df_raw[s].first_valid_index() for s in symbols)
+        aligned = df_raw.loc[common_start:, ["date", *symbols]].set_index("date")
+        df_after = aligned.ffill().dropna().isnull().astype(int)
 
     fig, axes = plt.subplots(1, 2, figsize=(15, 4.8), dpi=300)
 
