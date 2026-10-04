@@ -6,7 +6,9 @@ numpy>=1.24.0
 
 # --- Data Ingestion (vnstock3 removed to eliminate resolver conflicts) ---
 yfinance>=0.2.40
-vnstock>=0.2.9
+# Vnstock 4+ duoc phat hanh qua kho chinh thuc cua du an, khong con qua PyPI.
+--extra-index-url https://vnstocks.com/api/simple
+vnstock>=4.0.9
 
 # --- Data Governance & Econometrics (Parts 2 - 5) ---
 pandera>=0.19.0
@@ -25,4 +27,4 @@ pytest>=8.0.0
 
 # Với các requirements ban đầu sẽ có lỗi resolution-too-deep
 # Bỏ vnstock3 do conflict dữa hai bản và các lib kèm theo của nó
-# Bỏ requests và openpyxl để yfiance và openpyxl tự quản lý 
+# Bỏ requests và openpyxl để yfiance và openpyxl tự quản lý

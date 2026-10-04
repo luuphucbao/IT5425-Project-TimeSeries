@@ -37,7 +37,7 @@ INDICATORS = {
         "category": "Financial Market",
         "frequency": "Daily",
         "unit": "Diem",
-        "source_detail": "Vietcap Securities / HOSE",
+        "source_detail": "Vietcap Securities (VCI) / HOSE via Vnstock",
         "url": "https://trading.vietcap.com.vn/",
         "description": "Chi so chung khoan Viet Nam"
     },

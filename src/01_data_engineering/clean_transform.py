@@ -106,8 +106,10 @@ def clean_macro_series(filepath, value_col_name=None):
 
 def build_aligned_market_daily(market_dfs):
     # Dong bo lich giao dich giua thi truong Viet Nam va My (Calendar alignment)
-    # Tao lich cac ngay lam viec trong tuan (Business Days) tu 2015 den 2024
-    all_b_days = pd.date_range(start=START_DATE, end=END_DATE, freq="B")
+    # Bat dau tai moc som nhat ma tat ca chuoi deu da co quan sat de khong bfill
+    # gia tu tuong lai ve dau ky (look-ahead bias).
+    common_start = max(pd.to_datetime(df["date"]).min() for df in market_dfs.values())
+    all_b_days = pd.date_range(start=common_start, end=END_DATE, freq="B")
     master_df = pd.DataFrame({"date": all_b_days})
 
     # Merge tung chuoi vao lich chung
@@ -123,14 +125,15 @@ def build_aligned_market_daily(market_dfs):
     # Nghia la neu hom nay thi truong nghi, gia duoc giu nguyen bang gia dong cua gan nhat
     # Kieu dien nay khong bi lo du lieu tuong lai (No Look-ahead bias)
     close_cols = [c for c in master_df.columns if c.endswith("_close")]
-    master_df[close_cols] = master_df[close_cols].ffill().bfill()
+    master_df[close_cols] = master_df[close_cols].ffill()
 
     # Tinh lai log return tren chuoi da ffill de lien tuc
     for key in market_dfs.keys():
         master_df[f"{key}_log_return"] = np.log(master_df[f"{key}_close"] / master_df[f"{key}_close"].shift(1))
 
-    # Bo dong dau tien bi NaN do tinh return
-    master_df = master_df.iloc[1:].reset_index(drop=True)
+    # Bo cac dong chua the tinh return; tuyet doi khong dien nguoc tu tuong lai.
+    return_cols = [c for c in master_df.columns if c.endswith("_log_return")]
+    master_df = master_df.dropna(subset=close_cols + return_cols).reset_index(drop=True)
     return master_df
 
 

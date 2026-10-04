@@ -145,6 +145,16 @@ def populate_dim_date(con):
     vn_file = (SILVER_DIR / "VNINDEX_clean.parquet").as_posix()
     us_file = (SILVER_DIR / "SP500_clean.parquet").as_posix()
 
+    vn_file_path = SILVER_DIR / "VNINDEX_clean.parquet"
+    if vn_file_path.exists():
+        vn_cte = f"vn_days AS (SELECT DISTINCT date::DATE AS dt FROM read_parquet('{vn_file_path.as_posix()}'))"
+        vn_join = "LEFT JOIN vn_days v ON c.dt = v.dt"
+        vn_select = "CASE WHEN v.dt IS NOT NULL THEN TRUE ELSE FALSE END AS is_trading_day_vn"
+    else:
+        vn_cte = "vn_days AS (SELECT '1900-01-01'::DATE AS dt WHERE 1=0)"
+        vn_join = "LEFT JOIN vn_days v ON c.dt = v.dt"
+        vn_select = "FALSE AS is_trading_day_vn"
+
     insert_date_sql = f"""
     INSERT INTO dim_date (
         date_key,
@@ -160,9 +170,7 @@ def populate_dim_date(con):
     WITH calendar AS (
         SELECT unnest(generate_series(DATE '{START_DATE}', DATE '{END_DATE}', INTERVAL 1 DAY))::DATE AS dt
     ),
-    vn_days AS (
-        SELECT DISTINCT date::DATE AS dt FROM read_parquet('{vn_file}')
-    ),
+    {vn_cte},
     us_days AS (
         SELECT DISTINCT date::DATE AS dt FROM read_parquet('{us_file}')
     )
@@ -174,10 +182,10 @@ def populate_dim_date(con):
         EXTRACT(month FROM c.dt)::INT AS month,
         EXTRACT(week FROM c.dt)::INT AS week,
         EXTRACT(isodow FROM c.dt)::INT AS day_of_week,
-        CASE WHEN v.dt IS NOT NULL THEN TRUE ELSE FALSE END AS is_trading_day_vn,
+        {vn_select},
         CASE WHEN u.dt IS NOT NULL THEN TRUE ELSE FALSE END AS is_trading_day_us
     FROM calendar c
-    LEFT JOIN vn_days v ON c.dt = v.dt
+    {vn_join}
     LEFT JOIN us_days u ON c.dt = u.dt
     ORDER BY c.dt;
     """

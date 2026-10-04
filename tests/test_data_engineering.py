@@ -28,6 +28,7 @@ try:
         KEY_ECONOMIC_EVENTS,
     )
     from data_loader import DataLoader
+    from ingest_raw import split_date_range
     from ingest_incremental import IncrementalIngestionPipeline
 except (ImportError, ValueError):
     # Du phong nap dong neu IDE/Pylance chua nhan extraPaths
@@ -51,6 +52,9 @@ except (ImportError, ValueError):
     dl = _load_module("data_loader", DE_DIR / "data_loader.py")
     DataLoader = dl.DataLoader
 
+    ingestion = _load_module("ingest_raw", DE_DIR / "ingest_raw.py")
+    split_date_range = ingestion.split_date_range
+
     inc = _load_module("ingest_incremental", DE_DIR / "ingest_incremental.py")
     IncrementalIngestionPipeline = inc.IncrementalIngestionPipeline
 
@@ -64,6 +68,15 @@ class TestDataEngineeringPipeline:
         assert BRONZE_DIR.exists(), "Thu muc data/01_bronze/ khong ton tai!"
         assert SILVER_DIR.exists(), "Thu muc data/02_silver/ khong ton tai!"
         assert GOLD_DIR.exists(), "Thu muc data/03_gold/ khong ton tai!"
+
+    def test_vnindex_ingestion_contract(self):
+        """Kiem tra VNINDEX duoc kich hoat va khoang 10 nam duoc chia dung gioi han API."""
+        assert "VNINDEX" in INDICATORS
+        assert INDICATORS["VNINDEX"]["source"] == "vnstock"
+        assert split_date_range("2015-01-01", "2024-12-31") == [
+            ("2015-01-01", "2021-12-31"),
+            ("2022-01-01", "2024-12-31"),
+        ]
 
     def test_bronze_files_exist_and_non_empty(self):
         """Kiem tra cac file CSV tho da tai ve du va khong bi rong."""
@@ -94,6 +107,13 @@ class TestDataEngineeringPipeline:
     def test_calendar_alignment_integrity(self):
         """Kiem tra bang dong bo lich giao dich market_daily.parquet."""
         df_daily = pd.read_parquet(SILVER_DIR / "market_daily.parquet")
+        market_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY"]
+        common_start = max(
+            pd.read_parquet(SILVER_DIR / f"{key}_clean.parquet")["date"].min()
+            for key in market_keys
+        )
+        assert df_daily["date"].min() >= common_start, "Phat hien backfill du lieu tu tuong lai ve dau ky!"
+
         # Khong duoc co gia tri null/NaN o cac cot close do da ffill
         close_cols = [c for c in df_daily.columns if c.endswith("_close")]
         assert len(close_cols) == 5, f"So luong cot close khong du 5, tim thay: {close_cols}"
@@ -220,6 +240,7 @@ if __name__ == "__main__":
     tester = TestDataEngineeringPipeline()
     tests = [
         ("Kiem tra cau truc thu muc data", tester.test_directory_structure),
+        ("Kiem tra hop dong ingestion VNINDEX", tester.test_vnindex_ingestion_contract),
         ("Kiem tra file tho CSV (Bronze)", tester.test_bronze_files_exist_and_non_empty),
         ("Kiem tra file Parquet (Silver)", tester.test_silver_parquet_files),
         ("Kiem tra tinh toan ven lich giao dich", tester.test_calendar_alignment_integrity),
