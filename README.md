@@ -93,7 +93,19 @@ IT5425-Project-TimeSeries/
 
 ---
 
-## 3. Hướng Dẫn Cài Đặt & Thực Thi Pipeline
+## 3. Hướng Dẫn Cài Đặt & Sử Dụng Dữ Liệu Chuẩn
+
+> [!IMPORTANT]
+> **QUY ĐỊNH BẮT BUỘC VỀ DỮ LIỆU DÀNH CHO TẤT CẢ THÀNH VIÊN (P2 $\to$ P8):**
+> Để đảm bảo tính nhất quán $100\%$ về số dòng và tránh hiện tượng lệch dữ liệu giữa các thành viên, **CÁC THÀNH VIÊN TUYỆT ĐỐI KHÔNG TỰ CHẠY LẠI CÀO MẠNG (`ingest_raw.py`) HOẶC TIỀN XỬ LÝ LẠI DỮ LIỆU**.
+> 
+> Toàn bộ kho dữ liệu hồ chứa (gồm đủ 3 tầng: `01_bronze`, `02_silver`, `03_gold/financial_macro.duckdb`) đã được Nhóm trưởng đóng gói chuẩn hóa và lưu trữ cố định tại:
+> 🔗 **Google Drive Nhóm:** [Tải bộ dữ liệu chuẩn IT5425 tại đây](https://drive.google.com/drive/folders/1E9HMof7rnXy5AqDNrPnmWu2BCbGFw2gg?hl=vi)
+> 
+> **Thao tác thiết lập nhanh (Chỉ mất 30 giây):**
+> 1. Truy cập link Google Drive trên, tải file `data.zip` về máy.
+> 2. Giải nén trực tiếp vào thư mục gốc dự án `IT5425-Project-TimeSeries/` (sao cho có thư mục `data/` với 3 tầng `01_bronze`, `02_silver`, `03_gold`).
+> 3. Bắt đầu phân tích hoặc lập trình ứng dụng ngay bằng SDK `DataLoader` (xem Mục 4)!
 
 ### 3.1. Cài đặt môi trường
 Yêu cầu Python $\ge$ 3.10 (khuyến nghị Python 3.12 hoặc 3.14). Cài đặt các thư viện phụ thuộc:
@@ -102,9 +114,9 @@ Yêu cầu Python $\ge$ 3.10 (khuyến nghị Python 3.12 hoặc 3.14). Cài đ�
 pip install -r requirements.txt
 ```
 
-### 3.2. Chạy toàn bộ Pipeline dữ liệu (Từ Bronze đến Gold)
+### 3.2. Tái tạo Pipeline từ đầu (Chỉ dành cho Nhóm trưởng / Chấm điểm Data Engineering)
 
-Bạn có thể chạy tuần tự 3 bước sau để tự động tải dữ liệu và xây dựng lại CSDL DuckDB:
+Các lệnh dưới đây chỉ phục vụ việc kiểm thử tự động hóa quy trình ETL/ELT từ nguồn mở ban đầu khi chấm điểm đồ án:
 
 ```bash
 # Buoc 1: Crawl du lieu tho tu API ve data/01_bronze/
