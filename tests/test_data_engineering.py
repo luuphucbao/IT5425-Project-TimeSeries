@@ -94,6 +94,13 @@ class TestDataEngineeringPipeline:
     def test_calendar_alignment_integrity(self):
         """Kiem tra bang dong bo lich giao dich market_daily.parquet."""
         df_daily = pd.read_parquet(SILVER_DIR / "market_daily.parquet")
+        market_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY"]
+        common_start = max(
+            pd.read_parquet(SILVER_DIR / f"{key}_clean.parquet")["date"].min()
+            for key in market_keys
+        )
+        assert df_daily["date"].min() >= common_start, "Phat hien backfill du lieu tu tuong lai ve dau ky (Look-ahead bias)!"
+
         # Khong duoc co gia tri null/NaN o cac cot close do da ffill
         close_cols = [c for c in df_daily.columns if c.endswith("_close")]
         assert len(close_cols) == 5, f"So luong cot close khong du 5, tim thay: {close_cols}"
