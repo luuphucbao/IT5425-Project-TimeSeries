@@ -34,7 +34,7 @@ Dự án áp dụng kiến trúc hồ dữ liệu 3 tầng (**Bronze $\to$ Silve
 [02_Silver (Cleaned & Partitioned Parquet)]
    - Chuan hoa kieu du lieu so, ngay thang, loai bo ban ghi trung lap va loc gia <= 0.
    - Tinh daily return va log return: r_t = ln(P_t / P_{t-1}).
-   - Dong bo lich giao dich lech nhau giua san HOSE va NYSE bang forward-fill (ffill).
+   - Dong bo lich giao dich lech nhau giua san HOSE va NYSE tu moc bat dau chung (common start) bang forward-fill (ffill), triet tieu hoan toan Look-ahead Bias / Data Leakage (tuyet doi khong dung backward-fill).
    - Luu tru Parquet phan vung Hive-style: indicator={key}/year={YYYY}/data.parquet
      ho tro co che Partition Pruning bo qua phan vung khong can thiet khi truy van.
          |

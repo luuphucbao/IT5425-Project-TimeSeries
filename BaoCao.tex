@@ -427,7 +427,7 @@ Correlogram Bartlett         Luu DuckDB, Small Multiples   Rolling corr, Linked 
 Quy trình nền tảng khởi tạo toàn bộ hạ tầng dự án:
 \begin{itemize}
     \item Kéo tự động 10 năm dữ liệu lịch sử (2015--2024) từ các nguồn API mở: \texttt{vnstock} (VN-Index), \texttt{yfinance} (S\&P 500, Dầu WTI, US10Y, DXY), và FRED St. Louis (CPI, Fed Funds, INDPRO).
-    \item Đồng bộ hóa lịch làm việc lệch nhau giữa sàn HOSE và NYSE bằng kỹ thuật Forward-fill, đảm bảo không sử dụng dữ liệu của tương lai (\textit{No look-ahead bias}).
+    \item Đồng bộ hóa lịch làm việc lệch nhau giữa sàn HOSE và NYSE từ mốc quan sát chung (\textit{Common Start}) bằng kỹ thuật Forward-fill, đảm bảo triệt tiêu hoàn toàn rò rỉ dữ liệu tương lai (\textit{No look-ahead bias}).
     \item Lưu trữ tệp cột Apache Parquet và nạp toàn bộ vào cơ sở dữ liệu DuckDB Gold theo mô hình hình sao Star Schema.
     \item Đóng gói SDK \texttt{DataLoader} để cấp phát dữ liệu cho toàn bộ các phần tiếp theo; đo lường Benchmark OLAP chứng minh DuckDB vượt trội SQLite 174 lần.
 \end{itemize}
@@ -684,10 +684,18 @@ Một trong những hạn chế lớn của các hệ thống ETL truyền thố
     Cơ chế này đảm bảo tính lũy nghiệm (\textit{Idempotency}): việc chạy lại pipeline nhiều lần với cùng một khoảng thời gian sẽ không tạo ra các bản ghi trùng lặp và không làm hỏng tính toàn vẹn khóa chính $(\texttt{date\_key}, \texttt{indicator\_key})$.
 \end{enumerate}
 
-\section{Khớp nối chuỗi thời gian đa tần số và chống Look-ahead Bias bằng DuckDB ASOF JOIN}
+\section{Đồng bộ hóa chuỗi thời gian đa thị trường và chống Look-ahead Bias}
 
-\subsection{Vấn đề sai lệch nhìn trước tương lai (Look-ahead Bias)}
-Một thách thức điển hình trong quản trị dữ liệu tài chính vĩ mô là sự lệch pha về tần suất và độ trễ công bố:
+\subsection{Triệt tiêu Look-ahead Bias trong đồng bộ lịch thị trường (Calendar Alignment)}
+Khi ghép nối chuỗi giá của nhiều thị trường khác nhau (sàn HOSE tại Việt Nam và sàn NYSE tại Mỹ), các kỳ nghỉ lễ quốc gia thường lệch nhau (ví dụ: ngày 02/01/2015 sàn NYSE giao dịch bình thường nhưng sàn HOSE nghỉ Tết Dương lịch). Để bảo toàn tính chặt chẽ về mặt kinh tế lượng và triệt tiêu hoàn toàn rò rỉ dữ liệu tương lai:
+\begin{itemize}
+    \item \textbf{Xác định mốc quan sát chung (\texttt{common\_start}):} Pipeline tự động tìm ngày sớm nhất mà tất cả 5 chuỗi tài sản đều đã có dữ liệu giao dịch thực tế ($t \ge \text{2015-01-05}$). Chuỗi đồng bộ không xuất phát từ những ngày nghỉ lễ mà một số sàn chưa mở cửa.
+    \item \textbf{Forward-fill (\texttt{ffill}) thuần túy:} Nếu một sàn tạm nghỉ trong kỳ, giá đóng cửa của phiên gần nhất trong quá khứ được giữ nguyên cho đến phiên mở cửa tiếp theo.
+    \item \textbf{Tuyệt đối loại bỏ Backward-fill (\texttt{bfill}):} Việc điền ngược giá tương lai về quá khứ là điều tối kỵ trong chuỗi thời gian tài chính vì nó cung cấp trước thông tin tương lai cho mô hình. Bằng cách kết hợp \texttt{common\_start} và \texttt{ffill}, bảng \texttt{market\_daily.parquet} đảm bảo tính nhân quả thời gian nghiêm ngặt.
+\end{itemize}
+
+\subsection{Vấn đề sai lệch nhìn trước tương lai giữa dữ liệu ngày và vĩ mô tháng}
+Một thách thức điển hình khác trong quản trị dữ liệu tài chính vĩ mô là sự lệch pha về tần suất và độ trễ công bố:
 \begin{itemize}
     \item Dữ liệu thị trường (VN-Index, S\&P 500, Dầu WTI) phát sinh liên tục theo từng ngày giao dịch ($T_{\text{daily}}$).
     \item Dữ liệu vĩ mô (CPI, INDPRO) chỉ được công bố định kỳ theo tháng ($T_{\text{monthly}}$) và thường có độ trễ công bố (\textit{Publication Lag}) từ 10 đến 20 ngày sau khi tháng kết thúc.
@@ -847,7 +855,7 @@ Toàn bộ 11 bài kiểm tra đều vượt qua (\textbf{Passed 100\%}) trong t
     \item \texttt{test\_directory\_structure}: Xác nhận tồn tại đầy đủ các thư mục phân tầng dữ liệu Medallion Lakehouse (\texttt{data/01\_bronze/}, \texttt{02\_silver/}, \texttt{03\_gold/}).
     \item \texttt{test\_bronze\_files\_exist\_and\_non\_empty}: Kiểm tra đủ 8 tệp CSV thô từ các API nguồn, dung lượng lớn hơn 0 byte.
     \item \texttt{test\_silver\_parquet\_files}: Xác nhận 8 tệp Parquet tổng hợp đọc hợp lệ và có cấu trúc schema chính xác.
-    \item \textbf{\texttt{test\_calendar\_alignment\_integrity}}:\\ Kiểm tra tính toàn vẹn của tệp \texttt{market\_daily.parquet}, xác nhận không còn giá trị NaN ở các cột giá sau phép forward-fill đồng bộ lịch Mon--Fri.
+    \item \textbf{\texttt{test\_calendar\_alignment\_integrity}}:\\ Kiểm tra tính toàn vẹn của tệp \texttt{market\_daily.parquet}, xác nhận chuỗi bắt đầu từ mốc quan sát chung (\texttt{common\_start}), loại trừ hoàn toàn việc điền ngược giá tương lai (\textit{Look-ahead Bias}), và không còn giá trị NaN ở các cột giá sau phép forward-fill đồng bộ lịch Mon--Fri.
     \item \texttt{test\_gold\_duckdb\_schema}: Kiểm tra kết nối CSDL DuckDB có đủ 4 bảng Star Schema (\texttt{dim\_date}, \texttt{dim\_indicator}, \texttt{dim\_events}, \texttt{fact\_timeseries}) và tổng số bản ghi bảng Fact đạt 12.914 dòng.
     \item \texttt{test\_data\_loader\_sdk}: Kiểm tra các phương thức nghiệp vụ của lớp \texttt{DataLoader} trả về đúng định dạng dữ liệu cho các chuyên đề tiếp theo.
     \item \textbf{\texttt{test\_hive\_partitioning}}:\\ Kiểm tra kho Parquet phân vùng Hive-style tầng Silver gồm 80 tệp phân vùng (\texttt{indicator=\{key\}/year=\{YYYY\}/data.parquet}), xác nhận DuckDB đọc chính xác khi bật cơ chế \texttt{hive\_partitioning=true}.
