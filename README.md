@@ -90,8 +90,15 @@ IT5425-Project-TimeSeries/
 |   |   |-- stationarity_dashboard.py # Component Streamlit nhúng trực tiếp vào Dashboard Phần 8
 |   |   |-- run_pipeline.py         # CLI thực thi tự động, ghi DuckDB Gold & xuất ảnh PNG báo cáo
 |   |   |-- transformation_policy.md# Chính sách biến đổi dữ liệu chi tiết cho 8 chuỗi
-|   |   +-- README.md               # Hướng dẫn chạy và tích hợp Phần 3
-|   |-- 04_trend_seasonality/       # Phần 4: Phân rã xu thế & biến động mùa vụ (TV 4)
+|   |-- 04_decomposition/           # PHẦN 4: PHÂN RÃ ROBUST STL, CHOW TEST & TRỰC QUAN MÙA VỤ (NGUYỄN MINH TUẤN)
+|   |   |-- __init__.py             # Đóng gói API module Decomposition
+|   |   |-- decomposition.py        # Robust STL Decomposition (Trend, Seasonal, Residual)
+|   |   |-- parametric.py           # Parametric Baseline (Polynomial + Seasonal Dummy) đối chứng RMSE/MAE
+|   |   |-- chow_test.py            # Kiểm định điểm gãy cấu trúc Chow Test trên mô hình AR(1)
+|   |   |-- data_access.py          # Repository đọc/ghi CSDL DuckDB Gold (fact_decomposition, fact_chow_test)
+|   |   |-- visualizations.py       # Bộ 32 biểu đồ HTML tương tác Plotly (STL 4-panel, Seasonal Subseries, Cycle, Events)
+|   |   |-- config_p4.py            # Cấu hình danh mục chỉ số và đường dẫn artifact P04
+|   |   +-- main.py                 # Pipeline thực thi tự động toàn diện Phần 4
 |   |-- 05_multidim_var/            # Phần 5: Mô hình VAR & Granger Causality (TV 5)
 |   |-- 06_market_viz/              # PHẦN 6: TRỰC QUAN HÓA EDA & GIÁM SÁT THỊ TRƯỜNG (NHÓM TRƯỞNG)
 |   |   |-- __init__.py             # Đóng gói Public API module Market Viz
@@ -394,7 +401,54 @@ python -m pytest tests/test_stationarity.py tests/test_stationarity_visualizatio
 
 ---
 
-## 8. Trực Quan Hóa Khám Phá (EDA) & Giám Sát Thị Trường Tài Chính - Vĩ Mô (Phần 6 - Market Viz)
+## 8. Phân Rã Chuỗi Thời Gian, Kiểm Định Điểm Gãy & Trực Quan Hóa Mùa Vụ (Phần 4 - Decomposition & Chow Test)
+
+Chuyên môn Phần 4 do **Nguyễn Minh Tuấn (20232356)** phụ trách, tập trung bóc tách các chiều biến động dài hạn, tính mùa vụ chu kỳ và kiểm định tác động của các cú sốc vĩ mô lên cấu trúc chuỗi thời gian tài chính.
+
+### 8.1. Thuật toán Phân rã Robust STL & Đối chứng Mô hình Tham số
+* **Robust STL (LOESS Smoothing):** Áp dụng thuật toán LOESS kháng ngoại lai từ `statsmodels.tsa.seasonal` để phân rã 8 chuỗi chỉ số thành 3 thành phần cộng tính:
+  $$Y_t = T_t + S_t + R_t$$
+  - Chu kỳ mùa vụ: $s = 252$ phiên cho dữ liệu ngày giao dịch, $s = 12$ tháng cho dữ liệu vĩ mô.
+  - Chuỗi đã hiệu chỉnh mùa vụ: $\text{Seasonally Adjusted} = Y_t - S_t$.
+  - Sai số tái dựng cực tiểu ($\max |Y_t - (T_t + S_t + R_t)| \le 9.09 \times 10^{-13}$), bảo toàn toàn vẹn $100\%$ dữ liệu gốc.
+* **Đối chứng Mô hình Tham số (Parametric Baseline):** Xây dựng baseline kết hợp xu thế đa thức bậc hai ($t + t^2$) và biến giả mùa vụ (11 biến giả tháng cho chuỗi ngày). Sai số RMSE và MAE của STL vượt trội hoàn toàn mô hình tham số cứng.
+
+### 8.2. Kiểm định Điểm gãy Cấu trúc Chow Test trên Mô hình AR(1)
+Thực hiện kiểm định Chow Test trên chuỗi tỷ suất sinh lời ($r_t$) nhằm phát hiện sự thay đổi cấu trúc mang tính thống kê tại 3 mốc sự kiện vĩ mô lớn:
+1. `EVT_COVID19_CRASH` (11/03/2020)
+2. `EVT_FED_RATE_HIKE_2022` (16/03/2022)
+3. `EVT_VN_BOND_CRUNCH_2022` (06/10/2022)
+
+Kết quả chỉ ra biến cố Covid-19 và chu kỳ tăng lãi suất Fed 2022 gây ra gãy cấu trúc có ý nghĩa thống kê cao ($p < 0.01$) trên các tài sản quốc tế (S&P 500, US10Y, CPI), trong khi VN-Index thể hiện tính trễ và biến động nội tại riêng biệt.
+
+### 8.3. Bộ 32 Biểu đồ Tương tác Plotly (Offline Runtime)
+Tại thư mục `reports/figures/04_decomposition/`, mỗi chỉ số trong 8 chỉ số sở hữu bộ 4 biểu đồ HTML tương tác cao cấp:
+1. **STL 4-Panel Decomposition:** 4 tầng quan sát (Observed, Trend, Seasonal, Residual) liên kết chung trục hoành.
+2. **Seasonal Subseries Plot:** Chia nhỏ các tháng/chu kỳ qua 10 năm theo nguyên lý thị giác Claus Wilke.
+3. **Cycle Plot:** Đồ thị chu kỳ theo tháng biểu diễn biến động trung bình và dải biến thiên.
+4. **Trend LOESS kèm Nhãn Sự kiện:** Đường xu thế bóc tách tích hợp chú thích các mốc khủng hoảng từ `dim_events`.
+
+Tất cả các file HTML dùng chung thư viện `plotly.min.js` cục bộ, tải offline mượt mà không phụ thuộc internet.
+
+### 8.4. Lệnh Thực thi & Kiểm thử Phần 4
+```bash
+# Thực thi pipeline phân rã, tính Chow test, cập nhật DuckDB và xuất biểu đồ
+python src/04_decomposition/main.py
+
+# Chạy toàn bộ 11 ca kiểm thử Phần 4
+python -m pytest tests/test_chow_test.py tests/test_decomposition.py tests/test_decomposition_integration.py tests/test_p4_idempotency_hash.py -v
+```
+
+### 8.5. Sản phẩm Bàn giao Của Phân Hệ (Handoff Artifacts)
+* **CSDL DuckDB Gold (`financial_macro.duckdb`):**
+  - Bảng `fact_decomposition`: 12.914 dòng chứa đầy đủ các trường `trend_component`, `seasonal_component`, `residual_component`, `seasonally_adjusted`.
+  - Bảng `fact_chow_test`: 21 bản ghi lưu giá trị kiểm định $F$, $p\text{-value}$, bậc tự do và cờ ý nghĩa thống kê.
+* **Báo cáo chuyên môn:** `reports/chapters/04_decomposition.tex` và `reports/04_decomposition_implementation_report.md`.
+* **Bộ kiểm thử tự động:** 11 ca unit/integration test đạt **100% Passed**.
+
+---
+
+## 9. Trực Quan Hóa Khám Phá (EDA) & Giám Sát Thị Trường Tài Chính - Vĩ Mô (Phần 6 - Market Viz)
 
 Chuyên môn Phần 6 do **Lưu Phúc Bảo (202416131 - Nhóm trưởng)** phụ trách, đóng vai trò là cây cầu nối thị giác tương tác giữa hồ dữ liệu Medallion Lakehouse (Phần 1), chứng nhận chất lượng Pandera (Phần 2) với các mô hình kinh tế lượng chuyên sâu (Phần 3, 4, 5).
 
@@ -445,16 +499,15 @@ from src.06_market_viz import render_market_explorer
 render_market_explorer()
 ```
 
-### 8.5. Sản Phẩm Bàn Giao Của Phân Hệ (Handoff Artifacts)
+### 9.5. Sản Phẩm Bàn Giao Của Phân Hệ (Handoff Artifacts)
 * **Báo cáo chuyên môn & tiến độ chi tiết:** `BaoCao_TienDo_Market_Viz.tex` (bản in LaTeX học thuật đầy đủ bìa, mục lục, bảng biểu, hình vẽ và 5 câu hỏi vấn đáp) và `BaoCao_TienDo_Market_Viz.md` (định dạng Markdown trực quan).
 * **Bộ 4 ảnh biểu đồ chất lượng cao:** `reports/figures/p06_*.png`.
 * **Bộ kiểm thử tự động:** `tests/test_market_viz.py` đạt **26/26 tests passed (100%)**.
 
 ---
 
-## 9. Bàn Giao Cho Các Chuyên Đề Tiếp Theo (Phần 4 - Phần 8)
+## 10. Bàn Giao Cho Các Chuyên Đề Tiếp Theo (Phần 5, Phần 7, Phần 8)
 
-* **Phần 4 (Phân rã STL & Mùa vụ - TV 4):** Sử dụng `DataLoader` để lấy chuỗi giá sạch, chuỗi sai phân `diff_value` từ Phần 3 và các mốc sự kiện kinh tế đã được gắn nhãn `OutlierFlag` (Phần 2) phục vụ Chow test.
-* **Phần 5 (Mô hình VAR - TV 5):** Gọi trực tiếp `loader.get_stationary_series(...)` để nhận ma trận chuỗi dừng $I(0)$ chuẩn hóa đã kiểm định chéo ADF/KPSS từ Phần 3, kết hợp dữ liệu ASOF JOIN vĩ mô và ma trận tương quan động rolling (Phần 6).
-* **Phần 7 (Mô phỏng kịch bản - TV 6):** Sử dụng các mốc chu kỳ kinh tế `ECONOMIC_REGIMES` và thông số đo lường tác động sự kiện (`calculate_event_window_metrics`) để mô phỏng kịch bản sốc chính sách.
-* **Phần 8 (Web Dashboard - TV 7):** Tích hợp component `StationarityDashboardComponent` (Phần 3) làm Tab Kiểm định Tính Dừng và component `MarketExplorerComponent` (Phần 6) làm Tab Giám sát Thị trường & EDA trung tâm của toàn bộ ứng dụng web.
+* **Phần 5 (Mô hình VAR - TV 5):** Gọi trực tiếp `loader.get_stationary_series(...)` để nhận ma trận chuỗi dừng $I(0)$ chuẩn hóa đã kiểm định chéo ADF/KPSS từ Phần 3, truy vấn `fact_decomposition` lấy chuỗi đã khử mùa vụ từ Phần 4, kết hợp dữ liệu ASOF JOIN vĩ mô và ma trận tương quan động rolling (Phần 6).
+* **Phần 7 (Mô phỏng kịch bản - TV 6):** Sử dụng các mốc chu kỳ kinh tế `ECONOMIC_REGIMES`, kết quả kiểm định điểm gãy `fact_chow_test` (Phần 4) và thông số đo lường tác động sự kiện (`calculate_event_window_metrics`) để mô phỏng kịch bản sốc chính sách.
+* **Phần 8 (Web Dashboard - TV 7):** Tích hợp component `StationarityDashboardComponent` (Phần 3) làm Tab Kiểm định Tính Dừng, bộ 32 biểu đồ HTML phân rã mùa vụ (Phần 4) và component `MarketExplorerComponent` (Phần 6) làm Tab Giám sát Thị trường & EDA trung tâm của toàn bộ ứng dụng web.
