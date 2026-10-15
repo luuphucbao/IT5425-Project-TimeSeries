@@ -1,0 +1,528 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese]{babel}
+\usepackage[margin=1.8cm, top=2.2cm, bottom=2.2cm, footskip=1.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs,tabularx,longtable,array,multirow}
+\usepackage[table]{xcolor}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, fit, backgrounds}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+% Định nghĩa bảng màu trực quan chuyên nghiệp
+\definecolor{primaryblue}{RGB}{20, 50, 95}
+\definecolor{accentblue}{RGB}{41, 128, 185}
+\definecolor{darkbronze}{RGB}{150, 75, 25}
+\definecolor{silverslate}{RGB}{85, 100, 115}
+\definecolor{golddark}{RGB}{175, 125, 20}
+\definecolor{lightbg}{RGB}{248, 250, 252}
+\definecolor{tableheader}{RGB}{235, 242, 250}
+\definecolor{codebg}{RGB}{244, 247, 250}
+
+% Cấu hình liên kết hyperref
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accentblue,
+    citecolor=primaryblue,
+    urlcolor=accentblue,
+    pdftitle={Báo cáo Cấu trúc Dữ liệu 3 Tầng Medallion (Bronze, Silver, Gold)},
+    pdfauthor={Nguyễn Thành Long - MSSV: 20235142}
+}
+
+% Cấu hình Header và Footer
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.4pt}
+\fancyhead[L]{\small\textcolor{primaryblue}{\textbf{IT5425 -- Quản trị và Trực quan hóa Dữ liệu}}}
+\fancyhead[R]{\small\textcolor{silverslate}{Kiến trúc Dữ liệu Medallion Lakehouse}}
+\fancyfoot[L]{\footnotesize\textcolor{silverslate}{Học viên/Sinh viên: Nguyễn Thành Long -- MSSV: 20235142}}
+\fancyfoot[R]{\small\thepage}
+
+% Định dạng tiêu đề các mục
+\titleformat{\section}{\Large\bfseries\color{primaryblue}}{\thesection}{1em}{}[{\titlerule[0.8pt]}]
+\titleformat{\subsection}{\large\bfseries\color{accentblue}}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{silverslate}}{\thesubsubsection}{0.6em}{}
+
+% Định nghĩa môi trường hộp ví dụ thực tế an toàn không lỗi pgfkeys
+\newenvironment{examplebox}[1]{%
+    \begin{tcolorbox}[%
+        enhanced,
+        breakable,
+        colback=codebg,
+        colframe=accentblue!75!black,
+        coltitle=white,
+        fonttitle=\bfseries\small,
+        title={{\textbf{Ví dụ dữ liệu thực tế:} #1}},
+        arc=1.5mm,
+        boxrule=0.6pt,
+        left=2.5mm, right=2.5mm, top=1.8mm, bottom=1.8mm
+    ]%
+}{%
+    \end{tcolorbox}%
+}
+
+\begin{document}
+
+% Trang tiêu đề đầu
+\begin{center}
+    {\large\textbf{ĐẠI HỌC BÁCH KHOA HÀ NỘI}}\\[2pt]
+    {\large\textbf{TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG}}\\[8pt]
+    \vspace{4pt}
+    {\huge\bfseries\color{primaryblue} BÁO CÁO CẤU TRÚC VÀ TỪ ĐIỂN DỮ LIỆU}\\[4pt]
+    {\LARGE\bfseries\color{accentblue} KIẾN TRÚC MEDALLION LAKEHOUSE (BRONZE -- SILVER -- GOLD)}\\[6pt]
+    {\large\textit{Hệ thống Chuỗi thời gian Tài chính và Kinh tế Vĩ mô (2015 -- 2024)}}\\[10pt]
+    
+    \begin{tabular}{rl}
+        \textbf{Học phần:} & IT5425 -- Quản trị và Trực quan hóa Dữ liệu \\
+        \textbf{Sinh viên thực hiện:} & Nguyễn Thành Long \\
+        \textbf{Mã số sinh viên (MSSV):} & 20235142 \\
+        \textbf{Phạm vi dữ liệu:} & 10 năm quan sát (01/01/2015 -- 31/12/2024) \\
+        \textbf{Thư mục dữ liệu:} & \texttt{IT5425-Project-TimeSeries/data/} \\
+    \end{tabular}
+\end{center}
+
+\vspace{6pt}
+\hrule height 1.2pt
+\vspace{10pt}
+
+\section{Tổng Quan Kiến Trúc Medallion Lakehouse}
+
+Hệ thống lưu trữ và quản trị dữ liệu của dự án được triển khai dựa trên nguyên lý \textbf{Medallion Lakehouse} (do Databricks đề xuất và chuẩn hóa), chia quy trình xử lý, làm sạch và làm giàu dữ liệu thành 3 tầng liên hoàn:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Tầng Bronze (Raw Ingestion Layer):} Thu nhận dữ liệu thô nguyên trạng (\textit{raw, immutable}) từ 3 nguồn API bên ngoài (\texttt{vnstock}, \texttt{yfinance}, \texttt{FRED}) dưới dạng tệp CSV. Đảm bảo tính nguyên vẹn của dòng chảy dữ liệu (\textit{Data Lineage}) và khả năng tái lập quy trình xử lý (\textit{Reproducibility}).
+    \item \textbf{Tầng Silver (Cleaned \& Curated Layer):} Làm sạch, chuẩn hóa kiểu dữ liệu, giải quyết triệt để sự lệch lịch giao dịch giữa HOSE và TTCK Mỹ (\textit{Calendar Mismatch}) bằng phép ghép Forward-fill (\texttt{ffill}), tính toán các chỉ báo sinh lời ($R_t, r_t$), tổ chức tệp nhị phân cột nén Apache Parquet và cấu trúc phân vùng Hive-style (\textit{Partitioning}).
+    \item \textbf{Tầng Gold (Business \& Analytics Layer):} Cơ sở dữ liệu phân tích OLAP tệp đơn \textbf{DuckDB} (\texttt{financial\_macro.duckdb}, dung lượng 13.6 MB), được tổ chức theo chuẩn \textbf{Star Schema} kinh điển (bảng chiều \texttt{dim\_*} và bảng dữ kiện \texttt{fact\_*}), tích hợp kết quả phân rã chuỗi thời gian STL, kiểm định biến đổi cấu trúc Chow test, kiểm định tính dừng toàn diện ADF/KPSS và các Views nghiệp vụ phân tích đa chiều.
+\end{itemize}
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+    node distance=0.8cm and 1.2cm,
+    layer/.style={rectangle, draw=primaryblue, fill=tableheader, rounded corners=2mm, text width=4.5cm, minimum height=1.6cm, align=center, font=\small},
+    arrow/.style={-{Stealth[scale=1.1]}, thick, color=primaryblue}
+]
+\node (bronze) [layer, draw=darkbronze, fill=darkbronze!10] {\textbf{\textcolor{darkbronze}{1. TẦNG BRONZE}}\\\footnotesize CSV thô từ API gốc\\\texttt{data/01\_bronze/*.csv}\\(Immutable, Heterogeneous)};
+\node (silver) [layer, right=of bronze, draw=silverslate, fill=silverslate!10] {\textbf{\textcolor{silverslate}{2. TẦNG SILVER}}\\\footnotesize Parquet sạch \& Phân vùng\\\texttt{data/02\_silver/*.parquet}\\(Forward-fill, Returns, Hive)};
+\node (gold) [layer, right=of silver, draw=golddark, fill=golddark!10] {\textbf{\textcolor{golddark}{3. TẦNG GOLD}}\\\footnotesize Star Schema OLAP DuckDB\\\texttt{financial\_macro.duckdb}\\(Facts, Dims, Views, Tests)};
+
+\draw [arrow] (bronze) -- node[above, font=\footnotesize] {Clean \& Cast} (silver);
+\draw [arrow] (silver) -- node[above, font=\footnotesize] {Star Schema} (gold);
+\end{tikzpicture}
+\caption{Quy trình chuyển đổi và làm giàu dữ liệu qua 3 tầng Medallion Lakehouse}
+\label{fig:pipeline_flow}
+\end{figure}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Danh mục 8 chỉ số kinh tế -- tài chính xuyên suốt hệ sinh thái dữ liệu}
+\label{tab:catalog}
+\begin{tabularx}{\textwidth}{l l l c l X}
+\toprule
+\rowcolor{tableheader}
+\textbf{Mã chỉ số} & \textbf{Tên chỉ số} & \textbf{Phân loại} & \textbf{Tần suất} & \textbf{Đơn vị} & \textbf{Nguồn gốc \& Ý nghĩa kinh tế} \\
+\midrule
+\textbf{VNINDEX} & Chỉ số VN-Index & Chứng khoán VN & Ngày & Điểm & Vietcap/HOSE. Đại diện TTCK Việt Nam (biến phụ thuộc chính). \\
+\textbf{SP500} & Chỉ số S\&P 500 & Chứng khoán Mỹ & Ngày & Điểm & Yahoo Finance (\texttt{\textasciicircum GSPC}). Khẩu vị rủi ro và TTCK toàn cầu. \\
+\textbf{OIL\_WTI} & Dầu thô WTI & Hàng hóa & Ngày & USD/thùng & NYMEX (\texttt{CL=F}). Chi phí năng lượng đầu vào, áp lực chi phí đẩy. \\
+\textbf{US10Y} & TPCP Mỹ 10 năm & Lãi suất & Ngày & \% & CBOE (\texttt{\textasciicircum TNX}). Lãi suất phi rủi ro chuẩn, tác động dòng vốn FII. \\
+\textbf{DXY} & U.S. Dollar Index & Tiền tệ & Ngày & Điểm & ICE (\texttt{DX-Y.NYB}). Sức mạnh USD, áp lực lên tỷ giá USD/VND. \\
+\textbf{CPI} & Giá tiêu dùng Mỹ & Vĩ mô & Tháng & Điểm & FRED (\texttt{CPIAUCSL}). Thước đo lạm phát lõi của Hoa Kỳ. \\
+\textbf{FEDFUNDS} & Lãi suất Fed Funds & Lãi suất & Tháng & \% & FRED (\texttt{FEDFUNDS}). Lãi suất điều hành của Cục Dự trữ Liên bang Mỹ. \\
+\textbf{INDPRO} & Sản xuất công nghiệp & Vĩ mô & Tháng & Điểm & FRED (\texttt{INDPRO}). Hoạt động kinh tế thực và chu kỳ sản xuất Hoa Kỳ. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newpage
+\section{Tầng Bronze: Dữ Liệu Thô (Raw Layer -- \texttt{data/01\_bronze/})}
+
+Tầng Bronze đóng vai trò là hồ chứa dữ liệu thô ban đầu (\textit{raw ingestion store}), thu thập trực tiếp từ các nhà cung cấp dữ liệu qua API. Đặc trưng cốt lõi của tầng Bronze:
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Tính bất biến (Immutable):} Dữ liệu ghi nhận nguyên trạng từ phản hồi API, không qua bất kỳ bước làm sạch hay xóa bỏ nào.
+    \item \textbf{Bất đồng nhất về Schema (Schema Heterogeneity):} Tên cột thời gian và cách viết hoa/thường không đồng nhất giữa các nguồn: \texttt{vnstock} sử dụng \texttt{time}, \texttt{yfinance} sử dụng \texttt{Date}, \texttt{FRED} sử dụng \texttt{observation\_date}.
+    \item \textbf{Khoảng thời gian lịch sử khác nhau:} Chưa được đồng bộ về khung 10 năm nghiên cứu (INDPRO có từ 1919, CPI từ 1947, VNINDEX từ tháng 07/2014).
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Tổng hợp thông số các tệp dữ liệu tại tầng Bronze}
+\label{tab:bronze_summary}
+\begin{tabularx}{\textwidth}{l c c c X}
+\toprule
+\rowcolor{tableheader}
+\textbf{Tên tệp CSV} & \textbf{Kích thước} & \textbf{Số bản ghi} & \textbf{Khoảng thời gian} & \textbf{Danh sách cột thô (Raw Columns)} \\
+\midrule
+\texttt{VNINDEX\_raw.csv} & 131 KB & 2.611 dòng & 25/07/2014 -- 31/12/2024 & \texttt{time, open, high, low, close, volume} \\
+\texttt{SP500\_raw.csv} & 219 KB & 2.515 dòng & 02/01/2015 -- 30/12/2024 & \texttt{Date, Close, High, Low, Open, Volume} \\
+\texttt{OIL\_WTI\_raw.csv} & 220 KB & 2.513 dòng & 02/01/2015 -- 30/12/2024 & \texttt{Date, Close, High, Low, Open, Volume} \\
+\texttt{US10Y\_raw.csv} & 216 KB & 2.514 dòng & 02/01/2015 -- 30/12/2024 & \texttt{Date, Close, High, Low, Open, Volume} \\
+\texttt{DXY\_raw.csv} & 208 KB & 2.514 dòng & 02/01/2015 -- 30/12/2024 & \texttt{Date, Close, High, Low, Open, Volume} \\
+\texttt{CPI\_raw.csv} & 18 KB & 956 dòng & 01/01/1947 -- 01/08/2026 & \texttt{observation\_date, CPIAUCSL} \\
+\texttt{FEDFUNDS\_raw.csv} & 15 KB & 866 dòng & 01/07/1954 -- 01/08/2026 & \texttt{observation\_date, FEDFUNDS} \\
+\texttt{INDPRO\_raw.csv} & 25 KB & 1.291 dòng & 01/01/1919 -- 01/07/2026 & \texttt{observation\_date, INDPRO} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Chi tiết cấu trúc và ví dụ dữ liệu từng tệp Bronze}
+
+\subsubsection{1. Tệp \texttt{VNINDEX\_raw.csv} (Thị trường chứng khoán Việt Nam)}
+Tệp thu thập từ API \texttt{vnstock} (nguồn dữ liệu sàn HOSE qua Vietcap). Cấu trúc gồm 6 trường:
+\begin{itemize}[leftmargin=1.5em]
+    \item \texttt{time} (string, dạng \texttt{YYYY-MM-DD}): Ngày diễn ra phiên giao dịch khớp lệnh.
+    \item \texttt{open, high, low, close} (float64): Các mức giá mở cửa, cao nhất, thấp nhất và đóng cửa (đơn vị: điểm chỉ số).
+    \item \texttt{volume} (int64): Tổng khối lượng cổ phiếu khớp lệnh trong phiên.
+\end{itemize}
+
+\begin{examplebox}{\texttt{VNINDEX\_raw.csv}}
+\textbf{Đầu tệp (2 phiên đầu tiên thu thập):}\\
+\texttt{time,open,high,low,close,volume}\\
+\texttt{2014-07-25,603.54,605.78,600.14,600.14,94267820}\\
+\texttt{2014-07-28,599.13,599.35,587.78,589.45,106264460}\\
+\dots\\
+\textbf{Cuối tệp (Phiên giao dịch cuối năm 2024):}\\
+\texttt{2024-12-31,1272.25,1272.46,1266.78,1266.78,367846747}
+\end{examplebox}
+
+\subsubsection{2. Nhóm tệp thị trường tài chính quốc tế (\texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY})}
+Thu thập qua thư viện \texttt{yfinance}. Cấu trúc chuẩn của Yahoo Finance gồm 6 cột: \texttt{Date, Close, High, Low, Open, Volume}. Lưu ý đối với các chỉ số như \texttt{US10Y} (lãi suất trái phiếu) và \texttt{DXY} (chỉ số tiền tệ), cột \texttt{Volume} mặc định mang giá trị 0 do đặc thù thị trường.
+
+\begin{examplebox}{\texttt{SP500\_raw.csv} và \texttt{OIL\_WTI\_raw.csv}}
+\textbf{Tệp \texttt{SP500\_raw.csv} (S\&P 500 Index):}\\
+\texttt{Date,Close,High,Low,Open,Volume}\\
+\texttt{2015-01-02,2058.199951,2072.360107,2046.040039,2058.899902,2708700000}\\
+\texttt{2024-12-30,5906.939941,5940.790039,5869.160156,5920.669922,3433250000}\\[3pt]
+\textbf{Tệp \texttt{OIL\_WTI\_raw.csv} (Dầu thô WTI NYMEX):}\\
+\texttt{Date,Close,High,Low,Open,Volume}\\
+\texttt{2015-01-02,52.689999,55.110001,52.029999,53.759998,268708}\\
+\texttt{2024-12-30,70.989998,71.559998,70.120003,70.419998,199296}\\[3pt]
+\textbf{Tệp \texttt{US10Y\_raw.csv} (Lợi suất TPCP Mỹ 10 năm):}\\
+\texttt{Date,Close,High,Low,Open,Volume}\\
+\texttt{2015-01-02,2.122999,2.213000,2.102000,2.197000,0}\\
+\texttt{2024-12-30,4.545000,4.577000,4.537000,4.577000,0}
+\end{examplebox}
+
+\subsubsection{3. Nhóm tệp chuỗi thời gian kinh tế vĩ mô FRED}
+Thu thập từ Ngân hàng Dự trữ Liên bang St. Louis (FRED). Tần suất công bố định kỳ hàng tháng. Cấu trúc gồm 2 cột: \texttt{observation\_date} (ngày đầu tháng dạng \texttt{YYYY-MM-01}) và mã định danh chỉ số.
+
+\begin{examplebox}{Nhóm tệp vĩ mô FRED}
+\textbf{Tệp \texttt{CPI\_raw.csv} (Chỉ số giá tiêu dùng CPI):}\\
+\texttt{observation\_date,CPIAUCSL} $\to$ \texttt{2015-01-01, 234.747} ; \texttt{2024-12-01, 317.604}\\[2pt]
+\textbf{Tệp \texttt{FEDFUNDS\_raw.csv} (Lãi suất điều hành Fed Funds):}\\
+\texttt{observation\_date,FEDFUNDS} $\to$ \texttt{2015-01-01, 0.11} ; \texttt{2024-12-01, 4.48}\\[2pt]
+\textbf{Tệp \texttt{INDPRO\_raw.csv} (Chỉ số sản xuất công nghiệp Mỹ):}\\
+\texttt{observation\_date,INDPRO} $\to$ \texttt{2015-01-01, 102.8905} ; \texttt{2024-12-01, 100.3273}
+\end{examplebox}
+
+\newpage
+\section{Tầng Silver: Làm Sạch và Chuẩn Hóa (Curated Layer -- \texttt{data/02\_silver/})}
+
+Tầng Silver chuyển đổi dữ liệu thô sang định dạng nhị phân cột nén \textbf{Apache Parquet}, mang lại tốc độ truy vấn vượt trội và tối ưu hóa dung lượng lưu trữ. Các quy trình xử lý bao gồm:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Bộ lọc khung thời gian:} Cắt đúng 10 năm nghiên cứu từ \texttt{2015-01-01} đến \texttt{2024-12-31}.
+    \item \textbf{Chuẩn hóa định dạng:} Đưa tên cột về chữ thường tiếng Anh, ép kiểu ngày tháng sang \texttt{datetime64[ms]} hoặc \texttt{datetime64[us]}.
+    \item \textbf{Kỹ thuật trích xuất đặc trưng sinh lời (Feature Engineering):} Bổ sung tỷ suất sinh lời ngày $R_t$ và lợi suất logarit $r_t$:
+    \begin{equation}
+        R_t = \frac{P_t - P_{t-1}}{P_{t-1}}, \quad r_t = \ln\left(\frac{P_t}{P_{t-1}}\right) = \ln(P_t) - \ln(P_{t-1})
+    \end{equation}
+    \item \textbf{Khắc phục Calendar Mismatch:} Xử lý ngày nghỉ lễ lệch nhau giữa HOSE và TTCK Mỹ qua kỹ thuật Forward-fill (\texttt{ffill}), triệt tiêu hoàn toàn ô trống.
+    \item \textbf{Kiểm soát chất lượng hợp đồng Pandera:} Xác thực 18 ràng buộc nghiêm ngặt: $P_t > 0$, $\text{high} \ge \text{low}$, $\text{volume} \ge 0$, và $r_t \in [-0.75, +0.75]$.
+\end{enumerate}
+
+\subsection{Các tệp tài chính sạch riêng lẻ (\texttt{\{indicator\}\_clean.parquet})}
+Bao gồm 5 tệp Parquet tương ứng với 5 chỉ số tài chính thị trường. Cấu trúc thống nhất gồm 8 trường: \texttt{date, close, open, high, low, volume, daily\_return, log\_return}.
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Tổng hợp thông số các tệp Parquet sạch riêng lẻ tại tầng Silver}
+\label{tab:silver_individual}
+\begin{tabularx}{\textwidth}{l c c c X}
+\toprule
+\rowcolor{tableheader}
+\textbf{Tên tệp Parquet} & \textbf{Kích thước} & \textbf{Số bản ghi} & \textbf{Tỷ lệ Null} & \textbf{Đặc thù phiên giao dịch} \\
+\midrule
+\texttt{VNINDEX\_clean.parquet} & 145 KB & 2.499 dòng & 0.00\% (trừ dòng đầu) & 2.499 phiên giao dịch sàn HOSE (nghỉ Tết Nguyên Đán) \\
+\texttt{SP500\_clean.parquet} & 160 KB & 2.515 dòng & 0.00\% (trừ dòng đầu) & 2.515 phiên giao dịch sàn NYSE/NASDAQ \\
+\texttt{OIL\_WTI\_clean.parquet} & 146 KB & 2.512 dòng & 0.00\% (trừ dòng đầu) & 2.512 phiên hợp đồng tương lai dầu thô \\
+\texttt{US10Y\_clean.parquet} & 124 KB & 2.514 dòng & 0.00\% (trừ dòng đầu) & 2.514 phiên lợi suất trái phiếu chính phủ Mỹ \\
+\texttt{DXY\_clean.parquet} & 113 KB & 2.514 dòng & 0.00\% (trừ dòng đầu) & 2.514 phiên chỉ số Dollar Index \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{examplebox}{\texttt{VNINDEX\_clean.parquet}}
+\textbf{Danh sách các trường:} \texttt{date, close, open, high, low, volume, daily\_return, log\_return}\\
+\textbf{Bản ghi đầu tiên (2015-01-05):}\\
+\texttt{date: 2015-01-05 | close: 544.45 | open: 544.86 | high: 549.22 | low: 543.78}\\
+\texttt{volume: 91,834,620 | daily\_return: NaN | log\_return: NaN}\\
+\textbf{Bản ghi tiếp theo (2015-01-06):}\\
+\texttt{date: 2015-01-06 | close: 549.66 | open: 539.08 | high: 550.11 | low: 538.82}\\
+\texttt{volume: 94,081,890 | daily\_return: +0.009569 (+0.96\%) | log\_return: +0.009524}\\
+\dots\\
+\textbf{Bản ghi cuối cùng (2024-12-31):}\\
+\texttt{date: 2024-12-31 | close: 1266.78 | open: 1272.25 | high: 1272.46 | low: 1266.78}\\
+\texttt{volume: 367,846,747 | daily\_return: -0.004119 (-0.41\%) | log\_return: -0.004128}
+\end{examplebox}
+
+\subsection{Chuỗi đồng bộ liên thị trường ngày: \texttt{market\_daily.parquet}}
+Tệp đồng bộ hóa cao cấp gồm 2.608 dòng $\times$ 11 cột:
+\begin{itemize}[leftmargin=1.5em]
+    \item Hợp nhất toàn bộ ngày làm việc của cả sàn Việt Nam và thị trường Mỹ.
+    \item Áp dụng kỹ thuật Forward-fill: Khi sàn HOSE nghỉ lễ nhưng sàn Mỹ mở cửa, giá trị \texttt{VNINDEX\_close} giữ nguyên mức ngày trước đó và lợi suất \texttt{VNINDEX\_log\_return} được gán bằng $0.0$.
+    \item Nhờ đó, triệt tiêu hoàn toàn ô trống (Null Rate = 0.00\%), sẵn sàng cho tính toán hiệp phương sai và ma trận tương quan ngày.
+\end{itemize}
+
+\begin{examplebox}{\texttt{market\_daily.parquet}}
+\textbf{11 cột dữ liệu:}\\
+\texttt{date, VNINDEX\_close, VNINDEX\_log\_return, SP500\_close, SP500\_log\_return,}\\
+\texttt{OIL\_WTI\_close, OIL\_WTI\_log\_return, US10Y\_close, US10Y\_log\_return, DXY\_close, DXY\_log\_return}\\[3pt]
+\textbf{Mẫu phiên 2015-01-02 (Sàn Mỹ mở cửa, sàn Việt Nam nghỉ Tết Dương lịch):}\\
+\texttt{date: 2015-01-02}\\
+\texttt{VNINDEX\_close: 544.45 (ffill) | VNINDEX\_log\_return: 0.000000}\\
+\texttt{SP500\_close: 2058.20 | SP500\_log\_return: 0.000000 | OIL\_WTI\_close: 52.69 | US10Y: 2.123 | DXY: 91.08}\\[3pt]
+\textbf{Mẫu phiên 2015-01-05 (Cả hai thị trường cùng hoạt động):}\\
+\texttt{date: 2015-01-05}\\
+\texttt{VNINDEX\_close: 544.45 | VNINDEX\_log\_return: 0.000000}\\
+\texttt{SP500\_close: 2020.58 | SP500\_log\_return: -0.018447 | OIL\_WTI\_close: 50.04 | OIL\_WTI\_log\_return: -0.051603}
+\end{examplebox}
+
+\subsection{Chuỗi vĩ mô chuẩn hóa tháng: \texttt{macro\_monthly.parquet}}
+Tệp chuẩn hóa 120 tháng quan sát từ 01/2015 đến 12/2024, chứa 8 cột: \texttt{date, cpi, fedfunds, indpro, cpi\_yoy, cpi\_mom, indpro\_yoy, fedfunds\_diff}.
+\begin{itemize}[leftmargin=1.5em]
+    \item \texttt{cpi\_yoy}: Tốc độ lạm phát năm: $\frac{\text{CPI}_t - \text{CPI}_{t-12}}{\text{CPI}_{t-12}} \times 100\%$.
+    \item \texttt{cpi\_mom}: Tốc độ lạm phát tháng: $\frac{\text{CPI}_t - \text{CPI}_{t-1}}{\text{CPI}_{t-1}} \times 100\%$.
+    \item \texttt{indpro\_yoy}: Tốc độ tăng trưởng sản xuất năm: $\frac{\text{INDPRO}_t - \text{INDPRO}_{t-12}}{\text{INDPRO}_{t-12}} \times 100\%$.
+    \item \texttt{fedfunds\_diff}: Mức điều chỉnh lãi suất Fed: $\text{FEDFUNDS}_t - \text{FEDFUNDS}_{t-1}$.
+\end{itemize}
+
+\begin{examplebox}{\texttt{macro\_monthly.parquet}}
+\textbf{Bản ghi mốc 2016-01-01 (Đã đủ 12 tháng trễ để tính toán chỉ số cùng kỳ năm):}\\
+\texttt{date: 2016-01-01 | cpi: 237.652 | fedfunds: 0.34\% | indpro: 99.5607}\\
+\texttt{cpi\_yoy: +1.2375\% | cpi\_mom: -0.0458\% | indpro\_yoy: -3.2363\% | fedfunds\_diff: +0.1000\%}\\[3pt]
+\textbf{Bản ghi mốc cuối kỳ 2024-12-01:}\\
+\texttt{date: 2024-12-01 | cpi: 317.604 | fedfunds: 4.48\% | indpro: 100.3273}\\
+\texttt{cpi\_yoy: +2.8707\% | cpi\_mom: +0.3399\% | indpro\_yoy: -0.2741\% | fedfunds\_diff: -0.1600\%}
+\end{examplebox}
+
+\subsection{Chuỗi đồng bộ liên thị trường -- vĩ mô cấp tháng: \texttt{aligned\_monthly.parquet}}
+Tệp đồng bộ cấp cao (108 dòng $\times$ 18 cột) phục vụ trực tiếp cho mô hình kinh tế lượng Vector Autoregression (VAR) và Vector Error Correction Model (VECM). 
+Bằng cách lấy giá đóng cửa ngày cuối cùng trong tháng của 5 thị trường tài chính và kết hợp với dữ liệu vĩ mô hàng tháng, đồng thời loại trừ 12 tháng đầu năm 2015 do độ trễ tính YoY, tệp dữ liệu đạt chuẩn hoàn hảo với 108 mốc thời gian liên tục từ \texttt{2016-01-01} đến \texttt{2024-12-01} không có bất kỳ ô trống nào.
+
+\subsection{Thư mục phân vùng Hive: \texttt{data/02\_silver/partitioned/}}
+Cấu trúc phân vùng dạng cây theo chuẩn Hive:
+\begin{center}
+\texttt{02\_silver/partitioned/indicator=\{indicator\}/year=\{year\}/data.parquet}
+\end{center}
+Bao gồm 8 chỉ số $\times$ 10 năm (2015--2024) = \textbf{80 phân vùng tệp Parquet}. Kỹ thuật này kích hoạt cơ chế \textbf{Partition Pruning}: ví dụ khi truy vấn dữ liệu VN-Index năm 2024, hệ thống chỉ đọc tệp \texttt{indicator=VNINDEX/year=2024/data.parquet} (249 dòng) mà không phải quét toàn bộ tập dữ liệu, giúp tối ưu hiệu năng I/O.
+
+\newpage
+\section{Tầng Gold: Cơ Sở Dữ Liệu Phân Tích (Analytics Layer -- \texttt{data/03\_gold/})}
+
+Tầng Gold được triển khai trên nền tảng **DuckDB** -- hệ quản trị cơ sở dữ liệu OLAP tệp đơn nhị phân (\texttt{financial\_macro.duckdb}, dung lượng 13.6 MB). Hệ thống được mô hình hóa theo kiến trúc **Star Schema** kinh điển: chia tách thành các bảng chiều (Dimension), bảng dữ kiện (Fact), các bảng chẩn đoán kinh tế lượng và các Views nghiệp vụ.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[
+    node distance=1.2cm and 2.0cm,
+    fact/.style={rectangle, draw=golddark, fill=golddark!15, rounded corners=1.5mm, text width=6.0cm, align=left, font=\footnotesize, inner sep=2mm},
+    dim/.style={rectangle, draw=primaryblue, fill=tableheader, rounded corners=1.5mm, text width=4.5cm, align=left, font=\footnotesize, inner sep=2mm},
+    diag/.style={rectangle, draw=accentblue, fill=codebg, rounded corners=1.5mm, text width=5.0cm, align=left, font=\footnotesize, inner sep=2mm},
+    rel/.style={-{Stealth[scale=1.0]}, thick, color=silverslate}
+]
+% Bảng Fact trung tâm
+\node (fact_ts) [fact] {
+    \textbf{\textcolor{golddark}{fact\_timeseries}} (12.914 dòng)\\
+    \underline{\textbf{date\_key}} (FK $\to$ dim\_date)\\
+    \underline{\textbf{indicator\_key}} (FK $\to$ dim\_indicator)\\
+    raw\_value, log\_value, daily\_return\\
+    log\_return, volume, stationary\_value
+};
+
+% Bảng Dim phía trên
+\node (dim_date) [dim, above left=1.2cm and -1.0cm of fact_ts] {
+    \textbf{\textcolor{primaryblue}{dim\_date}} (3.653 dòng)\\
+    \underline{\textbf{date\_key}} (PK, INT YYYYMMDD)\\
+    full\_date, year, quarter, month\\
+    is\_trading\_day\_vn, is\_trading\_day\_us
+};
+
+\node (dim_ind) [dim, above right=1.2cm and -1.0cm of fact_ts] {
+    \textbf{\textcolor{primaryblue}{dim\_indicator}} (8 dòng)\\
+    \underline{\textbf{indicator\_key}} (PK, VARCHAR)\\
+    indicator\_name, category\\
+    frequency, unit, source\_api
+};
+
+% Bảng liên quan phía dưới
+\node (dim_evt) [dim, below left=1.2cm and -1.0cm of fact_ts] {
+    \textbf{\textcolor{primaryblue}{dim\_events}} (3 dòng)\\
+    \underline{\textbf{event\_key}} (PK, VARCHAR)\\
+    event\_date, event\_name\\
+    impact\_level, category
+};
+
+\node (fact_decomp) [fact, below right=1.2cm and -1.0cm of fact_ts, text width=5.5cm] {
+    \textbf{\textcolor{golddark}{fact\_decomposition}} (12.914 dòng)\\
+    date\_key, indicator\_key, method=STL\\
+    trend, seasonal, residual, adjusted\\
+    reconstruction\_error = 0.0000
+};
+
+\draw [rel] (fact_ts.north west) -- node[left, font=\scriptsize] {FK} (dim_date.south);
+\draw [rel] (fact_ts.north east) -- node[right, font=\scriptsize] {FK} (dim_ind.south);
+\draw [rel] (dim_evt.north) -- node[left, font=\scriptsize] {Event Key} (fact_ts.south west);
+\draw [rel] (fact_ts.south east) -- node[right, font=\scriptsize] {STL Facts} (fact_decomp.north);
+\end{tikzpicture}
+\caption{Mô hình quan hệ thực thể Star Schema trung tâm tại tầng Gold trong DuckDB}
+\label{fig:star_schema}
+\end{figure}
+
+\subsection{1. Các Bảng Chiều (Dimension Tables)}
+
+\subsubsection{Bảng \texttt{dim\_date} (Chiều Thời Gian -- 3.653 bản ghi)}
+Chứa toàn bộ 3.653 ngày lịch trong giai đoạn 2015--2024. Khóa chính là \texttt{date\_key} dạng số nguyên nguyên thủy (\texttt{YYYYMMDD}), cho phép kết nối bảng (JOIN) với tốc độ cao. Cung cấp các thuộc tính phân cấp thời gian và cờ giao dịch:
+\begin{examplebox}{\texttt{dim\_date}}
+\texttt{date\_key: 20150101 | full\_date: 2015-01-01 | year: 2015 | quarter: 1 | month: 1 | day\_of\_week: 4}\\
+\texttt{is\_trading\_day\_vn: False | is\_trading\_day\_us: False} (Nghỉ Tết Dương Lịch)\\[3pt]
+\texttt{date\_key: 20150102 | full\_date: 2015-01-02 | year: 2015 | quarter: 1 | month: 1 | day\_of\_week: 5}\\
+\texttt{is\_trading\_day\_vn: False | is\_trading\_day\_us: True} (Sàn NYSE mở cửa đầu năm)
+\end{examplebox}
+
+\subsubsection{Bảng \texttt{dim\_indicator} (Chiều Danh Mục Chỉ Số -- 8 bản ghi)}
+Quản lý siêu dữ liệu tập trung của 8 chỉ số kinh tế. Khóa chính: \texttt{indicator\_key}.
+\begin{examplebox}{\texttt{dim\_indicator}}
+\texttt{indicator\_key: 'VNINDEX' | indicator\_name: 'Chi so VN-Index' | category: 'Financial Market'}\\
+\texttt{frequency: 'Daily' | unit: 'Diem' | source\_api: 'vnstock' | description: 'Chi so chung khoan VN'}\\[3pt]
+\texttt{indicator\_key: 'CPI' | indicator\_name: 'Chi so gia tieu dung My' | category: 'Macroeconomic'}\\
+\texttt{frequency: 'Monthly' | unit: 'Diem' | source\_api: 'FRED' | description: 'Do muc do lam phat'}
+\end{examplebox}
+
+\subsubsection{Bảng \texttt{dim\_events} (Chiều Sự Kiện Lịch Sử -- 3 bản ghi)}
+Lưu trữ các mốc cú sốc lớn phục vụ kiểm định gãy cấu trúc (Chow test).
+\begin{examplebox}{\texttt{dim\_events}}
+1. \texttt{event\_key: 'EVT\_COVID19\_CRASH' | event\_date: 2020-03-11 | name: 'Covid-19 bung phat toan cau'}\\
+\phantom{x}\quad $\to$ \texttt{impact\_level: 'Severe' | category: 'Crisis'}\\
+2. \texttt{event\_key: 'EVT\_FED\_RATE\_HIKE\_2022' | event\_date: 2022-03-16 | name: 'Fed bat dau tang lai suat'}\\
+\phantom{x}\quad $\to$ \texttt{impact\_level: 'High' | category: 'Policy Shock'}\\
+3. \texttt{event\_key: 'EVT\_VN\_BOND\_CRUNCH\_2022' | event\_date: 2022-10-06 | name: 'Khung hoang trai phieu DN VN'}\\
+\phantom{x}\quad $\to$ \texttt{impact\_level: 'High' | category: 'Financial Shock'}
+\end{examplebox}
+
+\subsection{2. Các Bảng Dữ Kiện Phân Tích (Fact Tables)}
+
+\subsubsection{Bảng \texttt{fact\_timeseries} (Bảng Fact Trung Tâm -- 12.914 bản ghi)}
+Hợp nhất toàn bộ 12.914 quan sát của 8 chỉ số theo cấu trúc dọc chuẩn hóa (Tall Table Format). Khóa ngoại kép kết nối \texttt{dim\_date} và \texttt{dim\_indicator}. Lưu trữ đầy đủ các biểu diễn toán học: giá gốc, logarit, tỷ suất sinh lời, sai phân và chuỗi dừng.
+\begin{examplebox}{\texttt{fact\_timeseries}}
+\textbf{Quan sát chỉ số VNINDEX phiên 2015-01-06:}\\
+\texttt{date\_key: 20150106 | indicator\_key: 'VNINDEX' | raw\_value: 549.66 | log\_value: 6.3093}\\
+\texttt{daily\_return: 0.009569 | log\_return: 0.009524 | volume: 94081890 | diff\_value: 5.2100}\\
+\texttt{stationary\_value: 0.009524}
+\end{examplebox}
+
+\subsubsection{Bảng \texttt{fact\_decomposition} (Phân Rã Mùa Vụ STL -- 12.914 bản ghi)}
+Lưu kết quả phân rã chuỗi thời gian bằng phương pháp **STL (Seasonal and Trend decomposition using Loess)**:
+\begin{equation}
+    Y_t = T_t + S_t + R_t
+\end{equation}
+Trong đó $T_t$ là xu thế (Trend), $S_t$ là mùa vụ (Seasonal), và $R_t$ là phần dư (Residual). Thuộc tính \texttt{reconstruction\_error} $= |Y_t - (T_t + S_t + R_t)| = 0.0000$ kiểm chứng tính chính xác tuyệt đối của thuật toán phân rã.
+\begin{examplebox}{\texttt{fact\_decomposition}}
+\textbf{Phân rã chuỗi CPI mốc 2015-01-01:}\\
+\texttt{date\_key: 2015-01-01 | indicator\_key: 'CPI' | frequency: 'monthly' | period: 12 | method: 'STL'}\\
+\texttt{observed: 234.7470 | trend\_component: 235.8183 | seasonal\_component: -0.9959}\\
+\texttt{residual\_component: -0.0754 | seasonally\_adjusted: 235.7429 | reconstruction\_error: 0.0000}
+\end{examplebox}
+
+\subsubsection{Bảng \texttt{fact\_chow\_test} (Kiểm Định Biến Đổi Cấu Trúc -- 21 bản ghi)}
+Lưu trữ kết quả kiểm định thống kê Chow test trên mô hình AR(1) trước và sau mỗi sự kiện trong \texttt{dim\_events}. Cung cấp thống lượng $F$, $p$-value, bậc tự do và các cờ ý nghĩa \texttt{significant\_05}, \texttt{significant\_01}.
+\begin{examplebox}{\texttt{fact\_chow\_test}}
+\textbf{Kiểm định Chow test sự kiện Covid-19 với chỉ số CPI:}\\
+\texttt{indicator\_key: 'CPI' | event\_key: 'EVT\_COVID19\_CRASH' | target: 'monthly\_return' | model: 'AR(1)'}\\
+\texttt{f\_stat: 4.3294 | p\_value: 0.0154 | df1: 2 | df2: 114 | n\_before: 61 | n\_after: 57}\\
+\texttt{significant\_05: True | significant\_01: False} $\implies$ Phát hiện gãy cấu trúc lạm phát tại mức ý nghĩa 5\%.
+\end{examplebox}
+
+\subsection{3. Các Bảng Chẩn Đoán Kinh Tế Lượng (Diagnostics Tables)}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{\texttt{p3\_stationarity\_diagnostics} (23 bản ghi):} Kết quả kiểm định tính dừng kết hợp giữa ADF test ($H_0$: Có nghiệm đơn vị / không dừng) và KPSS test ($H_0$: Dừng quanh xu thế). Xác định trạng thái \texttt{stationarity\_status} ('stationary' hoặc 'nonstationary') và gắn cờ \texttt{selected\_for\_p5} để tự động lựa chọn dạng biến đổi phù hợp cho mô hình VAR/VECM.
+    \item \textbf{\texttt{p3\_acf\_pacf} (147 bản ghi):} Giá trị hàm tự tương quan (ACF) và tự tương quan riêng phần (PACF) từ độ trễ $k=0$ đến $k=12$ cùng dải tin cậy Bartlett $\pm 1.96/\sqrt{N}$.
+\end{itemize}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Mẫu kết quả chẩn đoán tính dừng trong bảng \texttt{p3\_stationarity\_diagnostics}}
+\label{tab:stationarity_sample}
+\begin{tabularx}{\textwidth}{l l c c c c c X}
+\toprule
+\rowcolor{tableheader}
+\textbf{Chỉ số} & \textbf{Dạng biến đổi} & \textbf{ADF Stat} & \textbf{ADF $p$-val} & \textbf{KPSS Stat} & \textbf{KPSS $p$-val} & \textbf{Trạng thái} & \textbf{Chọn cho VAR?} \\
+\midrule
+CPI & \texttt{raw\_value} & 0.0473 & 0.9623 & 1.6993 & 0.0100 & Non-stationary & Không \\
+CPI & \texttt{log\_diff2\_value} & -5.1912 & 0.0001 & 0.0825 & 0.1000 & \textbf{Stationary} & \textbf{Có} (True) \\
+VNINDEX & \texttt{log\_return} & -22.381 & 0.0000 & 0.0914 & 0.1000 & \textbf{Stationary} & \textbf{Có} (True) \\
+OIL\_WTI & \texttt{log\_return} & -38.214 & 0.0000 & 0.0381 & 0.1000 & \textbf{Stationary} & \textbf{Có} (True) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{4. Các Views Nghiệp Vụ Phân Tích (Analytical Views)}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{\texttt{v\_indicator\_summary} (8 dòng):} Tóm tắt thống kê mô tả nhanh: số mẫu, ngày bắt đầu/kết thúc, giá trị trung bình, cực tiểu, cực đại của 8 chuỗi.
+    \item \textbf{\texttt{v\_market\_daily\_aligned} (2.608 dòng):} View dàn phẳng ma trận giá đóng cửa và log return ngày của 5 thị trường tài chính.
+    \item \textbf{\texttt{v\_aligned\_monthly} (108 dòng):} View đồng bộ cấp tháng liên thị trường - vĩ mô đã loại bỏ hoàn toàn giá trị khuyết.
+    \item \textbf{\texttt{v\_market\_macro\_asof} (2.592 dòng):} View áp dụng kỹ thuật \textbf{\texttt{ASOF JOIN}} kết hợp dữ liệu vĩ mô hàng tháng với phiên giao dịch hàng ngày của thị trường chứng khoán theo đúng mốc thời gian công bố thực tế, đảm bảo nguyên tắc chống rò rỉ thông tin tương lai (\textit{No Look-ahead Bias}).
+    \item \textbf{\texttt{v\_technical\_window\_features} (12.914 dòng):} Tính toán tự động các đặc trưng phân tích kỹ thuật: trung bình động \texttt{sma\_20}, \texttt{sma\_50}, độ biến động lịch sử 20 phiên \texttt{rolling\_volatility\_20d}, và các biến trễ lợi suất \texttt{lag\_1\_return}, \texttt{lag\_5\_return}.
+\end{enumerate}
+
+\newpage
+\section{So Sánh Đối Chiếu Giữa 3 Tầng Dữ Liệu}
+
+\begin{table}[h!]
+\centering
+\small
+\caption{Bảng đối chiếu đặc tính kỹ thuật giữa 3 tầng Bronze, Silver và Gold}
+\label{tab:comparison}
+\begin{tabularx}{\textwidth}{l X X X}
+\toprule
+\rowcolor{tableheader}
+\textbf{Tiêu chí} & \textbf{Tầng Bronze (Raw)} & \textbf{Tầng Silver (Cleaned)} & \textbf{Tầng Gold (Curated OLAP)} \\
+\midrule
+\textbf{Định dạng tệp} & CSV (văn bản thuần) & Apache Parquet (nhị phân cột) & DuckDB (CSDL OLAP tệp đơn) \\
+\addlinespace
+\textbf{Dung lượng lưu trữ} & $\approx 1.2$ MB (không nén) & $\approx 1.0$ MB (nén Snappy/Gzip) & 13.6 MB (tích hợp chỉ mục, facts) \\
+\addlinespace
+\textbf{Khung thời gian} & Từ khởi thủy (1919--nay) & Chuẩn hóa 2015--2024 & Chuẩn hóa 2015--2024 \\
+\addlinespace
+\textbf{Schema \& Kiểu dữ liệu} & Không đồng nhất giữa các API & Chuẩn hóa, kiểu \texttt{datetime}, \texttt{float64} & Star Schema (Khóa chính PK, Khóa ngoại FK) \\
+\addlinespace
+\textbf{Xử lý khuyết thiếu} & Giữ nguyên giá trị khuyết & Forward-fill (Calendar Mismatch) & Hoàn thiện 100\%, không có giá trị khuyết thiếu bất hợp lệ \\
+\addlinespace
+\textbf{Kiểm soát chất lượng} & Không & Pandera Schema (18 hợp đồng) & Pandera + Khóa ràng buộc toàn vẹn cơ sở dữ liệu \\
+\addlinespace
+\textbf{Tính toán phái sinh} & Không có & Lợi suất ngày $R_t$, log return $r_t$, YoY & STL decomposition, Chow test, ADF/KPSS, SMA, Volatility \\
+\addlinespace
+\textbf{Đối tượng tiêu thụ} & Data Engineering Ingestion & Pipeline biến đổi dữ liệu & Chuyên gia phân tích, Mô hình VAR, Dashboard Streamlit \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kết Luận}
+Kiến trúc dữ liệu Medallion Lakehouse 3 tầng (Bronze $\to$ Silver $\to$ Gold) được thiết kế và triển khai trong học phần IT5425 đã giải quyết triệt để các thách thức điển hình trong quản trị chuỗi thời gian tài chính:
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Toàn vẹn và minh bạch nguồn gốc (Data Lineage):} Dữ liệu thô tại tầng Bronze được bảo toàn nguyên vẹn, cho phép truy vết và tái hiện toàn bộ đường ống xử lý từ nguồn API gốc.
+    \item \textbf{Đồng bộ hóa liên thị trường:} Tầng Silver đã xử lý hoàn hảo vấn đề lệch lịch giao dịch giữa HOSE và TTCK quốc tế, đồng thời tạo ra các biến phái sinh tài chính và phân vùng Parquet tối ưu I/O.
+    \item \textbf{Sẵn sàng cho mô hình hóa kinh tế lượng cao cấp:} Tầng Gold tích hợp trong DuckDB mang lại khả năng truy vấn phân tích tốc độ cao, cung cấp mô hình Star Schema chuẩn chỉ cùng kết quả kiểm định tính dừng (ADF/KPSS), phân rã mùa vụ STL và Chow test, tạo nền tảng vững chắc cho các chuyên đề tiếp theo (VAR/VECM, Stress Testing và Dashboard).
+\end{enumerate}
+
+\end{document}

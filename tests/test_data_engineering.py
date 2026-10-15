@@ -155,6 +155,13 @@ class TestDataEngineeringPipeline:
             df_q = loader.query("SELECT COUNT(*) AS total FROM fact_timeseries;")
             assert df_q["total"].iloc[0] > 10000
 
+            # 5. Lay chuoi phan ra va ket qua Chow test
+            df_decomp = loader.get_decomposition_series("VNINDEX")
+            assert not df_decomp.empty, "DataLoader.get_decomposition_series('VNINDEX') tra ve rong!"
+            assert "seasonally_adjusted" in df_decomp.columns
+            df_chow = loader.get_chow_test_results("VNINDEX")
+            assert not df_chow.empty, "DataLoader.get_chow_test_results('VNINDEX') tra ve rong!"
+
     def test_hive_partitioning(self):
         """Kiem tra kho Parquet phan vung Hive-style tang Silver."""
         assert SILVER_PARTITIONED_DIR.exists(), "Thu muc data/02_silver/partitioned khong ton tai!"

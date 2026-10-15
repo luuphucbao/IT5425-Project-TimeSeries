@@ -12,8 +12,8 @@ import plotly.io as pio
 # Thiet lap duong dan import
 CURRENT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = CURRENT_DIR.parents[1]
-REPORTS_DIR = PROJECT_ROOT / "reports"
-OUTPUT_DIR = REPORTS_DIR / "figures"
+DELIVERABLES_DIR = PROJECT_ROOT / "deliverables"
+OUTPUT_DIR = DELIVERABLES_DIR / "figures" / "06_market_viz"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 if str(CURRENT_DIR) not in sys.path:

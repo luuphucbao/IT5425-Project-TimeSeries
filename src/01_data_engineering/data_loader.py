@@ -331,6 +331,60 @@ class DataLoader:
             df["full_date"] = pd.to_datetime(df["full_date"])
         return df
 
+    def get_decomposition_series(self, indicator_key="VNINDEX", start=None, end=None):
+        """
+        Lay chuoi phan ra Robust STL (Observed, Trend, Seasonal, Residual, Seasonally Adjusted)
+        tu bang fact_decomposition (Phan 4).
+        Phuc vu mo hinh VAR o Phan 5 va truc quan hoa tren Dashboard o Phan 8.
+        """
+        sql = """
+        SELECT
+            date_key AS date,
+            indicator_key,
+            frequency,
+            period,
+            method,
+            robust,
+            observed,
+            trend_component,
+            seasonal_component,
+            residual_component,
+            seasonally_adjusted,
+            reconstruction_error
+        FROM fact_decomposition
+        WHERE 1=1
+        """
+        params = []
+        if indicator_key:
+            sql += " AND indicator_key = ?"
+            params.append(indicator_key.upper().strip())
+        if start:
+            sql += " AND date_key >= ?"
+            params.append(str(start))
+        if end:
+            sql += " AND date_key <= ?"
+            params.append(str(end))
+        sql += " ORDER BY date_key ASC;"
+        df = self.query(sql, params)
+        if not df.empty and "date" in df.columns:
+            df["date"] = pd.to_datetime(df["date"])
+        return df
+
+    def get_chow_test_results(self, indicator_key=None, event_key=None):
+        """
+        Lay ket qua kiem dinh diem gay cau truc Chow Test tu bang fact_chow_test (Phan 4).
+        """
+        sql = "SELECT * FROM fact_chow_test WHERE 1=1"
+        params = []
+        if indicator_key:
+            sql += " AND indicator_key = ?"
+            params.append(indicator_key.upper().strip())
+        if event_key:
+            sql += " AND event_key = ?"
+            params.append(event_key.strip())
+        sql += " ORDER BY event_date ASC, indicator_key ASC;"
+        return self.query(sql, params)
+
     def close(self):
         """Dong ket noi DuckDB."""
         if self._con:

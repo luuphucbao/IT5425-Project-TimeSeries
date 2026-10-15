@@ -201,10 +201,12 @@ class DataQualityAuditor:
         overall_status = "VALIDATED" if failed_count == 0 else "FAILED"
 
         # Xuat Bien ban nghiem thu chat luong du lieu (JSON & Markdown)
-        reports_dir = PROJECT_ROOT / "reports"
-        reports_dir.mkdir(parents=True, exist_ok=True)
-        report_json_path = reports_dir / "data_health_report.json"
-        report_md_path = reports_dir / "data_health_report.md"
+        deliverables_dir = PROJECT_ROOT / "deliverables"
+        docs_p02_dir = deliverables_dir / "docs" / "02_p02"
+        docs_p02_dir.mkdir(parents=True, exist_ok=True)
+        
+        report_json_path = docs_p02_dir / "data_health_report.json"
+        report_md_path = docs_p02_dir / "data_health_report.md"
 
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 

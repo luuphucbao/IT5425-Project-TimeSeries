@@ -13,10 +13,10 @@ def hash_dataframe(df: pd.DataFrame) -> str:
 
 
 def hash_phase4_artifacts() -> str:
-    root = Path("reports/figures/04_decomposition")
+    root = Path("deliverables/figures/04_decomposition")
     paths = [
-        Path("reports/04_decomposition_implementation_report.md"),
-        Path("reports/chapters/04_decomposition.tex"),
+        Path("deliverables/docs/04_p04/04_decomposition_implementation_report.md"),
+        Path("deliverables/chapters/04_decomposition.tex"),
         root / "plotly.min.js",
         *sorted(root.glob("*/*.html")),
     ]

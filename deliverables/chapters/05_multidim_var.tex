@@ -1,0 +1,39 @@
+% ===========================================================================
+% CHUONG 5: CHI TIET CHUYEN MON PHAN 5: MO HINH VAR DA CHIEU, DU BAO FAN CHART & FEVD
+% Sinh vien phu trach: Do Hong Duc - MSSV: 20235040
+% ===========================================================================
+
+\chapter{MÔ HÌNH HÓA CHUỖI THỜI GIAN ĐA CHIỀU (VAR), DỰ BÁO BẤT ĐỊNH VÀ PHÂN RÃ PHƯƠNG SAI FEVD}
+
+\section{Bối cảnh nghiên cứu và mục tiêu phân hệ}
+Phân hệ Phần 5 tiếp nhận các chuỗi dừng $I(0)$ chuẩn hóa từ Phần 3 để ước lượng hệ phương trình Vector Autoregressive (VAR), kiểm định quan hệ nhân quả Granger giữa thị trường quốc tế và Việt Nam, mô phỏng phản ứng lan truyền cú sốc qua hàm IRF và phân rã phương sai sai số dự báo (FEVD).
+
+\section{Hồ sơ chuyên môn sinh viên phụ trách}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X}
+\toprule
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 5 --- MULTIDIMENSIONAL VAR \& FEVD}} \\
+\midrule
+\textbf{Sinh viên thực hiện:} & \textbf{Đỗ Hồng Đức} --- MSSV: \textbf{20235040} \\
+\textbf{Phần việc đảm nhiệm:} & Phần 5: Mô hình VAR đa chiều, Kiểm định Granger, Dự báo Fan Chart \& FEVD \\
+\textbf{Công nghệ \& Thư viện:} & Python, \texttt{statsmodels.tsa.api.VAR}, SciPy, NumPy, DuckDB \\
+\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Ma trận chuỗi dừng $I(0)$ từ Phần 3 qua SDK \texttt{DataLoader}, chuỗi khử mùa vụ từ Phần 4. \newline \textbf{Bàn giao:} Lược đồ bảng \texttt{fact\_var\_forecast}, \texttt{fact\_granger\_causality}, \texttt{fact\_fevd}, \texttt{fact\_irf} trong DuckDB Gold cho Phần 7 và Phần 8. \\
+\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/05\_multidim_var/}, kiểm thử \texttt{tests/test\_multidim\_var.py} \\
+\textbf{Tình trạng:} & Đang triển khai (Sprint 3) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Cơ sở lý thuyết kinh tế lượng}
+Mô hình Vector Autoregressive bậc $p$ ($\text{VAR}(p)$) cho $K$ biến số nội sinh:
+\begin{equation}
+    \mathbf{Y}_t = \mathbf{c} + \sum_{i=1}^p \mathbf{A}_i \mathbf{Y}_{t-i} + \mathbf{u}_t, \quad \mathbf{u}_t \sim \mathcal{N}(\mathbf{0}, \boldsymbol{\Sigma}_u)
+\end{equation}
+
+\section{Thiết kế thực nghiệm và kết quả phân tích}
+% Cac bang so lieu va bieu do Fan Chart se duoc cap nhat tai day
+
+\section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
+% 5 cau hoi va cau tra loi mau cua Thanh vien 5 se duoc trinh bay tai day

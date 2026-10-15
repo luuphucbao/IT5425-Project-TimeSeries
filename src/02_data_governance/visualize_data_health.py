@@ -33,8 +33,8 @@ import seaborn as sns
 CURRENT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = CURRENT_DIR.parents[1]
 SILVER_DIR = PROJECT_ROOT / "data" / "02_silver"
-REPORTS_DIR = PROJECT_ROOT / "reports"
-OUTPUT_DIR = REPORTS_DIR / "figures"
+DELIVERABLES_DIR = PROJECT_ROOT / "deliverables"
+OUTPUT_DIR = DELIVERABLES_DIR / "figures" / "02_data_governance"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 # Bo sung duong dan de import module outlier_detector an toan

@@ -18,13 +18,18 @@ DEFAULT_DB_PATH = (
 )
 
 FIGURE_DIR = (
-    PROJECT_ROOT / "reports" / "figures" / "04_decomposition"
+    PROJECT_ROOT / "deliverables" / "figures" / "04_decomposition"
 )
 
 CHAPTER_PATH = (
-    PROJECT_ROOT / "reports" / "chapters" / "04_decomposition.tex"
+    PROJECT_ROOT / "deliverables" / "chapters" / "04_decomposition.tex"
 )
 
 REPORT_PATH = (
-    PROJECT_ROOT / "reports" / "04_decomposition_implementation_report.md"
+    PROJECT_ROOT
+    / "deliverables"
+    / "docs"
+    / "04_p04"
+    / "04_decomposition_implementation_report.md"
 )
+

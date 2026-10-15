@@ -27,6 +27,8 @@ try:
         AlignedMarketDailySchema,
         MacroMonthlySchema,
         FactTimeseriesSchema,
+        DecompositionSchema,
+        ChowTestSchema,
     )
 except (ImportError, ValueError):
     def _load_mod(name, path):
@@ -41,6 +43,8 @@ except (ImportError, ValueError):
     AlignedMarketDailySchema = schemas_mod.AlignedMarketDailySchema
     MacroMonthlySchema = schemas_mod.MacroMonthlySchema
     FactTimeseriesSchema = schemas_mod.FactTimeseriesSchema
+    DecompositionSchema = schemas_mod.DecompositionSchema
+    ChowTestSchema = schemas_mod.ChowTestSchema
 
 try:
     from config import SILVER_DIR, DUCKDB_DATABASE_PATH  # type: ignore
@@ -170,8 +174,8 @@ class TestDataGovernancePipeline:
 
     def test_data_health_visualizations_and_json_report(self):
         """Kiem tra sinh day du bo ba bieu do va bien ban nghiem thu JSON."""
-        figures_dir = PROJECT_ROOT / "reports" / "figures"
-        report_json = PROJECT_ROOT / "reports" / "data_health_report.json"
+        figures_dir = PROJECT_ROOT / "deliverables" / "figures" / "02_data_governance"
+        report_json = PROJECT_ROOT / "deliverables" / "docs" / "02_p02" / "data_health_report.json"
 
         assert (figures_dir / "missing_matrix.png").exists(), "Thieu missing_matrix.png"
         assert (figures_dir / "return_distribution_yearly.png").exists(), "Thieu return_distribution_yearly.png"
@@ -183,6 +187,22 @@ class TestDataGovernancePipeline:
             data = json.load(f)
         assert data["status"] == "VALIDATED"
         assert data["summary"]["passed_targets"] == 8
+
+    def test_decomposition_and_chow_schemas(self):
+        """Kiem tra hop dong du lieu Pandera cho fact_decomposition va fact_chow_test."""
+        conn = duckdb.connect(str(DUCKDB_DATABASE_PATH), read_only=True)
+        try:
+            df_decomp = conn.execute("SELECT * FROM fact_decomposition;").df()
+            assert len(df_decomp) == 12914
+            validated_decomp = DecompositionSchema.validate(df_decomp, lazy=True)
+            assert validated_decomp is not None
+
+            df_chow = conn.execute("SELECT * FROM fact_chow_test;").df()
+            assert len(df_chow) == 21
+            validated_chow = ChowTestSchema.validate(df_chow, lazy=True)
+            assert validated_chow is not None
+        finally:
+            conn.close()
 
 
 if __name__ == "__main__":

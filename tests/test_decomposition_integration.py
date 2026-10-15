@@ -36,7 +36,7 @@ def test_p4_integration():
     assert count_chow == summary["chow_rows"]
     assert set(summary["processed_indicators"]) == available_indicators
 
-    chapter = Path("reports/chapters/04_decomposition.tex").read_text(
+    chapter = Path("deliverables/chapters/04_decomposition.tex").read_text(
         encoding="utf-8"
     )
     forbidden_controls = [
@@ -46,10 +46,10 @@ def test_p4_integration():
     assert r"\begin{table}" in chapter
     assert r"\resizebox{\textwidth}{!}" in chapter
     assert r"\alpha=0.05" in chapter
-    assert r"\texttt{reports/figures/04\_decomposition}" in chapter
+    assert r"\texttt{deliverables/figures/04\_decomposition}" in chapter
     assert "HTML interactive và PNG tĩnh" not in chapter
 
-    figure_root = Path("reports/figures/04_decomposition")
+    figure_root = Path("deliverables/figures/04_decomposition")
     assert (figure_root / "plotly.min.js").is_file()
     for indicator_key in summary["processed_indicators"]:
         indicator_dir = figure_root / indicator_key

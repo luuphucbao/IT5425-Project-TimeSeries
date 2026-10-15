@@ -174,7 +174,7 @@ Vì vậy, nhóm quyết định xác lập tên đề tài chính thức là:
 Tên đề tài thể hiện rõ hai trụ cột chiến lược gắn kết chặt chẽ với nhau:
 \begin{itemize}
     \item \textbf{Trọng tâm 1: Quản trị Dữ liệu \& Kỹ nghệ Hồ Dữ liệu (Data Management \& Lakehouse Engineering):} Thu thập dữ liệu từ các nguồn mở, làm sạch, căn chỉnh lịch giao dịch Mon--Fri, tổ chức hồ dữ liệu 3 tầng (Bronze, Silver, Gold) bằng Apache Parquet và DuckDB Star Schema, kiểm soát chất lượng tự động với Pandera (Data Governance) và đóng gói SDK \texttt{DataLoader} dùng chung cho cả nhóm.
-    \item \textbf{Trọng tâm 2: Trực quan hóa Dữ liệu \& Kể chuyện Dữ liệu (Data Visualization \& Visual Storytelling):} Chuyển hóa toàn bộ kết quả phân tích thành hệ thống hiển thị trực quan chuẩn mực: trực quan hóa chẩn đoán (Correlogram Bartlett ở Phần 3), phân rã mùa vụ Small Multiples (Phần 4), trực quan hóa sự không chắc chắn Fan Chart (Phần 5), phân tích nến kỹ thuật và tương quan trượt Linked Views (Phần 6), trực quan hóa đồ thị mạng lưới tương tác Graph Network PyVis (Phần 7), và đóng gói thành Web Dashboard Streamlit tập trung dẫn dắt câu chuyện dữ liệu 3 hồi (Phần 8).
+    \item \textbf{Trọng tâm 2: Trực quan hóa Dữ liệu \& Kể chuyện Dữ liệu (Data Visualization \& Visual Storytelling):} Chuyển hóa toàn bộ kết quả phân tích thành hệ thống hiển thị trực quan: trực quan hóa chẩn đoán (Correlogram Bartlett ở Phần 3), phân rã mùa vụ Small Multiples (Phần 4), trực quan hóa sự không chắc chắn Fan Chart (Phần 5), phân tích thị giác tương tác và giám sát thị trường (Phần 6), trực quan hóa đồ thị mạng lưới tương tác Graph Network PyVis (Phần 7), và đóng gói thành Web Dashboard Streamlit tập trung dẫn dắt câu chuyện dữ liệu 3 hồi (Phần 8).
 \end{itemize}
 
 \subsection{Bối cảnh thị trường và các biến số theo dõi}
@@ -308,20 +308,20 @@ Nhằm giúp Giảng viên hướng dẫn thuận tiện theo dõi và đánh gi
 \end{tabularx}
 \end{table}
 
-\subsection{Hồ sơ chuyên đề Phần 6: Phân tích kỹ thuật khám phá và biến động thị trường}
+\subsection{Hồ sơ chuyên đề Phần 6: Phân tích thị giác tương tác và giám sát thị trường}
 
 \begin{table}[H]
 \centering
 \small
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X}
 \toprule
-\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 6 --- MARKET VISUALIZATION}} \\
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 6 --- INTERACTIVE MARKET VISUAL ANALYTICS}} \\
 \midrule
 \textbf{Sinh viên thực hiện:} & \textbf{Lưu Phúc Bảo} --- MSSV: \textbf{202416131} (Nhóm trưởng) \\
-\textbf{Phần việc đảm nhiệm:} & Phần 6: Phân tích kỹ thuật khám phá và biến động thị trường (Market Visualization) \\
+\textbf{Phần việc đảm nhiệm:} & Phần 6: Phân tích thị giác tương tác và giám sát thị trường (Interactive Market Visual Analytics) \\
 \textbf{Công nghệ \& Thư viện:} & Python, Plotly Graph Objects (Figure / Subplots), mplfinance, pandas-ta, SciPy, NumPy \\
 \textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Chuỗi nến OHLCV hàng ngày của VN-Index và các chỉ số quốc tế trực tiếp từ SDK \texttt{DataLoader} (Phần 1, 2); triển khai độc lập song song, không phụ thuộc vào Phần 4. \newline \textbf{Bàn giao:} Toàn bộ module trực quan hóa nến tương tác, ma trận tương quan trượt động và phân tích biến động nhúng trực tiếp vào trang Web Dashboard (Phần 8). \\
-\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/06\_market\_analysis/}, kiểm thử \texttt{tests/test\_market\_analysis.py} \\
+\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/06\_market\_viz/}, kiểm thử \texttt{tests/test\_market\_viz.py} \\
 \textbf{Nhiệm vụ chính:} & Xây dựng biểu đồ nến OHLCV kết hợp khối lượng giao dịch; tính toán độ biến động lịch sử thực tế (Realized Volatility) và ma trận tương quan trượt (Rolling Correlation) với cơ chế lọc tương tác Linked Views. \\
 \textbf{Giải pháp kỹ thuật:} & Ứng dụng các nguyên lý thị giác Claus Wilke và Edward Tufte: mã hóa vị trí và màu sắc tối ưu tỷ lệ Data-to-Ink, dựng biểu đồ tương tác đa khung thời gian (Daily, Weekly, Monthly) với Range Slider; thiết kế cơ chế Linked Views giữa biến cố vĩ mô và biến động giá cổ phiếu. \\
 \textbf{Khó khăn \& Cách xử lý:} & Khối lượng dữ liệu hơn 2.500 phiên giao dịch khi vẽ nhiều đường chỉ báo dễ làm biểu đồ phản hồi chậm; giải quyết bằng cách tổ chức lại cấu trúc dữ liệu truyền vào Plotly và tách đồ thị thành các khung nhìn phụ đồng bộ trục thời gian. \\
@@ -378,7 +378,7 @@ Nhằm giúp Giảng viên hướng dẫn thuận tiện theo dõi và đánh gi
 \end{table}
 
 \section{Quy trình nghiệp vụ tổng quan của 8 chuyên đề}
-Hệ thống được thiết kế theo mô hình đường ống dữ liệu phân tầng kết hợp tuần tự và song song (Pipeline kiến trúc Medallion). Sau khi dữ liệu được thu thập (Phần 1) và kiểm định chất lượng (Phần 2), hệ thống rẽ nhánh thành các luồng xử lý độc lập: luồng biến đổi dữ liệu và mô hình phân tích thống kê (Phần 3, 4 $\to$ Phần 5) làm giàu kho dữ liệu cho tầng phân tích kịch bản và đồ thị mạng lưới (Phần 7), song hành cùng luồng trực quan hóa khám phá thị trường (Phần 6 đọc trực tiếp chuỗi nến OHLCV từ Phần 1), trước khi toàn bộ được tích hợp hiển thị tập trung trên Web Dashboard dẫn dắt câu chuyện dữ liệu 3 hồi (Phần 8). Cụ thể qua 8 quy trình nghiệp vụ:
+Hệ thống được thiết kế theo mô hình đường ống dữ liệu phân tầng kết hợp tuần tự và song song (kiến trúc Medallion). Sau khi dữ liệu được thu thập (Phần 1) và kiểm định chất lượng (Phần 2), hệ thống rẽ nhánh thành các luồng xử lý độc lập: luồng biến đổi dữ liệu và mô hình phân tích kinh tế lượng (Phần 3, 4 $\to$ Phần 5) làm giàu kho dữ liệu cho phân hệ kịch bản và đồ thị mạng lưới (Phần 7); song song với đó là luồng phân tích thị giác tương tác và giám sát thị trường (Phần 6 đọc trực tiếp chuỗi nến OHLCV từ Phần 1). Toàn bộ được tích hợp hiển thị tập trung trên Web Dashboard dẫn dắt câu chuyện dữ liệu 3 hồi (Phần 8). Cụ thể qua 8 quy trình nghiệp vụ:
 
 \begin{figure}[H]
 \centering
@@ -463,8 +463,8 @@ Quy trình phân tích tương quan động đa chiều và biểu diễn rủi 
     \item \textbf{Trực quan hóa sự không chắc chắn (Visualizing Uncertainty):} Thiết kế biểu đồ Fan Chart đa tầng với các dải bóng mờ tin cậy ($50\%, 80\%, 95\%$) theo chuẩn Bank of England; vẽ biểu đồ diện tích xếp chồng 100\% Stacked Area FEVD giải thích tỷ lệ lan truyền cú sốc giữa các thị trường.
 \end{itemize}
 
-\subsection{Quy trình 6: Phân tích khám phá và tương quan trượt Linked Views (Phần 6 - Market Visualization)}
-Quy trình trực quan hóa dữ liệu thị trường phục vụ góc nhìn giao dịch (triển khai độc lập song song với các nhánh phân tích Phần 3, Phần 4):
+\subsection{Quy trình 6: Phân tích thị giác tương tác và giám sát thị trường Linked Views (Phần 6 - Interactive Market Visual Analytics)}
+Quy trình trực quan hóa dữ liệu thị trường phục vụ theo dõi giao dịch và biến động (triển khai độc lập song song với các nhánh phân tích Phần 3, Phần 4):
 \begin{itemize}
     \item Truy xuất chuỗi giá đầy đủ OHLCV của VN-Index trực tiếp từ SDK \texttt{DataLoader} (không phụ thuộc vào kết quả phân rã ở Phần 4).
     \item Xây dựng biểu đồ nến tương tác OHLCV kết hợp Khối lượng giao dịch (Volume) và các dải biến động Bollinger Bands trên nền tảng Plotly.
@@ -764,7 +764,7 @@ Lớp \texttt{DataLoader} tại \texttt{src/01\_data\_engineering/data\_loader.p
 from data_loader import DataLoader
 
 with DataLoader() as loader:
-    # 1. Lay chuoi nen OHLCV VN-INDEX phuc vu EDA (Phan 6)
+    # 1. Lay chuoi nen OHLCV VN-INDEX phuc vu truc quan hoa thi truong (Phan 6)
     df_vn = loader.get_indicator('VNINDEX', start='2020-01-01', end='2024-12-31')
     
     # 2. Lay ma tran log return dong bo theo ngay giua VN va My (Phan 3, 4, 5)
@@ -1211,7 +1211,7 @@ Hình \ref{fig:missing_matrix} minh chứng trực quan sự lệch pha ngày gi
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{reports/figures/missing_matrix.png}
+\includegraphics[width=0.95\textwidth]{reports/figures/02_data_governance/missing_matrix.png}
 \caption{Ma trận dữ liệu khuyết thiếu trước (a) và sau (b) khi đồng bộ lịch giao dịch bằng Forward-fill}
 \label{fig:missing_matrix}
 \end{figure}
@@ -1221,7 +1221,7 @@ Hình \ref{fig:return_dist} là biểu đồ phân phối Violin kết hợp Box
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{reports/figures/return_distribution_yearly.png}
+\includegraphics[width=0.95\textwidth]{reports/figures/02_data_governance/return_distribution_yearly.png}
 \caption{Biểu đồ Violin thể hiện phân phối tỷ suất sinh lời ngày của VN-Index và S\&P 500 qua các năm}
 \label{fig:return_dist}
 \end{figure}
@@ -1231,17 +1231,17 @@ Hình \ref{fig:hampel_oil} minh họa cơ chế phát hiện ngoại lai động
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{reports/figures/hampel_oil_wti.png}
+\includegraphics[width=0.95\textwidth]{reports/figures/02_data_governance/hampel_oil_wti.png}
 \caption{Dải băng trượt ngoại lai Rolling Hampel Filter trên chuỗi tỷ suất sinh lời Dầu thô WTI (2015--2024)}
 \label{fig:hampel_oil}
 \end{figure}
 
 \section{Biên bản nghiệm thu chất lượng dữ liệu (Data Health Certificate)}
 
-Sau mỗi lần thực thi kiểm toán tự động, hệ thống tự động xuất bản Biên bản nghiệm thu chất lượng dữ liệu dưới hai định dạng tại thư mục \texttt{reports/}:
+Sau mỗi lần thực thi kiểm toán tự động, hệ thống tự động xuất bản Biên bản nghiệm thu chất lượng dữ liệu dưới hai định dạng tại thư mục \texttt{deliverables/}:
 \begin{itemize}
-    \item \textbf{Định dạng máy đọc JSON (\texttt{reports/data\_health\_report.json}):} Lưu trữ siêu dữ liệu phiên kiểm toán, thời gian thực thi, tác giả, trạng thái nghiệm thu (\texttt{VALIDATED}), tỷ lệ Null tổng thể ($0,00\%$), tính toàn vẹn khóa ngoại Star Schema ($100\%$) và chi tiết kiểm toán của từng tập dữ liệu phục vụ tích hợp CI/CD.
-    \item \textbf{Định dạng tài liệu Markdown (\texttt{reports/data\_health\_report.md}):} Trình bày bảng tổng hợp định lượng trực quan, sẵn sàng nhúng vào tài liệu dự án và hiển thị trên giao diện Dashboard ở Phần 8.
+    \item \textbf{Định dạng máy đọc JSON (\texttt{deliverables/data\_health\_report.json}):} Lưu trữ siêu dữ liệu phiên kiểm toán, thời gian thực thi, tác giả, trạng thái nghiệm thu (\texttt{VALIDATED}), tỷ lệ Null tổng thể ($0,00\%$), tính toàn vẹn khóa ngoại Star Schema ($100\%$) và chi tiết kiểm toán của từng tập dữ liệu phục vụ tích hợp CI/CD.
+    \item \textbf{Định dạng tài liệu Markdown (\texttt{deliverables/data\_health\_report.md}):} Trình bày bảng tổng hợp định lượng trực quan, sẵn sàng nhúng vào tài liệu dự án và hiển thị trên giao diện Dashboard ở Phần 8.
 \end{itemize}
 
 \section{Kiểm thử tự động và đảm bảo chất lượng chuyên đề Phần 2}
@@ -1260,7 +1260,7 @@ Nhằm đảm bảo tính tái lập và độ tin cậy phần mềm khi nộp 
     \item \texttt{test\_gold\_fact\_timeseries\_schema}: Xác nhận bảng \texttt{fact\_timeseries} có hơn 12.000 dòng, đủ 8 chỉ số và giá trị gốc dương.
     \item \texttt{test\_star\_schema\_referential\_integrity}: Kiểm tra toàn vẹn khóa ngoại (Referential Integrity) giữa bảng Fact và các bảng Chiều \texttt{dim\_date}, \texttt{dim\_indicator}, khẳng định \textbf{không có bản ghi mồ côi (Zero orphaned records)}.
     \item \texttt{test\_rolling\_hampel\_outlier\_detection}: Kiểm tra thuật toán Rolling Hampel Filter định vị chính xác cú sốc Dầu WTI ngày 21/04/2020 và gắn cờ \texttt{OutlierFlag} thành công.
-    \item \texttt{test\_data\_health\_visualizations\_and\_json\_report}: Kiểm tra sự hiện hữu của đủ bộ ba biểu đồ chất lượng cao trong \texttt{reports/figures/} và tính hợp lệ của biên bản nghiệm thu \texttt{reports/data\_health\_report.json}.
+    \item \texttt{test\_data\_health\_visualizations\_and\_json\_report}: Kiểm tra sự hiện hữu của đủ bộ ba biểu đồ chất lượng cao trong \texttt{deliverables/figures/02\_data\_governance/} và tính hợp lệ của biên bản nghiệm thu \texttt{deliverables/data\_health\_report.json}.
 \end{enumerate}
 
 \subsection{Kết quả thực thi kiểm thử thực tế}
@@ -1554,7 +1554,7 @@ Hình \ref{fig:p03_correlogram_vnindex} thể hiện biểu đồ Correlogram c�
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.98\textwidth]{reports/figures/p03_stationarity/p3_acf_pacf_vnindex.png}
+    \includegraphics[width=0.98\textwidth]{reports/figures/03_stationarity/p3_acf_pacf_vnindex.png}
     \caption{Biểu đồ Correlogram ACF/PACF của VN-Index sau biến đổi log-difference kèm dải ngưỡng tiệm cận Bartlett $\pm 1,96/\sqrt{T}$}
     \label{fig:p03_correlogram_vnindex}
 \end{figure}
@@ -1570,7 +1570,7 @@ Hình \ref{fig:p03_correlogram_cpi} thể hiện biểu đồ chẩn đoán củ
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.98\textwidth]{reports/figures/p03_stationarity/p3_acf_pacf_cpi.png}
+    \includegraphics[width=0.98\textwidth]{reports/figures/03_stationarity/p3_acf_pacf_cpi.png}
     \caption{Biểu đồ Correlogram ACF/PACF của chỉ số giá tiêu dùng CPI sau khi lấy sai phân log bậc 2 kèm dải Bartlett $\pm 0,1804$}
     \label{fig:p03_correlogram_cpi}
 \end{figure}
@@ -1652,20 +1652,20 @@ Em làm giàu trực tiếp CSDL DuckDB Gold qua:
 % ===========================================================================
 
 \setcounter{chapter}{3}
-\input{reports/chapters/04_decomposition.tex}
+\input{deliverables/chapters/04_decomposition.tex}
 
 
 % ===========================================================================
-% CHUONG 6: CHI TIET CHUYEN MON PHAN 6: TRUC QUAN HOA KHAM PHA (EDA) VA GIAM SAT THI TRUONG
+% CHUONG 6: CHI TIET CHUYEN MON PHAN 6: PHAN TICH THI GIAC TUONG TAC VA GIAM SAT THI TRUONG
 % ===========================================================================
 
 \setcounter{chapter}{5}
-\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 6: TRỰC QUAN HÓA KHÁM PHÁ (EDA) VÀ GIÁM SÁT THỊ TRƯỜNG TÀI CHÍNH - VĨ MÔ}
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 6: PHÂN TÍCH THỊ GIÁC TƯƠNG TÁC VÀ GIÁM SÁT THỊ TRƯỜNG TÀI CHÍNH - VĨ MÔ}
 
 \section{Bối cảnh nghiệp vụ tài chính và cơ sở lý thuyết thị giác học thuật}
 
 \subsection{Bối cảnh nghiên cứu chuỗi thời gian đa biến và mục tiêu phân hệ}
-Trong kiến trúc tổng thể của hệ thống Hồ Dữ liệu Đa tầng (Time-Series Medallion Lakehouse), phân hệ \textbf{Phần 6: Trực quan hóa Khám phá (EDA) và Giám sát Thị trường Tài chính - Vĩ mô} do \textbf{Lưu Phúc Bảo (Nhóm trưởng)} trực tiếp phụ trách. Phân hệ giữ vai trò bản lề trong việc chuyển hóa toàn bộ lớp dữ liệu sạch (Validated Gold Dataset) thành các giao diện phân tích thị giác tương tác cao, tạo tiền đề kiểm chứng trực quan trước khi đưa dữ liệu vào các mô hình kinh tế lượng chuyên sâu ở Phần 3, 4, 5.
+Trong kiến trúc tổng thể của hệ thống Hồ Dữ liệu Đa tầng (Time-Series Medallion Lakehouse), phân hệ \textbf{Phần 6: Phân tích Thị giác Tương tác và Giám sát Thị trường Tài chính - Vĩ mô (Interactive Market Visual Analytics)} do \textbf{Lưu Phúc Bảo (Nhóm trưởng)} trực tiếp phụ trách. Phân hệ tiếp nhận trực tiếp lớp dữ liệu sạch (Validated Gold Dataset) từ Phần 1 và Phần 2 để xây dựng các khung nhìn trực quan tương tác, giúp người phân tích theo dõi động thái thị trường đa tài sản trước và song song với quá trình ước lượng các mô hình kinh tế lượng ở Phần 3, 4, 5. Khâu kiểm định và khảo sát chất lượng dữ liệu cơ bản (Data Profiling) được tách bạch và hoàn thiện độc lập tại Phần 2.
 
 Dữ liệu chuỗi thời gian tài chính và kinh tế vĩ mô 10 năm (2015--2024) của dự án bao gồm 8 chuỗi chỉ số (VN-Index, S\&P 500, Dầu thô WTI, Trái phiếu US10Y, USD Index DXY cùng 3 biến vĩ mô CPI, Fed Funds Rate, INDPRO) mang các đặc tính phức tạp:
 \begin{itemize}
@@ -1752,7 +1752,7 @@ Module \texttt{src/06\_market\_viz/} được thiết kế theo nguyên lý trá
 \texttt{distribution.py} & 795 lines (29,6 KB) & Phân phối lợi suất Violin Plot tích hợp Boxplot, tính toán Skewness/Kurtosis, Ridgeline KDE. \\
 \texttt{events\_linked.py} & 833 lines (30,3 KB) & Lọc liên kết Linked Views (Master 10Y \& Detail $\pm 14$D), định lượng tác động biến cố vĩ mô. \\
 \texttt{market\_explorer.py} & 580 lines (20,6 KB) & Đóng gói Component giao diện tổng hợp chuẩn Stephen Few sẵn sàng tích hợp Dashboard. \\
-\texttt{export\_figures.py} & 188 lines (6,8 KB) & Tự động kết xuất 4 ảnh biểu đồ mẫu độ phân giải cao (300 DPI) vào \texttt{reports/figures/}. \\
+\texttt{export\_figures.py} & 188 lines (6,8 KB) & Tự động kết xuất 4 ảnh biểu đồ mẫu độ phân giải cao (300 DPI) vào \texttt{deliverables/figures/06\_market\_viz/}. \\
 \texttt{\_\_init\_\_.py} & 103 lines (2,8 KB) & Đóng gói public API xuất khẩu toàn bộ hàm vẽ và cấu trúc dữ liệu của module. \\
 \bottomrule
 \end{tabularx}
@@ -1820,17 +1820,17 @@ Hiện thực hóa kỹ thuật phân tầng Master-Detail (Stephen Few):
 \end{itemize}
 
 % ===========================================================================
-\section{Kết quả thực nghiệm trực quan hóa và phân tích khám phá thị trường (EDA)}
+\section{Kết quả thực nghiệm phân tích thị giác tương tác và giám sát thị trường}
 
 \subsection{Bộ ảnh trực quan hóa mẫu có độ phân giải cao}
-Toàn bộ 4 biểu đồ mẫu chuẩn mực của Phần 6 được kết xuất tự động bằng script \texttt{src/06\_market\_viz/export\_figures.py} và lưu trữ tại thư mục \texttt{reports/figures/}:
+Toàn bộ 4 biểu đồ mẫu chuẩn mực của Phần 6 được kết xuất tự động bằng script \texttt{src/06\_market\_viz/export\_figures.py} và lưu trữ tại thư mục \texttt{reports/figures/06\_market\_viz/}:
 
 \subsubsection{1. Biểu đồ nến kỹ thuật OHLCV và Khối lượng giao dịch VN-Index}
 Hình \ref{fig:p06_candlestick_vnindex} là biểu đồ nến kỹ thuật và khối lượng giao dịch của chỉ số VN-Index giai đoạn 2023--2024.
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.98\textwidth]{reports/figures/p06_candlestick_vnindex.png}
+    \includegraphics[width=0.98\textwidth]{reports/figures/06_market_viz/p06_candlestick_vnindex.png}
     \caption{Biểu đồ nến tương tác OHLCV và Volume Subplot VN-Index (2023--2024) tích hợp SMA 20, SMA 50 và Bollinger Bands}
     \label{fig:p06_candlestick_vnindex}
 \end{figure}
@@ -1847,7 +1847,7 @@ Hình \ref{fig:p06_rolling_correlation_heatmap} thể hiện ma trận tương q
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.88\textwidth]{reports/figures/p06_rolling_correlation_heatmap.png}
+    \includegraphics[width=0.88\textwidth]{reports/figures/06_market_viz/p06_rolling_correlation_heatmap.png}
     \caption{Ma trận tương quan động 60 phiên giữa 5 chỉ số tài sản - vĩ mô tại ngày 31/12/2024 (Bảng màu Coolwarm Wilke)}
     \label{fig:p06_rolling_correlation_heatmap}
 \end{figure}
@@ -1864,7 +1864,7 @@ Hình \ref{fig:p06_return_distribution_violin} biểu diễn phân phối tỷ s
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.98\textwidth]{reports/figures/p06_return_distribution_violin.png}
+    \includegraphics[width=0.98\textwidth]{reports/figures/06_market_viz/p06_return_distribution_violin.png}
     \caption{Phân phối lợi suất logarit VN-Index theo 4 chu kỳ kinh tế mẫu bằng Violin Plot tích hợp Boxplot nhúng}
     \label{fig:p06_return_distribution_violin}
 \end{figure}
@@ -1881,7 +1881,7 @@ Hình \ref{fig:p06_macro_event_linked_view} thể hiện cơ chế lọc liên k
 
 \begin{figure}[H]
     \centering
-    \includegraphics[width=0.98\textwidth]{reports/figures/p06_macro_event_linked_view.png}
+    \includegraphics[width=0.98\textwidth]{reports/figures/06_market_viz/p06_macro_event_linked_view.png}
     \caption{Biểu đồ liên kết Linked Views (Master 10Y \& Detail $\pm 14$ ngày) phân tích cú sốc Covid-19 tháng 03/2020}
     \label{fig:p06_macro_event_linked_view}
 \end{figure}

@@ -127,3 +127,63 @@ FactTimeseriesSchema = DataFrameSchema(
     },
     strict=True
 )
+
+
+# ------------------------------------------------------------------------------
+# 5. Bang Fact Decomposition Lakehouse DuckDB (fact_decomposition) - Phan 4
+# ------------------------------------------------------------------------------
+DecompositionSchema = DataFrameSchema(
+    columns={
+        "date_key": Column(pa.DateTime, nullable=False, coerce=True),
+        "indicator_key": Column(
+            pa.String,
+            nullable=False,
+            checks=[Check.isin(["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "CPI", "FEDFUNDS", "INDPRO"])]
+        ),
+        "frequency": Column(pa.String, nullable=False, checks=[Check.isin(["daily", "monthly", "D", "M"])]),
+        "period": Column(pa.Int, nullable=False, checks=[Check.isin([12, 252])], coerce=True),
+        "method": Column(pa.String, nullable=False, checks=[Check.equal_to("STL")]),
+        "robust": Column(pa.Bool, nullable=False),
+        "observed": Column(pa.Float64, nullable=False, checks=[Check.greater_than(0)]),
+        "trend_component": Column(pa.Float64, nullable=False),
+        "seasonal_component": Column(pa.Float64, nullable=False),
+        "residual_component": Column(pa.Float64, nullable=False),
+        "seasonally_adjusted": Column(pa.Float64, nullable=False),
+        "reconstruction_error": Column(
+            pa.Float64,
+            nullable=False,
+            checks=[Check.less_than_or_equal_to(1e-10, error="Sai so tai dung vuot 1e-10")]
+        )
+    },
+    strict=True,
+    coerce=True
+)
+
+
+# ------------------------------------------------------------------------------
+# 6. Bang Fact Chow Test Lakehouse DuckDB (fact_chow_test) - Phan 4
+# ------------------------------------------------------------------------------
+ChowTestSchema = DataFrameSchema(
+    columns={
+        "indicator_key": Column(
+            pa.String,
+            nullable=False,
+            checks=[Check.isin(["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "CPI", "FEDFUNDS", "INDPRO"])]
+        ),
+        "event_key": Column(pa.String, nullable=True),
+        "event_date": Column(pa.DateTime, nullable=False, coerce=True),
+        "target": Column(pa.String, nullable=False),
+        "model": Column(pa.String, nullable=False),
+        "f_stat": Column(pa.Float64, nullable=True, checks=[Check.greater_than_or_equal_to(0)]),
+        "p_value": Column(pa.Float64, nullable=True, checks=[Check.in_range(0.0, 1.0)]),
+        "df1": Column(pa.Int, nullable=True, coerce=True),
+        "df2": Column(pa.Int, nullable=True, coerce=True),
+        "n_before": Column(pa.Int, nullable=True, coerce=True),
+        "n_after": Column(pa.Int, nullable=True, coerce=True),
+        "significant_05": Column(pa.Bool, nullable=True),
+        "significant_01": Column(pa.Bool, nullable=True)
+    },
+    strict=True,
+    coerce=True
+)
+

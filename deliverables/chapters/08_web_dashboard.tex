@@ -1,0 +1,44 @@
+% ===========================================================================
+% CHUONG 8: CHI TIET CHUYEN MON PHAN 8: STREAMLIT DASHBOARD & VISUAL STORYTELLING
+% Sinh vien phu trach: Nguyen Huu Dung - MSSV: 20235052
+% ===========================================================================
+
+\chapter{KIẾN TRÚC WEB DASHBOARD TẬP TRUNG, TỐI ƯU HÓA TRUY VẤN VÀ KỂ CHUYỆN DỮ LIỆU (STORYTELLING)}
+
+\section{Bối cảnh nghiên cứu và mục tiêu phân hệ}
+Phân hệ Phần 8 đóng vai trò là điểm hội tụ trải nghiệm người dùng của toàn bộ dự án, tích hợp kết quả từ 7 phân hệ chuyên môn vào một ứng dụng Web Streamlit tập trung 6 Tabs, tối ưu hóa cơ chế lưu đệm Caching và dẫn dắt câu chuyện dữ liệu 3 hồi xuyên suốt.
+
+\section{Hồ sơ chuyên môn sinh viên phụ trách}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X}
+\toprule
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 8 --- STREAMLIT DASHBOARD & STORYTELLING}} \\
+\midrule
+\textbf{Sinh viên thực hiện:} & \textbf{Nguyễn Hữu Dũng} --- MSSV: \textbf{20235052} \\
+\textbf{Phần việc đảm nhiệm:} & Phần 8: Kiến trúc Dashboard tập trung, Tối ưu UX/UI, Caching và Kể chuyện Dữ liệu \\
+\textbf{Công nghệ \& Thư viện:} & Streamlit, DuckDB Python API, Plotly, HTML/CSS \\
+\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} CSDL DuckDB Gold (Phần 1), chứng chỉ Data Health (Phần 2), các UI components từ Phần 3, 4, 5, 6, 7. \newline \textbf{Bàn giao:} Ứng dụng Web Dashboard hoàn chỉnh, kịch bản Visual Storytelling và Master Slide thuyết trình bảo vệ. \\
+\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/08\_web\_dashboard/}, kiểm thử \texttt{tests/test\_web\_dashboard.py} \\
+\textbf{Tình trạng:} & Đang triển khai (Sprint 4) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Kiến trúc kỹ thuật và chiến lược tối ưu hóa hiệu năng}
+Ứng dụng áp dụng mô hình phân tách hiển thị và xử lý dữ liệu:
+\begin{itemize}
+    \item \textbf{Data Access Layer:} Kết nối trực tiếp động cơ DuckDB OLAP thông qua SDK \texttt{DataLoader} với cơ chế Zero-copy Arrow streaming.
+    \item \textbf{Caching Strategy:} Áp dụng \texttt{@st.cache\_data} cho các truy vấn bảng tĩnh và \texttt{@st.cache\_resource} cho kết nối CSDL, đưa thời gian chuyển đổi giữa các Tab xuống dưới $0.5$ giây.
+\end{itemize}
+
+\section{Kịch bản Kể chuyện Dữ liệu (Visual Storytelling 3 Hồi)}
+\begin{enumerate}
+    \item \textbf{Hồi 1 (Thiết lập bối cảnh):} Bức tranh toàn cảnh 10 năm của thị trường tài chính Việt Nam trong mối tương quan với các cú sốc vĩ mô toàn cầu.
+    \item \textbf{Hồi 2 (Xung đột \& Thử thách):} Bóc tách chu kỳ mùa vụ, phát hiện điểm gãy cấu trúc và chẩn đoán tính dừng.
+    \item \textbf{Hồi 3 (Giải pháp \& Tương lai):} Lượng hóa lan truyền cú sốc qua mô hình VAR và công cụ giả lập chính sách What-if hỗ trợ ra quyết định.
+\end{enumerate}
+
+\section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
+% 5 cau hoi va cau tra loi mau cua Thanh vien 8 se duoc trinh bay tai day

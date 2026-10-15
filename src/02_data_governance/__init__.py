@@ -6,6 +6,8 @@ from .schemas import (
     AlignedMarketDailySchema,
     MacroMonthlySchema,
     FactTimeseriesSchema,
+    DecompositionSchema,
+    ChowTestSchema,
 )
 from .quality_check import DataQualityAuditor, run_audit
 from .outlier_detector import (
@@ -26,6 +28,8 @@ __all__ = [
     "AlignedMarketDailySchema",
     "MacroMonthlySchema",
     "FactTimeseriesSchema",
+    "DecompositionSchema",
+    "ChowTestSchema",
     "DataQualityAuditor",
     "run_audit",
     "rolling_hampel_filter",

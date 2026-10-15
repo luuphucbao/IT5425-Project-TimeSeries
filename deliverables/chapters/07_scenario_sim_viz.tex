@@ -1,0 +1,36 @@
+% ===========================================================================
+% CHUONG 7: CHI TIET CHUYEN MON PHAN 7: MO PHONG KICH BAN WHAT-IF & GRAPH VISUALIZATION
+% Sinh vien phu trach: Tran Quang Huy - MSSV: 20235112
+% ===========================================================================
+
+\chapter{MÔ PHỎNG KỊCH BẢN CÚ SỐC CHÍNH SÁCH (WHAT-IF) VÀ TRỰC QUAN HÓA ĐỒ THỊ MẠNG LƯỚI LAN TRUYỀN}
+
+\section{Bối cảnh nghiên cứu và mục tiêu phân hệ}
+Phân hệ Phần 7 xây dựng công cụ tương tác giả lập các kịch bản cú sốc chính sách tiền tệ và biến động năng lượng toàn cầu, đồng thời trực quan hóa mạng lưới rủi ro lan truyền qua đồ thị có hướng tương tác PyVis.
+
+\section{Hồ sơ chuyên môn sinh viên phụ trách}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X}
+\toprule
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 7 --- WHAT-IF SCENARIO & PYVIS NETWORK}} \\
+\midrule
+\textbf{Sinh viên thực hiện:} & \textbf{Trần Quang Huy} --- MSSV: \textbf{20235112} \\
+\textbf{Phần việc đảm nhiệm:} & Phần 7: Mô phỏng kịch bản kinh tế và trực quan hóa đồ thị mạng lưới tương tác \\
+\textbf{Công nghệ \& Thư viện:} & Python, PyVis, NetworkX, Plotly, Streamlit \\
+\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Ma trận nhân quả Granger và tỷ lệ phân rã phương sai FEVD từ Phần 5; danh mục sự kiện từ Phần 4. \newline \textbf{Bàn giao:} Module mô phỏng kịch bản với thanh trượt Sliders động và tệp HTML mạng lưới PyVis tương tác nhúng Tab 6 của Dashboard. \\
+\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/07\_scenario\_sim\_viz/}, kiểm thử \texttt{tests/test\_scenario\_sim\_viz.py} \\
+\textbf{Tình trạng:} & Đang triển khai (Sprint 3) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Cơ sở lý thuyết đồ thị mạng lưới và phân tích kịch bản}
+Mạng lưới nhân quả được mô hình hóa dưới dạng đồ thị có hướng $\mathcal{G} = (\mathcal{V}, \mathcal{E})$, trong đó tập đỉnh $\mathcal{V}$ đại diện cho 8 chỉ số kinh tế và tập cạnh có hướng $\mathcal{E}$ đại diện cho mối quan hệ Granger có ý nghĩa thống kê ($p < 0.05$).
+
+\section{Thiết kế thực nghiệm và kết quả phân tích}
+% Cac bang kich ban mo phong va anh chup do thi mang luoi PyVis se duoc cap nhat tai day
+
+\section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
+% 5 cau hoi va cau tra loi mau cua Thanh vien 7 se duoc trinh bay tai day

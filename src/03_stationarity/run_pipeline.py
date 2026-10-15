@@ -13,7 +13,7 @@ from data_transformation import plot_acf_pacf, run_pipeline  # noqa: E402
 
 def main() -> None:
     result = run_pipeline()
-    figure_dir = PROJECT_ROOT / "reports" / "figures" / "p03_stationarity"
+    figure_dir = PROJECT_ROOT / "deliverables" / "figures" / "03_stationarity"
     figures = plot_acf_pacf(result.acf_pacf, figure_dir)
 
     selected = result.diagnostics[result.diagnostics["selected_for_p5"]]

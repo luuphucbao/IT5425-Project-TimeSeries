@@ -139,6 +139,24 @@ Hợp nhất lịch giao dịch lệch nhau giữa sàn HOSE và NYSE bằng k�
 | `log_return` | `DOUBLE` | Có | Số thực | Lợi suất logarit. |
 | `volume` | `BIGINT` | Có | `volume >= 0` | Khối lượng giao dịch (VNINDEX). |
 
+- **`fact_decomposition`:** Bảng dữ kiện phân rã chuỗi thời gian Robust STL (12.914 dòng - Phần 4). Khóa chính: `(date_key, indicator_key)`.
+  * `date_key` (`DATE`): Mốc thời gian quan sát.
+  * `indicator_key` (`VARCHAR`): Khóa chỉ số (8 chỉ số).
+  * `frequency` (`VARCHAR`): Tần suất (`daily` hoặc `monthly`).
+  * `period` (`INT`): Chu kỳ mùa vụ (252 ngày hoặc 12 tháng).
+  * `observed` (`DOUBLE`): Giá trị quan sát gốc ($Y_t$).
+  * `trend_component` (`DOUBLE`): Thành phần xu thế ($T_t$).
+  * `seasonal_component` (`DOUBLE`): Thành phần mùa vụ ($S_t$).
+  * `residual_component` (`DOUBLE`): Thành phần nhiễu dư ($R_t$).
+  * `seasonally_adjusted` (`DOUBLE`): Chuỗi đã hiệu chỉnh mùa vụ ($Y_t - S_t$).
+  * `reconstruction_error` (`DOUBLE`): Sai số tái dựng ($\le 10^{-10}$, bảo toàn dữ liệu gốc).
+
+- **`fact_chow_test`:** Bảng dữ kiện kiểm định điểm gãy cấu trúc Chow test (21 bản ghi - Phần 4).
+  * `indicator_key` (`VARCHAR`), `event_key` (`VARCHAR`), `event_date` (`DATE`): Khóa nhận diện sự kiện và chuỗi kiểm định.
+  * `f_stat` (`DOUBLE`), `p_value` (`DOUBLE`): Thống kê kiểm định $F$ và mức ý nghĩa $p$-value.
+  * `df1`, `df2`, `n_before`, `n_after`: Bậc tự do và số quan sát trước/sau mốc sự kiện.
+  * `significant_05`, `significant_01` (`BOOLEAN`): Cờ đánh dấu ý nghĩa thống kê ở mức 5% và 1%.
+
 ---
 
 ## 4. Kết Quả Kiểm Toán Dữ Liệu Thực Tế

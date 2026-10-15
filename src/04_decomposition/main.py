@@ -19,6 +19,7 @@ from config_p4 import (
     DEFAULT_DB_PATH,
     EXPECTED_INDICATOR_KEYS,
     FIGURE_DIR,
+    PROJECT_ROOT,
     REPORT_PATH,
 )
 from data_access import GoldRepository
@@ -538,7 +539,7 @@ Sai số tái dựng lớn nhất trên toàn bộ kết quả là {max_reconstr
 \end{{table}}
 
 \section{{Trực quan hóa}}
-Mỗi chỉ số có bốn biểu đồ HTML tương tác tại \texttt{{reports/figures/04\_decomposition}}. Các tệp dùng chung một Plotly runtime cục bộ nên có thể mở ngoại tuyến và không lặp lại thư viện trong từng HTML. PNG tĩnh không thuộc hợp đồng bàn giao của pipeline này.
+Mỗi chỉ số có bốn biểu đồ HTML tương tác tại \texttt{{deliverables/figures/04\_decomposition}}. Các tệp dùng chung một Plotly runtime cục bộ nên có thể mở ngoại tuyến và không lặp lại thư viện trong từng HTML. PNG tĩnh không thuộc hợp đồng bàn giao của pipeline này.
 
 \section{{Hạn chế}}
 \begin{{itemize}}
