@@ -222,9 +222,90 @@ def test_gold_writer_is_idempotent_and_guarded(simulated_var, tmp_path):
 def test_run_pipeline_on_gold_without_writing():
     import run_pipeline
 
-    runs = run_pipeline.main(["--no-write"])
+    runs = run_pipeline.main(["--no-write", "--no-figures"])
     for model_key, run in runs.items():
         assert run["written"] == {}
+        assert run["figures"] == []
         assert run["summary"]["is_stable"]
         assert list(run["outputs"]) == list(gold_writer.P5_TABLES)
 
+
+
+# test var_service, visualizations
+
+import matplotlib.pyplot as plt  # noqa: E402
+
+import visualizations  # noqa: E402
+from var_service import VARAnalyticsService  # noqa: E402
+
+
+@pytest.fixture(scope="module")
+def service(simulated_var, tmp_path_factory):
+    """Ghi kết quả mô hình giả lập vào DuckDB tạm rồi mở VARAnalyticsService trên đó."""
+    _, results, _ = simulated_var
+    db_path = tmp_path_factory.mktemp("p5_service") / "service.duckdb"
+    duckdb.connect(str(db_path)).close()
+    outputs = {
+        "fact_var_forecast": analytics.forecast_table(results, "sim", 12, (0.50, 0.80, 0.95)),
+        "fact_granger_causality": analytics.granger_matrix(results, "sim", 0.05),
+        "fact_fevd": analytics.fevd_table(results, "sim", 12),
+        "fact_irf": analytics.irf_table(results, "sim", 12, 0.95),
+    }
+    gold_writer.write_outputs(outputs, "sim", db_path=db_path)
+    return VARAnalyticsService("sim", db_path=db_path)
+
+
+def test_service_loads_tables(service):
+    assert service.variables == ["X1", "X2"]
+    assert service.max_horizon == 12
+    assert len(service.get_forecast_table("X2")) == 12
+    assert set(service.get_fevd_table("X2")["response_key"]) == {"X2"}
+
+    matrix = service.get_granger_matrix(as_matrix=True)
+    assert list(matrix.index) == list(matrix.columns) == ["X1", "X2"]
+    assert np.isnan(np.diag(matrix.to_numpy())).all()
+
+
+def test_simulate_shock_scales_irf_and_respects_cholesky(service):
+    response = service.simulate_shock("X1", 0.5, horizon=6).set_index(["horizon", "indicator_key"])["response"]
+    assert response[(0, "X1")] == pytest.approx(0.5)
+    assert response[(1, "X2")] == pytest.approx(0.4 * 0.5 + 0.2 * response[(0, "X2")], abs=0.05)
+
+    doubled = service.simulate_shock("X1", 1.0, horizon=6).set_index(["horizon", "indicator_key"])["response"]
+    assert np.allclose(doubled, 2 * response)
+
+    shock_x2 = service.simulate_shock("X2", 0.5, horizon=6).set_index(["horizon", "indicator_key"])["response"]
+    assert shock_x2[(0, "X1")] == pytest.approx(0.0)
+
+
+def test_simulate_shock_rejects_bad_input(service):
+    with pytest.raises(ValueError, match="không có trong mô hình"):
+        service.simulate_shock("FEDFUNDS", 0.25)
+    with pytest.raises(ValueError, match="horizon"):
+        service.simulate_shock("X1", 0.25, horizon=99)
+
+
+def test_plot_functions_return_figures(simulated_var, service):
+    endog, results, _ = simulated_var
+    figures = [
+        visualizations.plot_fan_chart(endog["X2"].iloc[-36:], service.get_forecast_table("X2"), "X2", "đơn vị"),
+        visualizations.plot_fevd_stacked_area(service.get_fevd_table(), "X2"),
+        visualizations.plot_granger_heatmap(service.get_granger_matrix(as_matrix=True)),
+        visualizations.plot_irf_grid(service.irf, "X2"),
+        visualizations.plot_unit_circle(1 / results.roots),
+    ]
+    for fig in figures:
+        assert isinstance(fig, plt.Figure)
+        plt.close(fig)
+
+
+@requires_gold
+def test_export_figures_writes_png_to_given_folder(tmp_path):
+    import run_pipeline
+
+    run = run_pipeline.run_model("monthly_macro", write=False, figures=False)
+    endog = data_prep.build_model_input("monthly_macro")["endog"]
+    paths = run_pipeline.export_figures("monthly_macro", endog, run["results"], run["outputs"], out_dir=tmp_path)
+
+    assert len(paths) == len(run["results"].names) + 4
+    assert all(path.parent == tmp_path and path.suffix == ".png" and path.stat().st_size > 0 for path in paths)
