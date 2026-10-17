@@ -117,3 +117,114 @@ def test_build_model_input_on_gold(model_key):
     else:
         assert exog is None
 
+
+
+# Test var_model, analytics, gold_writer
+
+import duckdb  # noqa: E402
+import analytics  # noqa: E402
+import gold_writer  # noqa: E402
+import var_model  # noqa: E402
+
+KNOWN_A = np.array([[0.5, 0.0], [0.4, 0.2]])
+KNOWN_MEAN = np.array([1.0, -1.0])
+
+
+@pytest.fixture(scope="module")
+def simulated_var():
+    """VAR(1) giả lập với hệ số đã biết: X1 Granger-cause X2, X2 không tác động X1."""
+    rng = np.random.default_rng(42)
+    n = 2000
+    data = np.zeros((n, 2))
+    data[0] = KNOWN_MEAN
+    for t in range(1, n):
+        data[t] = KNOWN_MEAN + KNOWN_A @ (data[t - 1] - KNOWN_MEAN) + rng.normal(scale=0.1, size=2)
+    index = pd.date_range("2000-01-01", periods=n, freq="D")
+    endog = pd.DataFrame(data, index=index, columns=["X1", "X2"])
+    results, lag_info = var_model.fit_best_var(endog, maxlags=5)
+    return endog, results, lag_info
+
+def test_fit_best_var_recovers_known_model(simulated_var):
+    endog, results, lag_info = simulated_var
+    assert lag_info["final"] == 1
+    assert lag_info["reason"] == "first_white_noise_lag"
+    assert np.allclose(results.coefs[0], KNOWN_A, atol=0.05)
+
+    summary = var_model.build_model_summary("sim", results, lag_info)
+    assert summary["is_stable"]
+    assert summary["max_eigen_modulus"] < 1
+    assert summary["is_white_noise"]
+    assert summary["nobs"] == len(endog) - 1
+
+
+def test_granger_detects_known_causality(simulated_var):
+    _, results, _ = simulated_var
+    granger = analytics.granger_matrix(results, "sim", alpha=0.05).set_index(["cause_key", "effect_key"])
+    assert granger.loc[("X1", "X2"), "is_significant"]
+    assert not granger.loc[("X2", "X1"), "is_significant"]
+    assert len(granger) == 2
+
+
+def test_irf_respects_cholesky_order(simulated_var):
+    _, results, _ = simulated_var
+    irf = analytics.irf_table(results, "sim", horizon=10, ci_level=0.95)
+    impact = irf[irf["horizon"] == 0].set_index(["impulse_key", "response_key"])["irf_value"]
+    assert impact[("X2", "X1")] == pytest.approx(0.0)
+    assert impact[("X1", "X1")] > 0
+    assert (irf["lower_ci"] <= irf["irf_value"]).all() and (irf["irf_value"] <= irf["upper_ci"]).all()
+
+
+def test_fevd_shares_sum_to_one(simulated_var):
+    _, results, _ = simulated_var
+    fevd = analytics.fevd_table(results, "sim", horizon=12)
+    totals = fevd.groupby(["response_key", "horizon"])["variance_share"].sum()
+    assert np.allclose(totals, 1.0)
+    assert fevd["horizon"].min() == 1 and fevd["horizon"].max() == 12
+
+def test_forecast_rows_match_variables_and_bands_are_nested(simulated_var):
+    _, results, _ = simulated_var
+    forecast = analytics.forecast_table(results, "sim", horizon=12, ci_levels=(0.50, 0.80, 0.95))
+
+    far = forecast[forecast["horizon"] == 12].set_index("indicator_key")["point_forecast"]
+    assert far["X1"] == pytest.approx(KNOWN_MEAN[0], abs=0.1)
+    assert far["X2"] == pytest.approx(KNOWN_MEAN[1], abs=0.1)
+
+    f = forecast
+    assert (f["lower_95"] <= f["lower_80"]).all() and (f["lower_80"] <= f["lower_50"]).all()
+    assert (f["lower_50"] <= f["point_forecast"]).all() and (f["point_forecast"] <= f["upper_50"]).all()
+    assert (f["upper_50"] <= f["upper_80"]).all() and (f["upper_80"] <= f["upper_95"]).all()
+
+
+def test_gold_writer_is_idempotent_and_guarded(simulated_var, tmp_path):
+    _, results, _ = simulated_var
+    db_path = tmp_path / "p5_test.duckdb"
+    duckdb.connect(str(db_path)).close()
+
+    outputs = {
+        "fact_var_forecast": analytics.forecast_table(results, "sim", 12, (0.50, 0.80, 0.95)),
+        "fact_granger_causality": analytics.granger_matrix(results, "sim", 0.05),
+        "fact_fevd": analytics.fevd_table(results, "sim", 12),
+        "fact_irf": analytics.irf_table(results, "sim", 12, 0.95),
+    }
+    first = gold_writer.write_outputs(outputs, "sim", db_path=db_path)
+    second = gold_writer.write_outputs(outputs, "sim", db_path=db_path)
+    assert first == second
+
+    with duckdb.connect(str(db_path), read_only=True) as con:
+        for table, frame in outputs.items():
+            assert con.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == len(frame)
+
+    with pytest.raises(ValueError, match="không được ghi"):
+        gold_writer.write_outputs({"fact_timeseries": outputs["fact_fevd"]}, "sim", db_path=db_path)
+
+
+@requires_gold
+def test_run_pipeline_on_gold_without_writing():
+    import run_pipeline
+
+    runs = run_pipeline.main(["--no-write"])
+    for model_key, run in runs.items():
+        assert run["written"] == {}
+        assert run["summary"]["is_stable"]
+        assert list(run["outputs"]) == list(gold_writer.P5_TABLES)
+
