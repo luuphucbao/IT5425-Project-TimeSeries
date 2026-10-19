@@ -1,87 +1,324 @@
+% Authored template; regenerate deliverables/chapters/04_decomposition.tex.
 \chapter{Phân rã Dữ liệu thành các Chiều Phân tích và Trực quan hóa Mùa vụ}
-\section{Mục tiêu}
-Phần 4 phân rã chuỗi thời gian thành xu hướng (Trend), mùa vụ (Seasonal) và phần dư (Residual) bằng Robust STL. Kiểm định Chow trên mô hình AR(1) được dùng để đánh giá gãy cấu trúc tại các sự kiện kinh tế đã xác định trước.
+\label{chap:p04-decomposition}
 
-\section{Dữ liệu và trạng thái}
-Dữ liệu được đọc từ tầng Gold của Lakehouse. Lần chạy hiện tại xử lý 8/8 chỉ số kỳ vọng. Trạng thái: \textbf{COMPLETE}. Chỉ số chưa xử lý: Không có.
-
-\section{Phương pháp}
-\subsection{Robust STL}
-Chu kỳ mùa vụ được đặt bằng 12 cho dữ liệu tháng và 252 cho dữ liệu giao dịch ngày. Chế độ robust làm giảm ảnh hưởng của ngoại lai lên ước lượng xu hướng và mùa vụ.
-
-\subsection{Parametric baseline}
-Baseline sử dụng xu hướng đa thức bậc hai và biến giả mùa vụ. Với dữ liệu ngày, mô hình dùng 11 biến giả tháng thay cho 251 biến giả phiên giao dịch để tránh ma trận thiết kế quá lớn.
-
-\subsection{Chow Test}
-Kiểm định dùng mô hình AR(1), ưu tiên chuỗi \texttt{daily\_return} hoặc \texttt{log\_return}. Giả thuyết $H_0$ là cấu trúc mô hình không đổi trước và sau sự kiện.
-
-\section{Kết quả phân rã}
-Sai số tái dựng lớn nhất trên toàn bộ kết quả là 9.09e-13, xấp xỉ độ chính xác máy. Đây là kiểm tra toàn vẹn của phép phân rã, không phải thước đo dự báo. RMSE/MAE của baseline được dùng làm đối chứng mô hình tham số.
-
-\begin{table}[htbp]
+\section{Hồ sơ chuyên đề và bài toán nghiệp vụ}
+\begin{table}[H]
 \centering
-\caption{Kiểm tra toàn vẹn Robust STL và đối chứng tham số}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{|p{3.0cm}|X|}
+\hline
+\textbf{Sinh viên} & Nguyễn Minh Tuấn -- MSSV: 20232356 \\ \hline
+\textbf{Nhiệm vụ} & Phân rã Robust STL, xây dựng đối chứng tham số, kiểm định Chow AR(1) và thiết kế trực quan mùa vụ. \\ \hline
+\textbf{Đầu vào} & Chuỗi mức và lợi suất từ \texttt{fact\_timeseries}, danh mục chỉ số và sự kiện từ Gold, sau kiểm soát chất lượng của Phần 2. \\ \hline
+\textbf{Bàn giao} & \texttt{fact\_decomposition}, \texttt{fact\_chow\_test}; bốn HTML/chỉ số; chương học thuật, báo cáo kỹ thuật và ảnh minh chứng cho bản in. \\ \hline
+\textbf{Giải pháp} & Dùng thư viện \texttt{statsmodels} và \texttt{scipy}; tách tính toán, ghi dữ liệu, xuất hình và sinh báo cáo. \\ \hline
+\textbf{Khó khăn} & Đa tần suất, lịch giao dịch không đồng nhất, ngoại lai kinh tế thật và nguy cơ diễn giải sai sai số tái dựng hoặc p-value. \\ \hline
+\textbf{Kết quả lần chạy} & 8/8 chỉ số; 12.914 dòng phân rã; 21 kiểm định hợp lệ. Trạng thái \texttt{COMPLETE}; chỉ số chưa xử lý: Không có. \\ \hline
+\end{tabularx}
+\caption{Hồ sơ đóng góp chuyên môn Phần 4}
+\label{tab:p04-profile}
+\end{table}
+
+Một đường giá tổng hợp đồng thời phản ánh biến động dài hạn, dao động có tính lặp lại và các cú sốc bất thường. Nếu chỉ quan sát mức giá, người dùng khó phân biệt biến động ngắn hạn với sự thay đổi xu hướng. Phần 4 tổ chức lại cùng một chuỗi thành các chiều phân tích có thể truy vấn và trực quan hóa: xu thế $T_t$, mùa vụ $S_t$, phần dư $R_t$ và chuỗi hiệu chỉnh mùa vụ $Y_t-S_t$.
+
+Ba câu hỏi nghiệp vụ được đặt ra là: (i) xu thế dài hạn của VNINDEX và các chỉ báo liên quan biến đổi ra sao; (ii) hình thái mùa vụ có ổn định qua các năm hay chỉ là sản phẩm của một vài giai đoạn; (iii) tại các mốc sự kiện đã biết, có bằng chứng thay đổi hệ số của mô hình lợi suất AR(1) hay không. Sản phẩm chính là dữ liệu phân tích có hợp đồng rõ ràng và đồ họa hỗ trợ đọc hiểu, phù hợp trọng tâm quản trị và trực quan hóa dữ liệu của học phần.
+
+\section{Vị trí trong Lakehouse và hợp đồng đầu vào}
+\subsection{Liên hệ với các phân hệ khác}
+Phần 1 cung cấp tầng Gold; Phần 2 kiểm soát schema, tính hợp lệ và các cờ ngoại lai. Phần 3 và Phần 4 khai thác Gold theo hai hướng song song: Phần 3 kiểm định tính dừng và lựa chọn phép biến đổi, trong khi Phần 4 phân rã \textbf{chuỗi mức} để mô tả lịch sử. Pipeline Phần 4 không lấy \texttt{stationary\_value} làm đầu vào STL. Vì vậy, việc phân rã hoàn tất không thay thế kết luận ADF/KPSS của Phần 3.
+
+Phần 5 có thể đọc chuỗi hiệu chỉnh mùa vụ để phân tích tham khảo, nhưng mô hình dự báo phải sử dụng dữ liệu đã kiểm định tính dừng và được xử lý trong từng tập huấn luyện. Phần 7 nhận danh sách mốc ứng viên cùng kết quả Chow, không được xem đó là quan hệ nhân quả. Phần 8 nhận các thành phần phân rã, bảng kiểm định và HTML để hiển thị trong Dashboard; Phần 6 cung cấp góc nhìn bổ trợ về phân phối và biến động thị trường.
+
+\subsection{Dữ liệu đa tần suất và kiểm soát chất lượng}
+Khung nghiên cứu là giai đoạn 2015--2024, gồm năm chuỗi giao dịch ngày (VNINDEX, SP500, OIL\_WTI, US10Y, DXY) và ba chuỗi vĩ mô tháng (CPI, FEDFUNDS, INDPRO). Số quan sát thực tế theo chỉ số được sinh trong Bảng~\ref{tab:p04-metrics}; ngày nghỉ và lịch thị trường làm số dòng giữa các chuỗi ngày khác nhau. Pipeline phân rã từng chỉ số trên lịch quan sát riêng, không ép tất cả chuỗi về chung số dòng và không tự chèn ngày thiếu để chạy STL.
+
+Trước tính toán, dữ liệu được sắp theo ngày; các ngày trùng, giá trị thiếu hoặc không hữu hạn bị từ chối. Điều kiện tối thiểu là $N\geq 2s$ với chu kỳ $s$. Tần suất được suy ra từ khoảng cách ngày xuất hiện phổ biến: 28--31 ngày cho tháng, 1--3 ngày cho giao dịch ngày; tần suất khác bị từ chối. Đây là quy tắc cho tập dữ liệu hiện tại, chưa phải bộ suy luận tổng quát cho mọi lịch quan sát.
+
+Phần 4 không cào lại nguồn, không sửa chuỗi gốc và không xóa các cú sốc đã được Phần 2 chấp nhận. Bộ dữ liệu chuẩn được nhóm phân phối riêng; mọi số liệu trong chương phải đối chiếu lại khi thay snapshot. Việc dùng ngày quan sát tháng cũng không bảo đảm đó là ngày công bố thực tế của chỉ báo vĩ mô: phân tích dự báo cần tiếp tục kiểm soát thời điểm thông tin có sẵn.
+
+\section{Phương pháp phân rã và đối chứng}
+\subsection{Mô hình cộng tính và ý nghĩa các thành phần}
+Phân rã được viết dưới dạng
+\begin{equation}
+Y_t=T_t+S_t+R_t,\qquad Y_t^{\mathrm{SA}}=Y_t-S_t=T_t+R_t.
+\label{eq:p04-additive}
+\end{equation}
+$T_t$ biểu diễn xu hướng biến đổi chậm, $S_t$ biểu diễn cấu trúc lặp lại theo chu kỳ được chỉ định, còn $R_t$ giữ phần biến động chưa được hai thành phần trên giải thích. Các thành phần có cùng đơn vị với $Y_t$. Đẳng thức cộng tính \textbf{không hàm ý ba thành phần độc lập thống kê}, và phần dư không mặc nhiên là nhiễu trắng.
+
+Mô hình cộng tính cho phép diễn giải trực tiếp theo điểm chỉ số, đơn vị giá hoặc điểm phần trăm. Trong triển khai hiện tại, STL chạy trên \texttt{raw\_value}; không dùng mô hình nhân tính và không thực hiện phân rã log rồi tự động chuyển ngược về mức. Đây là lựa chọn mô tả, chưa phải khẳng định biên độ mùa vụ bất biến theo quy mô.
+
+\subsection{Robust STL và cấu hình thực tế}
+STL ước lượng xu hướng và mùa vụ bằng các phép làm trơn cục bộ LOESS. Phiên bản sử dụng trong dự án là \texttt{STL(y, period=s, robust=True).fit()} của \texttt{statsmodels}; các cấu hình làm trơn còn lại dùng mặc định thư viện. Như vậy, \texttt{period} là độ dài một chu kỳ, khác với tham số \texttt{seasonal} là độ rộng cửa sổ làm trơn mùa vụ. Tài liệu triển khai và ví dụ chính thức được dẫn ở cuối chương.
+
+Chế độ robust tái trọng số theo phần dư, làm giảm ảnh hưởng của điểm lệch lớn lên ước lượng làm trơn. Nó không loại quan sát khỏi dữ liệu bàn giao; phần biến động không đi vào xu thế hoặc mùa vụ vẫn thể hiện trong phần dư. Đặc điểm này hữu ích khi cần bảo tồn dấu vết cú sốc để người dùng đối chiếu với sự kiện kinh tế. Robust không đồng nghĩa đường xu thế luôn đúng hay phần dư có phương sai đồng nhất.
+
+Với chuỗi tháng, đặt $s=12$ để mô tả chu kỳ năm. Với chuỗi ngày, đặt $s=252$ theo quy ước xấp xỉ số phiên giao dịch một năm. STL coi các quan sát liên tiếp là các bước cách đều trong chỉ số mẫu: 252 phiên không luôn trùng một năm dương lịch. Vì vậy, nhóm chỉ \textit{tổng hợp} mùa vụ sang tháng khi vẽ Small Multiples; không khẳng định đã ước lượng hiệu ứng lịch tháng chính xác hay chứng minh có cơ hội giao dịch sinh lời.
+
+\subsection{Đối chứng đa thức và biến giả mùa vụ}
+Mô hình tham số đối chứng có dạng
+\begin{equation}
+Y_t=\beta_0+\beta_1\tau_t+\beta_2\tau_t^2+
+\sum_{j=2}^{12}\gamma_j D_{j,t}+u_t,
+\label{eq:p04-baseline}
+\end{equation}
+trong đó $\tau_t$ được chuẩn hóa tuyến tính về $[-1,1]$. Với dữ liệu ngày, $D_{j,t}$ là biến giả tháng dương lịch, tháng 1 làm mốc; cách này tránh tạo 251 cột giả phiên. Với dữ liệu tháng, code dùng 11 biến giả vị trí trong chu kỳ 12 quan sát, loại một nhóm làm mốc. Công thức này là mô tả thiết kế đối chứng, không phải mô hình giải thích nhân quả hay dự báo ngoài mẫu.
+
+Hai nhóm sai số phải được phân biệt:
+\begin{align}
+e_t^{\mathrm{rec}}&=Y_t-(T_t+S_t+R_t),\\
+e_t^{\mathrm{base}}&=Y_t-\widehat{Y}_t^{\mathrm{base}},\\
+\mathrm{RMSE}(e)&=\sqrt{\frac{1}{N}\sum_{t=1}^{N}e_t^2},\qquad
+\mathrm{MAE}(e)=\frac{1}{N}\sum_{t=1}^{N}|e_t|.
+\end{align}
+Sai số tái dựng đo toàn vẹn số học của phép phân rã, còn RMSE/MAE baseline đo sai lệch khớp mô hình trong mẫu. So sánh trực tiếp RMSE tái dựng gần 0 với RMSE baseline để tuyên bố STL vượt trội là không hợp lệ vì phần dư STL đã nằm trong tổng tái dựng. Nếu cần so sánh khớp trong mẫu, phải cùng dùng $Y_t-(T_t+S_t)$ và $Y_t-\widehat{Y}_t^{\mathrm{base}}$; nếu đánh giá dự báo, cần chia tập theo thời gian, cùng horizon và chỉ fit trên quá khứ. Nghiên cứu hiện tại chưa thực hiện thực nghiệm dự báo đó.
+
+\section{Kiểm định Chow tại các sự kiện xác định trước}
+\subsection{Biến kiểm định và giả thuyết}
+Mô hình cơ sở là
+\begin{equation}
+r_t=a+\phi r_{t-1}+\varepsilon_t,\qquad
+H_0:(a_1,\phi_1)=(a_2,\phi_2).
+\label{eq:p04-ar1}
+\end{equation}
+Code ưu tiên cột \texttt{daily\_return} nếu có hơn 50 giá trị không thiếu, sau đó \texttt{log\_return}, cuối cùng mới dùng \texttt{raw\_value}. Với chuỗi tháng, cột nguồn \texttt{daily\_return} được ghi nhãn \texttt{monthly\_return} trong bảng kết quả để thể hiện đúng tần suất. Nhãn này không biến nó thành sai phân thường của lãi suất và cũng không xác nhận rằng mọi chuỗi đã vượt ADF/KPSS. Trong trường hợp fallback sang mức, kết luận phải kèm cảnh báo tính dừng.
+
+Các mốc ứng viên lấy từ \texttt{dim\_events}: 11/03/2020 (Covid-19), 16/03/2022 (Fed bắt đầu chu kỳ tăng lãi suất) và 06/10/2022 (cú sốc trái phiếu Việt Nam). Đây là mốc phân đoạn được cấu hình trước, không phải ngày gãy được thuật toán tự tìm. Tập trước dùng ngày $<t_b$, tập sau dùng ngày $\geq t_b$; với dữ liệu tháng, mốc giữa tháng làm quan sát đầu tháng kế tiếp thuộc tập sau.
+
+\subsection{Thống kê F và điều kiện hợp lệ}
+Ước lượng ba hồi quy OLS: một mô hình gộp với tổng bình phương phần dư $RSS_P$ và hai mô hình theo phân đoạn với $RSS_1,RSS_2$. Với $k=2$ hệ số (hằng số và một độ trễ), thống kê là
+\begin{equation}
+F=\frac{[RSS_P-(RSS_1+RSS_2)]/k}
+{(RSS_1+RSS_2)/(n_1+n_2-2k)}.
+\label{eq:p04-chow}
+\end{equation}
+P-value lấy từ hàm đuôi phải \texttt{scipy.stats.f.sf} với bậc tự do $(k,n_1+n_2-2k)$. Hệ thống ghi kết luận tại $\alpha=0.05$ và $0.01$. Mỗi phân đoạn phải có ít nhất 30 cặp quan sát sau khi tạo lag, bỏ giá trị thiếu và vô hạn. Mẫu quá ngắn hoặc mẫu số không dương trả về không có kiểm định; giá trị F âm rất nhỏ do sai số số học được đưa về 0.
+
+Điều kiện này giải thích vì sao không mặc định có $8\times3=24$ kết quả: với dữ liệu tháng kết thúc 12/2024, đoạn sau mốc 06/10/2022 chỉ có 26 tháng từ 11/2022 đến 12/2024, ít hơn 30. Ba cặp CPI/FEDFUNDS/INDPRO tại mốc này không đủ mẫu. Ô không đủ điều kiện phải được thể hiện là thiếu kiểm định, không được gán $p=1$ hoặc kết luận không gãy.
+
+Kiểm định F cổ điển dựa trên mô hình được chỉ định phù hợp và giả định sai số thích hợp, trong đó có tính đồng nhất phương sai để diễn giải theo phân phối F chuẩn. Lợi suất tài chính có thể có đuôi dày và phương sai thay đổi; code hiện chưa dùng Wald với hiệp phương sai robust, bootstrap hay hiệu chỉnh đa kiểm định. Vì vậy các p-value là bằng chứng thăm dò có điều kiện theo mô hình AR(1), không phải chứng minh sự kiện gây ra biến động hoặc kiểm định riêng về thay đổi phương sai.
+
+\section{Kiến trúc triển khai và quản trị đầu ra}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+Module trong \texttt{src/04\_decomposition/} & Trách nhiệm \\
+\midrule
+\texttt{config\_p4.py} & Đường dẫn tương đối theo gốc dự án, danh sách tám chỉ số kỳ vọng. \\
+\texttt{data\_access.py} & \texttt{GoldRepository}: đọc chuỗi, chỉ số, sự kiện; cấp kết nối ghi của pipeline hiện hữu. \\
+\texttt{decomposition.py} & Kiểm tra đầu vào, Robust STL, thành phần hiệu chỉnh mùa vụ và lỗi tái dựng. \\
+\texttt{parametric.py} & OLS đa thức bậc hai và biến giả mùa vụ. \\
+\texttt{chow\_test.py} & AR(1), kiểm tra độ dài phân đoạn, F và p-value. \\
+\texttt{visualizations.py} & Bốn loại Plotly Figure cho mỗi chỉ số. \\
+\texttt{main.py} & Điều phối tính toán, thay thế kết quả trong transaction và sinh HTML/báo cáo. \\
+\texttt{export\_report.py} & Đọc kết quả đã lưu qua SDK; sinh ảnh bản in và tái tạo báo cáo, không ghi Gold. \\
+\bottomrule
+\end{tabularx}
+\caption{Ranh giới trách nhiệm của các module Phần 4}
+\label{tab:p04-modules}
+\end{table}
+
+Trong pipeline hiện có, \texttt{GoldRepository} dùng DuckDB để đọc/ghi các bảng chuyên môn. Các ví dụ tiêu thụ và công cụ xuất báo cáo mới dùng SDK \texttt{DataLoader} chung; không mô tả sai rằng toàn bộ pipeline cũ đã được chuyển sang SDK. Sau khi tính xong, các dòng STL và AR(1) do Phần 4 sở hữu được thay thế trong một transaction có rollback khi lỗi. Việc chạy lại không chèn trùng kết quả.
+
+\texttt{fact\_decomposition} có khóa ghép (\texttt{date\_key}, \texttt{indicator\_key}, \texttt{frequency}, \texttt{period}, \texttt{method}, \texttt{robust}); ngày ở đây là kiểu \texttt{DATE}, không phải mã ngày số nguyên của Fact nguồn. Giá trị \texttt{observed}, các thành phần, chuỗi hiệu chỉnh mùa vụ và lỗi tái dựng có kiểu \texttt{DOUBLE}. \texttt{fact\_chow\_test} có khóa (\texttt{indicator\_key}, \texttt{event\_date}, \texttt{target}, \texttt{model}); lưu thêm \texttt{event\_key}, F, p-value, hai bậc tự do, số mẫu mỗi phía và hai cờ ý nghĩa. Hai khóa này phân biệt cấu hình phân tích và giúp đối soát khi bàn giao.
+
+Mỗi tệp HTML dùng chung \texttt{plotly.min.js} ở thư mục cha, ID biểu đồ được cố định để giảm thay đổi vô nghĩa giữa các lần chạy. Báo cáo văn bản được ghi qua tệp tạm rồi thay thế; thao tác hệ thống tệp và transaction CSDL không phải một transaction phân tán chung. Nếu xuất tệp thất bại, cần kiểm tra và chạy lại quy trình thay vì mặc định toàn bộ gói bàn giao đã hoàn tất.
+
+\section{Thiết kế thực nghiệm và kết quả}
+\subsection{Độ phủ và đối soát số học}
+Tại snapshot sinh báo cáo, độ phủ là 8/8 chỉ số với 12.914 dòng phân rã. Lỗi tái dựng lớn nhất là \texttt{9.095e-13}, phù hợp giới hạn làm tròn số thực. Bảng~\ref{tab:p04-metrics} ghi đồng thời tần suất, chu kỳ, số quan sát, độ lệch chuẩn phần dư và sai số baseline. Các sai số tuyệt đối mang đơn vị của từng chỉ số, do đó không xếp hạng chất lượng các thị trường chỉ bằng RMSE hoặc Residual SD.
+
+\begin{table}[H]
+\centering
+\caption{Toàn vẹn Robust STL và sai số khớp baseline trong mẫu}
+\label{tab:p04-metrics}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{llrrlrrr}
 \toprule
-Chỉ số & Tần suất & Chu kỳ & Số quan sát & Lỗi tái dựng lớn nhất & Residual SD & Baseline RMSE & Baseline MAE \\
+Chỉ số & Tần suất & s & N & Max lỗi tái dựng & SD phần dư & RMSE baseline & MAE baseline \\
 \midrule
-CPI & monthly & 12 & 120 & 2.84e-14 & 1.4780 & 3.6934 & 2.8590 \\
-DXY & daily & 252 & 2514 & 1.42e-14 & 2.5434 & 3.5691 & 2.7649 \\
-FEDFUNDS & monthly & 12 & 120 & 8.88e-16 & 0.3881 & 1.1715 & 1.0148 \\
-INDPRO & monthly & 12 & 120 & 0.00e+00 & 2.2802 & 2.6883 & 1.7626 \\
-OIL\_WTI & daily & 252 & 2512 & 1.42e-14 & 8.2076 & 13.2083 & 9.4032 \\
-SP500 & daily & 252 & 2515 & 9.09e-13 & 240.0026 & 295.6852 & 219.8600 \\
-US10Y & daily & 252 & 2514 & 8.88e-16 & 0.2953 & 0.7262 & 0.6121 \\
-VNINDEX & daily & 252 & 2499 & 2.27e-13 & 110.8989 & 129.3952 & 95.5098 \\
+CPI & Tháng & 12 & 120 & 0.00e+00 & 1.4780 & 3.6934 & 2.8590 \\
+DXY & Ngày & 252 & 2514 & 1.42e-14 & 2.5434 & 3.5691 & 2.7649 \\
+FEDFUNDS & Tháng & 12 & 120 & 4.44e-16 & 0.3881 & 1.1715 & 1.0148 \\
+INDPRO & Tháng & 12 & 120 & 0.00e+00 & 2.2802 & 2.6883 & 1.7626 \\
+OIL\_WTI & Ngày & 252 & 2512 & 1.42e-14 & 8.2076 & 13.2083 & 9.4032 \\
+SP500 & Ngày & 252 & 2515 & 9.09e-13 & 240.0026 & 295.6852 & 219.8600 \\
+US10Y & Ngày & 252 & 2514 & 8.88e-16 & 0.2953 & 0.7262 & 0.6121 \\
+VNINDEX & Ngày & 252 & 2499 & 2.27e-13 & 110.8989 & 129.3952 & 95.5098 \\
 \bottomrule
 \end{tabular}
 
 }
 \end{table}
 
-\section{Kết quả Chow Test}
-\begin{table}[htbp]
+\subsection{Trường hợp VNINDEX và đối chứng tham số}
+Hình~\ref{fig:p04-stl} cho phép đọc lần lượt mức chỉ số, xu thế làm trơn, thành phần mùa vụ và phần dư trên cùng trục thời gian. Cú giảm nhanh hoặc phục hồi ngắn hạn có thể nằm đáng kể trong phần dư thay vì đi hoàn toàn vào xu thế. Biên độ phần dư lớn không tự động là lỗi dữ liệu; cần đối chiếu với cờ chất lượng Phần 2 và mốc sự kiện. Quan sát này là mô tả hình học của chuỗi, không xác định nguyên nhân kinh tế.
+
+Ở snapshot minh họa, phần dư dương nổi bật trong vùng đỉnh 2018 và giai đoạn 2021--đầu 2022, còn phần dư âm lớn xuất hiện quanh đợt giảm năm 2020 và cuối năm 2022. Điều này cho thấy xu thế làm trơn không theo sát mọi đỉnh--đáy ngắn hạn. Một phần biến động mang tính chế độ vẫn có thể nằm trong phần dư; không gọi tất cả các điểm đó là nhiễu cần xóa. Các mép đầu/cuối mẫu cũng cần thận trọng vì thông tin làm trơn kém cân đối hơn vùng giữa mẫu.
+
+\begin{figure}[H]
 \centering
-\caption{Kiểm định gãy cấu trúc ở mức ý nghĩa $\alpha=0.05$}
+\includegraphics[width=\textwidth]{deliverables/figures/04_decomposition/report/vnindex_stl.png}
+\caption{VNINDEX: mức quan sát và ba thành phần Robust STL. Bốn trục tung dùng cùng đơn vị điểm nhưng thang đo riêng; các vạch đứng là mốc ứng viên sự kiện.}
+\label{fig:p04-stl}
+\end{figure}
+
+Hình~\ref{fig:p04-baseline} đặt hai đường khớp $T_t+S_t$ và đa thức--biến giả trên cùng chuỗi. Xu thế đa thức toàn mẫu bị ràng buộc bởi một dạng hàm cố định; STL linh hoạt theo vùng thời gian. Đồ thị giúp nhận diện đoạn mà đường khớp bỏ sót chuyển động của dữ liệu. Vì hai phương pháp có độ linh hoạt khác nhau và chưa có đánh giá ngoài mẫu, không dùng đồ thị này để tuyên bố một mô hình dự báo thắng tuyệt đối.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deliverables/figures/04_decomposition/report/vnindex_baseline.png}
+\caption{VNINDEX: so sánh hai đường khớp trong mẫu và phần dư tương ứng; không cộng phần dư STL vào đường khớp để đánh giá.}
+\label{fig:p04-baseline}
+\end{figure}
+
+\subsection{Mùa vụ CPI và khả năng so sánh qua năm}
+Hình~\ref{fig:p04-seasonal} nhóm thành phần mùa vụ CPI theo tháng, mỗi ô theo dõi cùng tháng qua các năm. Thang tung dùng chung và đường 0 được giữ lại để so sánh dấu, biên độ và sự thay đổi của cấu trúc mùa vụ. Đây là minh họa thành phần do STL ước lượng, không phải kiểm định độc lập rằng mùa vụ có ý nghĩa thống kê, cũng không thay thế quy trình điều chỉnh mùa vụ chính thức của cơ quan thống kê.
+
+Trong hình hiện tại, các ô tháng 1--2 chuyển từ mức âm đầu mẫu sang mức dương ở phần lớn nửa sau mẫu; tháng 8--9 nghiêng về mức âm rõ hơn sau năm 2019. Hình thái đó minh họa vì sao cần giữ chiều năm khi trình bày mùa vụ: một đường trung bình duy nhất cho mỗi tháng sẽ che khuất sự thay đổi này. Các nhận xét trên gắn với snapshot đang trình bày và cần đọc lại khi đổi bộ Gold.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deliverables/figures/04_decomposition/report/cpi_seasonal_subseries.png}
+\caption{Small Multiples của thành phần mùa vụ CPI: 12 tháng, chung trục năm và thang tung. Mỗi điểm là một giá trị mùa vụ tháng; không phải dải tin cậy.}
+\label{fig:p04-seasonal}
+\end{figure}
+
+\subsection{Kết quả kiểm định điểm gãy và cách diễn giải}
+Trong 21 kiểm định hợp lệ có 7 kết quả với $p<0.05$ và 5 kết quả với $p<0.01$, đều là p-value chưa hiệu chỉnh đa kiểm định. Bảng~\ref{tab:p04-chow} ghi kết quả theo đúng biến mục tiêu; Hình~\ref{fig:p04-chow} giúp quét nhanh theo chỉ số và sự kiện. Ký hiệu COV20, FED22 và VN22 lần lượt chỉ ba sự kiện Covid-19, Fed 2022 và trái phiếu Việt Nam 2022 đã định nghĩa ở trên; ``Có'' ở cột cuối nghĩa là bác bỏ $H_0$ tại ngưỡng 5\%.
+
+\begin{table}[H]
+\centering
+\caption{Kiểm định Chow AR(1), mức ý nghĩa $\alpha=0.05$; p-value chưa hiệu chỉnh}
+\label{tab:p04-chow}
 \resizebox{\textwidth}{!}{%
-\begin{tabular}{lllrrr}
+\begin{tabular}{lllrll}
 \toprule
 Chỉ số & Sự kiện & Biến kiểm định & F & p-value & Ý nghĩa 5\% \\
 \midrule
-CPI & EVT\_COVID19\_CRASH & monthly\_return & 4.3294 & 0.0154 & True \\
-CPI & EVT\_FED\_RATE\_HIKE\_2022 & monthly\_return & 4.9389 & 0.0088 & True \\
-DXY & EVT\_COVID19\_CRASH & daily\_return & 0.3941 & 0.6743 & False \\
-DXY & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 0.1305 & 0.8776 & False \\
-DXY & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 0.2640 & 0.7680 & False \\
-FEDFUNDS & EVT\_COVID19\_CRASH & monthly\_return & 1.9132 & 0.1523 & False \\
-FEDFUNDS & EVT\_FED\_RATE\_HIKE\_2022 & monthly\_return & 4.0034 & 0.0209 & True \\
-INDPRO & EVT\_COVID19\_CRASH & monthly\_return & 0.4535 & 0.6367 & False \\
-INDPRO & EVT\_FED\_RATE\_HIKE\_2022 & monthly\_return & 0.2009 & 0.8183 & False \\
-OIL\_WTI & EVT\_COVID19\_CRASH & daily\_return & 1.1875 & 0.3052 & False \\
-OIL\_WTI & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 1.0417 & 0.3530 & False \\
-OIL\_WTI & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 0.9684 & 0.3798 & False \\
-SP500 & EVT\_COVID19\_CRASH & daily\_return & 4.7211 & 0.0090 & True \\
-SP500 & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 9.5869 & 0.0001 & True \\
-SP500 & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 4.7436 & 0.0088 & True \\
-US10Y & EVT\_COVID19\_CRASH & daily\_return & 5.5307 & 0.0040 & True \\
-US10Y & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 0.2038 & 0.8156 & False \\
-US10Y & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 0.0981 & 0.9066 & False \\
-VNINDEX & EVT\_COVID19\_CRASH & daily\_return & 0.0625 & 0.9395 & False \\
-VNINDEX & EVT\_FED\_RATE\_HIKE\_2022 & daily\_return & 0.9859 & 0.3733 & False \\
-VNINDEX & EVT\_VN\_BOND\_CRUNCH\_2022 & daily\_return & 0.7273 & 0.4833 & False \\
+CPI & COV20 & r tháng & 4.3294 & 0.015409 & Có \\
+CPI & FED22 & r tháng & 4.9389 & 0.008769 & Có \\
+DXY & COV20 & r ngày & 0.3941 & 0.674309 & Không \\
+DXY & FED22 & r ngày & 0.1305 & 0.877639 & Không \\
+DXY & VN22 & r ngày & 0.2640 & 0.768019 & Không \\
+FEDFUNDS & COV20 & r tháng & 1.9132 & 0.152316 & Không \\
+FEDFUNDS & FED22 & r tháng & 4.0034 & 0.020877 & Có \\
+INDPRO & COV20 & r tháng & 0.4535 & 0.636654 & Không \\
+INDPRO & FED22 & r tháng & 0.2009 & 0.818296 & Không \\
+OIL\_WTI & COV20 & r ngày & 1.1875 & 0.305156 & Không \\
+OIL\_WTI & FED22 & r ngày & 1.0417 & 0.352996 & Không \\
+OIL\_WTI & VN22 & r ngày & 0.9684 & 0.379818 & Không \\
+SP500 & COV20 & r ngày & 4.7211 & 0.008984 & Có \\
+SP500 & FED22 & r ngày & 9.5869 & 0.000071 & Có \\
+SP500 & VN22 & r ngày & 4.7436 & 0.008785 & Có \\
+US10Y & COV20 & r ngày & 5.5307 & 0.004012 & Có \\
+US10Y & FED22 & r ngày & 0.2038 & 0.815612 & Không \\
+US10Y & VN22 & r ngày & 0.0981 & 0.906567 & Không \\
+VNINDEX & COV20 & r ngày & 0.0625 & 0.939455 & Không \\
+VNINDEX & FED22 & r ngày & 0.9859 & 0.373251 & Không \\
+VNINDEX & VN22 & r ngày & 0.7273 & 0.483332 & Không \\
 \bottomrule
 \end{tabular}
 
 }
 \end{table}
 
-\section{Trực quan hóa}
-Mỗi chỉ số có bốn biểu đồ HTML tương tác tại \texttt{deliverables/figures/04\_decomposition}. Các tệp dùng chung một Plotly runtime cục bộ nên có thể mở ngoại tuyến và không lặp lại thư viện trong từng HTML. PNG tĩnh không thuộc hợp đồng bàn giao của pipeline này.
-
-\section{Hạn chế}
 \begin{itemize}
-    \item STL toàn mẫu mang tính mô tả; Trend và Seasonal tại thời điểm $t$ có look-ahead bias nên không được dùng trực tiếp làm đặc trưng dự báo ngoài mẫu.
-    \item Chow Test AR(1) chỉ kiểm định các mốc sự kiện đã biết và không thay thế phương pháp tự phát hiện điểm gãy.
-    \item Trạng thái chỉ đạt COMPLETE khi đủ 8 chỉ số kỳ vọng trong Gold và toàn bộ artifact được sinh thành công.
+\item \textbf{VNINDEX}: Covid-19: $p=0.939455$ (chưa bác bỏ $H_0$); Fed 2022: $p=0.373251$ (chưa bác bỏ $H_0$); Trái phiếu VN 2022: $p=0.483332$ (chưa bác bỏ $H_0$).
+\item \textbf{SP500}: Covid-19: $p=0.008984$ (bác bỏ $H_0$); Fed 2022: $p=0.000071$ (bác bỏ $H_0$); Trái phiếu VN 2022: $p=0.008785$ (bác bỏ $H_0$).
+\item \textbf{US10Y}: Covid-19: $p=0.004012$ (bác bỏ $H_0$); Fed 2022: $p=0.815612$ (chưa bác bỏ $H_0$); Trái phiếu VN 2022: $p=0.906567$ (chưa bác bỏ $H_0$).
+\item \textbf{CPI}: Covid-19: $p=0.015409$ (bác bỏ $H_0$); Fed 2022: $p=0.008769$ (bác bỏ $H_0$).
+\item \textbf{FEDFUNDS}: Covid-19: $p=0.152316$ (chưa bác bỏ $H_0$); Fed 2022: $p=0.020877$ (bác bỏ $H_0$).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deliverables/figures/04_decomposition/report/chow_pvalues.png}
+\caption{Ma trận p-value Chow. Mỗi ô in giá trị và ký hiệu ngưỡng; màu thể hiện $-\log_{10}(p)$, không thể hiện độ lớn tác động kinh tế. Ô xám NA không có kiểm định hợp lệ.}
+\label{fig:p04-chow}
+\end{figure}
+
+Với VNINDEX, chưa bác bỏ $H_0$ chỉ có nghĩa mô hình và cách chia mẫu hiện tại chưa cung cấp đủ bằng chứng về sự thay đổi hệ số. Không được suy ra thị trường không bị tác động, lợi suất độc lập với sự kiện, hay phản ứng chắc chắn có độ trễ. Muốn xét phản ứng trễ cần thực nghiệm riêng với cửa sổ và quy tắc chọn ngày xác định trước. Tương tự, p-value nhỏ ở SP500, US10Y hoặc CPI không phải xác suất sự kiện là nguyên nhân; nhiều mốc phân đoạn trên cùng chuỗi còn dùng các quan sát chồng lấn.
+
+\section{Thiết kế trực quan hóa phục vụ khám phá dữ liệu}
+\subsection{Bốn góc nhìn tương tác và câu hỏi phân tích}
+Tại \texttt{deliverables/figures/04\_decomposition}, mỗi chỉ số được xuất bốn HTML:
+\begin{enumerate}
+\item \texttt{stl\_4panel.html}: mức quan sát, xu thế, mùa vụ và phần dư trên bốn hàng chung thời gian; phù hợp kiểm tra một biến động đi vào cấu phần nào.
+\item \texttt{seasonal\_subseries.html}: 12 ô tháng bố trí bốn cột; chuỗi ngày được lấy trung bình mùa vụ theo năm--tháng trước khi so sánh.
+\item \texttt{cycle\_plot.html}: trục ngang là tháng, màu phân biệt năm, thể hiện mức ổn định của hình thái theo năm. Code hiện tại không ước lượng dải tin cậy.
+\item \texttt{trend\_events.html}: mức quan sát và xu thế với đường sự kiện, nhãn mốc ứng viên và p-value khi có kiểm định. Đường đứng không mặc nhiên là điểm gãy có ý nghĩa.
+\end{enumerate}
+
+\subsection{Nguyên lý thị giác và phạm vi đã hiện thực}
+Theo tư duy Data-to-Ink của Tufte \cite{tufte1983}, các ảnh bản in giảm viền, lưới nhẹ, ghi đơn vị và giữ mốc 0 khi cần đọc dấu. Theo nguyên tắc bố cục nhiều ô của Wilke \cite{wilke2019}, các ô mùa vụ dùng cùng thang đo để tránh phóng đại tháng ít biến động. Trình tự đọc từ toàn cảnh, cấu phần tới kiểm định gợi theo phân cấp thông tin của Few \cite{few2013}; đây là tổ chức nội dung phân tích, chưa phải một Dashboard tích hợp Linked Views hoàn chỉnh của Phần 4.
+
+Biến liên tục không âm $-\log_{10}(p)$ dùng thang màu tuần tự; không dùng bảng màu phân kỳ quanh 0 vốn phù hợp hơn với tương quan có dấu ở Phần 6. Các ngưỡng được bổ sung bằng ký hiệu văn bản để người đọc không phụ thuộc riêng màu sắc. Heatmap dùng NA cho ô thiếu; các trục thành phần STL dùng thang riêng có ghi đơn vị vì mức chỉ số và phần dư khác nhau đáng kể về biên độ.
+
+Bộ 32 HTML là hợp đồng đầu ra tương tác của pipeline hiện hữu. Bốn PNG 300 DPI trong thư mục \texttt{report/} là tài nguyên bổ sung cho báo cáo học thuật, sinh bằng Matplotlib từ kết quả đã lưu; không bật lại Kaleido và không thay thế các HTML. Muốn mở HTML ngoại tuyến phải giữ cả thư mục chứa \texttt{plotly.min.js}; nếu nhúng bằng Streamlit \texttt{components.html}, cần chèn nội dung runtime vào HTML hoặc phục vụ tài nguyên qua HTTP để đường dẫn tương đối được phân giải đúng.
+
+\section{Kiểm chứng, vận hành và bàn giao}
+\subsection{Kiểm thử theo rủi ro}
+Bộ kiểm thử hiện có gồm: tái dựng STL trên chuỗi tổng hợp; từ chối ngày trùng, NaN, vô hạn và chuỗi ngắn; Chow trên chuỗi có gãy và đối chứng không gãy; từ chối thiếu biến mục tiêu; kiểm tra tích hợp với Gold; và so sánh hash CSDL, HTML, chương LaTeX cùng báo cáo qua hai lần chạy. Hash bằng nhau chứng minh tính lặp lại trên cùng dữ liệu và môi trường, không bảo đảm kết quả bit-for-bit giữa mọi phiên bản thư viện.
+
+Hai test tích hợp phụ thuộc Gold: khi chưa có bộ dữ liệu, chúng có thể bị skip. Vì vậy số test được thu thập, số test pass và số test skip phải báo cáo riêng; không dùng một con số trong kịch bản thuyết trình để thay cho log thực thi. Công cụ xuất báo cáo bổ sung kiểm tra bộ hình và chương được sinh từ cùng kết quả, đồng thời không sửa CSDL nguồn.
+
+\subsection{Tái tạo đầu ra theo đúng phạm vi}
+Sau khi nhận bộ Gold chuẩn từ nhóm, có hai lệnh với hai mục đích:
+\begin{lstlisting}[style=mystyle,language=bash]
+# Recompute Phase 4 only; writes its two result tables and HTML.
+python src/04_decomposition/main.py
+
+# Read persisted results; regenerate chapter, Markdown and print figures.
+python src/04_decomposition/export_report.py
+
+# Run the existing Phase 4 tests, including integration/idempotency.
+python -m pytest tests/test_decomposition.py tests/test_chow_test.py tests/test_decomposition_integration.py tests/test_p4_idempotency_hash.py -q
+\end{lstlisting}
+Không chạy lại crawler hoặc tiền xử lý Phần 1 để bổ sung dữ liệu khi máy chưa có Gold; cần nhận đúng snapshot của nhóm. \texttt{export\_report.py} nhận thêm \texttt{--database} nếu cần trỏ tới một bản Gold có sẵn, mở thông qua SDK ở chế độ chỉ đọc. Nó tính lại baseline từ chuỗi nguồn để lập bảng nhưng không fit lại STL và không ghi kết quả vào Gold.
+
+\subsection{Tiêu thụ qua SDK và giới hạn dự báo}
+Ví dụ chạy từ thư mục gốc dự án:
+\begin{lstlisting}[style=mystyle,language=Python]
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("src/01_data_engineering").resolve()))
+from data_loader import DataLoader
+
+with DataLoader() as loader:
+    decomp = loader.get_decomposition_series("VNINDEX")
+    breaks = loader.get_chow_test_results("VNINDEX")
+    # Data are descriptive; a forecasting split needs its own fitting.
+    adjusted = decomp[["date", "seasonally_adjusted"]]
+\end{lstlisting}
+STL toàn mẫu dùng quan sát ở hai phía của một thời điểm để làm trơn. Do đó cả xu thế, mùa vụ và chuỗi hiệu chỉnh mùa vụ toàn mẫu đều có thể mang thông tin tương lai so với thời điểm dự báo. Phần 5 cần fit lại trong cửa sổ huấn luyện hoặc chọn phép xử lý nhân quả; không chỉ cắt các dòng năm 2024 sau khi đã phân rã toàn bộ 2015--2024. Khử mùa vụ cũng không bảo đảm tính dừng.
+
+\section{Đánh giá và hướng hoàn thiện có kiểm soát}
+Đóng góp của Phần 4 là tạo lớp dữ liệu mô tả có thể tái sử dụng, đối soát được phép phân rã và gắn nhận định thị giác với kết quả kiểm định cụ thể. Trong phạm vi hiện tại, số liệu thực nghiệm hỗ trợ phân tích lịch sử; chưa có kết luận về năng lực dự báo, tác động nhân quả hay chiến lược đầu tư.
+
+Các giới hạn cần giữ khi bàn giao gồm: chu kỳ 252 phiên chỉ xấp xỉ lịch năm; thông số làm trơn chưa được phân tích độ nhạy; phần dư chưa có kiểm định nhiễu trắng; Chow dùng AR(1) với ngày phân đoạn cố định và chưa hiệu chỉnh phương sai thay đổi/đa kiểm định; dữ liệu tháng có giới hạn độ dài mẫu. Hướng phát triển hợp lý là phân tích độ nhạy chu kỳ, kiểm định phần dư và thiết kế đánh giá theo thời gian trước khi sử dụng cho dự báo. Mỗi mở rộng phải ghi rõ hợp đồng dữ liệu và không thay đổi ngầm snapshot chuẩn.
+
+\section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
+\subsection{Câu hỏi 1: Vì sao chọn Robust STL và baseline đa thức--biến giả?}
+\textbf{Trả lời:} STL cho phép ước lượng cấu trúc biến đổi theo thời gian bằng LOESS thay vì áp một dạng hàm xu thế toàn cục. Chế độ robust giảm ảnh hưởng của điểm lệch lớn lên làm trơn, phù hợp mục tiêu giữ lại dấu vết cú sốc tài chính. Baseline đa thức bậc hai và biến giả cho một đối chứng dễ giải thích và chi phí thấp. Lựa chọn này phục vụ khám phá lịch sử; muốn nói phương pháp nào dự báo tốt hơn phải có đánh giá ngoài mẫu, không so RMSE tái dựng của STL với RMSE khớp baseline.
+
+\subsection{Câu hỏi 2: Tufte, Wilke và Few được áp dụng cụ thể ra sao?}
+\textbf{Trả lời:} Tufte định hướng giảm lưới và viền không cần thiết, ưu tiên dữ liệu và nhãn đơn vị; Wilke định hướng Small Multiples 12 tháng có cùng thang để so sánh trung thực; Few định hướng thứ tự toàn cảnh--chi tiết--kiểm định. Bốn hàng STL cùng trục thời gian giúp đối chiếu thời điểm, nhưng dùng trục tung riêng có ghi rõ đơn vị. Ma trận p-value thêm số và ký hiệu ngưỡng nên không bắt người đọc suy luận chỉ từ màu. Phần 4 chưa hiện thực cơ chế Brush-and-Link giữa bốn HTML độc lập.
+
+\subsection{Câu hỏi 3: Look-ahead bias xuất hiện ở đâu và tránh thế nào?}
+\textbf{Trả lời:} Dù tầng dữ liệu đã tránh backward-fill, STL toàn mẫu vẫn làm trơn hai phía, nên $T_t$, $S_t$ và $Y_t-S_t$ tại thời điểm $t$ có thể phụ thuộc quan sát sau $t$. Cách an toàn là chỉ dùng kết quả này để mô tả. Nếu dùng cho dự báo, phải xác định điểm chia tập trước, fit biến đổi trong tập huấn luyện hoặc cửa sổ mở rộng và đánh giá trên tương lai chưa được dùng. Không thể giải quyết bằng cách đơn giản bỏ cột phần dư hay chỉ lấy các dòng trước ngày chia từ kết quả đã fit toàn mẫu.
+
+\subsection{Câu hỏi 4: Sai số tái dựng và p-value nói được điều gì?}
+\textbf{Trả lời:} Sai số $Y_t-(T_t+S_t+R_t)$ gần độ chính xác máy xác nhận phép cộng thành phần bảo toàn giá trị, không xác nhận chất lượng dự báo hay phần dư nhiễu trắng. P-value Chow đo mức độ không phù hợp với giả thuyết hệ số AR(1) không đổi dưới mô hình kiểm định; nó không đo xác suất một sự kiện gây ra biến động. Với VNINDEX chưa bác bỏ $H_0$, phải ghi đúng là chưa đủ bằng chứng, không suy ra phản ứng trễ. Ô không đủ 30 quan sát mỗi phía phải ghi NA, khác với kiểm định có $p$ lớn.
+
+\subsection{Câu hỏi 5: Tổ chức dữ liệu nào bảo đảm thành viên sau dùng đúng kết quả?}
+\textbf{Trả lời:} Bảng phân rã phân biệt ngày, chỉ số, tần suất, chu kỳ, phương pháp và cờ robust bằng khóa ghép; lưu đủ mức quan sát, ba thành phần, chuỗi hiệu chỉnh và lỗi tái dựng. Bảng Chow phân biệt chỉ số, ngày sự kiện, biến mục tiêu và mô hình, kèm số mẫu và bậc tự do. Pipeline thay kết quả trong transaction, còn người dùng đọc qua hai API SDK \texttt{get\_decomposition\_series} và \texttt{get\_chow\_test\_results}. Khi bàn giao phải giữ runtime HTML, metadata snapshot và cảnh báo mô tả toàn mẫu; không nối nhầm \texttt{DATE} của bảng phân rã với mã ngày số nguyên của Fact nguồn.
+
+\section*{Nguồn đối chiếu phương pháp và triển khai}
+\addcontentsline{toc}{section}{Nguồn đối chiếu phương pháp và triển khai}
+\begin{itemize}
+\item Statsmodels, tài liệu API STL và ví dụ Robust Fitting: \url{https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.STL.html} và \url{https://www.statsmodels.org/stable/examples/notebooks/generated/stl_decomposition.html}.
+\item Stata, \textit{Computing the Chow statistic}: \url{https://www.stata.com/support/faqs/statistics/computing-chow-statistic/}. Đối chiếu biểu thức kiểm định với cài đặt OLS trong \texttt{chow\_test.py}.
+\item Wilke, \textit{Fundamentals of Data Visualization}, chương bố cục nhiều ô: \url{https://clauswilke.com/dataviz/multi-panel-figures.html}; cùng các tài liệu Tufte và Few trong danh mục chung của báo cáo.
 \end{itemize}

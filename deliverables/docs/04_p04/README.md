@@ -1,94 +1,162 @@
-# 📦 Hướng Dẫn Bàn Giao & Tiêu Thụ Dữ Liệu — Mảng P04
+# Hướng dẫn bàn giao và tiêu thụ dữ liệu — Phần 4
 
-> **Chuyên đề:** Phân Rã Robust STL, Mô Hình Tham Số Đối Chứng, Kiểm Định Điểm Gãy Chow Test & Trực Quan Mùa Vụ Small Multiples  
-> **Phụ trách:** Nguyễn Minh Tuấn (MSSV: 20232356)  
-> **Trạng thái:** ✅ Đã hoàn thành Code & Data 100% (11/11 Unit Tests passed)
+**Chuyên đề:** Robust STL, đối chứng tham số, kiểm định Chow AR(1) và trực quan mùa vụ.
 
----
+**Phụ trách:** Nguyễn Minh Tuấn — MSSV 20232356.
 
-## 1. Danh Mục Sản Phẩm Bàn Giao (Deliverables)
-- **Cơ sở dữ liệu DuckDB Gold (`financial_macro.duckdb`):**
-  * Bảng `fact_decomposition` (12.914 dòng): Lưu trữ 3 thành phần phân rã `trend_component`, `seasonal_component`, `residual_component` và chuỗi đã hiệu chỉnh mùa vụ `seasonally_adjusted` trên toàn bộ 8 chỉ số.
-  * Bảng `fact_chow_test` (21 bản ghi): Lưu thống kê kiểm định Chow test ($F$, $p\text{-value}$, bậc tự do, kết luận) tại 3 mốc sự kiện lớn (`EVT_COVID19_CRASH`, `EVT_FED_RATE_HIKE_2022`, `EVT_VN_BOND_CRUNCH_2022`).
-- **Bộ 32 Biểu đồ Tương tác Plotly (Offline Runtime):**
-  * Thư mục `deliverables/figures/04_decomposition/`: 8 thư mục con cho 8 chỉ số, mỗi chỉ số gồm 4 biểu đồ tương tác:
-    1. `stl_4panel.html`: Phân rã 4 tầng liên kết chung trục thời gian.
-    2. `seasonal_subseries.html`: Phân rã từng tháng/quý theo kỹ thuật Small Multiples (Claus Wilke).
-    3. `cycle_plot.html`: Chu kỳ biến động mùa vụ trung bình kèm dải tin cậy.
-    4. `trend_events.html`: Xu thế LOESS tích hợp nhãn chú thích sự kiện vĩ mô.
-- **Mô hình đối chứng:** `src/04_decomposition/parametric.py` đo lường sai số RMSE/MAE đối chứng với mô hình tham số đa thức bậc 2.
-- **Bộ kiểm thử tự động:** 11 ca kiểm thử trong `tests/test_chow_test.py`, `tests/test_decomposition.py`, `tests/test_decomposition_integration.py`, `tests/test_p4_idempotency_hash.py` (100% pass).
+**Phạm vi:** phân tích mô tả lịch sử; kết quả dự báo hoặc nhân quả không nằm trong hợp đồng này.
 
----
+## 1. Danh mục sản phẩm bàn giao (Deliverables)
 
-## 2. Hướng Dẫn Tiêu Thụ Nhanh (Quick Consumption Code)
+| Sản phẩm | Vị trí và nội dung |
+| --- | --- |
+| Phân rã lưu trong Gold | `fact_decomposition`: snapshot đã đối chiếu có 12.914 dòng, 8 chỉ số |
+| Kiểm định lưu trong Gold | `fact_chow_test`: 21 kết quả AR(1), 7 kết quả có p < 0,05 và 5 có p < 0,01, chưa hiệu chỉnh đa kiểm định |
+| HTML ngoại tuyến | `deliverables/figures/04_decomposition/`: 4 HTML/chỉ số, tổng 32; kèm `plotly.min.js` dùng chung |
+| Ảnh cho bản in | Thư mục `report/` bên trong vùng hình Phần 4: 4 PNG 300 DPI về VNINDEX, CPI và ma trận p-value |
+| Chương học thuật | `deliverables/chapters/04_decomposition.tex`, được `BaoCao.tex` input |
+| Báo cáo kỹ thuật | [04_decomposition_implementation_report.md](04_decomposition_implementation_report.md) |
+| Bằng chứng snapshot | [report_evidence.json](report_evidence.json): SHA-256 Gold, độ phủ, khoảng ngày và chỉ số tái tính; không phải chứng chỉ snapshot của nhóm |
 
-### A. Dành cho Thành viên 5 (Mô hình VAR):
-Lấy chuỗi đã khử mùa vụ (`seasonally_adjusted`) để mô hình hóa:
+Số dòng trên mô tả snapshot đã kiểm tra, không phải hằng số phải ép đạt trên mọi dữ liệu.
+Bộ Gold được phân phối riêng theo hướng dẫn của nhóm trưởng, không commit vào Git.
+Mã nguồn mới nhất không tự bao gồm bộ dữ liệu; không cào lại hoặc làm sạch lại để viết báo cáo.
+
+Bốn HTML của mỗi chỉ số:
+
+- `stl_4panel.html`: mức, xu thế, mùa vụ và phần dư, chung trục thời gian.
+- `seasonal_subseries.html`: 12 ô tháng theo năm; chuỗi ngày tổng hợp trung bình mùa vụ theo năm–tháng.
+- `cycle_plot.html`: mỗi đường một năm, trục ngang là tháng; **chưa có dải tin cậy**.
+- `trend_events.html`: mức, xu thế, mốc ứng viên sự kiện và p-value khi có; **chưa có liên kết lọc giữa bốn HTML**.
+
+## 2. Hướng dẫn tiêu thụ nhanh (Quick Consumption Code)
+
+### Đọc kết quả qua SDK — Phần 5, 7 và 8
+
+Chạy từ thư mục gốc dự án sau khi có Gold:
 
 ```python
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path("src/01_data_engineering").resolve()))
 from data_loader import DataLoader
 
 with DataLoader() as loader:
-    # 1. Lấy chuỗi phân rã Robust STL và chuỗi đã khử mùa vụ
-    df_decomp = loader.get_decomposition_series("VNINDEX", start="2020-01-01")
-    series_sa = df_decomp[["date", "seasonally_adjusted"]].set_index("date")
+    decomp = loader.get_decomposition_series("VNINDEX", start="2020-01-01")
+    chow = loader.get_chow_test_results("VNINDEX")
+    events = loader.query("SELECT * FROM dim_events ORDER BY event_date")
 
-    # 2. Lấy kết quả kiểm định Chow test
-    df_chow = loader.get_chow_test_results("VNINDEX")
-    print("Mốc sự kiện gây gãy cấu trúc có ý nghĩa thống kê:", df_chow[df_chow["significant_05"] == True])
+print(decomp[["date", "observed", "trend_component", "seasonally_adjusted"]].head())
+print(chow[["event_key", "target", "p_value", "n_before", "n_after"]])
 ```
 
-### B. Dành cho Thành viên 8 (Web Dashboard):
-Nhúng trực tiếp các file HTML Plotly offline vào Tab Phân rã của Streamlit:
+`get_decomposition_series(indicator_key=None)` đọc mọi chỉ số; tham số `start`/`end`
+lọc ngày. `get_chow_test_results` hỗ trợ `indicator_key` và `event_key`.
+
+- **Phần 5:** seasonally_adjusted toàn mẫu là sản phẩm mô tả, không đưa thẳng vào train/test. Fit lại biến đổi trên tập huấn luyện và kiểm định tính dừng theo Phần 3; bỏ mùa vụ không đồng nghĩa I(0).
+- **Phần 7:** dùng mốc như ứng viên xây dựng kịch bản; Chow không ước lượng tác động nhân quả hay độ lớn cú sốc.
+- **Phần 8:** hiển thị biến mục tiêu, p-value, số mẫu và lý do ô thiếu; không thay ô thiếu bằng “không gãy”.
+
+### Nhúng HTML ngoại tuyến vào Streamlit
+
+Mở file bằng trình duyệt cần giữ nguyên cấu trúc thư mục và runtime cha.
+Khi nhúng bằng `components.html`, đường dẫn `../plotly.min.js` trong iframe
+không tự trỏ đến filesystem. Ví dụ dưới chèn runtime cục bộ vào nội dung nhúng:
 
 ```python
+from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 
-# Đọc file HTML Plotly offline cục bộ
-with open("reports/figures/04_decomposition/VNINDEX/stl_4panel.html", "r", encoding="utf-8") as f:
-    html_content = f.read()
-components.html(html_content, height=650, scrolling=True)
+@st.cache_data
+def read_decomposition_html(indicator):
+    allowed = {"VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "CPI", "FEDFUNDS", "INDPRO"}
+    if indicator not in allowed:
+        raise ValueError("Unknown indicator")
+    root = Path("deliverables/figures/04_decomposition")
+    html = (root / indicator / "stl_4panel.html").read_text(encoding="utf-8")
+    runtime = (root / "plotly.min.js").read_text(encoding="utf-8")
+    return html.replace('<script src="../plotly.min.js"></script>', "<script>" + runtime + "</script>")
+
+components.html(read_decomposition_html("VNINDEX"), height=1050, scrolling=True)
 ```
 
----
+Ví dụ dùng working directory là gốc dự án; khi triển khai nơi khác, tính đường
+dẫn từ root ứng dụng. Xóa cache hoặc đổi khóa cache khi cập nhật artifact.
 
-## 3. Quy Cách Lược Đồ & Ràng Buộc Dữ Liệu (Data Contract & Notes)
+## 3. Quy cách lược đồ và ràng buộc dữ liệu (Data Contract & Notes)
 
-### 3.1. Thuật Toán Phân Rã Robust STL & Đối Chứng Mô Hình Tham Số
-* **Robust STL (LOESS Smoothing):** Áp dụng thuật toán LOESS kháng ngoại lai từ `statsmodels.tsa.seasonal` để phân rã 8 chuỗi chỉ số thành 3 thành phần cộng tính:
-  $$Y_t = T_t + S_t + R_t$$
-  - Chu kỳ mùa vụ: $s = 252$ phiên cho dữ liệu ngày giao dịch, $s = 12$ tháng cho dữ liệu vĩ mô.
-  - Chuỗi đã hiệu chỉnh mùa vụ: $\text{Seasonally Adjusted} = Y_t - S_t$.
-  - Sai số tái dựng cực tiểu ($\max |Y_t - (T_t + S_t + R_t)| \le 9.09 \times 10^{-13}$), bảo toàn toàn vẹn $100\%$ dữ liệu gốc.
-* **Đối chứng Mô hình Tham số (Parametric Baseline):** Xây dựng baseline kết hợp xu thế đa thức bậc hai ($t + t^2$) và biến giả mùa vụ (11 biến giả tháng cho chuỗi ngày). Sai số RMSE và MAE của STL vượt trội hoàn toàn mô hình tham số cứng.
+### Bảng `fact_decomposition`
 
-### 3.2. Kiểm Định Điểm Gãy Cấu Trúc Chow Test Trên Mô Hình AR(1)
-Thực hiện kiểm định Chow Test trên chuỗi tỷ suất sinh lời ($r_t$) nhằm phát hiện sự thay đổi cấu trúc mang tính thống kê tại 3 mốc sự kiện vĩ mô lớn:
-1. `EVT_COVID19_CRASH` (11/03/2020)
-2. `EVT_FED_RATE_HIKE_2022` (16/03/2022)
-3. `EVT_VN_BOND_CRUNCH_2022` (06/10/2022)
+| Nhóm trường | Kiểu / ý nghĩa |
+| --- | --- |
+| `date_key` | `DATE`, ngày thực tế; SDK trả tên `date` |
+| `indicator_key`, `frequency`, `method` | `VARCHAR`; `daily`/`monthly`, phương pháp `STL` |
+| `period`, `robust` | `INTEGER`, `BOOLEAN`; hiện tại 252 hoặc 12, robust=True |
+| `observed` | `DOUBLE`, mức gốc |
+| `trend_component`, `seasonal_component`, `residual_component` | `DOUBLE`, cùng đơn vị observed |
+| `seasonally_adjusted`, `reconstruction_error` | `DOUBLE`; `observed-seasonal` và `observed-(trend+seasonal+residual)` |
 
-Kết quả chỉ ra biến cố Covid-19 và chu kỳ tăng lãi suất Fed 2022 gây ra gãy cấu trúc có ý nghĩa thống kê cao ($p < 0.01$) trên các tài sản quốc tế (S&P 500, US10Y, CPI), trong khi VN-Index thể hiện tính trễ và biến động nội tại riêng biệt.
+Khóa chính: `(date_key, indicator_key, frequency, period, method, robust)`.
+Không nối trực tiếp `DATE` của bảng này với mã ngày `INTEGER` trong `fact_timeseries`.
+Các thành phần không mặc nhiên độc lập; phần dư không mặc nhiên nhiễu trắng.
 
-### 3.3. Cạm Bẫy Look-Ahead Bias Của Thuật Toán STL
-* Thuật toán Robust STL phân rã chuỗi hai chiều (Two-sided smoothing) trên toàn bộ mẫu lịch sử. Vì vậy, thành phần xu thế $T_t$ của STL toàn mẫu chỉ có giá trị mô tả phân tích lịch sử, **TUYỆT ĐỐI KHÔNG dùng làm đặc trưng dự báo ngoài mẫu**.
+### Bảng `fact_chow_test`
 
----
+| Nhóm trường | Kiểu / ý nghĩa |
+| --- | --- |
+| `indicator_key`, `event_key` | `VARCHAR`; event_key là metadata, không phải khóa chính |
+| `event_date` | `DATE`, mốc ứng viên xác định trước |
+| `target`, `model` | `VARCHAR`; lợi suất theo tần suất, log_return hoặc fallback raw_value; model `AR(1)` |
+| `f_stat`, `p_value` | `DOUBLE`, kiểm định hệ số theo mô hình |
+| `df1`, `df2`, `n_before`, `n_after` | `INTEGER`; bậc tự do, số cặp sau xử lý lag/missing |
+| `significant_05`, `significant_01` | `BOOLEAN`, so p-value chưa hiệu chỉnh với hai ngưỡng |
 
-## 4. Hướng Dẫn Vận Hành & Tài Liệu Nghiên Cứu Chi Tiết (Runbook & References)
+Khóa chính: `(indicator_key, event_date, target, model)`.
+Tập trước dùng ngày `< event_date`, tập sau dùng ngày `>= event_date`.
+Tối thiểu 30 cặp mỗi phía; ba chuỗi tháng không đủ đoạn sau 06/10/2022 nên tổng
+hiện tại là 21, không phải 24. Code ưu tiên cột `daily_return` có hơn 50 giá trị
+không thiếu, rồi `log_return`; nhãn `monthly_return` thể hiện tần suất tháng.
+Không mô tả nhãn này thành sai phân lãi suất hoặc mặc định mọi biến đã qua ADF/KPSS.
 
-### 4.1. Lệnh Thực Thi & Chạy Kiểm Thử Phần 4
+### Diễn giải và toàn vẹn
+
+- Max reconstruction error khoảng `9.095e-13` đo toàn vẹn số học. Không so trực tiếp với RMSE baseline để tuyên bố STL dự báo vượt trội.
+- Có 7/21 kết quả p < 0,05; không phải mọi chỉ số quốc tế đều gãy ở mọi mốc. CPI–Covid có p khoảng 0,0154, không phải p < 0,01.
+- VNINDEX chưa bác bỏ H0 ở ba mốc; chưa đủ bằng chứng kết luận phản ứng trễ hoặc không bị tác động.
+- Chưa hiệu chỉnh đa kiểm định, phương sai thay đổi hoặc tự tìm ngày gãy. P-value không phải độ lớn tác động kinh tế.
+- Các thành phần STL toàn mẫu, kể cả seasonally_adjusted, có thể mang thông tin tương lai khi dùng cho dự báo.
+- Pipeline thay các dòng STL và AR(1) trong một transaction; file được ghi riêng. Transaction Gold không bảo đảm tính nguyên tử toàn bộ thư mục artifact.
+- Giữ ngoại lai được upstream chấp nhận; không tự sửa snapshot, schema Phần 1/2 hay nguồn sự kiện.
+
+## 4. Tài liệu nghiên cứu chi tiết (Deep-Dive References)
+
+Chương LaTeX có lý thuyết, bốn hình với chú giải, kết quả theo chỉ số, nguyên lý
+thị giác, giới hạn và đúng 5 câu hỏi vấn đáp. Sửa nội dung tại
+`src/04_decomposition/report_chapter.tex` rồi tái tạo, tránh sửa riêng file sinh ra.
+
 ```bash
-# Thực thi pipeline phân rã, tính Chow test, cập nhật DuckDB và xuất biểu đồ
+# Read persisted Gold; write figures, chapter, Markdown and evidence only.
+python src/04_decomposition/export_report.py
+
+# Optional: use an existing snapshot elsewhere, read-only.
+python src/04_decomposition/export_report.py --database path/to/financial_macro.duckdb
+
+# Existing pipeline: recompute only when analytical refresh is needed.
 python src/04_decomposition/main.py
 
-# Chạy toàn bộ 11 ca kiểm thử Phần 4
-python -m pytest tests/test_chow_test.py tests/test_decomposition.py tests/test_decomposition_integration.py tests/test_p4_idempotency_hash.py -v
+# Existing Phase 4 tests, including integration/idempotency.
+python -m pytest tests/test_decomposition.py tests/test_chow_test.py tests/test_decomposition_integration.py tests/test_p4_idempotency_hash.py -q
+
+# Report-specific validation, including read-only export.
+python -m pytest tests/test_decomposition_report.py -q
 ```
 
-### 4.2. Tham Khảo Tài Liệu Chi Tiết
-- Pipeline thực thi tự động: `src/04_decomposition/main.py`.
-- Báo cáo chi tiết kỹ thuật: `deliverables/docs/04_p04/04_decomposition_implementation_report.md`.
-- Chương báo cáo LaTeX: `deliverables/chapters/04_decomposition.tex` (được `\input` vào `BaoCao.tex`).
+Không dùng `--all` như một hợp đồng CLI được hỗ trợ; entrypoint hiện gọi `main()`
+trực tiếp. Thống kê test phải lấy từ log, ghi cả pass/skip. PNG là workflow
+Matplotlib riêng, không khôi phục Kaleido.
+
+Nguồn phương pháp: [Statsmodels STL](https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.STL.html),
+[Robust Fitting](https://www.statsmodels.org/stable/examples/notebooks/generated/stl_decomposition.html),
+[Chow statistic — Stata](https://www.stata.com/support/faqs/statistics/computing-chow-statistic/),
+[Small Multiples — Wilke](https://clauswilke.com/dataviz/multi-panel-figures.html).

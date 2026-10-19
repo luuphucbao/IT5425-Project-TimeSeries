@@ -1,0 +1,198 @@
+{
+  "source_file": "financial_macro.duckdb",
+  "source_sha256": "51f7d92464e35ed02ece3c16972ee89996141910edfadda5569abcf877944de9",
+  "database_unchanged": true,
+  "source_note": "Local persisted snapshot; hash does not certify the team's distributed snapshot.",
+  "stl_refitted": false,
+  "metrics": [
+    {
+      "Indicator": "CPI",
+      "Frequency": "monthly",
+      "Period": 12,
+      "N": 120,
+      "STL RMSE": 0.0,
+      "STL MAE": 0.0,
+      "STL Max Error": 0.0,
+      "Residual SD": 1.4779740451966747,
+      "Baseline RMSE": 3.6934103854777693,
+      "Baseline MAE": 2.859040070817282
+    },
+    {
+      "Indicator": "DXY",
+      "Frequency": "daily",
+      "Period": 252,
+      "N": 2514,
+      "STL RMSE": 8.502738399336894e-16,
+      "STL MAE": 5.08741815580024e-17,
+      "STL Max Error": 1.4210854715202004e-14,
+      "Residual SD": 2.5433661536991483,
+      "Baseline RMSE": 3.569111971694262,
+      "Baseline MAE": 2.7649030036513853
+    },
+    {
+      "Indicator": "FEDFUNDS",
+      "Frequency": "monthly",
+      "Period": 12,
+      "N": 120,
+      "STL RMSE": 5.1806019192605695e-17,
+      "STL MAE": 1.231653667943533e-17,
+      "STL Max Error": 4.440892098500626e-16,
+      "Residual SD": 0.38806277708240583,
+      "Baseline RMSE": 1.1715268257004186,
+      "Baseline MAE": 1.0147835706608694
+    },
+    {
+      "Indicator": "INDPRO",
+      "Frequency": "monthly",
+      "Period": 12,
+      "N": 120,
+      "STL RMSE": 0.0,
+      "STL MAE": 0.0,
+      "STL Max Error": 0.0,
+      "Residual SD": 2.280195740844519,
+      "Baseline RMSE": 2.688290264581542,
+      "Baseline MAE": 1.7626462048924687
+    },
+    {
+      "Indicator": "OIL_WTI",
+      "Frequency": "daily",
+      "Period": 252,
+      "N": 2512,
+      "STL RMSE": 1.369004281903102e-15,
+      "STL MAE": 2.333589796982813e-16,
+      "STL Max Error": 1.4210854715202004e-14,
+      "Residual SD": 8.207624634286331,
+      "Baseline RMSE": 13.208338959374268,
+      "Baseline MAE": 9.403225946635862
+    },
+    {
+      "Indicator": "SP500",
+      "Frequency": "daily",
+      "Period": 252,
+      "N": 2515,
+      "STL RMSE": 1.025902688421864e-13,
+      "STL MAE": 2.3505827282401724e-14,
+      "STL Max Error": 9.094947017729282e-13,
+      "Residual SD": 240.002567230922,
+      "Baseline RMSE": 295.68522609937077,
+      "Baseline MAE": 219.8600231868666
+    },
+    {
+      "Indicator": "US10Y",
+      "Frequency": "daily",
+      "Period": 252,
+      "N": 2514,
+      "STL RMSE": 9.700483198049753e-17,
+      "STL MAE": 2.5503333202904848e-17,
+      "STL Max Error": 8.881784197001252e-16,
+      "Residual SD": 0.29529416652650065,
+      "Baseline RMSE": 0.7262268245562693,
+      "Baseline MAE": 0.6121059356827603
+    },
+    {
+      "Indicator": "VNINDEX",
+      "Frequency": "daily",
+      "Period": 252,
+      "N": 2499,
+      "STL RMSE": 3.9521237043706337e-14,
+      "STL MAE": 1.0190416826587431e-14,
+      "STL Max Error": 2.2737367544323206e-13,
+      "Residual SD": 110.89885289420165,
+      "Baseline RMSE": 129.39519875435155,
+      "Baseline MAE": 95.5098482723425
+    }
+  ],
+  "coverage": [
+    {
+      "Indicator": "VNINDEX",
+      "Status": "PROCESSED",
+      "Observations": 2499,
+      "Note": "daily, period=252"
+    },
+    {
+      "Indicator": "SP500",
+      "Status": "PROCESSED",
+      "Observations": 2515,
+      "Note": "daily, period=252"
+    },
+    {
+      "Indicator": "OIL_WTI",
+      "Status": "PROCESSED",
+      "Observations": 2512,
+      "Note": "daily, period=252"
+    },
+    {
+      "Indicator": "US10Y",
+      "Status": "PROCESSED",
+      "Observations": 2514,
+      "Note": "daily, period=252"
+    },
+    {
+      "Indicator": "DXY",
+      "Status": "PROCESSED",
+      "Observations": 2514,
+      "Note": "daily, period=252"
+    },
+    {
+      "Indicator": "CPI",
+      "Status": "PROCESSED",
+      "Observations": 120,
+      "Note": "monthly, period=12"
+    },
+    {
+      "Indicator": "FEDFUNDS",
+      "Status": "PROCESSED",
+      "Observations": 120,
+      "Note": "monthly, period=12"
+    },
+    {
+      "Indicator": "INDPRO",
+      "Status": "PROCESSED",
+      "Observations": 120,
+      "Note": "monthly, period=12"
+    }
+  ],
+  "chow_rows": 21,
+  "significant_05_unadjusted": 7,
+  "significant_01_unadjusted": 5,
+  "date_ranges": {
+    "CPI": {
+      "start": "2015-01-01",
+      "end": "2024-12-01"
+    },
+    "DXY": {
+      "start": "2015-01-02",
+      "end": "2024-12-30"
+    },
+    "FEDFUNDS": {
+      "start": "2015-01-01",
+      "end": "2024-12-01"
+    },
+    "INDPRO": {
+      "start": "2015-01-01",
+      "end": "2024-12-01"
+    },
+    "OIL_WTI": {
+      "start": "2015-01-02",
+      "end": "2024-12-30"
+    },
+    "SP500": {
+      "start": "2015-01-02",
+      "end": "2024-12-30"
+    },
+    "US10Y": {
+      "start": "2015-01-02",
+      "end": "2024-12-30"
+    },
+    "VNINDEX": {
+      "start": "2015-01-05",
+      "end": "2024-12-31"
+    }
+  },
+  "print_figures": [
+    "chow_pvalues.png",
+    "cpi_seasonal_subseries.png",
+    "vnindex_baseline.png",
+    "vnindex_stl.png"
+  ]
+}
