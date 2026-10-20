@@ -3,37 +3,374 @@
 % Sinh vien phu trach: Do Hong Duc - MSSV: 20235040
 % ===========================================================================
 
-\chapter{MÔ HÌNH HÓA CHUỖI THỜI GIAN ĐA CHIỀU (VAR), DỰ BÁO BẤT ĐỊNH VÀ PHÂN RÃ PHƯƠNG SAI FEVD}
-
-\section{Bối cảnh nghiên cứu và mục tiêu phân hệ}
-Phân hệ Phần 5 tiếp nhận các chuỗi dừng $I(0)$ chuẩn hóa từ Phần 3 để ước lượng hệ phương trình Vector Autoregressive (VAR), kiểm định quan hệ nhân quả Granger giữa thị trường quốc tế và Việt Nam, mô phỏng phản ứng lan truyền cú sốc qua hàm IRF và phân rã phương sai sai số dự báo (FEVD).
+\chapter{Dịch vụ Mô hình hóa Đa biến VAR, Lược đồ Dự báo và Trực quan hóa Sự Không Chắc Chắn}
 
 \section{Hồ sơ chuyên môn sinh viên phụ trách}
 \begin{table}[H]
 \centering
 \small
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X}
 \toprule
-\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 5 --- MULTIDIMENSIONAL VAR \& FEVD}} \\
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 5 --- VAR \& UNCERTAINTY VIZ}} \\
 \midrule
 \textbf{Sinh viên thực hiện:} & \textbf{Đỗ Hồng Đức} --- MSSV: \textbf{20235040} \\
-\textbf{Phần việc đảm nhiệm:} & Phần 5: Mô hình VAR đa chiều, Kiểm định Granger, Dự báo Fan Chart \& FEVD \\
-\textbf{Công nghệ \& Thư viện:} & Python, \texttt{statsmodels.tsa.api.VAR}, SciPy, NumPy, DuckDB \\
-\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Ma trận chuỗi dừng $I(0)$ từ Phần 3 qua SDK \texttt{DataLoader}, chuỗi khử mùa vụ từ Phần 4. \newline \textbf{Bàn giao:} Lược đồ bảng \texttt{fact\_var\_forecast}, \texttt{fact\_granger\_causality}, \texttt{fact\_fevd}, \texttt{fact\_irf} trong DuckDB Gold cho Phần 7 và Phần 8. \\
-\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/05\_multidim_var/}, kiểm thử \texttt{tests/test\_multidim\_var.py} \\
-\textbf{Tình trạng:} & Đang triển khai (Sprint 3) \\
+\textbf{Phần việc đảm nhiệm:} & Phần 5: Dịch vụ phân tích mô hình VAR đa chiều, quản lý lược đồ dự báo và trực quan hóa sự không chắc chắn \\
+\textbf{Nhiệm vụ chính:} & Ước lượng $\text{VAR}(p)$ bằng \texttt{statsmodels}; kiểm định Granger; tính IRF trực giao Cholesky, FEVD và dự báo 12 bước kèm dải tin cậy; quản lý lược đồ 4 bảng kết quả trong DuckDB Gold; đóng gói SDK phân tích; trực quan hóa sự không chắc chắn. \\
+\textbf{Công nghệ \& Thư viện:} & Python, \texttt{statsmodels}, SciPy, NumPy, pandas, DuckDB, matplotlib, pytest \\
+\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} chuỗi dừng $I(0)$ của Phần 3 và chuỗi gốc FEDFUNDS qua SDK \texttt{DataLoader}; bảng sự kiện \texttt{dim\_events} và kết quả Chow test \texttt{fact\_chow\_test} của Phần 4. \newline \textbf{Bàn giao:} 4 bảng \texttt{fact\_var\_forecast}, \texttt{fact\_granger\_causality}, \texttt{fact\_fevd}, \texttt{fact\_irf} trong DuckDB Gold; SDK \texttt{VARAnalyticsService}; 17 biểu đồ PNG 300 DPI. \\
+\textbf{Giải pháp kỹ thuật:} & Hai cấu hình mô hình (ngày và tháng); chọn bậc trễ theo BIC kết hợp kiểm định Portmanteau; biến giả xung cho các sự kiện có điểm gãy Chow; kiểm tra độ nhạy thứ tự Cholesky; ghi kết quả idempotent trong một transaction; mô phỏng cú sốc bằng phép nhân ma trận trong RAM. \\
+\textbf{Khó khăn \& Cách xử lý:} & FEDFUNDS không đạt $I(0)$ $\to$ dùng $\Delta$FEDFUNDS làm biến ngoại sinh; lịch HOSE/NYSE lệch nhau $\to$ chỉ giữ ngày cả 5 chuỗi cùng có quan sát; BIC chọn $p=1$ nhưng phần dư còn tự tương quan $\to$ tăng $p$ tới bậc nhỏ nhất đạt nhiễu trắng; cú sốc Covid-19 và lãi suất 2022 $\to$ biến giả xung dựa trên Chow test của Phần 4. \\
+\textbf{Kết quả đạt được:} & VAR(1) ngày và VAR(3) tháng đều ổn định; 32 kiểm định Granger, 492 dòng FEVD, 533 dòng IRF, 108 dòng dự báo trong Gold; \texttt{simulate\_shock} phản hồi dưới 15 ms; 22/22 kiểm thử tự động đạt. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{Cơ sở lý thuyết kinh tế lượng}
-Mô hình Vector Autoregressive bậc $p$ ($\text{VAR}(p)$) cho $K$ biến số nội sinh:
+\section{Bối cảnh và mục tiêu phân hệ}
+Phần 5 tiếp nhận các chuỗi dừng $I(0)$ đã được Phần 3 kiểm định chéo ADF/KPSS, ước lượng hệ phương trình tự hồi quy vector $\text{VAR}(p)$ để trả lời ba câu hỏi nghiệp vụ của đề tài: (i) thị trường nào dẫn dắt thị trường nào (nhân quả Granger), (ii) một cú sốc lan truyền và được hấp thụ trong bao lâu (hàm phản ứng xung lực IRF), (iii) biến động của VN-Index bắt nguồn từ đâu (phân rã phương sai FEVD). Đúng định hướng của học phần, mô hình đóng vai trò một \textbf{dịch vụ phân tích} (Analytics Worker) trong pipeline dữ liệu: toàn bộ thuật toán dùng thư viện chuẩn \texttt{statsmodels}, còn trọng tâm của phân hệ là quản lý lược đồ dữ liệu đầu ra trong DuckDB Gold và trực quan hóa trung thực sự không chắc chắn.
+
+\section{Cơ sở lý thuyết}
+
+\subsection{Mô hình VAR(p) và điều kiện ổn định}
+Với $K$ biến nội sinh, mô hình tự hồi quy vector bậc $p$:
 \begin{equation}
-    \mathbf{Y}_t = \mathbf{c} + \sum_{i=1}^p \mathbf{A}_i \mathbf{Y}_{t-i} + \mathbf{u}_t, \quad \mathbf{u}_t \sim \mathcal{N}(\mathbf{0}, \boldsymbol{\Sigma}_u)
+    \mathbf{Y}_t = \mathbf{c} + \sum_{i=1}^{p} \mathbf{A}_i \mathbf{Y}_{t-i} + \mathbf{B}\,\mathbf{x}_t + \mathbf{u}_t, \qquad \mathbf{u}_t \sim \text{WN}(\mathbf{0}, \boldsymbol{\Sigma}_u),
+\end{equation}
+trong đó $\mathbf{x}_t$ là vector biến ngoại sinh ($\Delta$FEDFUNDS và các biến giả sự kiện). Vì mọi phương trình có cùng tập biến giải thích, ước lượng OLS từng phương trình trùng với ước lượng hợp lý cực đại của cả hệ. Mô hình ổn định khi mọi nghiệm của
+\begin{equation}
+    \det\left(\mathbf{I}_K - \mathbf{A}_1 z - \dots - \mathbf{A}_p z^p\right) = 0
+\end{equation}
+nằm ngoài vòng tròn đơn vị, tương đương mọi trị riêng $\lambda$ của ma trận đồng hành thỏa $|\lambda| < 1$. Khi đó cú sốc tắt dần và mô hình có biểu diễn trung bình trượt vô hạn $\mathbf{Y}_t = \boldsymbol{\mu} + \sum_{i \ge 0} \boldsymbol{\Psi}_i \mathbf{u}_{t-i}$.
+
+\subsection{Lựa chọn bậc trễ và chẩn đoán phần dư}
+Số tham số tăng theo $K^2 p$, nên bậc trễ được chọn bằng tiêu chuẩn thông tin:
+\begin{equation}
+    \text{AIC}(p) = \ln|\hat{\boldsymbol{\Sigma}}_u(p)| + \frac{2 p K^2}{T}, \qquad
+    \text{BIC}(p) = \ln|\hat{\boldsymbol{\Sigma}}_u(p)| + \frac{\ln T \cdot p K^2}{T}.
+\end{equation}
+BIC phạt số tham số nặng hơn AIC ($\ln T > 2$ khi $T > 7$) nên chọn mô hình gọn hơn. Kiểm định Portmanteau đa biến (hiệu chỉnh mẫu nhỏ) với $H_0$: phần dư không tự tương quan tới độ trễ $h$ được dùng để xác nhận phần dư là nhiễu trắng.
+
+\subsection{Nhân quả Granger}
+Biến $X$ \emph{Granger-cause} biến $Y$ nếu quá khứ của $X$ cải thiện dự báo $Y$. Trong VAR, đây là kiểm định F cho $H_0: (\mathbf{A}_i)_{YX} = 0, \; \forall i = 1,\dots,p$. Granger là khái niệm về khả năng dự báo, không đồng nghĩa với quan hệ nhân quả kinh tế.
+
+\subsection{IRF trực giao và FEVD}
+Phần dư $\mathbf{u}_t$ tương quan đồng thời nên không cô lập được cú sốc riêng của từng biến. Phân rã Cholesky $\boldsymbol{\Sigma}_u = \mathbf{P}\mathbf{P}'$ với $\mathbf{P}$ tam giác dưới tạo các cú sốc trực giao $\boldsymbol{\varepsilon}_t = \mathbf{P}^{-1}\mathbf{u}_t$ có phương sai đơn vị. Hàm phản ứng xung lực trực giao là $\boldsymbol{\Theta}_h = \boldsymbol{\Psi}_h \mathbf{P}$: phần tử $(\Theta_h)_{ij}$ là phản ứng của biến $i$ sau $h$ kỳ trước cú sốc một độ lệch chuẩn vào biến $j$. Do $\mathbf{P}$ tam giác dưới, biến đứng trước trong thứ tự không phản ứng tức thời với cú sốc của biến đứng sau. Tỷ lệ phân rã phương sai sai số dự báo:
+\begin{equation}
+    \omega_{ij}(h) = \frac{\sum_{s=0}^{h-1} (\Theta_s)_{ij}^2}{\sum_{s=0}^{h-1} \sum_{k=1}^{K} (\Theta_s)_{ik}^2}, \qquad \sum_{j=1}^{K} \omega_{ij}(h) = 1.
 \end{equation}
 
-\section{Thiết kế thực nghiệm và kết quả phân tích}
-% Cac bang so lieu va bieu do Fan Chart se duoc cap nhat tai day
+\subsection{Dự báo và sự không chắc chắn}
+Ma trận hiệp phương sai sai số dự báo $h$ bước tăng dần theo chân trời:
+\begin{equation}
+    \boldsymbol{\Omega}(h) = \sum_{i=0}^{h-1} \boldsymbol{\Psi}_i \boldsymbol{\Sigma}_u \boldsymbol{\Psi}_i',
+\end{equation}
+nên khoảng tin cậy $\hat{y}_{T+h} \pm z_{1-\alpha/2}\sqrt{\Omega_{ii}(h)}$ mở rộng theo $h$ và hội tụ về phương sai vô điều kiện khi mô hình ổn định. Đây là cơ sở toán học của Fan Chart.
+
+\section{Thiết kế thực nghiệm và phân tích dữ liệu}
+
+\subsection{Chuẩn bị dữ liệu đầu vào}
+Toàn bộ dữ liệu đi qua SDK \texttt{DataLoader} của Phần 1; Phần 5 không tự viết truy vấn biến đổi dữ liệu. Các nguyên tắc sau đều được khóa bằng kiểm thử tự động:
+\begin{itemize}
+    \item \textbf{Chỉ dùng chuỗi $I(0)$:} hàm \texttt{get\_stationary\_series()} chỉ trả về chuỗi có \texttt{selected\_for\_p5 = TRUE}. Biến không được Phần 3 xác nhận sẽ làm pipeline báo lỗi thay vì bị bỏ qua âm thầm.
+    \item \textbf{Không trộn tần suất:} với mô hình tháng, log return ngày được cộng dồn trong tháng. Do tính cộng của log return, tổng này đúng bằng log return của cả tháng:
+    \begin{equation}
+        \sum_{t \in m} \ln\frac{P_t}{P_{t-1}} = \ln\frac{P_{\text{cuối}(m)}}{P_{\text{cuối}(m-1)}}.
+    \end{equation}
+    \item \textbf{Không rò rỉ tương lai và đối chiếu với bảng Silver:} lịch giao dịch HOSE và NYSE lệch nhau (2.591 ngày có ít nhất một chuỗi, 2.418 ngày có đủ 5 chuỗi). Bảng Silver \texttt{market\_daily} của Phần 1 đồng bộ lịch bằng \texttt{ffill} \emph{mức giá}, phù hợp cho trực quan hóa giá. Phần 5 lại làm việc trên \emph{lợi suất} đã được Phần 3 tính trên lịch riêng của từng sàn; nếu dùng giá đã \texttt{ffill}, mỗi ngày nghỉ lễ sẽ sinh một lợi suất bằng 0 giả tạo và làm méo phương sai. Vì vậy Phần 5 chỉ giữ giao của các lịch, không \texttt{bfill} (rò rỉ tương lai) và không \texttt{ffill} lợi suất. Lợi suất của ngày sau kỳ nghỉ đã bao trùm cả giai đoạn nghỉ nên không mất thông tin giá. Đây là lý do số quan sát của mô hình ngày (2.417 sau khi trừ 1 kỳ làm giá trị trễ) khác số dòng của bảng Silver.
+\end{itemize}
+
+\subsection{Liên kết dữ liệu với Phần 4}
+\textbf{Biến giả sự kiện dựa trên Chow test.} Phần 5 đọc \texttt{dim\_events} và \texttt{fact\_chow\_test} qua \texttt{DataLoader}, chọn các sự kiện có điểm gãy cấu trúc ở mức 5\% tại ít nhất một biến nội sinh của mô hình, rồi tạo biến giả xung (Dummy Impulse) bằng 1 tại kỳ xảy ra sự kiện (phiên giao dịch đầu tiên từ ngày sự kiện, hoặc tháng của sự kiện) và bằng 0 ở các kỳ khác. Biến giả hấp thụ cú sốc bất thường để không làm lệch các hệ số ước lượng trên 10 năm.
+
+\begin{table}[H]
+\centering
+\caption{Sự kiện được chọn làm biến giả theo kết quả Chow test của Phần 4}
+\label{tab:p5_events}
+\begin{tabular}{lll}
+\toprule
+Sự kiện & Ngày & Biến nội sinh có điểm gãy ($p < 0.05$) \\
+\midrule
+\texttt{EVT\_COVID19\_CRASH} & 11/03/2020 & CPI, SP500, US10Y \\
+\texttt{EVT\_FED\_RATE\_HIKE\_2022} & 16/03/2022 & CPI, SP500 \\
+\texttt{EVT\_VN\_BOND\_CRUNCH\_2022} & 06/10/2022 & SP500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Không dùng chuỗi khử mùa vụ \texttt{seasonally\_adjusted}.} Kế hoạch gợi ý tham khảo chuỗi khử mùa vụ của Phần 4 cho CPI và INDPRO. Sau khi đối chiếu, Phần 5 quyết định không đưa chuỗi này vào mô hình vì hai lý do. Thứ nhất, CPI (mã FRED \texttt{CPIAUCSL}) và INDPRO đều đã được cơ quan công bố (BLS và Fed) khử mùa vụ từ nguồn; thành phần mùa vụ mà Robust STL tìm thêm rất nhỏ (độ lệch chuẩn 0.53 so với 1.48 của phần dư với CPI; 0.28 so với 2.28 với INDPRO), dùng lại sẽ là khử mùa vụ hai lần. Thứ hai, STL làm trơn hai phía trên toàn mẫu nên thành phần mùa vụ tại thời điểm $t$ chứa thông tin tương lai; đưa vào mô hình dùng để dự báo sẽ gây look-ahead bias, trái quy tắc của nhóm về tính chất in-sample của STL.
+
+\subsection{Hai cấu hình mô hình}
+FEDFUNDS có trạng thái \texttt{inconclusive} ở Phần 3 nên không được đưa vào hệ nội sinh. Mô hình tháng dùng $\Delta$FEDFUNDS làm biến ngoại sinh: dạng sai phân bậc một có ý nghĩa kinh tế rõ ràng (mức Fed tăng/giảm lãi suất trong tháng), tránh sai phân bậc hai khó diễn giải. Kiểm định của Phần 3 cho $\Delta$FEDFUNDS nằm sát ngưỡng (ADF $p = 0.065$, KPSS không bác bỏ), đây là hạn chế được ghi nhận.
+
+\begin{table}[H]
+\centering
+\caption{Hai cấu hình mô hình VAR của Phần 5}
+\label{tab:p5_configs}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llllc}
+\toprule
+\texttt{model\_key} & Tần suất & Biến nội sinh (thứ tự Cholesky) & Ngoại sinh & \texttt{maxlags} \\
+\midrule
+\texttt{daily\_market} & Ngày & US10Y $\to$ OIL\_WTI $\to$ DXY $\to$ SP500 $\to$ VNINDEX & 3 biến giả sự kiện & 10 \\
+\texttt{monthly\_macro} & Tháng & CPI $\to$ INDPRO $\to$ SP500 $\to$ VNINDEX & $\Delta$FEDFUNDS, 3 biến giả sự kiện & 6 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Thứ tự Cholesky đi từ biến vĩ mô toàn cầu tới thị trường Mỹ rồi tới thị trường Việt Nam: VN-Index là thị trường nhỏ, chịu tác động từ bên ngoài nhưng hầu như không tác động ngược tức thời lên lãi suất Mỹ. Độ nhạy của kết quả với giả định này được kiểm tra ở Mục~\ref{sec:p5_ordering}.
+
+\subsection{Quy tắc chọn bậc trễ}
+Kế hoạch yêu cầu đồng thời ``ưu tiên BIC'' và ``phần dư phải là nhiễu trắng''. Pipeline kết hợp hai yêu cầu: bắt đầu từ bậc theo BIC, tăng $p$ tới bậc nhỏ nhất có phần dư qua kiểm định Portmanteau ($\alpha = 5\%$); nếu không bậc nào đạt trong \texttt{maxlags}, giữ bậc BIC và ghi nhận \texttt{no\_lag\_passed\_whiteness} --- cùng triết lý ghi nhận trung thực trạng thái \texttt{inconclusive} của Phần 3.
+
+\subsection{Kết quả ước lượng và chẩn đoán}
+
+\begin{table}[H]
+\centering
+\caption{Chẩn đoán hai mô hình VAR}
+\label{tab:p5_diagnostics}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lcc}
+\toprule
+Chỉ tiêu & \texttt{daily\_market} & \texttt{monthly\_macro} \\
+\midrule
+Mẫu ước lượng & 07/01/2015 -- 30/12/2024 & 06/2015 -- 12/2024 \\
+Số quan sát & 2.417 & 115 \\
+Bậc trễ theo AIC / BIC / HQIC & 10 / 1 / 2 & 4 / 1 / 2 \\
+Bậc trễ được chọn & 1 & 3 \\
+Lý do & không bậc nào qua Portmanteau & bậc nhỏ nhất đạt nhiễu trắng \\
+Ổn định, $\max|\lambda|$ & Có, 0.167 & Có, 0.806 \\
+Portmanteau, $p$-value & $< 0.001$ & 0.088 \\
+Jarque-Bera đa biến & Bác bỏ chuẩn & Bác bỏ chuẩn \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Cả hai mô hình đều ổn định (Hình~\ref{fig:p5_unit_circle}). Mô hình ngày có $\max|\lambda| = 0.167$ nên cú sốc tắt gần như hoàn toàn sau 2--3 phiên; mô hình tháng có $\max|\lambda| = 0.806$ nên cú sốc vĩ mô kéo dài nhiều tháng. Phần dư mô hình ngày vẫn còn tự tương quan ở mọi bậc trễ thử nghiệm: với hơn 2.400 quan sát, kiểm định đủ mạnh để bác bỏ cả tự tương quan rất nhỏ, đồng thời lợi suất tài chính có biến động tụ cụm (hiệu ứng ARCH) mà VAR tuyến tính không mô hình hóa. Phần dư không chuẩn ở cả hai mô hình phản ánh đuôi dày của lợi suất tài chính; ước lượng OLS vẫn vững nhưng dải tin cậy dự báo dựa trên giả định chuẩn cần được đọc thận trọng.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.45\textwidth]{deliverables/figures/05_multidim_var/unit_circle_daily_market.png}
+\hfill
+\includegraphics[width=0.45\textwidth]{deliverables/figures/05_multidim_var/unit_circle_monthly_macro.png}
+\caption{Unit Circle Plot: trị riêng ma trận đồng hành của mô hình ngày (trái) và tháng (phải) đều nằm trong vòng tròn đơn vị}
+\label{fig:p5_unit_circle}
+\end{figure}
+
+\subsection{Ma trận nhân quả Granger}
+
+\begin{table}[H]
+\centering
+\caption{Các cặp nhân quả Granger có ý nghĩa ở mức 5\%}
+\label{tab:p5_granger}
+\begin{tabular}{lllrr}
+\toprule
+Mô hình & Nguyên nhân & Kết quả & $F$ & $p$-value \\
+\midrule
+\texttt{daily\_market} & SP500 & VNINDEX & 113.85 & $< 0.001$ \\
+\texttt{daily\_market} & SP500 & DXY & 29.68 & $< 0.001$ \\
+\texttt{daily\_market} & US10Y & DXY & 10.33 & 0.001 \\
+\texttt{daily\_market} & SP500 & US10Y & 6.51 & 0.011 \\
+\texttt{daily\_market} & OIL\_WTI & VNINDEX & 4.97 & 0.026 \\
+\texttt{daily\_market} & VNINDEX & US10Y & 4.09 & 0.043 \\
+\midrule
+\texttt{monthly\_macro} & VNINDEX & INDPRO & 5.55 & 0.001 \\
+\texttt{monthly\_macro} & INDPRO & VNINDEX & 4.60 & 0.004 \\
+\texttt{monthly\_macro} & CPI & SP500 & 4.37 & 0.005 \\
+\texttt{monthly\_macro} & INDPRO & CPI & 3.27 & 0.021 \\
+\texttt{monthly\_macro} & CPI & VNINDEX & 3.22 & 0.023 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Phát hiện nổi bật nhất là \textbf{S\&P 500 dẫn dắt VN-Index} ở tần suất ngày ($F = 113.9$). Đây là hệ quả của lệch múi giờ: phiên Mỹ đóng cửa sau phiên Việt Nam, nên thông tin của phiên Mỹ hôm trước được phản ánh vào VN-Index hôm sau. Cặp VNINDEX $\to$ US10Y ($p = 0.043$, sát ngưỡng) nhiều khả năng cũng là hiệu ứng múi giờ chứ không phải tác động kinh tế thực. Ở tần suất tháng, sản xuất công nghiệp Mỹ (INDPRO) và lạm phát (CPI) có khả năng dự báo VN-Index, và quan hệ VNINDEX -- INDPRO là hai chiều.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{deliverables/figures/05_multidim_var/granger_heatmap_daily_market.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{deliverables/figures/05_multidim_var/granger_heatmap_monthly_macro.png}
+\caption{Heatmap $p$-value nhân quả Granger (hàng: nguyên nhân, cột: kết quả). Thang Coolwarm phân kỳ đặt điểm trung tính tại $\alpha = 0.05$}
+\label{fig:p5_granger}
+\end{figure}
+
+\subsection{Hàm phản ứng xung lực}
+Hình~\ref{fig:p5_irf} cho thấy phản ứng của VN-Index trước cú sốc một độ lệch chuẩn từ từng biến của mô hình ngày. Cú sốc S\&P 500 tác động lên VN-Index ngay trong phiên ($h = 0$) và đạt đỉnh ở phiên kế tiếp ($h = 1$), rồi tắt hẳn sau khoảng 3 phiên --- thị trường Việt Nam hấp thụ cú sốc từ Mỹ trong vòng một tuần giao dịch.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deliverables/figures/05_multidim_var/irf_impulse_response_daily_market.png}
+\caption{IRF trực giao Cholesky của VN-Index (mô hình ngày): chung trục hoành, đường tham chiếu 0, dải tin cậy $\pm 1.96\,\text{SE}$}
+\label{fig:p5_irf}
+\end{figure}
+
+\subsection{Phân rã phương sai sai số dự báo}
+
+\begin{table}[H]
+\centering
+\caption{FEVD của VN-Index (\%) tại $h = 1$ và $h = 12$}
+\label{tab:p5_fevd}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrrrr}
+\toprule
+Mô hình & $h$ & \multicolumn{5}{c}{Nguồn cú sốc} \\
+\midrule
+\texttt{daily\_market} & & US10Y & OIL\_WTI & DXY & SP500 & VNINDEX \\
+ & 1 & 0.8 & 0.9 & 0.3 & 1.8 & 96.2 \\
+ & 12 & 0.8 & 1.8 & 0.4 & 6.2 & 90.7 \\
+\midrule
+\texttt{monthly\_macro} & & CPI & INDPRO & SP500 & VNINDEX & \\
+ & 1 & 1.9 & 1.1 & 34.8 & 62.3 & \\
+ & 12 & 8.8 & 8.3 & 32.3 & 50.7 & \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Ở tần suất ngày, hơn 90\% biến động dự báo của VN-Index đến từ chính nó: thị trường Việt Nam vận động chủ yếu theo yếu tố nội địa trong ngắn hạn. Ở tần suất tháng, theo thứ tự Cholesky gốc, khoảng 32\% biến động của VN-Index được quy cho cú sốc S\&P 500 và các cú sốc vĩ mô Mỹ (CPI, INDPRO) đóng góp thêm khoảng 17\% sau 12 tháng. Con số 32\% phụ thuộc mạnh vào thứ tự biến và cần được đọc như một cận trên (xem Mục~\ref{sec:p5_ordering}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deliverables/figures/05_multidim_var/fevd_stacked_area_monthly_macro.png}
+\caption{FEVD 100\% Stacked Area của VN-Index (mô hình tháng), gán nhãn trực tiếp tỷ lệ tại $h = 12$}
+\label{fig:p5_fevd}
+\end{figure}
+
+\subsection{Kiểm tra độ nhạy thứ tự Cholesky}
+\label{sec:p5_ordering}
+Để kiểm tra tính vững của IRF và FEVD trước giả định thứ tự biến, hàm \texttt{ordering\_sensitivity()} ước lượng lại cùng mô hình (cùng bậc trễ, cùng biến ngoại sinh) với thứ tự đảo ngược --- VN-Index đứng đầu, biến vĩ mô đứng cuối --- rồi so sánh FEVD của VN-Index tại $h = 12$. Hệ số OLS không đổi khi đổi thứ tự cột; chỉ phân rã Cholesky thay đổi.
+
+\begin{table}[H]
+\centering
+\caption{FEVD của VN-Index tại $h = 12$ (\%) theo thứ tự Cholesky gốc và đảo ngược}
+\label{tab:p5_ordering}
+\begin{tabular}{llrrr}
+\toprule
+Mô hình & Nguồn cú sốc & Thứ tự gốc & Thứ tự đảo & Chênh lệch \\
+\midrule
+\texttt{daily\_market} & US10Y & 0.8 & 0.1 & $-0.8$ \\
+ & OIL\_WTI & 1.8 & 0.2 & $-1.7$ \\
+ & DXY & 0.4 & 0.0 & $-0.4$ \\
+ & SP500 & 6.2 & 5.2 & $-1.0$ \\
+ & VNINDEX & 90.7 & 94.5 & $+3.8$ \\
+\midrule
+\texttt{monthly\_macro} & CPI & 8.8 & 6.1 & $-2.7$ \\
+ & INDPRO & 8.3 & 10.0 & $+1.7$ \\
+ & SP500 & 32.3 & 2.2 & $-30.0$ \\
+ & VNINDEX & 50.7 & 81.7 & $+31.0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Kết quả mô hình ngày \textbf{vững} với thứ tự biến: tỷ trọng của S\&P 500 chỉ đổi từ 6.2\% sang 5.2\%. Ngược lại, kết quả mô hình tháng \textbf{rất nhạy}: tỷ trọng của S\&P 500 giảm từ 32.3\% xuống 2.2\% khi VN-Index đứng trước. Nguyên nhân là lợi suất tháng của hai thị trường tương quan đồng thời cao; trong phân rã Cholesky, biến đứng trước nhận toàn bộ phần tương quan chung này. Vì vậy kết luận trung thực là: \emph{khi giả định thị trường Mỹ đi trước}, tối đa khoảng một phần ba biến động tháng của VN-Index được quy cho cú sốc S\&P 500; dữ liệu tháng không đủ để tách bạch chiều tác động tức thời. Bằng chứng về chiều dẫn dắt nằm ở dữ liệu ngày, nơi Granger và FEVD đều vững.
+
+\subsection{Dự báo và Fan Chart}
+Dự báo nằm trên thang chuỗi dừng (log return). Với gốc dự báo tháng 12/2024 và kịch bản cơ sở (Fed giữ nguyên lãi suất, không có sự kiện mới), log return tháng của VN-Index được dự báo $-1.2\%$ cho tháng 01/2025 với dải 95\% từ $-10.6\%$ đến $+8.3\%$. Dải tin cậy rộng hơn nhiều so với dự báo điểm: mô hình chỉ giải thích một phần nhỏ biến động lợi suất, và Fan Chart thể hiện trung thực điều đó thay vì tạo ảo tưởng chính xác. Do mô hình ổn định, dự báo điểm hội tụ nhanh về trung bình dài hạn và độ rộng các dải hội tụ về phương sai vô điều kiện $\boldsymbol{\Omega}(\infty)$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deliverables/figures/05_multidim_var/var_fan_chart_VNINDEX_monthly_macro.png}
+\caption{Fan Chart dự báo VN-Index 12 tháng (mô hình tháng): ba dải tin cậy 50/80/95\% đậm dần vào tâm theo chuẩn Bank of England}
+\label{fig:p5_fan}
+\end{figure}
+
+\subsection{Quản lý lược đồ dữ liệu đầu ra trong DuckDB Gold}
+
+\begin{table}[H]
+\centering
+\caption{Lược đồ bảng kết quả Phần 5}
+\label{tab:p5_schema}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llr}
+\toprule
+Bảng & Khóa chính & Số dòng \\
+\midrule
+\texttt{fact\_var\_forecast} & \texttt{(model\_key, indicator\_key, horizon)} & 108 \\
+\texttt{fact\_granger\_causality} & \texttt{(model\_key, cause\_key, effect\_key)} & 32 \\
+\texttt{fact\_fevd} & \texttt{(model\_key, response\_key, shock\_key, horizon)} & 492 \\
+\texttt{fact\_irf} & \texttt{(model\_key, impulse\_key, response\_key, horizon)} & 533 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Các bảng ở dạng long, có cột \texttt{model\_key} để hai mô hình dùng chung lược đồ. Khóa chính và ràng buộc \texttt{NOT NULL} khiến DuckDB từ chối dữ liệu trùng lặp ngay tại tầng lưu trữ. Module \texttt{gold\_writer} ghi theo cơ chế idempotent (xóa các dòng của \texttt{model\_key} rồi chèn lại bằng \texttt{INSERT ... BY NAME}) trong một transaction: nếu một bảng lỗi, toàn bộ được hoàn tác. Danh sách trắng 4 bảng ngăn Phần 5 ghi nhầm vào bảng của phân hệ khác. Kết quả được tính một lần rồi lưu sẵn, nên tầng hiển thị chỉ cần truy vấn \texttt{SELECT} mà không huấn luyện lại mô hình.
+
+\subsection{SDK \texttt{VARAnalyticsService}}
+Service nạp 4 bảng của một mô hình vào RAM một lần, dựng mảng $\boldsymbol{\Theta}_h$ từ \texttt{fact\_irf}, rồi cung cấp \texttt{get\_forecast\_table()}, \texttt{get\_granger\_matrix()}, \texttt{get\_fevd\_table()} và \texttt{simulate\_shock()}. Hàm mô phỏng cú sốc co giãn cú sốc Cholesky của biến $j$ để chính biến $j$ thay đổi đúng $\delta$ tại kỳ 0:
+\begin{equation}
+    \Delta\mathbf{Y}_{t+h} = \boldsymbol{\Theta}_h \mathbf{e}_j \cdot \frac{\delta}{(\Theta_0)_{jj}}.
+\end{equation}
+Vì VAR tuyến tính, mỗi lần thay đổi kịch bản chỉ cần một phép nhân mảng (dưới 15 ms) mà không huấn luyện lại mô hình. Ví dụ với mô hình ngày, S\&P 500 tăng 1\% làm VN-Index tăng 0.14\% trong cùng phiên và thêm 0.23\% ở phiên kế tiếp.
+
+\subsection{Nguyên lý trực quan hóa áp dụng}
+\begin{itemize}
+    \item \textbf{Trực quan hóa sự không chắc chắn (Wilke):} Fan Chart dùng ba dải 50/80/95\% cùng màu navy với độ đậm tăng dần vào tâm; IRF luôn kèm dải tin cậy. Không có biểu đồ nào chỉ vẽ một đường dự báo điểm đơn độc.
+    \item \textbf{Data-to-Ink (Tufte):} bỏ khung trên/phải, lưới mờ $\alpha = 0.2$, bỏ vạch chia trục; một màu nhấn duy nhất (cam hổ phách) cho gốc dự báo và đường tham chiếu 0.
+    \item \textbf{Gán nhãn trực tiếp:} nhãn mức tin cậy trên Fan Chart, nhãn tỷ lệ cuối mỗi lớp FEVD, có giãn khoảng cách tối thiểu để các lớp mỏng không đè nhãn lên nhau.
+    \item \textbf{Bảng màu phân kỳ có chủ đích:} heatmap Granger dùng Coolwarm với điểm trung tính đặt tại ngưỡng $\alpha = 0.05$ thay vì 0.5, để màu mã hóa đúng câu hỏi ``có ý nghĩa thống kê hay không''; kèm số $p$-value và ký hiệu $*$, $**$.
+    \item \textbf{Small Multiples:} IRF chia thành các khung con chung trục hoành, mỗi khung một nguồn sốc; Unit Circle giữ tỷ lệ trục 1:1 để không làm méo cảm nhận khoảng cách tới biên ổn định.
+\end{itemize}
+
+\section{Đánh giá kết quả và ý nghĩa nghiệp vụ}
+
+\subsection{Ý nghĩa nghiệp vụ}
+\begin{itemize}
+    \item \textbf{Thị trường Mỹ dẫn dắt VN-Index theo ngày:} Granger SP500 $\to$ VNINDEX rất mạnh và vững với thứ tự biến; nhà đầu tư Việt Nam có thể dùng diễn biến phiên Mỹ đêm trước làm tín hiệu sớm cho phiên hôm sau.
+    \item \textbf{Thị trường hấp thụ cú sốc nhanh:} cú sốc từ Mỹ tắt sau khoảng 3 phiên ($\max|\lambda| = 0.167$), trong khi cú sốc vĩ mô theo tháng kéo dài nhiều tháng ($\max|\lambda| = 0.806$).
+    \item \textbf{Vĩ mô Mỹ có khả năng dự báo VN-Index theo tháng:} INDPRO và CPI đều Granger-cause VN-Index; sản xuất công nghiệp và lạm phát Mỹ là các chỉ báo đáng theo dõi cho chu kỳ trung hạn.
+    \item \textbf{Ngắn hạn chủ yếu là yếu tố nội địa:} hơn 90\% biến động dự báo theo ngày của VN-Index đến từ chính nó.
+\end{itemize}
+
+\subsection{Đối chiếu yêu cầu kế hoạch}
+\begin{table}[H]
+\centering
+\caption{Đối chiếu sản phẩm Phần 5 với đặc tả kế hoạch}
+\label{tab:p5_checklist}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{ll}
+\toprule
+Yêu cầu kế hoạch & Hiện thực \\
+\midrule
+Nhận chuỗi $I(0)$ qua \texttt{DataLoader} & \texttt{data\_prep.py}, chặn biến chưa đạt $I(0)$ \\
+Hai cấu hình (5 biến ngày; vĩ mô tháng, FEDFUNDS) & \texttt{daily\_market}, \texttt{monthly\_macro} với $\Delta$FEDFUNDS ngoại sinh \\
+Dùng sự kiện và điểm gãy của Phần 4 & Biến giả xung theo \texttt{dim\_events} và \texttt{fact\_chow\_test} \\
+Chọn bậc trễ BIC/AIC, kiểm tra Unit Circle, Portmanteau & \texttt{var\_model.py}, Unit Circle Plot \\
+Granger, OIRF Cholesky, FEVD, dự báo 50/80/95\% & \texttt{analytics.py} \\
+Kiểm tra độ nhạy thứ tự biến & \texttt{ordering\_sensitivity()}, Bảng~\ref{tab:p5_ordering} \\
+4 bảng kết quả trong DuckDB Gold & \texttt{gold\_writer.py}, ghi idempotent \\
+SDK với \texttt{simulate\_shock()} dưới 100 ms & \texttt{var\_service.py}, dưới 15 ms \\
+Fan Chart, FEVD Stacked Area, Granger Heatmap, OIRF Subplots & 17 PNG 300 DPI \\
+Kiểm thử tự động & 22 test trong \texttt{tests/test\_multidim\_var.py} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Hạn chế}
+\begin{itemize}
+    \item Phần dư mô hình ngày còn tự tương quan và cả hai mô hình có phần dư không chuẩn; dải tin cậy dự báo dựa trên giả định chuẩn có thể hẹp hơn thực tế ở các giai đoạn khủng hoảng.
+    \item FEVD của mô hình tháng phụ thuộc mạnh vào thứ tự Cholesky; thứ tự được chọn theo lập luận kinh tế, chưa phải kết quả của một mô hình VAR cấu trúc.
+    \item $\Delta$FEDFUNDS chỉ sát ngưỡng dừng ở mức 5\%; kịch bản cơ sở của dự báo tháng giả định Fed giữ nguyên lãi suất và không có sự kiện mới.
+    \item Biến giả xung chỉ kiểm soát cú sốc tại đúng kỳ xảy ra sự kiện, chưa mô hình hóa thay đổi chế độ kéo dài (regime shift).
+    \item Dự báo trên thang chuỗi dừng (lợi suất), không trực tiếp là dự báo mức giá chỉ số.
+\end{itemize}
 
 \section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
-% 5 cau hoi va cau tra loi mau cua Thanh vien 5 se duoc trinh bay tai day
+
+\begin{enumerate}
+    \item \textbf{Câu hỏi 1: Em đã xử lý chuỗi FEDFUNDS bị KPSS từ chối tính dừng như thế nào trước khi đưa vào mô hình VAR để tránh hồi quy giả mạo?} \newline
+    \textit{Trả lời:} FEDFUNDS là lãi suất điều hành thay đổi theo bậc thang, nên ngay cả sai phân bậc một cũng chỉ sát ngưỡng dừng (ADF $p = 0.065$) và Phần 3 ghi nhận trạng thái \texttt{inconclusive}. Em tôn trọng kết luận đó: Phần 5 chỉ nhận chuỗi đã được xác nhận $I(0)$ qua \texttt{get\_stationary\_series()}, đưa biến khác vào sẽ bị báo lỗi. Em tách thành hai cấu hình: hệ 5 biến thị trường ngày thuần $I(0)$, và hệ vĩ mô tháng trong đó FEDFUNDS vào dưới dạng biến ngoại sinh $\Delta$FEDFUNDS --- mức Fed tăng hay giảm lãi suất trong tháng, có ý nghĩa kinh tế rõ hơn sai phân bậc hai. Với lịch HOSE/NYSE lệch nhau, em chỉ giữ 2.418 ngày cả 5 chuỗi cùng có quan sát, không \texttt{bfill} (rò rỉ tương lai) và không \texttt{ffill} lợi suất (tạo lợi suất bằng 0 giả).
+
+    \item \textbf{Câu hỏi 2: Tại sao khi trực quan hóa kết quả dự báo, chỉ vẽ một đường nét liền là sai lầm theo Claus Wilke, và em thiết kế Fan Chart ra sao?} \newline
+    \textit{Trả lời:} Dự báo luôn chứa sự bất định không thể triệt tiêu; một đường nét liền tạo ảo tưởng chính xác tuyệt đối. Em vẽ ba dải 50\%, 80\%, 95\% cùng màu navy, độ trong suốt giảm dần vào tâm theo chuẩn Bank of England, nên mắt đọc ngay vùng đậm là khả năng cao. Quạt mở ra từ đúng điểm quan sát cuối, có vạch gốc dự báo màu nhấn và nhãn mức tin cậy gán trực tiếp thay cho chú giải. Với VN-Index tháng 01/2025, dự báo điểm $-1.2\%$ nhưng dải 95\% trải từ $-10.6\%$ đến $+8.3\%$ --- biểu đồ nói thật rằng mô hình không dự báo được hướng thị trường một cách chắc chắn.
+
+    \item \textbf{Câu hỏi 3: Em đã tổ chức và lưu trữ dữ liệu đầu ra của mô hình VAR vào Lakehouse như thế nào để tầng Dashboard truy vấn tối ưu?} \newline
+    \textit{Trả lời:} Em thiết kế 4 bảng dạng long trong DuckDB Gold: bảng dự báo \texttt{fact\_var\_forecast}, bảng Granger \texttt{fact\_granger\_causality}, bảng phân rã phương sai \texttt{fact\_fevd} và bảng phản ứng xung lực \texttt{fact\_irf}. Cả 4 bảng đều có \texttt{model\_key} làm phần đầu khóa chính để hai mô hình dùng chung lược đồ. Kết quả được tính một lần rồi lưu sẵn, nên Dashboard chỉ cần thực thi \texttt{SELECT} mà không huấn luyện lại mô hình. Khóa chính và \texttt{NOT NULL} chặn dữ liệu trùng lặp ngay tại tầng lưu trữ; việc ghi là idempotent trong một transaction, lỗi giữa chừng thì hoàn tác toàn bộ, và chỉ được phép ghi vào đúng 4 bảng này.
+
+    \item \textbf{Câu hỏi 4: Thứ tự sắp xếp các biến trong phân rã Cholesky ảnh hưởng thế nào đến IRF và FEVD, và em kiểm tra tính vững ra sao?} \newline
+    \textit{Trả lời:} Phân rã Cholesky $\boldsymbol{\Sigma}_u = \mathbf{P}\mathbf{P}'$ tạo ma trận tam giác dưới: biến đứng trước tác động tức thời lên biến đứng sau nhưng không có chiều ngược lại trong cùng kỳ, nên đổi thứ tự sẽ đổi IRF và FEVD. Em xếp từ biến vĩ mô toàn cầu (US10Y, dầu, DXY) tới thị trường Mỹ (S\&P 500) rồi Việt Nam (VN-Index). Để kiểm tra tính vững, hàm \texttt{ordering\_sensitivity()} ước lượng lại với thứ tự đảo ngược: ở mô hình ngày, tỷ trọng S\&P 500 trong FEVD của VN-Index chỉ đổi từ 6.2\% sang 5.2\%, tức kết quả vững; ở mô hình tháng, con số này giảm từ 32.3\% xuống 2.2\% do lợi suất tháng của hai thị trường tương quan đồng thời cao. Vì vậy em trình bày 32\% là cận trên dưới giả định Mỹ đi trước, và dựa vào dữ liệu ngày cho kết luận về chiều dẫn dắt.
+
+    \item \textbf{Câu hỏi 5: Module \texttt{var\_service.py} hỗ trợ mô phỏng kịch bản What-if thời gian thực như thế nào?} \newline
+    \textit{Trả lời:} \texttt{VARAnalyticsService} nạp 4 bảng kết quả từ Gold vào RAM một lần và dựng mảng $\boldsymbol{\Theta}_h = \boldsymbol{\Psi}_h \mathbf{P}$ từ \texttt{fact\_irf}. Khi người dùng thay đổi mức cú sốc $\delta$ cho biến $j$, hàm \texttt{simulate\_shock()} lấy cột $j$ của $\boldsymbol{\Theta}_h$ nhân với $\delta/(\Theta_0)_{jj}$, để chính biến $j$ thay đổi đúng $\delta$ ở kỳ 0 và các biến khác phản ứng theo cấu trúc Cholesky. Vì VAR tuyến tính, đây chỉ là một phép nhân mảng trong bộ nhớ, chạy dưới 15 ms --- nhanh hơn yêu cầu 100 ms của kế hoạch --- mà không cần truy cập CSDL hay huấn luyện lại mô hình. Em đã đối chiếu kết quả khớp với IRF do \texttt{statsmodels} tính trực tiếp, và kiểm thử tự động xác nhận cú sốc được co giãn đúng, tuân thủ tính tuyến tính và cấu trúc Cholesky.
+\end{enumerate}
