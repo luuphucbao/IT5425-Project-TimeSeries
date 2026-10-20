@@ -9,7 +9,6 @@ Các bước: nạp dữ liệu -> chọn bậc trễ -> fit -> kiểm tra ổn 
 from __future__ import annotations
 import argparse
 import sys
-from analytics import fevd_table, forecast_table, granger_matrix, irf_table
 from config_p5 import FIGURE_DIR, FORECAST_CI_LEVELS, IRF_CI_LEVEL, MODEL_CONFIGS, SIGNIFICANCE_LEVEL
 from data_prep import build_model_input
 from gold_writer import write_outputs
@@ -22,6 +21,7 @@ from visualizations import (
     plot_unit_circle,
     save_png,
 )
+from analytics import fevd_table, forecast_table, granger_matrix, irf_table, ordering_sensitivity
 
 TARGET_INDICATOR = "VNINDEX"
 FAN_HISTORY_POINTS = 36
@@ -40,9 +40,15 @@ def run_model(model_key: str, write: bool = True, figures:bool = True, db_path=N
         "fact_fevd": fevd_table(results, model_key, horizon),
         "fact_irf": irf_table(results, model_key, horizon, IRF_CI_LEVEL),
     }
+    sensitivity = ordering_sensitivity(
+        model_input["endog"], model_input["exog"], results.k_ar, TARGET_INDICATOR, horizon
+    )
+    exog_keys = [] if model_input["exog"] is None else list(model_input["exog"].columns)
     written = write_outputs(outputs, model_key, db_path) if write else {}
     figure_paths = export_figures(model_key, model_input["endog"], results, outputs) if figures else []
-    return {"summary": summary, "outputs": outputs, "written": written, "results": results, "figures": figure_paths}
+    return {"summary": summary, "outputs": outputs, "written": written, "results": results, "figures": figure_paths,
+            "sensitivity": sensitivity, "exog_keys": exog_keys}
+
 
 def export_figures(model_key: str, endog, results, outputs: dict, out_dir=FIGURE_DIR) -> list:
     """Xuất toàn bộ biểu đồ PNG 300 DPI của một mô hình vào deliverables/figures/05_multidim_var/."""
@@ -82,6 +88,11 @@ def print_summary(run: dict) -> None:
     print(f"    Bậc trễ: AIC={lag['aic']} BIC={lag['bic']} HQIC={lag['hqic']} -> chọn {lag['final']} ({lag['reason']})")
     print(f"    Ổn định: {s['is_stable']} (max |lambda| = {s['max_eigen_modulus']:.3f})")
     print(f"    Portmanteau p = {s['whiteness_pvalue']:.4f} -> nhiễu trắng: {s['is_white_noise']}")
+    print(f"    Ngoại sinh: {run['exog_keys']}")
+    print(f"    Độ nhạy thứ tự Cholesky - FEVD của {TARGET_INDICATOR} tại h cuối (%):")
+    table = (run["sensitivity"] * 100).round(1).to_string()
+    print("\n".join("        " + line for line in table.splitlines()))
+
     for table, rows in run["written"].items():
         print(f"    Ghi {table}: {rows} dòng")
     if run["figures"]:

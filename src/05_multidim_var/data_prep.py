@@ -81,6 +81,27 @@ def load_exog_matrix(
     if exog.isna().any().any():
         raise ValueError("Biến ngoại sinh thiếu giá trị tại một số mốc của ma trận nội sinh")
     return exog
+def load_event_dummies(
+        endog_keys: list[str],
+        index: pd.DatetimeIndex,
+        frequency: str,
+        loader: DataLoader | None = None,
+) -> pd.DataFrame:
+    '''Biến giả xung (Dummy Impulse) cho sự kiện trong dim_events có điểm gãy Chow ở ít nhất một biến nội sinh'''
+    with _use_loader(loader) as active:
+        events = active.get_events()
+        chow = active.get_chow_test_results()
+    breaks = chow[chow["indicator_key"].isin(endog_keys) & chow["significant_05"]]
+    selected = events[events["event_key"].isin(breaks["event_key"])]
+    dummies = pd.DataFrame(0.0, index = index, columns=list(selected["event_key"]))
+    for event in selected.itertuples(index = False):
+        date = pd.Timestamp(event.event_date)
+        if frequency == "Monthly":
+            date = date.to_period("M").to_timestamp()
+        position = index.searchsorted(date)
+        if position < len(index):
+            dummies.iloc[position, dummies.columns.get_loc(event.event_key)] = 1.0
+    return dummies.loc[:, dummies.sum() > 0]     
 
 def validate_model_input(endog: pd.DataFrame, maxlags:int) -> None:
     '''Kiểm tra dữ liệu sạch và đủ quan sát để ước lượng VAR(maxlags)'''
@@ -103,6 +124,9 @@ def build_model_input(model_key:str, loader:DataLoader | None = None) -> dict:
         exog = None
         if config["exog"]:
             exog = load_exog_matrix(config["exog"], config["exog_transform"], endog.index, active)
+        if config.get("event_dummies"):
+            dummies = load_event_dummies(config["endog"], endog.index, config["frequency"], active)
+            exog = dummies if exog is None else pd.concat([exog, dummies], axis=1)
 
     validate_model_input(endog, config["maxlags"])
     return {"endog": endog, "exog":exog, "config": config}

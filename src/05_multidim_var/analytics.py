@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 from scipy.stats import norm
 from statsmodels.tsa.vector_ar.var_model import VARResults
+from var_model import fit_var
 
 def granger_matrix(results: VARResults, model_key: str, alpha: float) -> pd.DataFrame:
     '''Kiểm định Granger từng cặp trong hệ VAR đã fit (F-test, H0: cause không giúp dự báo effect)'''
@@ -101,3 +102,22 @@ def forecast_table(
         frame[f"lower_{pct}"] = lower.T.ravel()
         frame[f"upper_{pct}"] = upper.T.ravel()
     return frame
+
+def ordering_sensitivity(
+        endog: pd.DataFrame,
+        exog: pd.DataFrame | None,
+        lag_order: int,
+        target: str, 
+        horizon: int, 
+) -> pd.DataFrame:
+    '''So sánh FEVD của target tại bước horizon giữa thứ tự Cholesky gốc và thứ tự đảo ngược'''
+    orderings = {"original": list(endog.columns), "reversed": list(reversed(endog.columns))}
+    shares = {}
+    for label, order in orderings.items():
+        decomp = fit_var(endog[order], lag_order, exog).fevd(horizon).decomp
+        i = order.index(target)
+        shares[label] = pd.Series(decomp[i, horizon - 1], index = order)
+
+    table = pd.DataFrame(shares).reindex(orderings["original"])
+    table["change"] = table["reversed"] - table["original"]
+    return table

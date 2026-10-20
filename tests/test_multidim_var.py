@@ -17,15 +17,24 @@ requires_gold = pytest.mark.skipif(not DEFAULT_DB_PATH.exists(), reason="Chưa c
 class FakeLoader:
     """Giả lập DataLoader để test logic mà không cần Gold DB."""
 
-    def __init__(self, stationary: pd.DataFrame, indicators: dict | None = None):
+    def __init__(self, stationary: pd.DataFrame, indicators: dict | None = None,
+                 events: pd.DataFrame | None = None, chow: pd.DataFrame | None = None):
         self.stationary = stationary
         self.indicators = indicators or {}
+        self.events = events
+        self.chow = chow
 
     def get_stationary_series(self, indicator_keys=None):
         return self.stationary[self.stationary["indicator_key"].isin(indicator_keys)]
 
     def get_indicator(self, key, include_ohlcv=True):
         return self.indicators[key]
+
+    def get_events(self):
+        return self.events
+
+    def get_chow_test_results(self):
+        return self.chow
 
 
 def make_long(key, frequency, dates, values):
@@ -111,12 +120,36 @@ def test_build_model_input_on_gold(model_key):
     assert list(endog.columns) == config["endog"]
     assert endog.index.is_monotonic_increasing and endog.index.is_unique
     assert np.isfinite(endog.to_numpy()).all()
-    if config["exog"]:
+    if config["exog"] or config.get("event_dummies"):
         assert exog.index.equals(endog.index)
-        assert list(exog.columns) == config["exog"]
+        assert list(exog.columns[: len(config["exog"])]) == config["exog"]
+        assert np.isfinite(exog.to_numpy()).all()
     else:
         assert exog is None
 
+def test_event_dummies_follow_chow_breaks():
+    events = pd.DataFrame({
+        "event_key": ["EVT_A", "EVT_B"],
+        "event_date": pd.to_datetime(["2020-03-11", "2020-05-20"]),
+    })
+    chow = pd.DataFrame({
+        "indicator_key": ["SP500", "SP500"],
+        "event_key": ["EVT_A", "EVT_B"],
+        "significant_05": [True, False],
+    })
+    loader = FakeLoader(pd.DataFrame(), events=events, chow=chow)
+
+    monthly = pd.date_range("2020-01-01", periods=6, freq="MS")
+    dummies = data_prep.load_event_dummies(["SP500"], monthly, "Monthly", loader)
+    assert list(dummies.columns) == ["EVT_A"]
+    assert dummies.loc["2020-03-01", "EVT_A"] == 1.0
+    assert dummies["EVT_A"].sum() == 1.0
+
+    daily = pd.to_datetime(["2020-03-10", "2020-03-12", "2020-03-13"])
+    dummies = data_prep.load_event_dummies(["SP500"], daily, "Daily", loader)
+    assert dummies.loc["2020-03-12", "EVT_A"] == 1.0
+
+    assert data_prep.load_event_dummies(["CPI"], monthly, "Monthly", loader).empty
 
 
 # Test var_model, analytics, gold_writer
@@ -194,6 +227,18 @@ def test_forecast_rows_match_variables_and_bands_are_nested(simulated_var):
     assert (f["lower_50"] <= f["point_forecast"]).all() and (f["point_forecast"] <= f["upper_50"]).all()
     assert (f["upper_50"] <= f["upper_80"]).all() and (f["upper_80"] <= f["upper_95"]).all()
 
+def test_ordering_sensitivity_compares_fevd(simulated_var):
+    endog, results, _ = simulated_var
+    table = analytics.ordering_sensitivity(endog, None, results.k_ar, "X2", horizon=12)
+
+    assert list(table.index) == ["X1", "X2"]
+    assert np.allclose(table[["original", "reversed"]].sum(), 1.0)
+    assert np.allclose(table["change"], table["reversed"] - table["original"])
+
+    fevd = analytics.fevd_table(results, "sim", 12)
+    original = fevd[(fevd["response_key"] == "X2") & (fevd["horizon"] == 12)].set_index("shock_key")["variance_share"]
+    assert np.allclose(table["original"], original[table.index])
+
 
 def test_gold_writer_is_idempotent_and_guarded(simulated_var, tmp_path):
     _, results, _ = simulated_var
@@ -228,6 +273,7 @@ def test_run_pipeline_on_gold_without_writing():
         assert run["figures"] == []
         assert run["summary"]["is_stable"]
         assert list(run["outputs"]) == list(gold_writer.P5_TABLES)
+        assert np.allclose(run["sensitivity"][["original", "reversed"]].sum(), 1.0)
 
 
 
