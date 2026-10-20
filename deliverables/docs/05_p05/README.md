@@ -2,7 +2,7 @@
 
 > **Chuyên đề:** Dịch Vụ Phân Tích Mô Hình VAR Đa Chiều, Quản Lý Lược Đồ Dự Báo & Trực Quan Hóa Sự Không Chắc Chắn  
 > **Phụ trách:** Đỗ Hồng Đức (MSSV: 20235040)  
-> **Trạng thái:** ✅ Sẵn sàng bàn giao (20/20 Unit Tests passed)
+> **Trạng thái:** ✅ Sẵn sàng bàn giao (22/22 Unit Tests passed)
 
 ---
 
@@ -21,21 +21,23 @@
 
 | `model_key` | Tần suất | Biến nội sinh (= thứ tự Cholesky) | Ngoại sinh | Mô hình chọn | Mẫu ước lượng |
 | :--- | :--- | :--- | :--- | :---: | :--- |
-| `daily_market` | Ngày | US10Y → OIL_WTI → DXY → SP500 → VNINDEX | — | VAR(1) | 07/01/2015 – 30/12/2024 (2.417 phiên) |
-| `monthly_macro` | Tháng | CPI → INDPRO → SP500 → VNINDEX | ΔFEDFUNDS | VAR(2) | 05/2015 – 12/2024 (116 tháng) |
+| `daily_market` | Ngày | US10Y → OIL_WTI → DXY → SP500 → VNINDEX | 3 biến giả sự kiện | VAR(1) | 07/01/2015 – 30/12/2024 (2.417 phiên) |
+| `monthly_macro` | Tháng | CPI → INDPRO → SP500 → VNINDEX | ΔFEDFUNDS + 3 biến giả sự kiện | VAR(3) | 06/2015 – 12/2024 (115 tháng) |
+
+Biến giả sự kiện (Dummy Impulse) lấy từ `dim_events` và `fact_chow_test` của Phần 4: chỉ chọn sự kiện có điểm gãy Chow ở mức 5% tại ít nhất một biến nội sinh của mô hình. Với dữ liệu hiện tại cả 3 sự kiện đều được chọn: `EVT_COVID19_CRASH` (CPI, SP500, US10Y), `EVT_FED_RATE_HIKE_2022` (CPI, SP500), `EVT_VN_BOND_CRUNCH_2022` (SP500).
 
 ### 1.3. Mã nguồn, kiểm thử và tài nguyên thị giác
 
 - **Mã nguồn:** `src/05_multidim_var/`
   - `config_p5.py` — cấu hình mô hình, thứ tự Cholesky, mức tin cậy.
-  - `data_prep.py` — nạp chuỗi $I(0)$ từ Phần 3 qua `DataLoader`, gộp ngày → tháng, biến ngoại sinh.
+  - `data_prep.py` — nạp chuỗi $I(0)$ từ Phần 3 qua `DataLoader`, gộp ngày → tháng, biến ngoại sinh, biến giả sự kiện từ Phần 4.
   - `var_model.py` — chọn bậc trễ (BIC + Portmanteau), fit, kiểm tra ổn định, chẩn đoán phần dư.
-  - `analytics.py` — Granger, IRF, FEVD, dự báo kèm dải tin cậy.
+  - `analytics.py` — Granger, IRF, FEVD, dự báo kèm dải tin cậy, kiểm tra độ nhạy thứ tự Cholesky.
   - `gold_writer.py` — lược đồ 4 bảng và ghi idempotent trong transaction.
   - `var_service.py` — SDK `VARAnalyticsService` truy vấn kết quả và mô phỏng cú sốc.
   - `visualizations.py` — Fan Chart, FEVD, Granger Heatmap, IRF, Unit Circle (matplotlib).
   - `run_pipeline.py` — CLI chạy toàn bộ pipeline.
-- **Kiểm thử:** `tests/test_multidim_var.py` (20 test).
+- **Kiểm thử:** `tests/test_multidim_var.py` (22 test).
 - **Biểu đồ PNG 300 DPI:** `deliverables/figures/05_multidim_var/` (17 ảnh):
   - `var_fan_chart_{INDICATOR}_{model_key}.png` — 9 Fan Chart (mỗi biến nội sinh của mỗi mô hình).
   - `fevd_stacked_area_{model_key}.png` — FEVD 100% của VN-Index.
@@ -51,7 +53,7 @@
 ### 2.1. Chạy lại pipeline Phần 5
 
 ```bash
-# Chạy cả 2 mô hình, ghi 4 bảng vào Gold và xuất 17 biểu đồ PNG
+# Chạy cả 2 mô hình, ghi 4 bảng vào Gold, xuất 17 biểu đồ PNG và in bảng độ nhạy Cholesky
 python src/05_multidim_var/run_pipeline.py
 
 # Chỉ chạy mô hình tháng, không ghi DB, không xuất ảnh (kiểm tra nhanh)
@@ -114,22 +116,34 @@ Mọi bảng đều có cột `model_key` làm phần đầu khóa chính để 
 - **Chân trời:** `horizon` của `daily_market` là **phiên giao dịch**, của `monthly_macro` là **tháng**.
 - **IRF:** cú sốc 1 độ lệch chuẩn trực giao hóa Cholesky theo đúng thứ tự cột ở mục 1.2. `horizon = 0` là tác động tức thời; FEVD bắt đầu từ `horizon = 1`.
 - **`simulate_shock`:** cú sốc Cholesky của biến j được co giãn để chính biến j thay đổi đúng `delta_shock` tại kỳ 0. Biến đứng **trước** j trong thứ tự Cholesky không phản ứng tức thời. `horizon` tối đa = 12.
-- **Kịch bản cơ sở của dự báo tháng:** ΔFEDFUNDS tương lai = 0 (Fed giữ nguyên lãi suất).
+- **Kịch bản cơ sở của dự báo:** mọi biến ngoại sinh tương lai = 0 — ΔFEDFUNDS = 0 (Fed giữ nguyên lãi suất) và không có sự kiện mới.
 - **Chống hồi quy giả mạo:** chỉ dùng chuỗi Phần 3 xác nhận $I(0)$ qua `DataLoader.get_stationary_series()`. FEDFUNDS (trạng thái `inconclusive` ở Phần 3) chỉ vào mô hình tháng dưới dạng biến ngoại sinh ΔFEDFUNDS.
-- **Không rò rỉ tương lai:** lịch HOSE/NYSE lệch nhau được xử lý bằng cách **chỉ giữ ngày cả 5 chuỗi đều có quan sát** (2.418/2.591 ngày); không `ffill`/`bfill` giá trị return.
+- **Không rò rỉ tương lai:** lịch HOSE/NYSE lệch nhau được xử lý bằng cách **chỉ giữ ngày cả 5 chuỗi đều có quan sát** (2.418/2.591 ngày); không `ffill`/`bfill` giá trị return. Vì vậy số quan sát khác số dòng bảng Silver `market_daily` (bảng này `ffill` mức giá để trực quan hóa; `ffill` giá sẽ sinh lợi suất bằng 0 giả tạo).
+- **Không dùng `seasonally_adjusted` của Phần 4:** CPI (`CPIAUCSL`) và INDPRO đã được BLS/Fed khử mùa vụ từ nguồn; STL làm trơn hai phía trên toàn mẫu nên dùng cho mô hình dự báo sẽ gây look-ahead bias.
 - **Ghi idempotent:** chạy lại pipeline xóa và ghi lại đúng các dòng của `model_key` đó trong một transaction; `gold_writer` chỉ được ghi vào 4 bảng trên.
 
 ### 3.3. Chẩn đoán mô hình (ghi nhận trung thực)
 
 | Chẩn đoán | `daily_market` | `monthly_macro` |
 | :--- | :--- | :--- |
-| Bậc trễ AIC / BIC / HQIC | 10 / 1 / 2 | 3 / 1 / 2 |
-| Bậc chọn cuối & lý do | 1 — không bậc nào qua Portmanteau, giữ BIC | 2 — bậc nhỏ nhất có phần dư nhiễu trắng |
-| Ổn định (max \|λ\|) | ✅ 0.174 | ✅ 0.745 |
-| Portmanteau (p-value) | < 0.001 (còn tự tương quan) | 0.107 (nhiễu trắng) |
+| Bậc trễ AIC / BIC / HQIC | 10 / 1 / 2 | 4 / 1 / 2 |
+| Bậc chọn cuối & lý do | 1 — không bậc nào qua Portmanteau, giữ BIC | 3 — bậc nhỏ nhất có phần dư nhiễu trắng |
+| Ổn định (max \|λ\|) | ✅ 0.167 | ✅ 0.806 |
+| Portmanteau (p-value) | < 0.001 (còn tự tương quan) | 0.088 (nhiễu trắng) |
 | Jarque-Bera đa biến | Bác bỏ chuẩn (đuôi dày) | Bác bỏ chuẩn (đuôi dày) |
 
 Quy tắc chọn bậc trễ: bắt đầu từ BIC (theo kế hoạch), tăng $p$ tới bậc nhỏ nhất có phần dư nhiễu trắng (Portmanteau, $\alpha=5\%$); nếu không bậc nào đạt trong `maxlags` thì giữ bậc BIC và ghi `reason = no_lag_passed_whiteness`.
+
+### 3.4. Độ nhạy thứ tự Cholesky (FEVD của VN-Index tại h = 12, %)
+
+| Mô hình | Nguồn sốc | Thứ tự gốc | Thứ tự đảo | Chênh lệch |
+| :--- | :--- | ---: | ---: | ---: |
+| `daily_market` | SP500 | 6.2 | 5.2 | −1.0 |
+| `daily_market` | VNINDEX | 90.7 | 94.5 | +3.8 |
+| `monthly_macro` | SP500 | 32.3 | 2.2 | −30.0 |
+| `monthly_macro` | VNINDEX | 50.7 | 81.7 | +31.0 |
+
+Mô hình ngày vững với thứ tự biến; FEVD mô hình tháng rất nhạy (lợi suất tháng S&P 500 và VN-Index tương quan đồng thời cao), nên tỷ trọng S&P 500 ở mô hình tháng cần được hiểu là **cận trên** dưới giả định thị trường Mỹ đi trước. Bảng đầy đủ được `run_pipeline.py` in ra mỗi lần chạy.
 
 ---
 
