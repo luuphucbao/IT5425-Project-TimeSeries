@@ -1,36 +1,298 @@
 % ===========================================================================
-% CHUONG 7: CHI TIET CHUYEN MON PHAN 7: MO PHONG KICH BAN WHAT-IF & GRAPH VISUALIZATION
+% CHUONG 7: CHI TIET CHUYEN MON PHAN 7: MO PHONG KICH BAN WHAT-IF & MANG LUOI LAN TRUYEN RUI RO
 % Sinh vien phu trach: Tran Quang Huy - MSSV: 20235112
 % ===========================================================================
 
-\chapter{MÔ PHỎNG KỊCH BẢN CÚ SỐC CHÍNH SÁCH (WHAT-IF) VÀ TRỰC QUAN HÓA ĐỒ THỊ MẠNG LƯỚI LAN TRUYỀN}
-
-\section{Bối cảnh nghiên cứu và mục tiêu phân hệ}
-Phân hệ Phần 7 xây dựng công cụ tương tác giả lập các kịch bản cú sốc chính sách tiền tệ và biến động năng lượng toàn cầu, đồng thời trực quan hóa mạng lưới rủi ro lan truyền qua đồ thị có hướng tương tác PyVis.
+\chapter{Mô phỏng Kịch bản What-if, Mạng lưới Lan truyền Rủi ro và Dòng Phân rã Phương sai}
 
 \section{Hồ sơ chuyên môn sinh viên phụ trách}
 \begin{table}[H]
 \centering
 \small
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X}
 \toprule
-\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 7 --- WHAT-IF SCENARIO & PYVIS NETWORK}} \\
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 7 --- WHAT-IF SIMULATION \& GRAPH VIZ}} \\
 \midrule
 \textbf{Sinh viên thực hiện:} & \textbf{Trần Quang Huy} --- MSSV: \textbf{20235112} \\
-\textbf{Phần việc đảm nhiệm:} & Phần 7: Mô phỏng kịch bản kinh tế và trực quan hóa đồ thị mạng lưới tương tác \\
-\textbf{Công nghệ \& Thư viện:} & Python, PyVis, NetworkX, Plotly, Streamlit \\
-\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Ma trận nhân quả Granger và tỷ lệ phân rã phương sai FEVD từ Phần 5; danh mục sự kiện từ Phần 4. \newline \textbf{Bàn giao:} Module mô phỏng kịch bản với thanh trượt Sliders động và tệp HTML mạng lưới PyVis tương tác nhúng Tab 6 của Dashboard. \\
-\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/07\_scenario\_sim\_viz/}, kiểm thử \texttt{tests/test\_scenario\_sim\_viz.py} \\
-\textbf{Tình trạng:} & Đang triển khai (Sprint 3) \\
+\textbf{Phần việc đảm nhiệm:} & Phần 7: Động cơ mô phỏng kịch bản What-if, đồ thị mạng lưới lan truyền rủi ro PyVis và sơ đồ Sankey phân rã phương sai \\
+\textbf{Nhiệm vụ chính:} & Biến kết quả mô hình VAR của Phần 5 thành công cụ tương tác: thanh trượt cú sốc tính lại tức thì, Fan Chart động, so sánh 4 kịch bản, kịch bản Fed thay đổi lãi suất; trực quan hóa quan hệ Granger thành đồ thị có hướng chống ``mớ bòng bong''; trực quan hóa FEVD thành dòng chảy Sankey; đóng gói component cho Tab 6 của Dashboard. \\
+\textbf{Công nghệ \& Thư viện:} & Python, NumPy, pandas, \texttt{statsmodels} (qua SDK Phần 5), PyVis (vis-network), NetworkX, Plotly, matplotlib, Streamlit, pytest \\
+\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} 4 bảng \texttt{fact\_irf}, \texttt{fact\_var\_forecast}, \texttt{fact\_granger\_causality}, \texttt{fact\_fevd} và SDK \texttt{VARAnalyticsService} của Phần 5; biến giả sự kiện dựng từ \texttt{dim\_events} và \texttt{fact\_chow\_test} (Phần 1, 4). \newline \textbf{Bàn giao:} hàm \texttt{render\_scenario\_simulator()} nhúng Tab 6; 2 tệp HTML mạng lưới tự chứa; 9 hình PNG 300 DPI; bảng số \texttt{scenario\_summary.json}. \\
+\textbf{Giải pháp kỹ thuật:} & Nạp sẵn khối IRF $\boldsymbol{\Theta}_h$ vào RAM, mỗi lần kéo thanh trượt chỉ là một phép nhân ma trận; giải hệ tam giác $\boldsymbol{\Theta}_0[S,S]\,\boldsymbol{\varepsilon}_S = \mathbf{d}_S$ để cú sốc nhiều biến khớp đúng giá trị người dùng chọn; kịch bản Fed qua \texttt{exog\_future}; HTML PyVis không phụ thuộc CDN, tích hợp lọc ngưỡng $p$, ego focus và bật/tắt vật lý; cảnh báo cú sốc vượt vùng biến động lịch sử. \\
+\textbf{Khó khăn \& Cách xử lý:} & FEDFUNDS không có trong IRF (là biến ngoại sinh) $\to$ ước lượng lại đúng mô hình tháng bằng hàm của Phần 5 và truyền đường đi $\Delta$FEDFUNDS; cộng đơn thuần nhiều cú sốc làm biến bị sốc lệch khỏi giá trị đã chọn $\to$ giải hệ tam giác; Granger không cho biết chiều tác động $\to$ lấy dấu từ IRF; S\&P 500 vừa là nguồn vừa là đích trong Sankey $\to$ tách nút đích; mạng lưới lệch khung khi nằm trong tab ẩn $\to$ \texttt{ResizeObserver}. \\
+\textbf{Kết quả đạt được:} & Tính lại kịch bản dưới 100 ms (có kiểm thử đo trên Gold); kịch bản Fed tăng 1 điểm \% trong 4 tháng làm VN-Index giảm lũy kế 8,66\% sau 12 tháng; VN-Index hấp thụ cú sốc quốc tế ngắn hạn sau khoảng 3 phiên; S\&P 500 là nút phát tán rủi ro mạnh nhất; 29/29 kiểm thử tự động đạt. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{Cơ sở lý thuyết đồ thị mạng lưới và phân tích kịch bản}
-Mạng lưới nhân quả được mô hình hóa dưới dạng đồ thị có hướng $\mathcal{G} = (\mathcal{V}, \mathcal{E})$, trong đó tập đỉnh $\mathcal{V}$ đại diện cho 8 chỉ số kinh tế và tập cạnh có hướng $\mathcal{E}$ đại diện cho mối quan hệ Granger có ý nghĩa thống kê ($p < 0.05$).
+\section{Bối cảnh và mục tiêu phân hệ}
+Phần 5 trả lời ``thị trường nào dẫn dắt thị trường nào'' và ``một cú sốc lan truyền ra sao'' bằng các bảng số trong DuckDB Gold. Phần 7 chuyển các bảng số đó thành công cụ để người xem tự đặt câu hỏi: \emph{nếu giá dầu tăng 35\% thì VN-Index phản ứng thế nào, sau bao lâu thì hấp thụ xong; nếu Fed tăng lãi suất 1 điểm \% trong 4 tháng thì sao}. Đúng định hướng học phần, phân hệ không xây mô hình mới: mọi hệ số đều đọc từ Gold qua SDK của Phần 5, trọng tâm là trực quan hóa tương tác (Interactive / Prescriptive Visualization), trực quan hóa dữ liệu đồ thị (Graph Visualization) và kể chuyện bằng dữ liệu.
 
-\section{Thiết kế thực nghiệm và kết quả phân tích}
-% Cac bang kich ban mo phong va anh chup do thi mang luoi PyVis se duoc cap nhat tai day
+Phân hệ trả về ba sản phẩm thị giác: (i) động cơ mô phỏng What-if với thanh trượt, thẻ KPI, Fan Chart động và khung so sánh 4 kịch bản; (ii) đồ thị mạng lưới lan truyền rủi ro dựng từ kiểm định Granger; (iii) sơ đồ Sankey thể hiện nguồn gốc biến động dự báo từ FEVD.
+
+\section{Cơ sở lý thuyết}
+
+\subsection{Biểu diễn trung bình trượt vector và mô phỏng cú sốc}
+Mô hình VAR ổn định của Phần 5 có biểu diễn trung bình trượt vector (VMA):
+\begin{equation}
+    \mathbf{Y}_t = \boldsymbol{\mu} + \sum_{h=0}^{\infty} \boldsymbol{\Psi}_h \mathbf{u}_{t-h}
+    = \boldsymbol{\mu} + \sum_{h=0}^{\infty} \boldsymbol{\Theta}_h \boldsymbol{\varepsilon}_{t-h},
+    \qquad \boldsymbol{\Theta}_h = \boldsymbol{\Psi}_h \mathbf{P},\quad \boldsymbol{\Sigma}_u = \mathbf{P}\mathbf{P}',
+\end{equation}
+trong đó $\mathbf{P}$ là ma trận tam giác dưới của phân rã Cholesky và $\boldsymbol{\varepsilon}_t$ là các cú sốc cấu trúc trực giao. Bảng \texttt{fact\_irf} lưu sẵn $\boldsymbol{\Theta}_h$ với $h = 0, \dots, 12$. Một véc-tơ cú sốc cấu trúc $\boldsymbol{\varepsilon}$ tại kỳ 0 tạo phản ứng
+\begin{equation}
+    \Delta \mathbf{Y}_{t+h} = \boldsymbol{\Theta}_h \boldsymbol{\varepsilon}, \qquad h = 0, 1, \dots, 12.
+\end{equation}
+Vì mô hình tuyến tính, phản ứng tính được bằng một phép nhân ma trận, không cần huấn luyện lại.
+
+\subsection{Cú sốc nhiều biến khớp đúng giá trị người dùng chọn}
+Người dùng chọn mức thay đổi $\mathbf{d}_S$ cho một tập biến $S$ (ví dụ dầu và lợi suất trái phiếu). Nếu cộng đơn thuần hai cú sốc riêng lẻ, cú sốc lợi suất cũng kéo giá dầu thay đổi ngay kỳ 0, nên giá dầu không còn đúng con số trên thanh trượt. Phân hệ tìm $\boldsymbol{\varepsilon}$ (bằng 0 ngoài $S$) sao cho
+\begin{equation}
+    \boldsymbol{\Theta}_0[S, S]\; \boldsymbol{\varepsilon}_S = \mathbf{d}_S .
+\end{equation}
+$\boldsymbol{\Theta}_0 = \mathbf{P}$ là tam giác dưới nên khối con $\boldsymbol{\Theta}_0[S, S]$ (các hàng, cột theo đúng thứ tự Cholesky) cũng tam giác dưới với đường chéo dương, do đó khả nghịch và lời giải duy nhất. Khi $S$ chỉ có một biến $j$, công thức trở về $\boldsymbol{\varepsilon}_j = d_j / (\boldsymbol{\Theta}_0)_{jj}$, trùng với hàm \texttt{simulate\_shock} của Phần 5.
+
+\subsection{Fan Chart động và tác động lũy kế}
+Cú sốc xảy ra ở kỳ dự báo đầu tiên, nên dự báo kịch bản tại bước $h$ bằng dự báo cơ sở cộng phản ứng IRF tại $h-1$. Cú sốc là đại lượng xác định nên phương sai sai số dự báo không đổi: hai dải tin cậy 80\% và 95\% của Phần 5 được dịch đi cùng một lượng. Với chuỗi lợi suất logarit $r$, tác động lũy kế lên mức giá là
+\begin{equation}
+    \text{Tác động}_H = \left(\exp\Big(\sum_{h=0}^{H} \Delta r_{t+h}\Big) - 1\right) \times 100\% .
+\end{equation}
+\textbf{Thời gian hấp thụ} được định nghĩa là kỳ đầu tiên mà từ đó trở đi $|\Delta r_{t+h}|$ luôn nhỏ hơn 5\% mức phản ứng đỉnh.
+
+\subsection{Kịch bản chính sách qua biến ngoại sinh}
+Trong mô hình tháng, $\Delta$FEDFUNDS là biến ngoại sinh $\mathbf{x}_t$ với hệ số $\mathbf{B}$, không có trong IRF. Với đường đi lãi suất giả định $\{x_{T+1}, \dots, x_{T+12}\}$, tác động của chính sách là hiệu hai dự báo:
+\begin{equation}
+    \boldsymbol{\Delta}_{h} = \widehat{\mathbf{Y}}_{T+h}\big(\mathbf{x}^{\text{kịch bản}}\big) - \widehat{\mathbf{Y}}_{T+h}\big(\mathbf{x} = \mathbf{0}\big).
+\end{equation}
+Các biến giả sự kiện của Phần 5 là dạng xung nên bằng 0 trong tương lai ở cả hai dự báo.
+
+\subsection{Trực quan hóa dữ liệu đồ thị}
+Quan hệ Granger được mô hình hóa thành đồ thị có hướng $\mathcal{G} = (\mathcal{V}, \mathcal{E})$: mỗi đỉnh là một biến nội sinh, cạnh $X \to Y$ tồn tại khi $X$ Granger-gây ra $Y$ với $p < \alpha$. Đồ thị được bố trí bằng thuật toán lực đàn hồi (Force-Directed Layout, biến thể ForceAtlas2 của thư viện vis-network): các đỉnh đẩy nhau như điện tích, các cạnh kéo như lò xo, hệ dừng ở trạng thái năng lượng thấp nên các biến liên kết chặt nằm gần nhau. Mã hóa thị giác:
+\begin{itemize}
+    \item \textbf{Kích thước đỉnh:} Out-degree Centrality $C_{\text{out}}(v) = \deg^{+}(v)/(n-1)$, tức tỷ lệ các biến mà $v$ phát tán rủi ro tới.
+    \item \textbf{Màu đỉnh:} nhóm thực thể (vĩ mô \& chính sách, hàng hóa, thị trường tài chính) theo bảng màu định danh.
+    \item \textbf{Độ dày cạnh:} nét đậm khi $p < 0{,}01$, nét mảnh khi $p < 0{,}05$.
+    \item \textbf{Màu cạnh:} dấu của tổng IRF trực giao ở các kỳ trễ $\sum_{h=1}^{12} (\boldsymbol{\Theta}_h)_{YX}$; xanh là cùng chiều, đỏ là ngược chiều. Granger chỉ cho biết có hay không có quan hệ, dấu phải lấy từ IRF.
+\end{itemize}
+
+\subsection{Sơ đồ Sankey từ phân rã phương sai}
+Với biến đích $i$ tại bước $h$, FEVD cho tỷ lệ $\omega_{ij}(h)$ phương sai sai số dự báo do cú sốc của biến $j$ gây ra, với $\sum_j \omega_{ij}(h) = 1$. Mỗi dải băng Sankey có độ rộng $100\,\omega_{ij}(12)$\%, chảy từ nguồn cú sốc $j$ tới biến đích $i$ (VN-Index, S\&P 500). Phần do chính biến đích gây ra được giữ thành nút ``nội tại'' để mỗi biến đích luôn đủ 100\%.
+
+\section{Thiết kế thực nghiệm và phân tích dữ liệu}
+
+\subsection{Dữ liệu đầu vào và quy đổi đơn vị}
+Phân hệ chỉ đọc CSDL Gold, không ghi bảng nào. Các thanh trượt nhận giá trị theo đơn vị quen thuộc với người dùng và được đổi sang đơn vị chuỗi dừng của Phần 3 (Bảng~\ref{tab:p7_units}).
+
+\begin{table}[H]
+\centering
+\caption{Quy đổi đơn vị từ thanh trượt sang chuỗi dừng}
+\label{tab:p7_units}
+\begin{tabular}{lll}
+\toprule
+Biến & Người dùng nhập & Đơn vị mô hình \\
+\midrule
+VNINDEX, SP500, OIL\_WTI, DXY & \% thay đổi giá $x$ & $\ln(1 + x/100)$ \\
+US10Y, FEDFUNDS & điểm \% & sai phân bậc 1, giữ nguyên \\
+CPI & điểm \% gia tốc lạm phát tháng & $x/100$ (sai phân log bậc 2) \\
+INDPRO & điểm chỉ số & giữ nguyên (Phần 3 giữ mức gốc) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Để tránh ngoại suy quá xa dữ liệu, phân hệ đọc ma trận ước lượng của Phần 5 và cảnh báo khi cú sốc vượt mọi biến động một kỳ từng quan sát trong 2015--2024 (ví dụ US10Y quá $0{,}27$ điểm \% mỗi phiên, dầu quá $+37\%$ mỗi phiên).
+
+\subsection{Bốn kịch bản kiểm tra sức chịu đựng}
+Bốn kịch bản trên mô hình ngày đều đặt biên độ trong vùng lịch sử. Kịch bản Fed được tính riêng trên mô hình tháng. Kết quả trên VN-Index ở Bảng~\ref{tab:p7_scenarios}.
+
+\begin{table}[H]
+\centering
+\caption{Kết quả các kịch bản trên VN-Index}
+\label{tab:p7_scenarios}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llrrr}
+\toprule
+Kịch bản & Cú sốc tại kỳ đầu & Đỉnh & Lũy kế & Hấp thụ \\
+\midrule
+Đường cơ sở & không & 0 & 0 & -- \\
+Fed diều hâu (ngày) & US10Y $+0{,}25$ điểm \%, DXY $+1{,}5\%$ & $+0{,}59\%$ & $+0{,}49\%$ & 3 phiên \\
+Khủng hoảng năng lượng (ngày) & Dầu WTI $+35\%$ & $+1{,}10\%$ & $+2{,}10\%$ & 3 phiên \\
+Suy thoái kép (ngày) & US10Y $-0{,}30$; dầu $-25\%$; S\&P 500 $-10\%$ & $-2{,}73\%$ & $-4{,}82\%$ & 3 phiên \\
+Fed tăng lãi suất (tháng) & $\Delta$FEDFUNDS tổng $+1$ điểm \% trong 4 tháng & $-2{,}31\%$ & $-8{,}66\%$ & chưa tắt sau 12 tháng \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deliverables/figures/07_scenario_sim_viz/whatif_stress_test.png}
+\caption{So sánh tác động lũy kế của 4 kịch bản lên VN-Index (mô hình ngày), gán nhãn trực tiếp giá trị cuối}
+\label{fig:p7_stress}
+\end{figure}
+
+Ở khung ngắn hạn, VN-Index hấp thụ cú sốc quốc tế trong khoảng 3 phiên, phù hợp với kết quả IRF của Phần 5. Kịch bản ``Fed diều hâu'' theo ngày lại cho VN-Index tăng nhẹ: trong dữ liệu ngày, các phiên lợi suất Mỹ tăng thường trùng với tâm lý ưa rủi ro trên thị trường cổ phiếu. Đây là quan hệ thống kê ngắn hạn, không phải tác động của chính sách tiền tệ. Tác động của chính sách cần xem ở khung tháng (Hình~\ref{fig:p7_fed}): khi Fed tăng tổng cộng 1 điểm \% trong 4 tháng, VN-Index giảm mạnh nhất ở tháng thứ 2 và tiếp tục đi xuống, lũy kế $-8{,}66\%$ sau 12 tháng mà chưa phục hồi.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deliverables/figures/07_scenario_sim_viz/whatif_fed_path.png}
+\caption{Kịch bản Fed tăng 1 điểm \% trong 4 tháng: cột là phản ứng từng tháng, đường là tác động lũy kế lên mức giá VN-Index}
+\label{fig:p7_fed}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{deliverables/figures/07_scenario_sim_viz/whatif_fan_energy_crisis.png}
+\caption{Fan Chart động kịch bản khủng hoảng năng lượng: dải 80\% và 95\% dịch cùng phản ứng cú sốc, đường cơ sở nét đứt}
+\label{fig:p7_fan}
+\end{figure}
+
+Fan Chart cho thấy cú sốc giá dầu đẩy lợi suất VN-Index hai phiên đầu lên khoảng $+1\%$, nhưng vẫn nằm gọn trong dải 80\% của dự báo cơ sở: một cú sốc giá dầu đơn lẻ không đủ để thoát khỏi vùng dao động thông thường của thị trường.
+
+\subsection{Mạng lưới lan truyền rủi ro}
+
+\begin{table}[H]
+\centering
+\caption{Các cạnh của mạng lưới ($p < 0{,}05$); dấu lấy từ tổng IRF trễ}
+\label{tab:p7_edges}
+\begin{tabular}{llrrc}
+\toprule
+Mô hình & Cạnh & $F$ & $p$-value & Chiều \\
+\midrule
+\texttt{daily\_market} & SP500 $\to$ VNINDEX & 113,85 & $< 0{,}001$ & cùng chiều \\
+\texttt{daily\_market} & SP500 $\to$ DXY & 29,68 & $< 0{,}001$ & ngược chiều \\
+\texttt{daily\_market} & US10Y $\to$ DXY & 10,33 & 0,001 & cùng chiều \\
+\texttt{daily\_market} & SP500 $\to$ US10Y & 6,51 & 0,011 & ngược chiều \\
+\texttt{daily\_market} & OIL\_WTI $\to$ VNINDEX & 4,97 & 0,026 & cùng chiều \\
+\texttt{daily\_market} & VNINDEX $\to$ US10Y & 4,09 & 0,043 & ngược chiều \\
+\midrule
+\texttt{monthly\_macro} & VNINDEX $\to$ INDPRO & 5,55 & 0,001 & cùng chiều \\
+\texttt{monthly\_macro} & INDPRO $\to$ VNINDEX & 4,60 & 0,004 & ngược chiều \\
+\texttt{monthly\_macro} & CPI $\to$ SP500 & 4,37 & 0,005 & ngược chiều \\
+\texttt{monthly\_macro} & INDPRO $\to$ CPI & 3,27 & 0,021 & ngược chiều \\
+\texttt{monthly\_macro} & CPI $\to$ VNINDEX & 3,22 & 0,023 & ngược chiều \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{deliverables/figures/07_scenario_sim_viz/granger_network_daily_market.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{deliverables/figures/07_scenario_sim_viz/granger_network_monthly_macro.png}
+\caption{Mạng lưới nhân quả Granger theo phiên (trái) và theo tháng (phải); bản tương tác HTML có lọc ngưỡng $p$ và ego focus}
+\label{fig:p7_network}
+\end{figure}
+
+Ở khung ngày, S\&P 500 là nút lớn nhất, phát tán tới VN-Index, DXY và US10Y; cạnh SP500 $\to$ VNINDEX đậm nhất ($F = 113{,}85$), là hệ quả của lệch múi giờ khi phiên Mỹ đóng cửa sau phiên Việt Nam. Ở khung tháng, mạng lưới chuyển trọng tâm sang các biến vĩ mô: lạm phát (CPI) và sản xuất công nghiệp (INDPRO) đều có ảnh hưởng ngược chiều lên VN-Index, còn quan hệ VN-Index -- INDPRO là hai chiều. Khi lọc ở ngưỡng $p < 0{,}01$, mạng ngày còn 3 cạnh và đều xuất phát từ S\&P 500 hoặc US10Y, cho thấy rủi ro ngắn hạn chủ yếu đến từ thị trường Mỹ.
+
+\subsection{Dòng phân rã phương sai}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{deliverables/figures/07_scenario_sim_viz/fevd_sankey_daily_market.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{deliverables/figures/07_scenario_sim_viz/fevd_sankey_monthly_macro.png}
+\caption{Sankey FEVD sau 12 phiên (trái) và 12 tháng (phải); xám là phần nội tại của chính biến đích}
+\label{fig:p7_sankey}
+\end{figure}
+
+Sau 12 phiên, hơn 90\% biến động dự báo của VN-Index là nội tại, S\&P 500 đóng góp 6,2\%. Sau 12 tháng, S\&P 500 đóng góp 32,3\% và các biến vĩ mô Mỹ khoảng 17\%. Phần 5 đã chỉ ra mô hình tháng nhạy với thứ tự Cholesky (tỷ trọng S\&P 500 còn 2,2\% khi đảo thứ tự), nên hình ghi rõ 32,3\% là cận trên dưới giả định thị trường Mỹ đi trước; kết luận về chiều dẫn dắt dựa trên khung ngày, nơi kết quả vững.
+
+\section{Tổ chức mã nguồn, dữ liệu bàn giao và kiểm thử}
+
+\subsection{Kiến trúc module}
+\begin{table}[H]
+\centering
+\caption{Các module của Phần 7 trong \texttt{src/07\_scenario\_sim\_viz/}}
+\label{tab:p7_modules}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+Module & Vai trò \\
+\midrule
+\texttt{config\_p7.py} & Đường dẫn, biên độ và đơn vị thanh trượt, 4 kịch bản, bảng màu \\
+\texttt{scenario\_engine.py} & \texttt{ScenarioEngine}, \texttt{FedPathSimulator}, cảnh báo ngoài vùng lịch sử, thời gian hấp thụ \\
+\texttt{risk\_network.py} & Cạnh, chỉ số nút, HTML PyVis tự chứa, bản PNG \\
+\texttt{risk\_sankey.py} & Liên kết FEVD, Sankey Plotly và bản PNG \\
+\texttt{scenario\_charts.py} & Fan Chart động, tác động lũy kế, so sánh kịch bản \\
+\texttt{scenario\_simulator.py} & Component Streamlit \texttt{render\_scenario\_simulator()} \\
+\texttt{run\_scenario\_pipeline.py} & CLI xuất hình và \texttt{scenario\_summary.json} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Tên module được đặt để không trùng với \texttt{run\_pipeline.py} của Phần 3, 5 và \texttt{visualizations.py} của Phần 4, 5, nên Dashboard có thể đưa nhiều thư mục \texttt{src/0X\_*} vào \texttt{sys.path} cùng lúc.
+
+\subsection{Quản trị dữ liệu và hiệu năng}
+\begin{itemize}
+    \item \textbf{Chỉ đọc Gold:} 4 bảng của Phần 5 được đọc qua \texttt{VARAnalyticsService}, không có câu lệnh ghi nào vào CSDL; số liệu không được viết cứng trong mã nguồn.
+    \item \textbf{Tính một lần, dùng nhiều lần:} khối $\boldsymbol{\Theta}_h$ và mô hình tháng được giữ trong \texttt{st.cache\_resource}; kéo thanh trượt chỉ chạy lại phép nhân ma trận. Kiểm thử đo trên Gold xác nhận một lần mô phỏng cộng Fan Chart dưới 100 ms.
+    \item \textbf{Sản phẩm tự chứa:} HTML mạng lưới nhúng sẵn thư viện vis-network và bỏ các tham chiếu CDN, mở được khi không có Internet.
+    \item \textbf{Bảng số máy đọc:} \texttt{scenario\_summary.json} lưu các con số dẫn trong chương này để báo cáo và README luôn khớp với lần chạy gần nhất.
+\end{itemize}
+
+\subsection{Kiểm thử tự động}
+Tệp \texttt{tests/test\_scenario\_sim\_viz.py} có 29 ca kiểm thử. Phần lớn dùng một mô hình giả nhỏ dựng từ ma trận tam giác dưới tự chọn, nên kiểm tra được công thức chính xác mà không cần CSDL: quy đổi đơn vị, cú sốc đơn khớp công thức Phần 5, cú sốc nhiều biến khớp đúng mục tiêu tại kỳ 0, biến đứng trước không phản ứng tức thời, tính tuyến tính, Fan Chart dịch đúng, cảnh báo ngoại suy, mã hóa cạnh và nút, HTML không gọi CDN, Sankey đủ 100\% và không tạo vòng lặp. Các ca chạy trên Gold đối chiếu kết quả với \texttt{simulate\_shock} của Phần 5, đo thời gian dưới 100 ms, kiểm tra tính tuyến tính của kịch bản Fed, chạy toàn bộ ứng dụng Streamlit bằng \texttt{AppTest} và chạy pipeline ghi ra thư mục tạm (không ghi đè \texttt{deliverables/}).
+
+\subsection{Nguyên lý trực quan hóa áp dụng}
+\begin{itemize}
+    \item \textbf{Edward Tufte:} lưới mờ, bỏ khung trên và phải; gán nhãn trực tiếp giá trị cuối của từng kịch bản thay cho bảng chú giải; mỗi hình một thông điệp.
+    \item \textbf{Claus Wilke:} màu định danh cho kịch bản và nhóm thực thể; cặp màu phân kỳ xanh -- đỏ cho chiều tác động; dải tin cậy đậm dần vào tâm; trục hoành chỉ đánh vạch trong vùng có dữ liệu.
+    \item \textbf{Stephen Few:} thẻ KPI (tác động lũy kế, phản ứng mạnh nhất, thời gian hấp thụ) đặt trên cùng, biểu đồ chính ở giữa, bảng số chi tiết trong phần mở rộng; mạng lưới có ego focus để đi từ tổng quan tới chi tiết.
+\end{itemize}
+
+\section{Đánh giá kết quả và ý nghĩa nghiệp vụ}
+
+\subsection{Ý nghĩa nghiệp vụ}
+\begin{itemize}
+    \item \textbf{Ngắn hạn:} cú sốc quốc tế được VN-Index hấp thụ sau khoảng 3 phiên; nhà đầu tư không nên phản ứng thái quá với biến động một phiên của thị trường Mỹ.
+    \item \textbf{Trung hạn:} chu kỳ thắt chặt của Fed có tác động kéo dài và tích lũy lên VN-Index, mạnh hơn nhiều so với mọi cú sốc theo ngày.
+    \item \textbf{Cấu trúc lan truyền:} S\&P 500 là kênh truyền dẫn rủi ro chính ở khung ngày; ở khung tháng, lạm phát và sản xuất công nghiệp Mỹ nổi lên.
+\end{itemize}
+
+\subsection{Đối chiếu yêu cầu kế hoạch}
+\begin{table}[H]
+\centering
+\caption{Đối chiếu kế hoạch Phần 7}
+\label{tab:p7_plan}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}X}
+\toprule
+Yêu cầu kế hoạch & Thực hiện \\
+\midrule
+Thanh trượt $\Delta$FEDFUNDS, $\Delta$US10Y, $\Delta$OIL\_WTI, $\Delta$DXY & Có đủ; thêm S\&P 500, CPI, INDPRO; FEDFUNDS qua biến ngoại sinh \\
+Tính lại dưới 100 ms & Đạt, có kiểm thử đo trên Gold \\
+Fan Chart động 80\%/95\% & Đạt \\
+So sánh 4 kịch bản & Đạt (cơ sở, Fed diều hâu, khủng hoảng năng lượng, suy thoái kép) \\
+Mạng lưới PyVis, lọc $p$, ego focus, bật/tắt vật lý & Đạt, HTML chạy offline \\
+Sankey từ FEVD tại $h = 12$ & Đạt, kèm ghi chú độ nhạy thứ tự Cholesky \\
+Kịch bản lịch sử từ \texttt{dim\_events}, \texttt{fact\_chow\_test} & Gián tiếp: mô hình tháng đã khử 3 cú sốc lịch sử bằng biến giả; biên độ kịch bản lấy theo vùng biến động lịch sử \\
+Component cho Tab 6 & \texttt{render\_scenario\_simulator()} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Hạn chế}
+\begin{itemize}
+    \item Mô phỏng dựa trên mô hình tuyến tính dạng rút gọn: phản ứng tỷ lệ thuận với độ lớn cú sốc, không có hiệu ứng hoảng loạn phi tuyến; kết quả không phải tác động nhân quả đã nhận dạng.
+    \item Phần dư của mô hình ngày vẫn còn tự tương quan (Phần 5), nên kết quả ngắn hạn nên đọc như xu hướng.
+    \item Kết quả FEVD và IRF phụ thuộc thứ tự Cholesky; mô hình tháng đặc biệt nhạy.
+    \item Dải tin cậy của Fan Chart chỉ phản ánh sai số dự báo, chưa gộp sai số ước lượng của IRF khi sốc nhiều biến cùng lúc.
+\end{itemize}
 
 \section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
-% 5 cau hoi va cau tra loi mau cua Thanh vien 7 se duoc trinh bay tai day
+
+\begin{enumerate}
+    \item \textbf{Câu hỏi 1: Vì sao em mô phỏng bằng IRF có sẵn thay vì huấn luyện lại mô hình mỗi lần người dùng kéo thanh trượt?} \newline
+    \textit{Trả lời:} Mô hình VAR ổn định có biểu diễn VMA, nên phản ứng của cả hệ trước một cú sốc là $\boldsymbol{\Theta}_h \boldsymbol{\varepsilon}$. Phần 5 đã lưu $\boldsymbol{\Theta}_h$ trong \texttt{fact\_irf}; em nạp một lần vào RAM, mỗi lần kéo thanh trượt chỉ là một phép nhân ma trận $13 \times 5 \times 5$, dưới 100 ms (có kiểm thử đo). Huấn luyện lại mất vài giây và cho cùng kết quả vì hệ số không đổi. Với nhiều cú sốc cùng lúc, em không cộng đơn thuần mà giải hệ tam giác $\boldsymbol{\Theta}_0[S,S]\,\boldsymbol{\varepsilon}_S = \mathbf{d}_S$ để mỗi biến được kéo thay đổi đúng bằng con số người dùng chọn. Riêng FEDFUNDS là biến ngoại sinh nên em ước lượng lại đúng mô hình tháng bằng hàm của Phần 5 một lần, rồi truyền đường đi lãi suất vào \texttt{exog\_future}.
+
+    \item \textbf{Câu hỏi 2: Em áp dụng các nguyên lý trực quan hóa đồ thị mạng lưới như thế nào, và chống ``mớ bòng bong'' ra sao?} \newline
+    \textit{Trả lời:} Em dùng bố trí lực đàn hồi của vis-network: đỉnh đẩy nhau như điện tích, cạnh kéo như lò xo, nên biến liên kết chặt tự gom lại gần nhau. Kích thước đỉnh mã hóa Out-degree Centrality (biến phát tán tới bao nhiêu biến khác), màu đỉnh mã hóa nhóm thực thể, cạnh có hướng theo chiều Granger, nét đậm khi $p < 0{,}01$ và mảnh khi $p < 0{,}05$, màu cạnh xanh/đỏ theo chiều tác động lấy từ IRF. Để chống rối, em có ba cơ chế ngay trong tệp HTML: lọc ngưỡng $p$, nhấp vào một nút để làm nổi các đường lan truyền của nó và làm mờ phần còn lại (ego focus), và nút tắt mô phỏng vật lý để cố định bố cục.
+
+    \item \textbf{Câu hỏi 3: Kịch bản ``Fed diều hâu'' theo ngày lại làm VN-Index tăng. Em giải thích kết quả này thế nào, và em tránh diễn giải sai ra sao?} \newline
+    \textit{Trả lời:} Đây là cạm bẫy nhầm tương quan thành tác động chính sách. Trong dữ liệu ngày, lợi suất trái phiếu Mỹ tăng thường xảy ra cùng phiên thị trường cổ phiếu lạc quan, nên mô hình dạng rút gọn học được quan hệ cùng chiều. Đó không phải tác động của việc Fed thắt chặt. Tác động chính sách em xem ở khung tháng qua $\Delta$FEDFUNDS: Fed tăng 1 điểm \% trong 4 tháng làm VN-Index giảm lũy kế 8,66\%. Ngoài ra em có hai lớp bảo vệ khác: giao diện cảnh báo khi cú sốc vượt mọi biến động một kỳ từng quan sát (ngoại suy xa mô hình tuyến tính), và Sankey ghi rõ tỷ trọng 32,3\% của S\&P 500 ở khung tháng là cận trên vì nhạy với thứ tự Cholesky.
+
+    \item \textbf{Câu hỏi 4: Các con số trên thẻ KPI và sơ đồ Sankey có ý nghĩa thống kê gì?} \newline
+    \textit{Trả lời:} ``Tác động lũy kế'' là $(\exp(\sum \Delta r) - 1) \times 100\%$, đổi lợi suất logarit cộng dồn thành thay đổi mức giá. ``Thời gian hấp thụ'' là kỳ đầu tiên mà từ đó phản ứng luôn dưới 5\% mức đỉnh; mô hình ngày ổn định với trị riêng lớn nhất khoảng $0{,}17$ nên cú sốc tắt sau khoảng 3 phiên. Sankey dùng FEVD $\omega_{ij}(12)$: tỷ lệ phương sai sai số dự báo 12 bước của biến $i$ do cú sốc biến $j$ gây ra, cộng lại bằng 1. Cạnh mạng lưới dựa trên thống kê $F$ của kiểm định Granger với $H_0$: các hệ số trễ của $X$ trong phương trình của $Y$ đồng thời bằng 0; $p$-value nhỏ nghĩa là quá khứ của $X$ giúp dự báo $Y$, không phải $X$ gây ra $Y$ theo nghĩa nhân quả.
+
+    \item \textbf{Câu hỏi 5: Em tổ chức dữ liệu vào ra như thế nào để Phần 8 tích hợp được ngay?} \newline
+    \textit{Trả lời:} Phần 7 chỉ đọc 4 bảng của Phần 5 trong DuckDB Gold qua SDK \texttt{VARAnalyticsService}, không ghi gì vào CSDL nên không thể làm vỡ hợp đồng dữ liệu của nhóm. Đầu ra gồm ba lớp: component \texttt{render\_scenario\_simulator()} để Phần 8 gọi trong Tab 6 (widget có tiền tố \texttt{p07\_}, không dùng sidebar, cache bằng \texttt{st.cache\_resource}); tệp HTML mạng lưới tự chứa và hình PNG 300 DPI trong \texttt{deliverables/figures/07\_scenario\_sim\_viz/}; và \texttt{scenario\_summary.json} chứa số liệu kịch bản cho báo cáo. Kiểm thử chạy toàn bộ ứng dụng bằng \texttt{AppTest} và ghi ra thư mục tạm, nên chạy test không làm thay đổi sản phẩm bàn giao.
+\end{enumerate}
