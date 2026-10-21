@@ -270,3 +270,47 @@ def test_network_png_draws_every_edge():
     assert len(fig.axes[0].patches) >= 3
     import matplotlib.pyplot as plt
     plt.close(fig)
+
+
+# Sơ đồ Sankey FEVD
+
+import risk_sankey  # noqa: E402
+
+
+def make_fevd():
+    rows = []
+    shares = {"VNINDEX": {"US10Y": 0.01, "OIL_WTI": 0.02, "SP500": 0.07, "VNINDEX": 0.90},
+              "SP500": {"US10Y": 0.05, "OIL_WTI": 0.03, "SP500": 0.92, "VNINDEX": 0.00}}
+    for response, row in shares.items():
+        for shock, share in row.items():
+            for h in (1, 12):
+                rows.append({"response_key": response, "shock_key": shock, "horizon": h, "variance_share": share})
+    return pd.DataFrame(rows)
+
+
+def test_sankey_links_sum_to_100_per_target():
+    links = risk_sankey.sankey_links(make_fevd(), ("VNINDEX", "SP500"), 12)
+    assert links.groupby("target")["value"].sum().to_dict() == pytest.approx({"VNINDEX": 100.0, "SP500": 100.0})
+    assert list(links["target"].unique()) == ["VNINDEX", "SP500"]
+    own = links[links["is_own"]]
+    assert set(own["source"]) == {"VNINDEX (nội tại)", "SP500 (nội tại)"}
+
+
+def test_sankey_missing_horizon_raises():
+    with pytest.raises(ValueError):
+        risk_sankey.sankey_links(make_fevd(), ("VNINDEX",), 5)
+
+
+def test_sankey_figure_and_png():
+    fig = risk_sankey.build_sankey_figure(make_fevd(), "monthly_macro")
+    sankey = fig.data[0]
+    assert sum(sankey.link.value) == pytest.approx(200.0, abs=0.05)
+    assert "cận trên" in fig.layout.annotations[0].text
+    png = risk_sankey.plot_sankey_png(make_fevd(), "daily_market")
+    import matplotlib.pyplot as plt
+    assert len(png.axes[0].patches) > 0
+    plt.close(png)
+
+
+def test_dominant_external_source():
+    assert risk_sankey.dominant_external_source(make_fevd(), "VNINDEX", 12) == ("SP500", 7.0)
