@@ -70,6 +70,13 @@ def node_metrics(variables: list[str], edges: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
+def node_metrics_by_alpha(variables: list[str], granger: pd.DataFrame, irf: pd.DataFrame) -> dict:
+    '''Chỉ số nút tính lại cho từng ngưỡng ý nghĩa: {alpha: DataFrame} — để kích thước nút và
+    tooltip khớp với các cạnh còn hiện sau khi người dùng đổi ngưỡng lọc'''
+    return {alpha: node_metrics(variables, build_edges(granger, irf, alpha=alpha))
+            for alpha in SIGNIFICANCE_LEVELS}
+
+
 def _edge_title(row) -> str:
     direction = {1: "cùng chiều", -1: "ngược chiều", 0: "không rõ chiều"}[row.sign]
     return (f"{row.cause_key} → {row.effect_key}\nF = {row.f_stat:.2f}, p = {row.p_value:.4f}"
@@ -100,6 +107,7 @@ INTERACTION_JS = """
 <script>
 (function () {
   var meta = __EDGE_META__;
+  var nodeMeta = __NODE_META__;
   var dim = "rgba(180,186,196,0.18)";
   var alpha = 0.05, focus = null, physics = true;
   function neighbours(id) {
@@ -116,7 +124,8 @@ INTERACTION_JS = """
     }));
     nodes.update(nodes.get().map(function (n) {
       var faded = keep !== null && !keep[n.id];
-      return { id: n.id, opacity: faded ? 0.25 : 1 };
+      var m = nodeMeta[String(alpha)][n.id];
+      return { id: n.id, opacity: faded ? 0.25 : 1, size: m.size, title: m.title };
     }));
   }
   document.querySelectorAll('input[name="p07-alpha"]').forEach(function (r) {
@@ -172,7 +181,13 @@ def render_network_html(variables: list[str], granger: pd.DataFrame, irf: pd.Dat
     html = re.sub(r'<script[^>]+bootstrap[^>]*>\s*</script>\s*', "", html)
     toolbar = TOOLBAR_HTML.replace("__POS__", COLORS["positive"]).replace("__NEG__", COLORS["negative"])
     html = html.replace("<body>", "<body>" + toolbar, 1)
-    script = INTERACTION_JS.replace("__EDGE_META__", json.dumps(meta))
+    node_meta = {
+        str(alpha): {row.indicator_key: {"size": float(row.size), "title": _node_title(row)}
+                     for row in frame.itertuples(index=False)}
+        for alpha, frame in node_metrics_by_alpha(variables, granger, irf).items()
+    }
+    script = (INTERACTION_JS.replace("__EDGE_META__", json.dumps(meta))
+              .replace("__NODE_META__", json.dumps(node_meta, ensure_ascii=False)))
     return html.replace("</body>", script + "</body>", 1)
 
 

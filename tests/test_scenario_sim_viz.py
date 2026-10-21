@@ -265,6 +265,17 @@ def test_network_html_is_offline_and_interactive():
     assert '"p": 0.03' in html
 
 
+def test_node_metrics_follow_significance_filter():
+    '''Ở p < 0.01 chỉ còn cạnh SP500 -> VNINDEX: kích thước và out-degree phải tính lại theo ngưỡng'''
+    by_alpha = risk_network.node_metrics_by_alpha(VARIABLES, make_granger(), FakeService().irf)
+    loose = by_alpha[0.05].set_index("indicator_key")
+    strict = by_alpha[0.01].set_index("indicator_key")
+    assert loose.loc["US10Y", "out_degree"] == 1 and strict.loc["US10Y", "out_degree"] == 0
+    assert strict.loc["US10Y", "size"] < loose.loc["US10Y", "size"]
+    html = risk_network.render_network_html(VARIABLES, make_granger(), FakeService().irf)
+    assert '"0.01"' in html and "Phát tán tới 0 biến" in html
+
+
 def test_network_png_draws_every_edge():
     fig = risk_network.plot_network_png(VARIABLES, make_granger(), FakeService().irf, "test")
     assert len(fig.axes[0].patches) >= 3
