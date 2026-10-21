@@ -42,12 +42,14 @@ UNIT_LABELS = {"pct": "%", "pp": "điểm %", "log_pp": "điểm %", "points": "
 FED_PATH_SLIDER = {"label": "Fed tăng lãi suất (tổng, điểm %)", "min": 0.0, "max": 2.0, "step": 0.25, "default": 0.0,
                    "months": 4}
 
-# Bốn kịch bản so sánh (Scenario Comparator) trên mô hình ngày
+# Bốn kịch bản so sánh (Scenario Comparator) trên mô hình ngày.
+# Biên độ đặt trong vùng biến động một phiên từng quan sát 2015-2024 (ScenarioEngine.out_of_history),
+# vì mô hình tuyến tính kém tin cậy khi ngoại suy quá xa dữ liệu.
 SCENARIOS = {
     "baseline": {"label": "Đường cơ sở", "shocks": {}},
-    "hawkish_fed": {"label": "Fed diều hâu", "shocks": {"US10Y": 0.50, "DXY": 2.0}},
-    "energy_crisis": {"label": "Khủng hoảng năng lượng", "shocks": {"OIL_WTI": 40.0}},
-    "double_dip": {"label": "Suy thoái kép", "shocks": {"US10Y": -0.50, "OIL_WTI": -25.0, "SP500": -10.0}},
+    "hawkish_fed": {"label": "Fed diều hâu", "shocks": {"US10Y": 0.25, "DXY": 1.5}},
+    "energy_crisis": {"label": "Khủng hoảng năng lượng", "shocks": {"OIL_WTI": 35.0}},
+    "double_dip": {"label": "Suy thoái kép", "shocks": {"US10Y": -0.30, "OIL_WTI": -25.0, "SP500": -10.0}},
 }
 
 # Nhóm thực thể cho màu nút mạng lưới

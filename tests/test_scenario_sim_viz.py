@@ -1,0 +1,215 @@
+"""Kiểm thử Phần 7: động cơ What-if, mạng lưới rủi ro và sơ đồ Sankey.
+
+Phần lớn test dùng một mô hình giả nhỏ (FakeService) dựng từ ma trận tam giác dưới tự chọn,
+nên không cần Gold DB. Các test đánh dấu requires_p5 chạy trên Gold thật và tự bỏ qua
+khi máy chưa có kết quả của Phần 5.
+"""
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+P7_DIR = Path(__file__).resolve().parents[1] / "src" / "07_scenario_sim_viz"
+sys.path.insert(0, str(P7_DIR))
+
+from config_p7 import DEFAULT_DB_PATH, SCENARIOS  # noqa: E402
+import scenario_engine  # noqa: E402
+from scenario_engine import ScenarioEngine, cumulative_pct, to_model_units  # noqa: E402
+
+
+def _has_p5_tables() -> bool:
+    if not DEFAULT_DB_PATH.exists():
+        return False
+    import duckdb
+    con = duckdb.connect(str(DEFAULT_DB_PATH), read_only=True)
+    try:
+        tables = {row[0] for row in con.execute("SELECT table_name FROM information_schema.tables").fetchall()}
+    finally:
+        con.close()
+    return {"fact_irf", "fact_var_forecast", "fact_granger_causality", "fact_fevd"} <= tables
+
+
+requires_p5 = pytest.mark.skipif(not _has_p5_tables(), reason="Gold DB chưa có kết quả Phần 5")
+
+VARIABLES = ["US10Y", "OIL_WTI", "SP500", "VNINDEX"]
+# Ma trận tác động tức thời P (tam giác dưới, theo thứ tự Cholesky) và ma trận chuyển A
+P = np.array([
+    [0.05, 0.00, 0.00, 0.00],
+    [0.10, 0.03, 0.00, 0.00],
+    [-0.02, 0.01, 0.01, 0.00],
+    [-0.01, 0.005, 0.004, 0.012],
+])
+A = np.array([
+    [0.1, 0.0, 0.0, 0.0],
+    [0.0, 0.1, 0.0, 0.0],
+    [0.0, 0.0, 0.05, 0.0],
+    [0.0, 0.1, 0.4, 0.1],
+])
+H = 6
+
+
+class FakeService:
+    """Giả lập VARAnalyticsService: IRF Theta_h = A^h · P, dự báo cơ sở bằng 0 với dải ±1."""
+
+    def __init__(self):
+        self.model_key = "daily_market"
+        self.variables = VARIABLES
+        self.max_horizon = H
+        rows, theta = [], P.copy()
+        for h in range(H + 1):
+            for i, response in enumerate(VARIABLES):
+                for j, impulse in enumerate(VARIABLES):
+                    rows.append({"impulse_key": impulse, "response_key": response, "horizon": h,
+                                 "irf_value": theta[i, j]})
+            theta = A @ theta
+        self.irf = pd.DataFrame(rows)
+        self.forecast = pd.DataFrame([
+            {"indicator_key": key, "horizon": h, "point_forecast": 0.001 * h,
+             "lower_80": -1.0, "upper_80": 1.0, "lower_95": -2.0, "upper_95": 2.0}
+            for key in VARIABLES for h in range(1, H + 1)
+        ])
+
+
+@pytest.fixture
+def engine():
+    history = pd.DataFrame({"min": [-0.3, -0.6, -0.13, -0.07], "max": [0.27, 0.32, 0.09, 0.05]}, index=VARIABLES)
+    return ScenarioEngine(service=FakeService(), history=history)
+
+
+def response_of(frame, key, column="response"):
+    return frame[frame["indicator_key"] == key].sort_values("horizon")[column].to_numpy()
+
+
+# Đổi đơn vị
+
+def test_to_model_units():
+    assert to_model_units(10, "pct") == pytest.approx(np.log(1.10))
+    assert to_model_units(-30, "pct") == pytest.approx(np.log(0.70))
+    assert to_model_units(0.25, "pp") == 0.25
+    assert to_model_units(0.2, "log_pp") == pytest.approx(0.002)
+    assert to_model_units(-2, "points") == -2
+    with pytest.raises(ValueError):
+        to_model_units(-100, "pct")
+    with pytest.raises(ValueError):
+        to_model_units(1, "unknown")
+
+
+def test_cumulative_pct_compounds_log_returns():
+    result = cumulative_pct(np.array([np.log(1.10), np.log(1.10)]))
+    assert result == pytest.approx([10.0, 21.0])
+
+
+# Mô phỏng cú sốc
+
+def test_single_shock_matches_p5_formula(engine):
+    '''Một biến: Response_h = Theta_h[:, j] · delta / Theta_0[j, j] (công thức simulate_shock của Phần 5)'''
+    delta = 0.25
+    result = engine.simulate({"US10Y": delta})
+    theta = P.copy()
+    for h in range(H + 1):
+        expected = theta[:, 0] * delta / P[0, 0]
+        got = result[result["horizon"] == h].set_index("indicator_key").loc[VARIABLES, "response"].to_numpy()
+        assert got == pytest.approx(expected)
+        theta = A @ theta
+
+
+def test_multi_shock_hits_every_target_at_impact(engine):
+    shocks = {"OIL_WTI": 40.0, "US10Y": 0.5}
+    result = engine.simulate(shocks)
+    impact = result[result["horizon"] == 0].set_index("indicator_key")["response"]
+    assert impact["OIL_WTI"] == pytest.approx(np.log(1.40))
+    assert impact["US10Y"] == pytest.approx(0.5)
+
+
+def test_earlier_variables_do_not_move_at_impact(engine):
+    '''Cholesky: sốc SP500 không làm US10Y, OIL_WTI (đứng trước) thay đổi tại kỳ 0'''
+    impact = engine.simulate({"SP500": -10.0})
+    impact = impact[impact["horizon"] == 0].set_index("indicator_key")["response"]
+    assert impact["US10Y"] == 0
+    assert impact["OIL_WTI"] == 0
+    assert impact["VNINDEX"] != 0
+
+
+def test_simulation_is_linear(engine):
+    one = response_of(engine.simulate({"US10Y": 0.25}, in_model_units=True), "VNINDEX")
+    two = response_of(engine.simulate({"US10Y": 0.50}, in_model_units=True), "VNINDEX")
+    assert two == pytest.approx(2 * one)
+
+
+def test_zero_shock_gives_zero_response(engine):
+    result = engine.simulate({"US10Y": 0.0, "OIL_WTI": 0.0})
+    assert (result["response"] == 0).all()
+
+
+def test_cumulative_columns(engine):
+    result = engine.simulate({"OIL_WTI": 20.0})
+    vn = result[result["indicator_key"] == "VNINDEX"].sort_values("horizon")
+    assert vn["cumulative"].to_numpy() == pytest.approx(np.cumsum(vn["response"].to_numpy()))
+    assert vn["cumulative_pct"].to_numpy() == pytest.approx(np.expm1(vn["cumulative"].to_numpy()) * 100)
+
+
+def test_invalid_inputs_raise(engine):
+    with pytest.raises(ValueError):
+        engine.simulate({"FEDFUNDS": 0.25})
+    with pytest.raises(ValueError):
+        engine.simulate({"US10Y": 0.25}, horizon=H + 1)
+
+
+def test_scenario_forecast_shifts_baseline_and_bands(engine):
+    shocks = {"SP500": -10.0}
+    fan = engine.scenario_forecast(shocks, "VNINDEX")
+    response = response_of(engine.simulate(shocks), "VNINDEX")
+    assert list(fan["horizon"]) == list(range(1, H + 1))
+    assert fan["shift"].to_numpy() == pytest.approx(response[:H])
+    assert fan["scenario"].to_numpy() == pytest.approx(fan["baseline"].to_numpy() + fan["shift"].to_numpy())
+    assert (fan["upper_95"] - fan["lower_95"]).to_numpy() == pytest.approx(np.full(H, 4.0))
+
+
+def test_compare_scenarios_covers_all_and_baseline_is_flat(engine):
+    specs = {key: spec for key, spec in SCENARIOS.items() if set(spec["shocks"]) <= set(VARIABLES)}
+    table = engine.compare_scenarios(specs, "VNINDEX")
+    assert set(table["scenario"]) == set(specs)
+    assert (table.loc[table["scenario"] == "baseline", "cumulative_pct"] == 0).all()
+
+
+def test_out_of_history_flags_extreme_shocks(engine):
+    assert engine.out_of_history({"OIL_WTI": 20.0}) == []
+    assert engine.out_of_history({"OIL_WTI": 50.0}) == ["OIL_WTI"]
+    assert engine.out_of_history({"US10Y": 1.5}) == ["US10Y"]
+
+
+# Chạy trên Gold thật
+
+@requires_p5
+def test_engine_matches_var_service_on_gold():
+    from var_service import VARAnalyticsService
+
+    service = VARAnalyticsService("daily_market")
+    engine = ScenarioEngine(service=service)
+    ours = engine.simulate({"SP500": 0.01}, in_model_units=True)
+    theirs = service.simulate_shock("SP500", delta_shock=0.01, horizon=service.max_horizon)
+    merged = ours.merge(theirs, on=["horizon", "indicator_key"], suffixes=("_p7", "_p5"))
+    assert merged["response_p7"].to_numpy() == pytest.approx(merged["response_p5"].to_numpy())
+
+
+@requires_p5
+def test_recalculation_under_100ms_on_gold():
+    engine = ScenarioEngine("daily_market")
+    start = time.perf_counter()
+    engine.simulate({"US10Y": 0.5, "OIL_WTI": 30.0, "DXY": 2.0})
+    engine.scenario_forecast({"US10Y": 0.5, "OIL_WTI": 30.0, "DXY": 2.0})
+    assert time.perf_counter() - start < 0.1
+
+
+@requires_p5
+def test_fed_path_is_zero_at_baseline_and_linear():
+    sim = scenario_engine.FedPathSimulator()
+    zero = sim.simulate(0.0)
+    assert np.allclose(zero["response"], 0)
+    one = response_of(sim.simulate(0.5), "VNINDEX")
+    two = response_of(sim.simulate(1.0), "VNINDEX")
+    assert two == pytest.approx(2 * one)
+    assert sim.fed_path(1.0, months=4, horizon=6) == pytest.approx([0.25, 0.25, 0.25, 0.25, 0, 0])
