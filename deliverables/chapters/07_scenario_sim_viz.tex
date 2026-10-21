@@ -4,11 +4,14 @@
 % ===========================================================================
 
 \chapter{Mô phỏng Kịch bản What-if, Mạng lưới Lan truyền Rủi ro và Dòng Phân rã Phương sai}
+\begingroup
+% Cho phép giãn dòng trong chương này để tên module dạng \texttt dài không tràn lề
+\emergencystretch=3em
 
 \section{Hồ sơ chuyên môn sinh viên phụ trách}
 \begin{table}[H]
 \centering
-\small
+\footnotesize
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X}
 \toprule
 \multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 7 --- WHAT-IF SIMULATION \& GRAPH VIZ}} \\
@@ -20,13 +23,13 @@
 \textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} 4 bảng \texttt{fact\_irf}, \texttt{fact\_var\_forecast}, \texttt{fact\_granger\_causality}, \texttt{fact\_fevd} và SDK \texttt{VARAnalyticsService} của Phần 5; biến giả sự kiện dựng từ \texttt{dim\_events} và \texttt{fact\_chow\_test} (Phần 1, 4). \newline \textbf{Bàn giao:} hàm \texttt{render\_scenario\_simulator()} nhúng Tab 6; 2 tệp HTML mạng lưới tự chứa; 9 hình PNG 300 DPI; bảng số \texttt{scenario\_summary.json}. \\
 \textbf{Giải pháp kỹ thuật:} & Nạp sẵn khối IRF $\boldsymbol{\Theta}_h$ vào RAM, mỗi lần kéo thanh trượt chỉ là một phép nhân ma trận; giải hệ tam giác $\boldsymbol{\Theta}_0[S,S]\,\boldsymbol{\varepsilon}_S = \mathbf{d}_S$ để cú sốc nhiều biến khớp đúng giá trị người dùng chọn; kịch bản Fed qua \texttt{exog\_future}; HTML PyVis không phụ thuộc CDN, tích hợp lọc ngưỡng $p$, ego focus và bật/tắt vật lý; cảnh báo cú sốc vượt vùng biến động lịch sử. \\
 \textbf{Khó khăn \& Cách xử lý:} & FEDFUNDS không có trong IRF (là biến ngoại sinh) $\to$ ước lượng lại đúng mô hình tháng bằng hàm của Phần 5 và truyền đường đi $\Delta$FEDFUNDS; cộng đơn thuần nhiều cú sốc làm biến bị sốc lệch khỏi giá trị đã chọn $\to$ giải hệ tam giác; Granger không cho biết chiều tác động $\to$ lấy dấu từ IRF; S\&P 500 vừa là nguồn vừa là đích trong Sankey $\to$ tách nút đích; mạng lưới lệch khung khi nằm trong tab ẩn $\to$ \texttt{ResizeObserver}. \\
-\textbf{Kết quả đạt được:} & Tính lại kịch bản dưới 100 ms (có kiểm thử đo trên Gold); kịch bản Fed tăng 1 điểm \% trong 4 tháng làm VN-Index giảm lũy kế 8,66\% sau 12 tháng; VN-Index hấp thụ cú sốc quốc tế ngắn hạn sau khoảng 3 phiên; S\&P 500 là nút phát tán rủi ro mạnh nhất; 29/29 kiểm thử tự động đạt. \\
+\textbf{Kết quả đạt được:} & Phần tính toán mô phỏng khoảng 3 ms (mô hình ngày) và dưới 1 ms (kịch bản Fed), không gồm vẽ hình; kịch bản Fed tăng 1 điểm \% trong 4 tháng làm VN-Index giảm lũy kế 8,66\% sau 12 tháng; VN-Index hấp thụ cú sốc quốc tế ngắn hạn sau khoảng 3 phiên; S\&P 500 là nút phát tán rủi ro mạnh nhất; 34/34 kiểm thử tự động đạt. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Bối cảnh và mục tiêu phân hệ}
-Phần 5 trả lời ``thị trường nào dẫn dắt thị trường nào'' và ``một cú sốc lan truyền ra sao'' bằng các bảng số trong DuckDB Gold. Phần 7 chuyển các bảng số đó thành công cụ để người xem tự đặt câu hỏi: \emph{nếu giá dầu tăng 35\% thì VN-Index phản ứng thế nào, sau bao lâu thì hấp thụ xong; nếu Fed tăng lãi suất 1 điểm \% trong 4 tháng thì sao}. Đúng định hướng học phần, phân hệ không xây mô hình mới: mọi hệ số đều đọc từ Gold qua SDK của Phần 5, trọng tâm là trực quan hóa tương tác (Interactive / Prescriptive Visualization), trực quan hóa dữ liệu đồ thị (Graph Visualization) và kể chuyện bằng dữ liệu.
+Phần 5 trả lời ``thị trường nào dẫn dắt thị trường nào'' và ``một cú sốc lan truyền ra sao'' bằng các bảng số trong DuckDB Gold. Phần 7 chuyển các bảng số đó thành công cụ để người xem tự đặt câu hỏi: \emph{nếu giá dầu tăng 35\% thì VN-Index phản ứng thế nào, sau bao lâu thì hấp thụ xong; nếu Fed tăng lãi suất 1 điểm \% trong 4 tháng thì sao}. Đúng định hướng học phần, phân hệ không đặc tả mô hình mới: mô phỏng cú sốc dùng hệ số IRF lưu trong Gold qua SDK của Phần 5, riêng kịch bản Fed ước lượng lại đúng đặc tả mô hình tháng của Phần 5 bằng chính hàm của Phần 5; trọng tâm là trực quan hóa tương tác (Interactive / Prescriptive Visualization), trực quan hóa dữ liệu đồ thị (Graph Visualization) và kể chuyện bằng dữ liệu.
 
 Phân hệ trả về ba sản phẩm thị giác: (i) động cơ mô phỏng What-if với thanh trượt, thẻ KPI, Fan Chart động và khung so sánh 4 kịch bản; (ii) đồ thị mạng lưới lan truyền rủi ro dựng từ kiểm định Granger; (iii) sơ đồ Sankey thể hiện nguồn gốc biến động dự báo từ FEVD.
 
@@ -72,7 +75,9 @@ Quan hệ Granger được mô hình hóa thành đồ thị có hướng $\math
     \item \textbf{Kích thước đỉnh:} Out-degree Centrality $C_{\text{out}}(v) = \deg^{+}(v)/(n-1)$, tức tỷ lệ các biến mà $v$ phát tán rủi ro tới.
     \item \textbf{Màu đỉnh:} nhóm thực thể (vĩ mô \& chính sách, hàng hóa, thị trường tài chính) theo bảng màu định danh.
     \item \textbf{Độ dày cạnh:} nét đậm khi $p < 0{,}01$, nét mảnh khi $p < 0{,}05$.
-    \item \textbf{Màu cạnh:} dấu của tổng IRF trực giao ở các kỳ trễ $\sum_{h=1}^{12} (\boldsymbol{\Theta}_h)_{YX}$; xanh là cùng chiều, đỏ là ngược chiều. Granger chỉ cho biết có hay không có quan hệ, dấu phải lấy từ IRF.
+    \item \textbf{Màu cạnh:} dấu của tổng IRF trực giao ở các kỳ trễ
+    \[ s_{X \to Y} = \operatorname{sign}\Big(\sum_{h=1}^{12} (\boldsymbol{\Theta}_h)_{YX}\Big); \]
+    xanh là cùng chiều, đỏ là ngược chiều. Granger chỉ cho biết có hay không có quan hệ, dấu phải lấy từ IRF.
 \end{itemize}
 
 \subsection{Sơ đồ Sankey từ phân rã phương sai}
@@ -87,7 +92,7 @@ Phân hệ chỉ đọc CSDL Gold, không ghi bảng nào. Các thanh trượt n
 \centering
 \caption{Quy đổi đơn vị từ thanh trượt sang chuỗi dừng}
 \label{tab:p7_units}
-\begin{tabular}{lll}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
 \toprule
 Biến & Người dùng nhập & Đơn vị mô hình \\
 \midrule
@@ -96,7 +101,7 @@ US10Y, FEDFUNDS & điểm \% & sai phân bậc 1, giữ nguyên \\
 CPI & điểm \% gia tốc lạm phát tháng & $x/100$ (sai phân log bậc 2) \\
 INDPRO & điểm chỉ số & giữ nguyên (Phần 3 giữ mức gốc) \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
 
 Để tránh ngoại suy quá xa dữ liệu, phân hệ đọc ma trận ước lượng của Phần 5 và cảnh báo khi cú sốc vượt mọi biến động một kỳ từng quan sát trong 2015--2024 (ví dụ US10Y quá $0{,}27$ điểm \% mỗi phiên, dầu quá $+37\%$ mỗi phiên).
@@ -189,10 +194,11 @@ Mô hình & Cạnh & $F$ & $p$-value & Chiều \\
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.49\textwidth]{deliverables/figures/07_scenario_sim_viz/fevd_sankey_daily_market.png}
-\hfill
-\includegraphics[width=0.49\textwidth]{deliverables/figures/07_scenario_sim_viz/fevd_sankey_monthly_macro.png}
-\caption{Sankey FEVD sau 12 phiên (trái) và 12 tháng (phải); xám là phần nội tại của chính biến đích}
+\includegraphics[width=0.78\textwidth]{deliverables/figures/07_scenario_sim_viz/fevd_sankey_daily_market.png}
+
+\vspace{4pt}
+\includegraphics[width=0.78\textwidth]{deliverables/figures/07_scenario_sim_viz/fevd_sankey_monthly_macro.png}
+\caption{Sankey FEVD sau 12 phiên (trên) và 12 tháng (dưới); xám là phần nội tại của chính biến đích}
 \label{fig:p7_sankey}
 \end{figure}
 
@@ -205,7 +211,7 @@ Sau 12 phiên, hơn 90\% biến động dự báo của VN-Index là nội tại
 \centering
 \caption{Các module của Phần 7 trong \texttt{src/07\_scenario\_sim\_viz/}}
 \label{tab:p7_modules}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}X}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{5.4cm}>{\raggedright\arraybackslash}X}
 \toprule
 Module & Vai trò \\
 \midrule
@@ -225,13 +231,13 @@ Tên module được đặt để không trùng với \texttt{run\_pipeline.py} 
 \subsection{Quản trị dữ liệu và hiệu năng}
 \begin{itemize}
     \item \textbf{Chỉ đọc Gold:} 4 bảng của Phần 5 được đọc qua \texttt{VARAnalyticsService}, không có câu lệnh ghi nào vào CSDL; số liệu không được viết cứng trong mã nguồn.
-    \item \textbf{Tính một lần, dùng nhiều lần:} khối $\boldsymbol{\Theta}_h$ và mô hình tháng được giữ trong \texttt{st.cache\_resource}; kéo thanh trượt chỉ chạy lại phép nhân ma trận. Kiểm thử đo trên Gold xác nhận một lần mô phỏng cộng Fan Chart dưới 100 ms.
+    \item \textbf{Tính một lần, dùng nhiều lần:} khối $\boldsymbol{\Theta}_h$ và mô hình tháng được giữ trong \texttt{st.cache\_resource}; kéo thanh trượt chỉ chạy lại phép tính mô phỏng. Đo trung vị trên máy kiểm thử: mô phỏng cộng Fan Chart khoảng 3 ms, kịch bản Fed dưới 1 ms, cộng dựng hai hình Plotly khoảng 15 ms; kiểm thử trên Gold đặt giới hạn 100 ms cho phần tính toán. Thời gian trình duyệt vẽ hình chưa được đo.
     \item \textbf{Sản phẩm tự chứa:} HTML mạng lưới nhúng sẵn thư viện vis-network và bỏ các tham chiếu CDN, mở được khi không có Internet.
     \item \textbf{Bảng số máy đọc:} \texttt{scenario\_summary.json} lưu các con số dẫn trong chương này để báo cáo và README luôn khớp với lần chạy gần nhất.
 \end{itemize}
 
 \subsection{Kiểm thử tự động}
-Tệp \texttt{tests/test\_scenario\_sim\_viz.py} có 29 ca kiểm thử. Phần lớn dùng một mô hình giả nhỏ dựng từ ma trận tam giác dưới tự chọn, nên kiểm tra được công thức chính xác mà không cần CSDL: quy đổi đơn vị, cú sốc đơn khớp công thức Phần 5, cú sốc nhiều biến khớp đúng mục tiêu tại kỳ 0, biến đứng trước không phản ứng tức thời, tính tuyến tính, Fan Chart dịch đúng, cảnh báo ngoại suy, mã hóa cạnh và nút, HTML không gọi CDN, Sankey đủ 100\% và không tạo vòng lặp. Các ca chạy trên Gold đối chiếu kết quả với \texttt{simulate\_shock} của Phần 5, đo thời gian dưới 100 ms, kiểm tra tính tuyến tính của kịch bản Fed, chạy toàn bộ ứng dụng Streamlit bằng \texttt{AppTest} và chạy pipeline ghi ra thư mục tạm (không ghi đè \texttt{deliverables/}).
+Tệp \texttt{tests/test\_scenario\_sim\_viz.py} có 34 ca kiểm thử. Phần lớn dùng một mô hình giả nhỏ dựng từ ma trận tam giác dưới tự chọn, nên kiểm tra được công thức chính xác mà không cần CSDL: quy đổi đơn vị, cú sốc đơn khớp công thức Phần 5, cú sốc nhiều biến khớp đúng mục tiêu tại kỳ 0, biến đứng trước không phản ứng tức thời, tính tuyến tính, Fan Chart dịch đúng, cảnh báo ngoại suy, mã hóa cạnh và nút, HTML không gọi CDN, Sankey đủ 100\% và không tạo vòng lặp. Các ca chạy trên Gold đối chiếu kết quả với \texttt{simulate\_shock} của Phần 5, đo thời gian phần tính toán dưới 100 ms, kiểm tra tính tuyến tính và thời gian hấp thụ của kịch bản Fed, chạy ứng dụng khi CSDL thiếu bảng Phần 5, chạy toàn bộ ứng dụng Streamlit bằng \texttt{AppTest} và chạy pipeline ghi ra thư mục tạm (không ghi đè \texttt{deliverables/}).
 
 \subsection{Nguyên lý trực quan hóa áp dụng}
 \begin{itemize}
@@ -259,7 +265,7 @@ Tệp \texttt{tests/test\_scenario\_sim\_viz.py} có 29 ca kiểm thử. Phần 
 Yêu cầu kế hoạch & Thực hiện \\
 \midrule
 Thanh trượt $\Delta$FEDFUNDS, $\Delta$US10Y, $\Delta$OIL\_WTI, $\Delta$DXY & Có đủ; thêm S\&P 500, CPI, INDPRO; FEDFUNDS qua biến ngoại sinh \\
-Tính lại dưới 100 ms & Đạt, có kiểm thử đo trên Gold \\
+Tính lại dưới 100 ms & Đạt cho phần tính toán (khoảng 3 ms); chưa đo thời gian trình duyệt vẽ hình \\
 Fan Chart động 80\%/95\% & Đạt \\
 So sánh 4 kịch bản & Đạt (cơ sở, Fed diều hâu, khủng hoảng năng lượng, suy thoái kép) \\
 Mạng lưới PyVis, lọc $p$, ego focus, bật/tắt vật lý & Đạt, HTML chạy offline \\
@@ -282,7 +288,7 @@ Component cho Tab 6 & \texttt{render\_scenario\_simulator()} \\
 
 \begin{enumerate}
     \item \textbf{Câu hỏi 1: Vì sao em mô phỏng bằng IRF có sẵn thay vì huấn luyện lại mô hình mỗi lần người dùng kéo thanh trượt?} \newline
-    \textit{Trả lời:} Mô hình VAR ổn định có biểu diễn VMA, nên phản ứng của cả hệ trước một cú sốc là $\boldsymbol{\Theta}_h \boldsymbol{\varepsilon}$. Phần 5 đã lưu $\boldsymbol{\Theta}_h$ trong \texttt{fact\_irf}; em nạp một lần vào RAM, mỗi lần kéo thanh trượt chỉ là một phép nhân ma trận $13 \times 5 \times 5$, dưới 100 ms (có kiểm thử đo). Huấn luyện lại mất vài giây và cho cùng kết quả vì hệ số không đổi. Với nhiều cú sốc cùng lúc, em không cộng đơn thuần mà giải hệ tam giác $\boldsymbol{\Theta}_0[S,S]\,\boldsymbol{\varepsilon}_S = \mathbf{d}_S$ để mỗi biến được kéo thay đổi đúng bằng con số người dùng chọn. Riêng FEDFUNDS là biến ngoại sinh nên em ước lượng lại đúng mô hình tháng bằng hàm của Phần 5 một lần, rồi truyền đường đi lãi suất vào \texttt{exog\_future}.
+    \textit{Trả lời:} Mô hình VAR ổn định có biểu diễn VMA, nên phản ứng của cả hệ trước một cú sốc là $\boldsymbol{\Theta}_h \boldsymbol{\varepsilon}$. Phần 5 đã lưu $\boldsymbol{\Theta}_h$ trong \texttt{fact\_irf}; em nạp một lần vào RAM, mỗi lần kéo thanh trượt chỉ là một phép nhân ma trận $13 \times 5 \times 5$, đo được khoảng 3 ms kể cả Fan Chart (chưa tính thời gian vẽ hình). Huấn luyện lại mất vài giây và cho cùng kết quả vì hệ số không đổi. Với nhiều cú sốc cùng lúc, em không cộng đơn thuần mà giải hệ tam giác $\boldsymbol{\Theta}_0[S,S]\,\boldsymbol{\varepsilon}_S = \mathbf{d}_S$ để mỗi biến được kéo thay đổi đúng bằng con số người dùng chọn. Riêng FEDFUNDS là biến ngoại sinh nên em ước lượng lại đúng mô hình tháng bằng hàm của Phần 5 một lần, rồi truyền đường đi lãi suất vào \texttt{exog\_future}.
 
     \item \textbf{Câu hỏi 2: Em áp dụng các nguyên lý trực quan hóa đồ thị mạng lưới như thế nào, và chống ``mớ bòng bong'' ra sao?} \newline
     \textit{Trả lời:} Em dùng bố trí lực đàn hồi của vis-network: đỉnh đẩy nhau như điện tích, cạnh kéo như lò xo, nên biến liên kết chặt tự gom lại gần nhau. Kích thước đỉnh mã hóa Out-degree Centrality (biến phát tán tới bao nhiêu biến khác), màu đỉnh mã hóa nhóm thực thể, cạnh có hướng theo chiều Granger, nét đậm khi $p < 0{,}01$ và mảnh khi $p < 0{,}05$, màu cạnh xanh/đỏ theo chiều tác động lấy từ IRF. Để chống rối, em có ba cơ chế ngay trong tệp HTML: lọc ngưỡng $p$, nhấp vào một nút để làm nổi các đường lan truyền của nó và làm mờ phần còn lại (ego focus), và nút tắt mô phỏng vật lý để cố định bố cục.
@@ -296,3 +302,4 @@ Component cho Tab 6 & \texttt{render\_scenario\_simulator()} \\
     \item \textbf{Câu hỏi 5: Em tổ chức dữ liệu vào ra như thế nào để Phần 8 tích hợp được ngay?} \newline
     \textit{Trả lời:} Phần 7 chỉ đọc 4 bảng của Phần 5 trong DuckDB Gold qua SDK \texttt{VARAnalyticsService}, không ghi gì vào CSDL nên không thể làm vỡ hợp đồng dữ liệu của nhóm. Đầu ra gồm ba lớp: component \texttt{render\_scenario\_simulator()} để Phần 8 gọi trong Tab 6 (widget có tiền tố \texttt{p07\_}, không dùng sidebar, cache bằng \texttt{st.cache\_resource}); tệp HTML mạng lưới tự chứa và hình PNG 300 DPI trong \texttt{deliverables/figures/07\_scenario\_sim\_viz/}; và \texttt{scenario\_summary.json} chứa số liệu kịch bản cho báo cáo. Kiểm thử chạy toàn bộ ứng dụng bằng \texttt{AppTest} và ghi ra thư mục tạm, nên chạy test không làm thay đổi sản phẩm bàn giao.
 \end{enumerate}
+\endgroup

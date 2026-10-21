@@ -2,7 +2,7 @@
 
 > **Chuyên đề:** Mô Phỏng Kịch Bản Cú Sốc (What-if Scenario Engine), Mạng Lưới Lan Truyền Rủi Ro PyVis & Sơ Đồ Sankey FEVD  
 > **Phụ trách:** Trần Quang Huy (MSSV: 20235112)  
-> **Trạng thái:** ✅ Sẵn sàng bàn giao cho Phần 8 (29/29 Unit Tests passed)
+> **Trạng thái:** ✅ Sẵn sàng bàn giao cho Phần 8 (34/34 Unit Tests passed)
 
 ---
 
@@ -88,7 +88,7 @@ with tab6:
 ```
 
 - Mọi widget có `key` bắt đầu bằng `p07_` và nằm trong vùng nội dung, không dùng `st.sidebar`.
-- Mô hình được cache bằng `st.cache_resource`; kéo thanh trượt chỉ chạy lại phép nhân ma trận (đo trên Gold dưới 100 ms, có test).
+- Mô hình được cache bằng `st.cache_resource`; kéo thanh trượt chỉ chạy lại phép tính mô phỏng. Đo trung vị trên máy kiểm thử: mô phỏng + Fan Chart mô hình ngày khoảng 3 ms, kịch bản Fed dưới 1 ms, cộng dựng 2 hình Plotly khoảng 15 ms; có test giới hạn 100 ms cho phần tính toán. Chưa đo thời gian trình duyệt vẽ hình.
 - Không gọi `st.set_page_config` khi nhúng (chỉ gọi khi chạy độc lập).
 
 Chạy độc lập để xem thử:
