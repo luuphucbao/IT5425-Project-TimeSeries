@@ -106,6 +106,13 @@ def _mpl_axes(title: str, x_title: str, y_title: str):
     return fig, ax
 
 
+def _horizon_ticks(ax, horizons) -> None:
+    '''Chỉ đánh vạch trục hoành trong khoảng có dữ liệu (phần lề phải dành cho nhãn trực tiếp)'''
+    low, high = int(horizons.min()), int(horizons.max())
+    step = 2 if high - low > 8 else 1
+    ax.set_xticks(range(low, high + 1, step))
+
+
 def comparator_png(table: pd.DataFrame, indicator_key: str, unit: str = "kỳ"):
     fig, ax = _mpl_axes(f"So sánh kịch bản: tác động lũy kế lên {indicator_key}", f"Kỳ sau cú sốc ({unit})", "%")
     for key, group in table.groupby("scenario", sort=False):
@@ -115,8 +122,10 @@ def comparator_png(table: pd.DataFrame, indicator_key: str, unit: str = "kỳ"):
                 linestyle="--" if key == "baseline" else "-")
         final = group["cumulative_pct"].iloc[-1]
         ax.annotate(f"{group['label'].iloc[0]} {final:+.1f}%", (group["horizon"].iloc[-1], final),
-                    xytext=(6, 0), textcoords="offset points", va="center", color=color, fontsize=9)
+                    xytext=(6, 7 if key == "baseline" else 0), textcoords="offset points", va="center",
+                    color=color, fontsize=9)
     ax.set_xlim(right=table["horizon"].max() * 1.35)
+    _horizon_ticks(ax, table["horizon"])
     fig.tight_layout()
     return fig
 
@@ -132,6 +141,7 @@ def cumulative_impact_png(result: pd.DataFrame, indicator_key: str, unit: str = 
     ax.annotate(f"Lũy kế {final:+.2f}%", (data["horizon"].iloc[-1], final), xytext=(6, 0), textcoords="offset points",
                 va="center", color=INK, fontsize=9)
     ax.set_xlim(right=data["horizon"].max() * 1.25)
+    _horizon_ticks(ax, data["horizon"])
     fig.tight_layout()
     return fig
 
@@ -151,5 +161,6 @@ def fan_chart_png(fan: pd.DataFrame, indicator_key: str, unit: str = "kỳ", sca
     ax.annotate("Cơ sở", (x.iloc[-1], last["baseline"] * scale), xytext=(6, -10), textcoords="offset points",
                 va="center", color=MUTED, fontsize=9)
     ax.set_xlim(right=x.max() * 1.25)
+    _horizon_ticks(ax, x)
     fig.tight_layout()
     return fig

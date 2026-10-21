@@ -15,6 +15,7 @@ import json
 import re
 from pathlib import Path
 import networkx as nx
+import numpy as np
 import pandas as pd
 from config_p7 import COLORS, NODE_GROUPS, SIGNIFICANCE_LEVELS
 
@@ -200,7 +201,10 @@ def plot_network_png(variables: list[str], granger: pd.DataFrame, irf: pd.DataFr
                                connectionstyle="arc3,rad=0.12")
     nx.draw_networkx_nodes(graph, pos, ax=ax, node_size=[nodes.loc[v, "size"] ** 2 * 1.6 for v in variables],
                            node_color=[COLORS["groups"].get(nodes.loc[v, "group"], COLORS["neutral"]) for v in variables])
-    nx.draw_networkx_labels(graph, pos, ax=ax, font_size=10, font_color="#ffffff", font_weight="bold")
+    for v, (x, y) in pos.items():
+        radius_pt = (nodes.loc[v, "size"] ** 2 * 1.6 / np.pi) ** 0.5  # node_size là diện tích (point^2)
+        ax.annotate(v, (x, y), xytext=(0, -(radius_pt + 9)), textcoords="offset points", ha="center", va="top",
+                    fontsize=10, fontweight="bold", color="#1b2b40")
     handles = [
         Line2D([0], [0], color=COLORS["positive"], lw=4, label="Cùng chiều"),
         Line2D([0], [0], color=COLORS["negative"], lw=4, label="Ngược chiều"),
@@ -210,6 +214,8 @@ def plot_network_png(variables: list[str], granger: pd.DataFrame, irf: pd.DataFr
     ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, -0.08), ncol=4, frameon=False, fontsize=9)
     ax.set_title(title, fontsize=12, loc="left")
     ax.axis("off")
-    ax.margins(0.12)
+    xs, ys = zip(*pos.values())
+    ax.set_xlim(min(xs) - 0.4, max(xs) + 0.4)
+    ax.set_ylim(min(ys) - 0.5, max(ys) + 0.3)
     fig.tight_layout()
     return fig
