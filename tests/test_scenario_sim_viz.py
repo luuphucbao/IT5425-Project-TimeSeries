@@ -326,6 +326,20 @@ def test_absorption_horizon():
     assert absorption_horizon(np.array([0.0, 1.0, 0.5, 0.04, 0.01, 0.0])) == 3
     assert absorption_horizon(np.zeros(5)) is None
     assert absorption_horizon(np.array([1.0, 1.0, 1.0])) is None
+    # Chuỗi bắt đầu từ kỳ 1 (kịch bản Fed): trả về nhãn kỳ thật, không phải vị trí mảng
+    assert absorption_horizon(np.array([1.0, 0.5, 0.04, 0.01]), horizons=[1, 2, 3, 4]) == 3
+
+
+@requires_p5
+def test_fed_absorption_uses_month_labels():
+    sim = scenario_engine.FedPathSimulator()
+    data = sim.simulate(1.0, months=1).query("indicator_key == 'VNINDEX'").sort_values("horizon")
+    responses, months = data["response"].to_numpy(), data["horizon"].to_numpy()
+    absorbed = absorption_horizon(responses, months)
+    if absorbed is not None:
+        after = np.abs(responses[months >= absorbed])
+        assert (after < 0.05 * np.abs(responses).max()).all()
+        assert np.abs(responses[months == absorbed - 1]).item() >= 0.05 * np.abs(responses).max()
 
 
 def test_scenario_charts_build(engine):

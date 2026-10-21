@@ -64,16 +64,18 @@ def cumulative_pct(log_returns: np.ndarray) -> np.ndarray:
     return np.expm1(np.cumsum(log_returns, axis=0)) * 100
 
 
-def absorption_horizon(responses: np.ndarray, tolerance: float = 0.05) -> int | None:
+def absorption_horizon(responses: np.ndarray, horizons=None, tolerance: float = 0.05) -> int | None:
     '''Kỳ đầu tiên mà từ đó trở đi |phản ứng| luôn dưới tolerance × đỉnh: thời gian hấp thụ cú sốc.
+    horizons là nhãn kỳ tương ứng với responses (mặc định 0, 1, 2, ...; kịch bản Fed bắt đầu từ 1).
     None khi phản ứng bằng 0 hoặc chưa tắt trong khung dự báo.'''
     magnitude = np.abs(np.asarray(responses, dtype=float))
+    labels = np.arange(magnitude.size) if horizons is None else np.asarray(horizons)
     peak = magnitude.max() if magnitude.size else 0.0
     if peak == 0:
         return None
     above = np.nonzero(magnitude >= tolerance * peak)[0]
     last = int(above[-1])
-    return last + 1 if last + 1 < magnitude.size else None
+    return int(labels[last + 1]) if last + 1 < magnitude.size else None
 
 
 def build_irf_cube(irf: pd.DataFrame, variables: list[str]) -> np.ndarray:

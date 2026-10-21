@@ -47,7 +47,7 @@ def _target_summary(result) -> dict:
         "cumulative_pct": round(float(data["cumulative_pct"].iloc[-1]), 3),
         "peak_pct": round(float(responses[peak] * 100), 3),
         "peak_horizon": int(data["horizon"].iloc[peak]),
-        "absorption_horizon": absorption_horizon(responses),
+        "absorption_horizon": absorption_horizon(responses, data["horizon"].to_numpy()),
     }
 
 

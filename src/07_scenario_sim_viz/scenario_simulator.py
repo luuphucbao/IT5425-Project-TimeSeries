@@ -73,7 +73,7 @@ def _metric_cards(result, unit: str) -> None:
     data = result[result["indicator_key"] == TARGET_INDICATOR].sort_values("horizon")
     responses = data["response"].to_numpy()
     peak_idx = int(abs(responses).argmax()) if len(responses) else 0
-    absorbed = absorption_horizon(responses)
+    absorbed = absorption_horizon(responses, data["horizon"].to_numpy())
     col1, col2, col3 = st.columns(3)
     col1.metric(f"Tác động lũy kế lên {TARGET_INDICATOR}", f"{data['cumulative_pct'].iloc[-1]:+.2f}%",
                 help=f"Sau {int(data['horizon'].iloc[-1])} {unit}, tính trên mức giá")
