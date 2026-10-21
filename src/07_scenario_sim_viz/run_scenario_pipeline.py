@@ -67,7 +67,7 @@ def run(out_dir: Path = FIGURE_DIR, summary_path: Path | None = SUMMARY_PATH, fe
             "variables": engine.variables,
             "edges": [
                 {"cause": r.cause_key, "effect": r.effect_key, "f_stat": round(float(r.f_stat), 2),
-                 "p_value": round(float(r.p_value), 4), "sign": int(r.sign)}
+                 "p_value": float(r.p_value), "sign": int(r.sign)}
                 for r in edges.itertuples(index=False)
             ],
             "top_spreader": str(nodes.sort_values(["out_degree", "betweenness"], ascending=False)["indicator_key"].iloc[0]),

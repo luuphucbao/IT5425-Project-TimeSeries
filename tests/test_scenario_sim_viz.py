@@ -323,6 +323,23 @@ def test_sankey_figure_and_png():
     plt.close(png)
 
 
+def test_sankey_plotly_values_are_not_rounded():
+    fevd = make_fevd()
+    fevd.loc[fevd["shock_key"] == "US10Y", "variance_share"] = 0.012345
+    fevd.loc[(fevd["response_key"] == "VNINDEX") & (fevd["shock_key"] == "VNINDEX"), "variance_share"] = 0.887655
+    sankey = risk_sankey.build_sankey_figure(fevd, "daily_market").data[0]
+    assert 1.2345 in [round(v, 4) for v in sankey.link.value]
+
+
+def test_spread_labels_keeps_minimum_gap_and_order():
+    anchors = [0.90, 0.89, 0.885, 0.50, 0.10]
+    placed = risk_sankey.spread_labels(anchors, 0.03)
+    ordered = sorted(placed, reverse=True)
+    assert all(a - b >= 0.03 - 1e-9 for a, b in zip(ordered, ordered[1:]))
+    assert sorted(range(5), key=lambda i: -placed[i]) == sorted(range(5), key=lambda i: -anchors[i])
+    assert placed[3] == pytest.approx(0.50) and placed[4] == pytest.approx(0.10)
+
+
 def test_dominant_external_source():
     assert risk_sankey.dominant_external_source(make_fevd(), "VNINDEX", 12) == ("SP500", 7.0)
 
@@ -415,6 +432,13 @@ def test_pipeline_writes_all_outputs_to_given_folder(tmp_path):
     summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
     assert set(summary["scenarios"]) == {"hawkish_fed", "energy_crisis", "double_dip"}
     assert summary["fed_path"]["total_pp"] == 1.0
+    p_values = [e["p_value"] for e in summary["models"]["daily_market"]["edges"]]
+    assert all(0 < p < 0.05 for p in p_values)          # p-value rất nhỏ không bị làm tròn thành 0
+    expected_files = {f"{kind}_{model}.{ext}" for model in ("daily_market", "monthly_macro")
+                      for kind, ext in (("granger_network", "html"), ("granger_network", "png"), ("fevd_sankey", "png"))}
+    expected_files |= {"whatif_stress_test.png", "whatif_fed_path.png", "summary.json"}
+    expected_files |= {f"whatif_fan_{k}.png" for k in ("hawkish_fed", "energy_crisis", "double_dip")}
+    assert names == expected_files
 
 
 def test_component_shows_guidance_when_p5_tables_missing(tmp_path):

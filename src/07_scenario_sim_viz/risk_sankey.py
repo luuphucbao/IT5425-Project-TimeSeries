@@ -79,7 +79,7 @@ def build_sankey_figure(fevd: pd.DataFrame, model_key: str, targets=DEFAULT_TARG
         link=dict(
             source=[index[s] for s in links["source"]],
             target=[index[target_label(t)] for t in links["target"]],
-            value=links["value"].round(2).tolist(),
+            value=links["value"].tolist(),
             color=[_hex_to_rgba(COLORS["neutral"] if own else _node_color(key), 0.35)
                    for own, key in zip(links["is_own"], links["source_key"])],
             hovertemplate="%{source.label} → %{target.label}: %{value}<extra></extra>",
@@ -93,6 +93,27 @@ def build_sankey_figure(fevd: pd.DataFrame, model_key: str, targets=DEFAULT_TARG
                           showarrow=False, xanchor="left", font=dict(size=11, color="#5a6779"))],
     )
     return fig
+
+
+LABEL_GAP = 0.034  # khoảng cách tối thiểu giữa hai nhãn (đơn vị trục, ~1 dòng chữ cỡ 9 ở hình cao 5,4 inch)
+
+
+def spread_labels(anchors: list[float], gap: float) -> list[float]:
+    '''Giãn vị trí nhãn (xếp từ trên xuống) để hai nhãn liền nhau cách nhau ít nhất gap, lệch khỏi điểm neo ít nhất có thể'''
+    order = sorted(range(len(anchors)), key=lambda i: -anchors[i])
+    placed = [anchors[i] for i in order]
+    for k in range(1, len(placed)):
+        placed[k] = min(placed[k], placed[k - 1] - gap)
+    # Kéo cả cụm lên nếu bị đẩy quá xa xuống dưới so với điểm neo cuối
+    shift = (anchors[order[-1]] - placed[-1]) / 2 if placed else 0.0
+    if shift > 0:
+        placed = [y + shift for y in placed]
+        for k in range(len(placed) - 2, -1, -1):
+            placed[k] = max(placed[k], placed[k + 1] + gap)
+    result = [0.0] * len(anchors)
+    for i, y in zip(order, placed):
+        result[i] = y
+    return result
 
 
 def plot_sankey_png(fevd: pd.DataFrame, model_key: str, targets=DEFAULT_TARGETS,
@@ -118,6 +139,7 @@ def plot_sankey_png(fevd: pd.DataFrame, model_key: str, targets=DEFAULT_TARGETS,
     fig, ax = plt.subplots(figsize=(8, 5.4))
     left_cursor = 1.0
     used = {t: 0.0 for t in targets}
+    labels = []
     for row in links.itertuples(index=False):
         h = row.value * scale
         color = COLORS["neutral"] if row.is_own else _node_color(row.source_key)
@@ -131,14 +153,17 @@ def plot_sankey_png(fevd: pd.DataFrame, model_key: str, targets=DEFAULT_TARGETS,
         codes = [MplPath.MOVETO, MplPath.CURVE4, MplPath.CURVE4, MplPath.CURVE4,
                  MplPath.LINETO, MplPath.CURVE4, MplPath.CURVE4, MplPath.CURVE4, MplPath.CLOSEPOLY]
         ax.add_patch(PathPatch(MplPath(verts, codes), facecolor=color, alpha=0.35, lw=0))
-        if row.value >= 1.5:
-            ax.text(-0.01, (y0_left + y1_left) / 2, f"{row.source}  {row.value:.1f}%", ha="right", va="center", fontsize=9)
+        labels.append(((y0_left + y1_left) / 2, f"{row.source}  {row.value:.1f}%"))
         left_cursor -= h + (gap * scale * 0.25)
+    for (anchor, text), y in zip(labels, spread_labels([a for a, _ in labels], LABEL_GAP)):
+        ax.text(-0.03, y, text, ha="right", va="center", fontsize=9)
+        if abs(y - anchor) > 1e-6:
+            ax.plot([-0.028, -0.004], [y, anchor], color="#8C8C8C", linewidth=0.6)
     for target in targets:
         top = right[target]
         ax.add_patch(Rectangle((1 - width, top - 100 * scale), width, 100 * scale, color=_node_color(target), lw=0))
         ax.text(1.01, top - 50 * scale, target_label(target), ha="left", va="center", fontsize=11, fontweight="bold")
-    ax.set_xlim(-0.42, 1.32)
+    ax.set_xlim(-0.46, 1.32)
     ax.set_ylim(min(left_cursor, cursor) - 0.02, 1.02)
     ax.axis("off")
     ax.set_title(f"Nguồn gốc biến động dự báo sau {horizon} {unit} (FEVD, %)", loc="left", fontsize=12)
