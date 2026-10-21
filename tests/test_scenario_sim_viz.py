@@ -371,3 +371,22 @@ def test_streamlit_component_runs_without_errors():
     app.radio(key="p07_model").set_value("monthly_macro").run()
     app.slider(key="p07_fed_total").set_value(1.0).run()
     assert not app.exception
+
+
+# Pipeline dòng lệnh (ghi ra thư mục tạm, không đụng deliverables/)
+
+@requires_p5
+def test_pipeline_writes_all_outputs_to_given_folder(tmp_path):
+    import json
+    import run_scenario_pipeline
+
+    output = run_scenario_pipeline.run(out_dir=tmp_path / "fig", summary_path=tmp_path / "summary.json")
+    names = {p.name for p in output["files"]}
+    for expected in ("granger_network_daily_market.html", "granger_network_monthly_macro.png",
+                     "fevd_sankey_monthly_macro.png", "whatif_stress_test.png", "whatif_fed_path.png",
+                     "whatif_fan_energy_crisis.png", "summary.json"):
+        assert expected in names
+    assert all(p.exists() and p.stat().st_size > 0 for p in output["files"])
+    summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
+    assert set(summary["scenarios"]) == {"hawkish_fed", "energy_crisis", "double_dip"}
+    assert summary["fed_path"]["total_pp"] == 1.0

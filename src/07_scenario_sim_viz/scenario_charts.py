@@ -121,6 +121,21 @@ def comparator_png(table: pd.DataFrame, indicator_key: str, unit: str = "kỳ"):
     return fig
 
 
+def cumulative_impact_png(result: pd.DataFrame, indicator_key: str, unit: str = "kỳ", title: str | None = None):
+    data = result[result["indicator_key"] == indicator_key].sort_values("horizon")
+    fig, ax = _mpl_axes(title or f"Tác động của cú sốc lên {indicator_key}", f"Kỳ sau cú sốc ({unit})", "%")
+    per_period = data["response"] * 100
+    ax.bar(data["horizon"], per_period, color=[COLORS["positive"] if v >= 0 else COLORS["negative"] for v in per_period],
+           alpha=0.45, width=0.7)
+    ax.plot(data["horizon"], data["cumulative_pct"], color=INK, linewidth=2.4, marker="o", markersize=3)
+    final = data["cumulative_pct"].iloc[-1]
+    ax.annotate(f"Lũy kế {final:+.2f}%", (data["horizon"].iloc[-1], final), xytext=(6, 0), textcoords="offset points",
+                va="center", color=INK, fontsize=9)
+    ax.set_xlim(right=data["horizon"].max() * 1.25)
+    fig.tight_layout()
+    return fig
+
+
 def fan_chart_png(fan: pd.DataFrame, indicator_key: str, unit: str = "kỳ", scale: float = 100.0, title: str | None = None):
     fig, ax = _mpl_axes(title or f"Dự báo lợi suất {indicator_key} theo kịch bản (dải 80% và 95%)",
                         f"Bước dự báo ({unit})", "Lợi suất mỗi kỳ (%)")
