@@ -213,3 +213,60 @@ def test_fed_path_is_zero_at_baseline_and_linear():
     two = response_of(sim.simulate(1.0), "VNINDEX")
     assert two == pytest.approx(2 * one)
     assert sim.fed_path(1.0, months=4, horizon=6) == pytest.approx([0.25, 0.25, 0.25, 0.25, 0, 0])
+
+
+# Mạng lưới rủi ro
+
+import risk_network  # noqa: E402
+
+
+def make_granger():
+    return pd.DataFrame([
+        {"cause_key": "SP500", "effect_key": "VNINDEX", "f_stat": 110.0, "p_value": 0.0001},
+        {"cause_key": "OIL_WTI", "effect_key": "VNINDEX", "f_stat": 4.5, "p_value": 0.03},
+        {"cause_key": "US10Y", "effect_key": "SP500", "f_stat": 6.0, "p_value": 0.012},
+        {"cause_key": "VNINDEX", "effect_key": "US10Y", "f_stat": 1.2, "p_value": 0.30},
+    ])
+
+
+def test_build_edges_filters_and_encodes():
+    edges = risk_network.build_edges(make_granger(), FakeService().irf)
+    assert set(zip(edges["cause_key"], edges["effect_key"])) == {
+        ("SP500", "VNINDEX"), ("OIL_WTI", "VNINDEX"), ("US10Y", "SP500")}
+    tier = dict(zip(edges["cause_key"], edges["tier"]))
+    assert tier == {"SP500": "strong", "OIL_WTI": "weak", "US10Y": "weak"}
+    assert edges.loc[edges["cause_key"] == "SP500", "width"].item() > edges.loc[edges["cause_key"] == "OIL_WTI", "width"].item()
+    strict = risk_network.build_edges(make_granger(), FakeService().irf, alpha=0.01)
+    assert list(strict["cause_key"]) == ["SP500"]
+
+
+def test_edge_sign_comes_from_lagged_irf():
+    '''Theta_h = A^h·P: phản ứng trễ của VNINDEX trước SP500 dương, của SP500 trước US10Y âm'''
+    edges = risk_network.build_edges(make_granger(), FakeService().irf).set_index("cause_key")
+    assert edges.loc["SP500", "sign"] == 1
+    assert edges.loc["US10Y", "sign"] == -1
+    assert edges.loc["SP500", "color"] == risk_network.COLORS["positive"]
+    assert edges.loc["US10Y", "color"] == risk_network.COLORS["negative"]
+
+
+def test_node_size_follows_out_degree():
+    edges = risk_network.build_edges(make_granger(), FakeService().irf)
+    nodes = risk_network.node_metrics(VARIABLES, edges).set_index("indicator_key")
+    assert nodes.loc["VNINDEX", "in_degree"] == 2
+    assert nodes.loc["VNINDEX", "out_degree"] == 0
+    assert nodes.loc["SP500", "size"] > nodes.loc["VNINDEX", "size"]
+
+
+def test_network_html_is_offline_and_interactive():
+    html = risk_network.render_network_html(VARIABLES, make_granger(), FakeService().irf)
+    assert "bootstrap" not in html
+    assert "cdn.jsdelivr" not in html and "unpkg.com" not in html
+    assert "p07-alpha" in html and "p07-physics" in html
+    assert '"p": 0.03' in html
+
+
+def test_network_png_draws_every_edge():
+    fig = risk_network.plot_network_png(VARIABLES, make_granger(), FakeService().irf, "test")
+    assert len(fig.axes[0].patches) >= 3
+    import matplotlib.pyplot as plt
+    plt.close(fig)
