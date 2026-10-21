@@ -52,6 +52,18 @@ def cumulative_pct(log_returns: np.ndarray) -> np.ndarray:
     return np.expm1(np.cumsum(log_returns, axis=0)) * 100
 
 
+def absorption_horizon(responses: np.ndarray, tolerance: float = 0.05) -> int | None:
+    '''Kỳ đầu tiên mà từ đó trở đi |phản ứng| luôn dưới tolerance × đỉnh: thời gian hấp thụ cú sốc.
+    None khi phản ứng bằng 0 hoặc chưa tắt trong khung dự báo.'''
+    magnitude = np.abs(np.asarray(responses, dtype=float))
+    peak = magnitude.max() if magnitude.size else 0.0
+    if peak == 0:
+        return None
+    above = np.nonzero(magnitude >= tolerance * peak)[0]
+    last = int(above[-1])
+    return last + 1 if last + 1 < magnitude.size else None
+
+
 def build_irf_cube(irf: pd.DataFrame, variables: list[str]) -> np.ndarray:
     '''Khối Theta[h, response, impulse] từ bảng fact_irf dạng long'''
     position = {key: i for i, key in enumerate(variables)}

@@ -314,3 +314,33 @@ def test_sankey_figure_and_png():
 
 def test_dominant_external_source():
     assert risk_sankey.dominant_external_source(make_fevd(), "VNINDEX", 12) == ("SP500", 7.0)
+
+
+# Biểu đồ kịch bản và thời gian hấp thụ
+
+import scenario_charts  # noqa: E402
+from scenario_engine import absorption_horizon  # noqa: E402
+
+
+def test_absorption_horizon():
+    assert absorption_horizon(np.array([0.0, 1.0, 0.5, 0.04, 0.01, 0.0])) == 3
+    assert absorption_horizon(np.zeros(5)) is None
+    assert absorption_horizon(np.array([1.0, 1.0, 1.0])) is None
+
+
+def test_scenario_charts_build(engine):
+    import matplotlib.pyplot as plt
+
+    shocks = {"OIL_WTI": 30.0}
+    fan = engine.scenario_forecast(shocks, "VNINDEX")
+    fig = scenario_charts.fan_chart_figure(fan, "VNINDEX", "phiên")
+    assert len(fig.data) == 4
+    impact = scenario_charts.cumulative_impact_figure(engine.simulate(shocks), "VNINDEX", "phiên")
+    assert impact.data[1].y[-1] == pytest.approx(
+        engine.simulate(shocks).query("indicator_key == 'VNINDEX'")["cumulative_pct"].iloc[-1])
+    specs = {key: spec for key, spec in SCENARIOS.items() if set(spec["shocks"]) <= set(VARIABLES)}
+    table = engine.compare_scenarios(specs, "VNINDEX")
+    assert len(scenario_charts.comparator_figure(table, "VNINDEX").data) == len(specs)
+    for png in (scenario_charts.comparator_png(table, "VNINDEX"), scenario_charts.fan_chart_png(fan, "VNINDEX")):
+        assert png.axes[0].lines
+        plt.close(png)
