@@ -31,15 +31,15 @@ SHOCK_SLIDERS = {
         "SP500": {"label": "Chỉ số S&P 500", "unit": "pct", "min": -20.0, "max": 20.0, "step": 0.5, "default": 0.0},
     },
     "monthly_macro": {
-        "CPI": {"label": "Gia tốc lạm phát Mỹ (điểm %/tháng)", "unit": "log_pp", "min": -0.5, "max": 0.5, "step": 0.05, "default": 0.0},
-        "INDPRO": {"label": "Sản xuất công nghiệp Mỹ (điểm chỉ số)", "unit": "points", "min": -5.0, "max": 5.0, "step": 0.25, "default": 0.0},
+        "CPI": {"label": "Gia tốc lạm phát Mỹ theo tháng", "unit": "log_pp", "min": -0.5, "max": 0.5, "step": 0.05, "default": 0.0},
+        "INDPRO": {"label": "Sản xuất công nghiệp Mỹ", "unit": "points", "min": -5.0, "max": 5.0, "step": 0.25, "default": 0.0},
         "SP500": {"label": "Chỉ số S&P 500 (tháng)", "unit": "pct", "min": -20.0, "max": 20.0, "step": 0.5, "default": 0.0},
     },
 }
 UNIT_LABELS = {"pct": "%", "pp": "điểm %", "log_pp": "điểm %", "points": "điểm"}
 
 # Kịch bản Fed: đường đi ΔFEDFUNDS (điểm %/tháng) cho biến ngoại sinh của mô hình tháng
-FED_PATH_SLIDER = {"label": "Fed tăng lãi suất (tổng, điểm %)", "min": 0.0, "max": 2.0, "step": 0.25, "default": 0.0,
+FED_PATH_SLIDER = {"label": "Fed tăng lãi suất, tổng (điểm %)", "min": 0.0, "max": 2.0, "step": 0.25, "default": 0.0,
                    "months": 4}
 
 # Bốn kịch bản so sánh (Scenario Comparator) trên mô hình ngày.

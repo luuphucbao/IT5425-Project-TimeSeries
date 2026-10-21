@@ -344,3 +344,30 @@ def test_scenario_charts_build(engine):
     for png in (scenario_charts.comparator_png(table, "VNINDEX"), scenario_charts.fan_chart_png(fan, "VNINDEX")):
         assert png.axes[0].lines
         plt.close(png)
+
+
+def test_sankey_source_and_target_nodes_are_distinct():
+    '''SP500 vừa là nguồn của VN-Index vừa là đích: phải là hai nút khác nhau, không tạo vòng'''
+    fig = risk_sankey.build_sankey_figure(make_fevd(), "daily_market")
+    sankey = fig.data[0]
+    labels = list(sankey.node.label)
+    assert "SP500" in labels and "Biến động SP500" in labels
+    assert all(s != t for s, t in zip(sankey.link.source, sankey.link.target))
+    targets = {labels[t] for t in sankey.link.target}
+    assert targets == {"Biến động VNINDEX", "Biến động SP500"}
+
+
+# Component Streamlit
+
+@requires_p5
+def test_streamlit_component_runs_without_errors():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(P7_DIR / "scenario_simulator.py"), default_timeout=60).run()
+    assert not app.exception
+    app.slider(key="p07_daily_market_OIL_WTI").set_value(30.0).run()
+    assert not app.exception
+    assert any("Tác động lũy kế" in m.label for m in app.metric)
+    app.radio(key="p07_model").set_value("monthly_macro").run()
+    app.slider(key="p07_fed_total").set_value(1.0).run()
+    assert not app.exception
