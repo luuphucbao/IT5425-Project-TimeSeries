@@ -341,6 +341,7 @@ function highlightFilter(filter) {
 <script>
 (function () {
   var meta = {"e0": {"p": 1.8492569840351212e-26, "color": "#2166AC"}, "e1": {"p": 5.2045683556012586e-08, "color": "#B2182B"}, "e2": {"p": 0.0013112543516069837, "color": "#2166AC"}, "e3": {"p": 0.010729225722710832, "color": "#B2182B"}, "e4": {"p": 0.025822983202563602, "color": "#2166AC"}, "e5": {"p": 0.043132794726221765, "color": "#B2182B"}};
+  var nodeMeta = {"0.05": {"US10Y": {"size": 25.0, "title": "US10Y — Vĩ mô & chính sách\nPhát tán tới 1 biến, nhận từ 2 biến\nOut-degree Centrality = 0.25"}, "OIL_WTI": {"size": 25.0, "title": "OIL_WTI — Hàng hóa\nPhát tán tới 1 biến, nhận từ 0 biến\nOut-degree Centrality = 0.25"}, "DXY": {"size": 18.0, "title": "DXY — Vĩ mô & chính sách\nPhát tán tới 0 biến, nhận từ 2 biến\nOut-degree Centrality = 0.00"}, "SP500": {"size": 39.0, "title": "SP500 — Thị trường tài chính\nPhát tán tới 3 biến, nhận từ 0 biến\nOut-degree Centrality = 0.75"}, "VNINDEX": {"size": 25.0, "title": "VNINDEX — Thị trường tài chính\nPhát tán tới 1 biến, nhận từ 2 biến\nOut-degree Centrality = 0.25"}}, "0.01": {"US10Y": {"size": 25.0, "title": "US10Y — Vĩ mô & chính sách\nPhát tán tới 1 biến, nhận từ 0 biến\nOut-degree Centrality = 0.25"}, "OIL_WTI": {"size": 18.0, "title": "OIL_WTI — Hàng hóa\nPhát tán tới 0 biến, nhận từ 0 biến\nOut-degree Centrality = 0.00"}, "DXY": {"size": 18.0, "title": "DXY — Vĩ mô & chính sách\nPhát tán tới 0 biến, nhận từ 2 biến\nOut-degree Centrality = 0.00"}, "SP500": {"size": 32.0, "title": "SP500 — Thị trường tài chính\nPhát tán tới 2 biến, nhận từ 0 biến\nOut-degree Centrality = 0.50"}, "VNINDEX": {"size": 18.0, "title": "VNINDEX — Thị trường tài chính\nPhát tán tới 0 biến, nhận từ 1 biến\nOut-degree Centrality = 0.00"}}};
   var dim = "rgba(180,186,196,0.18)";
   var alpha = 0.05, focus = null, physics = true;
   function neighbours(id) {
@@ -357,7 +358,8 @@ function highlightFilter(filter) {
     }));
     nodes.update(nodes.get().map(function (n) {
       var faded = keep !== null && !keep[n.id];
-      return { id: n.id, opacity: faded ? 0.25 : 1 };
+      var m = nodeMeta[String(alpha)][n.id];
+      return { id: n.id, opacity: faded ? 0.25 : 1, size: m.size, title: m.title };
     }));
   }
   document.querySelectorAll('input[name="p07-alpha"]').forEach(function (r) {

@@ -14,42 +14,42 @@
           "cause": "SP500",
           "effect": "VNINDEX",
           "f_stat": 113.85,
-          "p_value": 0.0,
+          "p_value": 1.8492569840351212e-26,
           "sign": 1
         },
         {
           "cause": "SP500",
           "effect": "DXY",
           "f_stat": 29.68,
-          "p_value": 0.0,
+          "p_value": 5.2045683556012586e-08,
           "sign": -1
         },
         {
           "cause": "US10Y",
           "effect": "DXY",
           "f_stat": 10.33,
-          "p_value": 0.0013,
+          "p_value": 0.0013112543516069837,
           "sign": 1
         },
         {
           "cause": "SP500",
           "effect": "US10Y",
           "f_stat": 6.51,
-          "p_value": 0.0107,
+          "p_value": 0.010729225722710832,
           "sign": -1
         },
         {
           "cause": "OIL_WTI",
           "effect": "VNINDEX",
           "f_stat": 4.97,
-          "p_value": 0.0258,
+          "p_value": 0.025822983202563602,
           "sign": 1
         },
         {
           "cause": "VNINDEX",
           "effect": "US10Y",
           "f_stat": 4.09,
-          "p_value": 0.0431,
+          "p_value": 0.043132794726221765,
           "sign": -1
         }
       ],
@@ -72,35 +72,35 @@
           "cause": "VNINDEX",
           "effect": "INDPRO",
           "f_stat": 5.55,
-          "p_value": 0.001,
+          "p_value": 0.0009654115298742576,
           "sign": 1
         },
         {
           "cause": "INDPRO",
           "effect": "VNINDEX",
           "f_stat": 4.6,
-          "p_value": 0.0035,
+          "p_value": 0.0035479615192979433,
           "sign": -1
         },
         {
           "cause": "CPI",
           "effect": "SP500",
           "f_stat": 4.37,
-          "p_value": 0.0048,
+          "p_value": 0.004827595560016748,
           "sign": -1
         },
         {
           "cause": "INDPRO",
           "effect": "CPI",
           "f_stat": 3.27,
-          "p_value": 0.0214,
+          "p_value": 0.021394976326994726,
           "sign": -1
         },
         {
           "cause": "CPI",
           "effect": "VNINDEX",
           "f_stat": 3.22,
-          "p_value": 0.0227,
+          "p_value": 0.022668888253582983,
           "sign": -1
         }
       ],
