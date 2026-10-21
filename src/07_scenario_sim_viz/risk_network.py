@@ -128,6 +128,11 @@ INTERACTION_JS = """
   network.on("click", function (params) { focus = params.nodes.length ? params.nodes[0] : null; paint(); });
   network.once("stabilizationIterationsDone", function () { network.fit({ animation: false }); });
   setTimeout(function () { network.fit({ animation: false }); }, 1500);
+  // Khi nhúng trong tab đang ẩn (Streamlit), khung có kích thước 0 lúc khởi tạo: căn lại khi khung hiện ra
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { network.redraw(); network.fit({ animation: false }); })
+      .observe(document.getElementById("mynetwork"));
+  }
   paint();
 })();
 </script>

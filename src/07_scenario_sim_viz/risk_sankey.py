@@ -25,6 +25,11 @@ def own_label(key: str) -> str:
     return f"{key} (nội tại)"
 
 
+def target_label(key: str) -> str:
+    '''Tên nút đích tách khỏi nút nguồn cùng biến (SP500 vừa là nguồn của VN-Index vừa là đích)'''
+    return f"Biến động {key}"
+
+
 def sankey_links(fevd: pd.DataFrame, targets=DEFAULT_TARGETS, horizon: int = SANKEY_HORIZON) -> pd.DataFrame:
     '''Bảng liên kết source -> target với value = % phương sai tại bước horizon'''
     frame = fevd[(fevd["horizon"] == horizon) & (fevd["response_key"].isin(targets))]
@@ -60,10 +65,11 @@ def build_sankey_figure(fevd: pd.DataFrame, model_key: str, targets=DEFAULT_TARG
     links = sankey_links(fevd, targets, horizon)
     sources = list(dict.fromkeys(links.loc[~links["is_own"], "source"]))
     owns = list(dict.fromkeys(links.loc[links["is_own"], "source"]))
-    labels = sources + owns + list(targets)
+    target_labels = [target_label(t) for t in targets]
+    labels = sources + owns + target_labels
     index = {label: i for i, label in enumerate(labels)}
-    node_keys = [label.split(" ")[0] for label in labels]
-    node_colors = [COLORS["neutral"] if label in owns else _node_color(key) for label, key in zip(labels, node_keys)]
+    node_colors = ([_node_color(s) for s in sources] + [COLORS["neutral"]] * len(owns)
+                   + [_node_color(t) for t in targets])
 
     fig = go.Figure(go.Sankey(
         arrangement="snap",
@@ -72,7 +78,7 @@ def build_sankey_figure(fevd: pd.DataFrame, model_key: str, targets=DEFAULT_TARG
         node=dict(label=labels, color=node_colors, pad=18, thickness=16, line=dict(width=0)),
         link=dict(
             source=[index[s] for s in links["source"]],
-            target=[index[t] for t in links["target"]],
+            target=[index[target_label(t)] for t in links["target"]],
             value=links["value"].round(2).tolist(),
             color=[_hex_to_rgba(COLORS["neutral"] if own else _node_color(key), 0.35)
                    for own, key in zip(links["is_own"], links["source_key"])],
@@ -131,8 +137,8 @@ def plot_sankey_png(fevd: pd.DataFrame, model_key: str, targets=DEFAULT_TARGETS,
     for target in targets:
         top = right[target]
         ax.add_patch(Rectangle((1 - width, top - 100 * scale), width, 100 * scale, color=_node_color(target), lw=0))
-        ax.text(1.01, top - 50 * scale, target, ha="left", va="center", fontsize=11, fontweight="bold")
-    ax.set_xlim(-0.42, 1.18)
+        ax.text(1.01, top - 50 * scale, target_label(target), ha="left", va="center", fontsize=11, fontweight="bold")
+    ax.set_xlim(-0.42, 1.32)
     ax.set_ylim(min(left_cursor, cursor) - 0.02, 1.02)
     ax.axis("off")
     ax.set_title(f"Nguồn gốc biến động dự báo sau {horizon} {unit} (FEVD, %)", loc="left", fontsize=12)
