@@ -19,6 +19,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import duckdb
 import streamlit as st
 import streamlit.components.v1 as components
 
@@ -39,7 +40,7 @@ from config_p7 import (  # noqa: E402
 import risk_network  # noqa: E402
 import risk_sankey  # noqa: E402
 import scenario_charts  # noqa: E402
-from scenario_engine import FedPathSimulator, ScenarioEngine, absorption_horizon  # noqa: E402
+from scenario_engine import FedPathSimulator, ScenarioEngine, absorption_horizon, missing_p5_tables  # noqa: E402
 
 
 @st.cache_resource(show_spinner="Đang nạp kết quả mô hình VAR của Phần 5…")
@@ -154,11 +155,16 @@ def render_scenario_simulator(in_tab: bool = True, *, db_path: str | Path | None
     st.caption("Kéo thanh trượt để giả lập cú sốc lãi suất, giá dầu, đồng USD hoặc chứng khoán Mỹ. "
                "Kết quả tính từ hàm phản ứng xung lực của mô hình VAR ở Phần 5, không huấn luyện lại.")
 
+    missing = missing_p5_tables(db_path)
+    if missing:
+        st.error("CSDL Gold chưa có kết quả của Phần 5 (thiếu " + ", ".join(missing) + "). "
+                 "Hãy chạy: python src/05_multidim_var/run_pipeline.py --no-figures")
+        return
     model_key = st.radio("Khung thời gian", list(MODEL_LABELS), format_func=MODEL_LABELS.get,
                          horizontal=True, key="p07_model")
     try:
         engine = get_engine(model_key, db_path)
-    except (FileNotFoundError, ValueError) as exc:
+    except (FileNotFoundError, ValueError, duckdb.Error) as exc:
         st.error(f"Chưa đọc được kết quả Phần 5: {exc}. Hãy chạy python src/05_multidim_var/run_pipeline.py.")
         return
     unit = HORIZON_UNITS[model_key]

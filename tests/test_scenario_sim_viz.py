@@ -390,3 +390,21 @@ def test_pipeline_writes_all_outputs_to_given_folder(tmp_path):
     summary = json.loads((tmp_path / "summary.json").read_text(encoding="utf-8"))
     assert set(summary["scenarios"]) == {"hawkish_fed", "energy_crisis", "double_dip"}
     assert summary["fed_path"]["total_pp"] == 1.0
+
+
+def test_component_shows_guidance_when_p5_tables_missing(tmp_path):
+    '''CSDL không có bảng Phần 5 (hoặc không tồn tại): hiện hướng dẫn, không văng traceback'''
+    from streamlit.testing.v1 import AppTest
+
+    missing_db = tmp_path / "khong_ton_tai.duckdb"
+    assert scenario_engine.missing_p5_tables(missing_db) == list(scenario_engine.P5_TABLES)
+
+    def app(p7_dir, db):
+        import sys
+        sys.path.insert(0, p7_dir)
+        from scenario_simulator import render_scenario_simulator
+        render_scenario_simulator(db_path=db)
+
+    at = AppTest.from_function(app, args=(str(P7_DIR), str(missing_db)), default_timeout=60).run()
+    assert not at.exception
+    assert any("run_pipeline.py" in e.value for e in at.error)

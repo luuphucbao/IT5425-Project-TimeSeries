@@ -34,6 +34,18 @@ for _path in (DATA_ENGINEERING_DIR, VAR_DIR):
 from var_service import VARAnalyticsService  # noqa: E402
 
 
+P5_TABLES = ("fact_irf", "fact_var_forecast", "fact_granger_causality", "fact_fevd")
+
+
+def missing_p5_tables(db_path=None) -> list[str]:
+    '''Các bảng kết quả của Phần 5 chưa có trong Gold (rỗng nghĩa là đủ điều kiện chạy Phần 7)'''
+    from data_loader import DataLoader
+
+    with DataLoader(db_path=db_path) as loader:
+        tables = set(loader.query("SELECT table_name FROM information_schema.tables")["table_name"])
+    return [table for table in P5_TABLES if table not in tables]
+
+
 def to_model_units(value: float, unit: str) -> float:
     '''Đổi giá trị người dùng nhập trên thanh trượt sang đơn vị chuỗi dừng của Phần 3'''
     if unit == "pct":
