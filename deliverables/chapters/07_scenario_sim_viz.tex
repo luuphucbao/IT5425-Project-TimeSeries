@@ -14,7 +14,7 @@
 \footnotesize
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X}
 \toprule
-\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 7 --- WHAT-IF SIMULATION \& GRAPH VIZ}} \\
+\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 7 --- WHAT-IF \& GRAPH VIZ}} \\
 \midrule
 \textbf{Sinh viên thực hiện:} & \textbf{Trần Quang Huy} --- MSSV: \textbf{20235112} \\
 \textbf{Phần việc đảm nhiệm:} & Phần 7: Động cơ mô phỏng kịch bản What-if, đồ thị mạng lưới lan truyền rủi ro PyVis và sơ đồ Sankey phân rã phương sai \\
@@ -22,7 +22,7 @@
 \textbf{Công nghệ \& Thư viện:} & Python, NumPy, pandas, \texttt{statsmodels} (qua SDK Phần 5), PyVis (vis-network), NetworkX, Plotly, matplotlib, Streamlit, pytest \\
 \textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} 4 bảng \texttt{fact\_irf}, \texttt{fact\_var\_forecast}, \texttt{fact\_granger\_causality}, \texttt{fact\_fevd} và SDK \texttt{VARAnalyticsService} của Phần 5; biến giả sự kiện dựng từ \texttt{dim\_events} và \texttt{fact\_chow\_test} (Phần 1, 4). \newline \textbf{Bàn giao:} hàm \texttt{render\_scenario\_simulator()} nhúng Tab 6; 2 tệp HTML mạng lưới tự chứa; 9 hình PNG 300 DPI; bảng số \texttt{scenario\_summary.json}. \\
 \textbf{Giải pháp kỹ thuật:} & Nạp sẵn khối IRF $\boldsymbol{\Theta}_h$ vào RAM, mỗi lần kéo thanh trượt chỉ là một phép nhân ma trận; giải hệ tam giác $\boldsymbol{\Theta}_0[S,S]\,\boldsymbol{\varepsilon}_S = \mathbf{d}_S$ để cú sốc nhiều biến khớp đúng giá trị người dùng chọn; kịch bản Fed qua \texttt{exog\_future}; HTML PyVis không phụ thuộc CDN, tích hợp lọc ngưỡng $p$, ego focus và bật/tắt vật lý; cảnh báo cú sốc vượt vùng biến động lịch sử. \\
-\textbf{Khó khăn \& Cách xử lý:} & FEDFUNDS không có trong IRF (là biến ngoại sinh) $\to$ ước lượng lại đúng mô hình tháng bằng hàm của Phần 5 và truyền đường đi $\Delta$FEDFUNDS; cộng đơn thuần nhiều cú sốc làm biến bị sốc lệch khỏi giá trị đã chọn $\to$ giải hệ tam giác; Granger không cho biết chiều tác động $\to$ lấy dấu từ IRF; S\&P 500 vừa là nguồn vừa là đích trong Sankey $\to$ tách nút đích; mạng lưới lệch khung khi nằm trong tab ẩn $\to$ \texttt{ResizeObserver}. \\
+\textbf{Khó khăn \& Cách xử lý:} & FEDFUNDS không có trong IRF (là biến ngoại sinh) $\to$ ước lượng lại đúng mô hình tháng bằng hàm của Phần 5 và truyền đường đi $\Delta$FEDFUNDS; cộng đơn thuần nhiều cú sốc làm biến bị sốc lệch khỏi giá trị đã chọn $\to$ giải hệ tam giác; Granger không cho biết chiều tác động $\to$ lấy dấu từ IRF. \\
 \textbf{Kết quả đạt được:} & Phần tính toán mô phỏng khoảng 3 ms (mô hình ngày) và dưới 1 ms (kịch bản Fed), không gồm vẽ hình; kịch bản Fed tăng 1 điểm \% trong 4 tháng làm VN-Index giảm lũy kế 8,66\% sau 12 tháng; VN-Index hấp thụ cú sốc quốc tế ngắn hạn sau khoảng 3 phiên; S\&P 500 là nút phát tán rủi ro mạnh nhất; 34/34 kiểm thử tự động đạt. \\
 \bottomrule
 \end{tabularx}
