@@ -264,12 +264,14 @@ class TestDataGovernancePipeline:
         conn = duckdb.connect(str(DUCKDB_DATABASE_PATH), read_only=True)
         try:
             df_decomp = conn.execute("SELECT * FROM fact_decomposition;").df()
-            assert len(df_decomp) == 12914
+            assert len(df_decomp) == 15762
+            assert len(df_decomp["indicator_key"].unique()) == 11
             validated_decomp = DecompositionSchema.validate(df_decomp, lazy=True)
             assert validated_decomp is not None
 
             df_chow = conn.execute("SELECT * FROM fact_chow_test;").df()
-            assert len(df_chow) == 21
+            assert len(df_chow) == 28
+            assert len(df_chow["indicator_key"].unique()) == 11
             validated_chow = ChowTestSchema.validate(df_chow, lazy=True)
             assert validated_chow is not None
         finally:

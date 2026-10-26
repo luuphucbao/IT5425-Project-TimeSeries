@@ -1,6 +1,22 @@
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
+import scipy._lib._util
+
+# Compatibility fix for SciPy >= 1.15 where _lazywhere was relocated
+if not hasattr(scipy._lib._util, "_lazywhere"):
+    def _lazywhere(cond, arrays, f, fillvalue=None, f2=None):
+        arrays = np.broadcast_arrays(*arrays)
+        cond = np.broadcast_to(cond, arrays[0].shape)
+        out = np.empty(arrays[0].shape, dtype=float)
+        if fillvalue is not None:
+            out = np.full(arrays[0].shape, fillvalue)
+        if f2 is not None:
+            out[~cond] = f2(*[arr[~cond] for arr in arrays])
+        out[cond] = f(*[arr[cond] for arr in arrays])
+        return out
+    scipy._lib._util._lazywhere = _lazywhere
+
+from statsmodels.regression.linear_model import OLS
 
 
 def polynomial_seasonal_dummy(
@@ -46,7 +62,7 @@ def polynomial_seasonal_dummy(
         for s in range(1, period):
             X[f"season_{s}"] = (seasonal_index == s).astype(float)
 
-    model = sm.OLS(y, X).fit()
+    model = OLS(y, X).fit()
     fitted = model.fittedvalues
 
     trend_design = X[[c for c in X.columns if c == "intercept" or c.startswith("t")]]

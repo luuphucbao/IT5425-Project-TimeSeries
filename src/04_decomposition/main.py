@@ -26,6 +26,7 @@ from data_access import GoldRepository
 from decomposition import decomposition_metrics, robust_stl
 from parametric import polynomial_seasonal_dummy
 from visualizations import (
+    export_static_publication_figures,
     plot_cycle_plot,
     plot_seasonal_subseries,
     plot_stl_4panel,
@@ -80,12 +81,14 @@ def infer_frequency(df: pd.DataFrame) -> str:
     return "unknown"
 
 
-def choose_period(indicator_key: str, frequency: str) -> int:
+def choose_period(indicator_key: str, frequency: str, mode: str = "annual") -> int:
     """Return the established seasonal period while preserving the public API."""
     del indicator_key
     if frequency == "monthly":
         return 12
     if frequency == "daily":
+        if mode == "monthly_trading":
+            return 21
         return 252
     raise ValueError(f"Unsupported frequency: {frequency}")
 
@@ -636,6 +639,12 @@ def main() -> dict[str, Any]:
         CHAPTER_PATH,
         build_latex_chapter(metrics_df, chow_df, coverage_df),
     )
+
+    # Generate static 300 DPI figures for report embedding
+    try:
+        export_static_publication_figures(DEFAULT_DB_PATH, FIGURE_DIR)
+    except Exception as exc:
+        print(f"Warning: static publication figures generation encountered: {exc}")
 
     missing_indicators = coverage_df.loc[
         coverage_df["Status"] != "PROCESSED", "Indicator"

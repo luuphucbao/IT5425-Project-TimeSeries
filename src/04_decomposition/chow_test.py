@@ -1,7 +1,24 @@
 import numpy as np
 import pandas as pd
-import statsmodels.api as sm
+import scipy._lib._util
 from scipy.stats import f
+
+# Compatibility fix for SciPy >= 1.15 where _lazywhere was relocated
+if not hasattr(scipy._lib._util, "_lazywhere"):
+    def _lazywhere(cond, arrays, f, fillvalue=None, f2=None):
+        arrays = np.broadcast_arrays(*arrays)
+        cond = np.broadcast_to(cond, arrays[0].shape)
+        out = np.empty(arrays[0].shape, dtype=float)
+        if fillvalue is not None:
+            out = np.full(arrays[0].shape, fillvalue)
+        if f2 is not None:
+            out[~cond] = f2(*[arr[~cond] for arr in arrays])
+        out[cond] = f(*[arr[cond] for arr in arrays])
+        return out
+    scipy._lib._util._lazywhere = _lazywhere
+
+from statsmodels.regression.linear_model import OLS
+from statsmodels.tools.tools import add_constant
 
 
 def chow_test(
@@ -34,13 +51,13 @@ def chow_test(
     if len(before) < min_segment or len(after) < min_segment:
         return None
 
-    X_full = sm.add_constant(work[["lag_1"]], has_constant="add")
-    X_before = sm.add_constant(before[["lag_1"]], has_constant="add")
-    X_after = sm.add_constant(after[["lag_1"]], has_constant="add")
+    X_full = add_constant(work[["lag_1"]], has_constant="add")
+    X_before = add_constant(before[["lag_1"]], has_constant="add")
+    X_after = add_constant(after[["lag_1"]], has_constant="add")
 
-    model_full = sm.OLS(work[target_col], X_full).fit()
-    model_before = sm.OLS(before[target_col], X_before).fit()
-    model_after = sm.OLS(after[target_col], X_after).fit()
+    model_full = OLS(work[target_col], X_full).fit()
+    model_before = OLS(before[target_col], X_before).fit()
+    model_after = OLS(after[target_col], X_after).fit()
 
     rss_p = float(model_full.ssr)
     rss_1 = float(model_before.ssr)

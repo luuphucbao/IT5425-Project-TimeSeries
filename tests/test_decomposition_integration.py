@@ -11,10 +11,13 @@ def test_p4_integration():
     import sys
     sys.path.append(str(Path("src/04_decomposition").resolve()))
     from main import main
+    from visualizations import build_p4_figure_from_duckdb, get_all_p4_figures_for_dashboard
 
     summary = main()
-    assert summary["decomposition_rows"] > 0
-    assert summary["chow_rows"] > 0
+    assert summary["status"] == "COMPLETE"
+    assert len(summary["processed_indicators"]) == 11
+    assert summary["decomposition_rows"] == 15762
+    assert summary["chow_rows"] == 28
 
     with duckdb.connect(str(db_path), read_only=True) as con:
         tables = con.execute("SHOW TABLES").df()["name"].tolist()
@@ -58,3 +61,23 @@ def test_p4_integration():
         for html_file in html_files:
             html = html_file.read_text(encoding="utf-8")
             assert "../plotly.min.js" in html
+
+    # Verify static 300 DPI publication figures
+    expected_pngs = [
+        "p4_stl_4panel_vnindex.png",
+        "p4_seasonal_subseries_vn_cpi.png",
+        "p4_chow_structural_breaks_summary.png",
+    ]
+    for png_name in expected_pngs:
+        png_path = figure_root / png_name
+        assert png_path.is_file(), f"Missing static publication figure: {png_name}"
+        assert png_path.stat().st_size > 10000, f"Figure {png_name} too small or corrupted"
+
+    # Verify direct Plotly Figure API for Part 8 Streamlit integration
+    fig_stl = build_p4_figure_from_duckdb("VNINDEX", "stl_4panel", db_path=db_path)
+    assert fig_stl is not None
+    assert len(fig_stl.data) == 4
+
+    all_figs = get_all_p4_figures_for_dashboard("USDVND", db_path=db_path, dark_mode=True)
+    assert set(all_figs.keys()) == {"stl_4panel", "seasonal_subseries", "cycle_plot", "trend_events"}
+    assert all_figs["stl_4panel"].layout.template is not None
