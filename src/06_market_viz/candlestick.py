@@ -52,6 +52,8 @@ try:
         COLOR_SUBTEXT,
         COLOR_BG,
         ASSET_METADATA,
+        BLUECHIP_ASSETS,
+        PSYCHOLOGICAL_LEVELS,
         get_available_assets,
         get_asset_metadata,
         get_tufte_layout,
@@ -72,6 +74,8 @@ except (ImportError, ValueError):
         COLOR_SUBTEXT,
         COLOR_BG,
         ASSET_METADATA,
+        BLUECHIP_ASSETS,
+        PSYCHOLOGICAL_LEVELS,
         get_available_assets,
         get_asset_metadata,
         get_tufte_layout,
@@ -132,14 +136,17 @@ def resample_ohlcv(df: pd.DataFrame, timeframe: str = "W") -> pd.DataFrame:
     else:
         raise ValueError(f"Timeframe khong hop le: {timeframe}. Ho tro: 'D', 'W', 'M'.")
 
+    import warnings
     try:
-        resampled = work_df.resample(rule).agg({
-            "open": "first",
-            "high": "max",
-            "low": "min",
-            "close": "last",
-            "volume": "sum",
-        })
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=DeprecationWarning, message=".*The 'generic' unit.*")
+            resampled = work_df.resample(rule).agg({
+                "open": "first",
+                "high": "max",
+                "low": "min",
+                "close": "last",
+                "volume": "sum",
+            })
     except ValueError:
         # Fallback cho phien ban pandas cu hon neu 'ME' chua duoc ho tro
         if rule == "ME":
@@ -265,7 +272,12 @@ def load_candlestick_data(
         owns_loader = True
 
     try:
-        raw_df = loader.get_indicator(key, start=start, end=end, include_ohlcv=True)
+        if key in BLUECHIP_ASSETS or key in ("VCB", "FPT", "HPG", "VIC", "MWG"):
+            raw_df = loader.get_bluechips(tickers=[key], start=start, end=end)
+            if not raw_df.empty and "outlier_flag" not in raw_df.columns:
+                raw_df["outlier_flag"] = False
+        else:
+            raw_df = loader.get_indicator(key, start=start, end=end, include_ohlcv=True)
     finally:
         if owns_loader and hasattr(loader, "close"):
             loader.close()
@@ -553,6 +565,23 @@ def plot_candlestick(
         dict(count=5, label="5Y", step="year", stepmode="backward"),
         dict(step="all", label="ALL"),
     ]
+
+    # Duong nguong tam ly (Psychological Levels)
+    if key_upper in PSYCHOLOGICAL_LEVELS and len(plot_df) > 0:
+        min_p = float(plot_df["low"].min()) if "low" in plot_df.columns else float(plot_df["close"].min())
+        max_p = float(plot_df["high"].max()) if "high" in plot_df.columns else float(plot_df["close"].max())
+        for lvl in PSYCHOLOGICAL_LEVELS[key_upper]:
+            if min_p * 0.95 <= lvl <= max_p * 1.05:
+                fig.add_hline(
+                    y=lvl,
+                    line_dash="dot",
+                    line_color="rgba(100, 116, 139, 0.45)",
+                    line_width=1,
+                    annotation_text=f"Nguong {lvl:,.0f}",
+                    annotation_position="bottom right",
+                    row=1,
+                    col=1,
+                )
 
     # Cau hinh truc Y tang 1 (Gia)
     fig.update_yaxes(

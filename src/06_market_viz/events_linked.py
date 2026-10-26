@@ -4,6 +4,7 @@
 # Tuan thu nghiem ngat nguyen ly thi giac: Claus Wilke, Edward Tufte, Stephen Few
 
 import sys
+import datetime
 from pathlib import Path
 from typing import Optional, Union, Dict, Any, Tuple, List
 import pandas as pd
@@ -216,12 +217,12 @@ def calculate_event_window_metrics(
         Tu dien chua toan bo cac chi so do luong tac dong cua su kien.
     """
     work_df = df.copy()
-    work_df["date"] = pd.to_datetime(work_df["date"])
+    work_df["date"] = pd.to_datetime(work_df["date"]).dt.tz_localize(None)
     work_df = work_df.sort_values("date").reset_index(drop=True)
 
-    evt_dt = pd.to_datetime(event_date)
-    start_dt = evt_dt - pd.Timedelta(days=window_days)
-    end_dt = evt_dt + pd.Timedelta(days=window_days)
+    evt_dt = pd.to_datetime(event_date).tz_localize(None) if pd.to_datetime(event_date).tzinfo else pd.to_datetime(event_date)
+    start_dt = evt_dt - datetime.timedelta(days=int(window_days))
+    end_dt = evt_dt + datetime.timedelta(days=int(window_days))
 
     # 1. Trich xuat cac phan doan
     full_win = work_df[(work_df["date"] >= start_dt) & (work_df["date"] <= end_dt)]
@@ -266,7 +267,7 @@ def calculate_event_window_metrics(
     # 5. Tinh Volume Surge (so voi 30 phien truoc do)
     vol_surge = 1.0
     if "volume" in work_df.columns:
-        baseline_df = work_df[(work_df["date"] < start_dt) & (work_df["date"] >= start_dt - pd.Timedelta(days=45))]
+        baseline_df = work_df[(work_df["date"] < start_dt) & (work_df["date"] >= start_dt - datetime.timedelta(days=45))]
         if not baseline_df.empty and baseline_df["volume"].mean() > 0:
             avg_base_vol = baseline_df["volume"].mean()
             win_vol = full_win["volume"].mean()
@@ -459,7 +460,7 @@ def plot_linked_event_view(
         Figure Plotly tuong tac hoan chinh.
     """
     work_df = df.copy()
-    work_df["date"] = pd.to_datetime(work_df["date"])
+    work_df["date"] = pd.to_datetime(work_df["date"]).dt.tz_localize(None)
     work_df = work_df.sort_values("date").reset_index(drop=True)
 
     # 1. Lay danh sach su kien
@@ -485,8 +486,8 @@ def plot_linked_event_view(
     metrics = calculate_event_window_metrics(work_df, sel_date, window_days=window_days)
 
     # 3. Trich xuat du lieu phong to (Detail window)
-    start_dt = sel_date - pd.Timedelta(days=window_days)
-    end_dt = sel_date + pd.Timedelta(days=window_days)
+    start_dt = sel_date - datetime.timedelta(days=int(window_days))
+    end_dt = sel_date + datetime.timedelta(days=int(window_days))
     detail_df = work_df[(work_df["date"] >= start_dt) & (work_df["date"] <= end_dt)].reset_index(drop=True)
 
     # Metadata tai san
@@ -728,7 +729,7 @@ def filter_event_window(
         (DataFrame cua so da loc, Tu dien thong ke tac dong).
     """
     work_df = df.copy()
-    work_df["date"] = pd.to_datetime(work_df["date"])
+    work_df["date"] = pd.to_datetime(work_df["date"]).dt.tz_localize(None)
 
     events_df = load_macro_events()
     matches = events_df[events_df["event_key"] == str(event_key_or_date)]
@@ -738,8 +739,8 @@ def filter_event_window(
     else:
         evt_dt = pd.to_datetime(event_key_or_date)
 
-    start_dt = evt_dt - pd.Timedelta(days=window_days)
-    end_dt = evt_dt + pd.Timedelta(days=window_days)
+    start_dt = evt_dt - datetime.timedelta(days=int(window_days))
+    end_dt = evt_dt + datetime.timedelta(days=int(window_days))
 
     window_df = work_df[(work_df["date"] >= start_dt) & (work_df["date"] <= end_dt)].reset_index(drop=True)
     metrics = calculate_event_window_metrics(work_df, evt_dt, window_days=window_days)
@@ -830,3 +831,59 @@ if __name__ == "__main__":
     print("\n" + "=" * 75)
     print("HOAN THANH THANH CONG TOAN BO TINH NANG COMMIT 5!")
     print("=" * 75)
+
+def load_multi_asset_prices(
+    indicators: Optional[List[str]] = None,
+    start_date: Optional[Union[str, pd.Timestamp]] = None,
+    end_date: Optional[Union[str, pd.Timestamp]] = None,
+    loader: Optional[Any] = None,
+) -> pd.DataFrame:
+    """
+    Nap dong thoi chuoi gia dong cua va khoi luong cua ca chi so (fact_timeseries)
+    lan 5 co phieu dau nganh (fact_vn_bluechips) de phuc vu so sanh da khung nhin
+    trong cua so bien co [T - k, T + k].
+    """
+    if indicators is None:
+        indicators = ["VNINDEX", "SP500", "USDVND", "VCB", "FPT", "HPG", "VIC", "MWG"]
+
+    owns_loader = False
+    if loader is None:
+        if DataLoader is None:
+            raise RuntimeError("DataLoader SDK chua san sang.")
+        loader = DataLoader()
+        owns_loader = True
+
+    try:
+        ts_indicators = [i for i in indicators if i not in ("VCB", "FPT", "HPG", "VIC", "MWG")]
+        bc_indicators = [i for i in indicators if i in ("VCB", "FPT", "HPG", "VIC", "MWG")]
+
+        frames = []
+        for ind in ts_indicators:
+            df_ind = loader.get_indicator(ind, start=start_date, end=end_date, include_ohlcv=True)
+            if not df_ind.empty:
+                df_ind["date"] = pd.to_datetime(df_ind["date"]).dt.tz_localize(None)
+                c_val = "close" if "close" in df_ind.columns else "raw_value"
+                sub = df_ind[["date", c_val, "volume"]].copy()
+                sub = sub.rename(columns={c_val: f"{ind}_close", "volume": f"{ind}_volume"})
+                frames.append(sub)
+
+        if bc_indicators:
+            df_bc = loader.get_bluechips(tickers=bc_indicators, start=start_date, end=end_date)
+            if not df_bc.empty:
+                df_bc["date"] = pd.to_datetime(df_bc["date"]).dt.tz_localize(None)
+                for ticker in bc_indicators:
+                    t_sub = df_bc[df_bc["ticker"] == ticker][["date", "close", "volume"]].copy()
+                    t_sub = t_sub.rename(columns={"close": f"{ticker}_close", "volume": f"{ticker}_volume"})
+                    frames.append(t_sub)
+
+        if not frames:
+            return pd.DataFrame()
+
+        merged = frames[0]
+        for f_sub in frames[1:]:
+            merged = pd.merge(merged, f_sub, on="date", how="outer")
+
+        return merged.sort_values("date").reset_index(drop=True)
+    finally:
+        if owns_loader and hasattr(loader, "close"):
+            loader.close()

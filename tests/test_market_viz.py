@@ -30,11 +30,20 @@ try:
         COLOR_SECONDARY,
         COLOR_BG,
         DEFAULT_ASSETS,
+        BLUECHIP_ASSETS,
+        ALL_DAILY_ASSETS,
+        PSYCHOLOGICAL_LEVELS,
         ECONOMIC_REGIMES,
         KEY_HISTORICAL_EVENTS,
         get_tufte_layout,
         get_available_assets,
         get_asset_metadata,
+    )
+    from sector_performance import (
+        load_sector_data,
+        compute_sector_macro_betas,
+        build_sector_relative_strength_chart,
+        build_sector_beta_chart,
     )
     from candlestick import (
         load_candlestick_data,
@@ -62,6 +71,7 @@ try:
     )
     from events_linked import (
         load_macro_events,
+        load_multi_asset_prices,
         calculate_event_window_metrics,
         calculate_all_events_impact,
         add_event_annotations_to_figure,
@@ -492,6 +502,18 @@ class TestMacroEventsModule:
         assert "yaxis" in fig.layout
         assert "yaxis2" in fig.layout
 
+    def test_load_multi_asset_prices(self):
+        """Kiem tra load_multi_asset_prices nap ca chi so lan co phieu dau nganh."""
+        df_multi = load_multi_asset_prices(
+            indicators=["VNINDEX", "SP500", "USDVND", "FPT", "VCB"],
+            start_date="2023-01-01",
+            end_date="2023-01-31",
+        )
+        assert not df_multi.empty
+        assert "date" in df_multi.columns
+        assert "VNINDEX_close" in df_multi.columns
+        assert "FPT_close" in df_multi.columns
+
 
 # ==============================================================================
 # PHAN 6: KIEM THU MARKET EXPLORER COMPONENT
@@ -527,3 +549,105 @@ class TestMarketExplorerComponent:
         comp = MarketExplorerComponent(default_asset="VNINDEX")
         assert comp.default_asset == "VNINDEX"
         assert hasattr(comp, "render")
+
+
+# ==============================================================================
+# PHAN 7: KIEM THU SECTOR PERFORMANCE & BETA SENSITIVITY (COMMIT 2 & 5)
+# ==============================================================================
+class TestSectorPerformanceModule:
+    """Kiem thu module sector_performance phan tich 5 nganh tru cot va Beta vi mo."""
+
+    def test_load_sector_data_schema_and_rebased(self):
+        """Kiem tra nạp và chuẩn hóa Base-100 cho 5 cổ phiếu ngành."""
+        df_sector, df_vni = load_sector_data(
+            tickers=["VCB", "FPT", "HPG", "VIC", "MWG"],
+            start_date="2023-01-01",
+            end_date="2023-12-31",
+        )
+        assert isinstance(df_sector, pd.DataFrame)
+        assert isinstance(df_vni, pd.DataFrame)
+        assert not df_sector.empty
+        assert not df_vni.empty
+
+        expected_cols = {"date", "ticker", "sector_name", "close", "rebased_100", "excess_cum_pct"}
+        assert expected_cols.issubset(set(df_sector.columns))
+        assert "rebased_100" in df_vni.columns
+
+    def test_build_sector_relative_strength_chart_rebased(self):
+        """Kiem tra bieu do Suc manh Tuong doi o che do Rebased Base-100."""
+        df_sector, df_vni = load_sector_data(
+            tickers=["VCB", "FPT", "HPG", "VIC", "MWG"],
+            start_date="2023-01-01",
+            end_date="2023-06-30",
+        )
+        fig = build_sector_relative_strength_chart(df_sector, df_vni, mode="rebased_100")
+        assert isinstance(fig, go.Figure)
+        # 5 nganh + 1 VN-Index = 6 traces
+        assert len(fig.data) == 6
+        # Direct Labeling annotations
+        assert len(fig.layout.annotations) >= 5
+
+    def test_build_sector_relative_strength_chart_excess(self):
+        """Kiem tra bieu do Suc manh Tuong doi o che do Excess Cumulative Return."""
+        df_sector, df_vni = load_sector_data(
+            tickers=["VCB", "FPT", "HPG", "VIC", "MWG"],
+            start_date="2023-01-01",
+            end_date="2023-06-30",
+        )
+        fig = build_sector_relative_strength_chart(df_sector, df_vni, mode="excess_cum_pct")
+        assert isinstance(fig, go.Figure)
+        assert len(fig.data) >= 6
+
+    def test_compute_sector_macro_betas_values(self):
+        """Kiem tra uoc luong Beta thi truong va Beta ty gia cho 5 nganh."""
+        df_betas = compute_sector_macro_betas(
+            tickers=["VCB", "FPT", "HPG", "VIC", "MWG"],
+            start_date="2020-01-01",
+            end_date="2024-12-31",
+        )
+        assert isinstance(df_betas, pd.DataFrame)
+        assert len(df_betas) == 5
+        assert "beta_vni" in df_betas.columns
+        assert "beta_usdvnd" in df_betas.columns
+        assert "corr_vni" in df_betas.columns
+
+        # Kiem tra gia tri Beta thi truong nam trong khoang hop ly tai chinh (0.5 - 1.5)
+        for _, row in df_betas.iterrows():
+            assert 0.4 <= row["beta_vni"] <= 1.8
+            assert 0.3 <= row["corr_vni"] <= 0.95
+
+    def test_build_sector_beta_chart_structure(self):
+        """Kiem tra bieu do 2 panel Heatmap + Bar chart."""
+        df_betas = compute_sector_macro_betas(
+            tickers=["VCB", "FPT", "HPG", "VIC", "MWG"],
+            start_date="2023-01-01",
+            end_date="2023-12-31",
+        )
+        fig = build_sector_beta_chart(df_betas)
+        assert isinstance(fig, go.Figure)
+        # Heatmap + 2 Bar traces = 3 traces
+        assert len(fig.data) == 3
+        assert "yaxis" in fig.layout
+        assert "yaxis2" in fig.layout
+
+
+# ==============================================================================
+# PHAN 8: KIEM THU XUAT BAN ANH DO HOA MAU (FIGURES INTEGRITY)
+# ==============================================================================
+class TestExportFiguresIntegrity:
+    """Kiem tra toan ven 6 bieu do xuat ban phuc vu bao cao LaTeX."""
+
+    def test_all_six_figures_exist_and_non_empty(self):
+        fig_dir = PROJECT_ROOT / "deliverables" / "figures" / "06_market_viz"
+        expected_files = [
+            "p06_candlestick_vnindex.png",
+            "p06_rolling_correlation_heatmap.png",
+            "p06_return_distribution_violin.png",
+            "p06_macro_event_linked_view.png",
+            "p06_sector_relative_beta.png",
+            "p06_return_ridgeline_10y.png",
+        ]
+        for fname in expected_files:
+            fpath = fig_dir / fname
+            assert fpath.exists(), f"Thieu file anh: {fname}"
+            assert fpath.stat().st_size > 30 * 1024, f"File {fname} dung luong qua nho: {fpath.stat().st_size} bytes"

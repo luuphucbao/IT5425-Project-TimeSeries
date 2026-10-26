@@ -1,0 +1,513 @@
+# sector_performance.py - So sanh Suc manh Tuong doi Nganh & Do nhay Beta Vi mo
+# Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
+# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
+# Tuan thu nguyen ly thi giac: Edward Tufte (Data-Ink Ratio), Claus Wilke (Visual Encoding)
+
+import sys
+from pathlib import Path
+from typing import Optional, Union, Dict, Any, List, Tuple
+import datetime
+import pandas as pd
+import numpy as np
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+# ------------------------------------------------------------------------------
+# 1. NAP CAU HINH VA KET NOI SDK DATALOADER
+# ------------------------------------------------------------------------------
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+DE_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
+if str(DE_DIR) not in sys.path:
+    sys.path.insert(0, str(DE_DIR))
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+try:
+    from data_loader import DataLoader
+except ImportError:
+    import importlib.util
+    loader_path = DE_DIR / "data_loader.py"
+    if loader_path.exists():
+        spec = importlib.util.spec_from_file_location("data_loader", str(loader_path))
+        data_loader_mod = importlib.util.module_from_spec(spec)
+        sys.modules["data_loader"] = data_loader_mod
+        spec.loader.exec_module(data_loader_mod)
+        DataLoader = data_loader_mod.DataLoader
+    else:
+        DataLoader = None
+
+try:
+    from .constants import (
+        COLOR_PRIMARY,
+        COLOR_SECONDARY,
+        COLOR_ACCENT,
+        COLOR_MUTED,
+        COLOR_GRID,
+        COLOR_TEXT,
+        COLOR_SUBTEXT,
+        COLOR_BG,
+        COOLWARM_DIVERGING_SCALE,
+        QUALITATIVE_PALETTE,
+        BLUECHIP_ASSETS,
+        ASSET_METADATA,
+        get_tufte_layout,
+    )
+except (ImportError, ValueError):
+    from constants import (
+        COLOR_PRIMARY,
+        COLOR_SECONDARY,
+        COLOR_ACCENT,
+        COLOR_MUTED,
+        COLOR_GRID,
+        COLOR_TEXT,
+        COLOR_SUBTEXT,
+        COLOR_BG,
+        COOLWARM_DIVERGING_SCALE,
+        QUALITATIVE_PALETTE,
+        BLUECHIP_ASSETS,
+        ASSET_METADATA,
+        get_tufte_layout,
+    )
+
+# Bang mau chuyen biet cho 5 nganh tru cot
+SECTOR_COLORS: Dict[str, str] = {
+    "VCB": "#059669",  # Ngan hang - Emerald Green
+    "FPT": "#2563EB",  # Cong nghe - Royal Blue
+    "HPG": "#D97706",  # Thep & Vat lieu - Amber
+    "VIC": "#DC2626",  # Bat dong san - Crimson Red
+    "MWG": "#7C3AED",  # Ban le - Violet Purple
+    "VNINDEX": "#64748B",  # Thi truong chung - Slate Gray
+}
+
+SECTOR_NAMES_VI: Dict[str, str] = {
+    "VCB": "Ngân hàng",
+    "FPT": "Công nghệ",
+    "HPG": "Thép & Vật liệu",
+    "VIC": "Bất động sản",
+    "MWG": "Bán lẻ",
+}
+
+
+# ------------------------------------------------------------------------------
+# 2. NAP VA CHUAN HOA DU LIEU SUC MANH NGANH (REBASED BASE-100)
+# ------------------------------------------------------------------------------
+def load_sector_data(
+    tickers: Optional[List[str]] = None,
+    start_date: Optional[Union[str, pd.Timestamp]] = None,
+    end_date: Optional[Union[str, pd.Timestamp]] = None,
+    loader: Optional[Any] = None,
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Nap chuoi gia va chi so suc manh tuong doi cua 5 nganh tru cot Viet Nam
+    va chi so chuan VN-Index tu DuckDB Gold Lakehouse.
+
+    Parameters
+    ----------
+    tickers : List[str], optional
+        Danh sach ma co phieu dai dien nganh (Mac dinh: ['VCB', 'FPT', 'HPG', 'VIC', 'MWG']).
+    start_date : str or pd.Timestamp, optional
+        Ngay bat dau tinh toan.
+    end_date : str or pd.Timestamp, optional
+        Ngay ket thuc tinh toan.
+    loader : DataLoader, optional
+        Doi tuong DataLoader tai su dung; neu None se tu khoi tao.
+
+    Returns
+    -------
+    Tuple[pd.DataFrame, pd.DataFrame]
+        - df_sector: DataFrame bang dai chua date, ticker, sector_name, close, rebased_100, excess_cum_pct.
+        - df_vni: DataFrame chuoi gia VNINDEX chua date, close, rebased_100.
+    """
+    if tickers is None:
+        tickers = list(BLUECHIP_ASSETS)
+
+    owns_loader = False
+    if loader is None:
+        if DataLoader is None:
+            raise RuntimeError("DataLoader SDK chua san sang.")
+        loader = DataLoader()
+        owns_loader = True
+
+    try:
+        # 1. Lay du lieu co phieu nganh
+        df_bc = loader.get_bluechips(tickers=tickers, start=start_date, end=end_date)
+        # 2. Lay du lieu VN-Index lam chuan
+        df_vni_raw = loader.get_indicator("VNINDEX", start=start_date, end=end_date, include_ohlcv=True)
+    finally:
+        if owns_loader and hasattr(loader, "close"):
+            loader.close()
+
+    if df_bc.empty or df_vni_raw.empty:
+        return pd.DataFrame(), pd.DataFrame()
+
+    if "close" not in df_vni_raw.columns and "raw_value" in df_vni_raw.columns:
+        df_vni_raw["close"] = df_vni_raw["raw_value"]
+
+    # Chuan hoa thoi gian ve pd.Timestamp
+    df_bc["date"] = pd.to_datetime(df_bc["date"]).dt.tz_localize(None)
+    df_vni_raw["date"] = pd.to_datetime(df_vni_raw["date"]).dt.tz_localize(None)
+
+    df_vni = df_vni_raw.sort_values("date").dropna(subset=["close"]).reset_index(drop=True)
+    vni_base_close = float(df_vni.iloc[0]["close"]) if not df_vni.empty else 1.0
+    df_vni["rebased_100"] = (df_vni["close"] / vni_base_close) * 100.0
+
+    # Chuan hoa Base-100 cho tung co phieu nganh
+    sector_dfs = []
+    vni_rebased_map = dict(zip(df_vni["date"], df_vni["rebased_100"]))
+
+    for ticker, group in df_bc.groupby("ticker"):
+        grp = group.sort_values("date").dropna(subset=["close"]).copy()
+        if grp.empty:
+            continue
+        base_close = float(grp.iloc[0]["close"])
+        grp["rebased_100"] = (grp["close"] / base_close) * 100.0
+        grp["vni_rebased_100"] = grp["date"].map(vni_rebased_map).ffill().fillna(100.0)
+        grp["excess_cum_pct"] = grp["rebased_100"] - grp["vni_rebased_100"]
+        grp["sector_vi"] = grp["ticker"].map(SECTOR_NAMES_VI).fillna(grp["sector_name"])
+        sector_dfs.append(grp)
+
+    df_sector = pd.concat(sector_dfs, ignore_index=True) if sector_dfs else pd.DataFrame()
+    return df_sector, df_vni
+
+
+# ------------------------------------------------------------------------------
+# 3. TINH TOAN MA TRAN DO NHAY BETA & HE SO TUONG QUAN VI MO
+# ------------------------------------------------------------------------------
+def compute_sector_macro_betas(
+    tickers: Optional[List[str]] = None,
+    start_date: Optional[Union[str, pd.Timestamp]] = None,
+    end_date: Optional[Union[str, pd.Timestamp]] = None,
+    loader: Optional[Any] = None,
+) -> pd.DataFrame:
+    """
+    Uoc luong ma tran do nhay cam cua 5 nganh doi voi:
+    - Market Beta (beta_vni) tinh tren loi suat ngay cua HOSE.
+    - FX Sensitivity (beta_usdvnd) do nhay voi bien dong ty gia USD/VND.
+    - Tuong quan cheo voi US10Y, Gia dau OIL_WTI va Chi so USD DXY.
+    - Macro Sensitivity doi voi Bien dong Lai suat Viet Nam (vn_rate_diff) va My (fedfunds_diff).
+
+    Returns
+    -------
+    pd.DataFrame
+        Bang tong hop he so Beta va tuong quan vung vi mo cua 5 nganh.
+    """
+    if tickers is None:
+        tickers = list(BLUECHIP_ASSETS)
+
+    owns_loader = False
+    if loader is None:
+        if DataLoader is None:
+            raise RuntimeError("DataLoader SDK chua san sang.")
+        loader = DataLoader()
+        owns_loader = True
+
+    try:
+        # Lay loi suat ngay tren tap ngay giao dich thuc te cua HOSE
+        df_ret = loader.get_aligned_returns(only_vn_trading_days=True, start=start_date, end=end_date)
+        df_bc = loader.get_bluechips(tickers=tickers, start=start_date, end=end_date)
+        df_macro = loader.get_macro(start=start_date, end=end_date)
+    finally:
+        if owns_loader and hasattr(loader, "close"):
+            loader.close()
+
+    if df_ret.empty or df_bc.empty:
+        return pd.DataFrame()
+
+    df_ret["date"] = pd.to_datetime(df_ret["date"]).dt.tz_localize(None)
+    df_bc["date"] = pd.to_datetime(df_bc["date"]).dt.tz_localize(None)
+
+    # Pivot loi suat logarit cua cac ma bluechips
+    pivot_bc = df_bc.pivot(index="date", columns="ticker", values="log_return")
+
+    # Merge loi suat thi truong va ty gia
+    merged = pd.merge(df_ret, pivot_bc, on="date", how="inner").dropna(subset=["VNINDEX_log_return"])
+
+    records = []
+    var_vni = merged["VNINDEX_log_return"].var()
+    var_fx = merged["USDVND_log_return"].var() if "USDVND_log_return" in merged.columns else np.nan
+
+    for ticker in tickers:
+        if ticker not in merged.columns:
+            continue
+        sub = merged[[ticker, "VNINDEX_log_return", "SP500_log_return", "OIL_WTI_log_return", "US10Y_log_return", "USDVND_log_return"]].dropna()
+        if len(sub) < 30:
+            continue
+
+        cov_vni = np.cov(sub[ticker], sub["VNINDEX_log_return"])[0, 1]
+        beta_vni = (cov_vni / var_vni) if var_vni > 0 else np.nan
+        corr_vni = sub[ticker].corr(sub["VNINDEX_log_return"])
+
+        cov_fx = np.cov(sub[ticker], sub["USDVND_log_return"])[0, 1] if "USDVND_log_return" in sub.columns else np.nan
+        beta_fx = (cov_fx / var_fx) if pd.notna(var_fx) and var_fx > 0 else np.nan
+        corr_fx = sub[ticker].corr(sub["USDVND_log_return"]) if "USDVND_log_return" in sub.columns else np.nan
+
+        corr_sp500 = sub[ticker].corr(sub["SP500_log_return"]) if "SP500_log_return" in sub.columns else np.nan
+        corr_oil = sub[ticker].corr(sub["OIL_WTI_log_return"]) if "OIL_WTI_log_return" in sub.columns else np.nan
+        corr_us10y = sub[ticker].corr(sub["US10Y_log_return"]) if "US10Y_log_return" in sub.columns else np.nan
+
+        ann_vol = sub[ticker].std() * np.sqrt(252) * 100.0
+
+        records.append({
+            "ticker": ticker,
+            "sector": SECTOR_NAMES_VI.get(ticker, ticker),
+            "beta_vni": round(float(beta_vni), 3),
+            "corr_vni": round(float(corr_vni), 3),
+            "beta_usdvnd": round(float(beta_fx), 3),
+            "corr_usdvnd": round(float(corr_fx), 3),
+            "corr_sp500": round(float(corr_sp500), 3),
+            "corr_oil": round(float(corr_oil), 3),
+            "corr_us10y": round(float(corr_us10y), 3),
+            "ann_volatility_pct": round(float(ann_vol), 2),
+        })
+
+    return pd.DataFrame(records)
+
+
+# ------------------------------------------------------------------------------
+# 4. TRUC QUAN HOA BIEU DO SUC MANH TUONG DOI NGANH (DIRECT LABELING)
+# ------------------------------------------------------------------------------
+def build_sector_relative_strength_chart(
+    df_sector: pd.DataFrame,
+    df_vni: pd.DataFrame,
+    mode: str = "rebased_100",
+    height: int = 580,
+) -> go.Figure:
+    """
+    Ve bieu do So sanh Suc manh Tuong doi 5 Nganh tru cot Viet Nam.
+    Tuan thu nguyen ly Edward Tufte:
+    - Loai bo hop vien va chu thich thua, ghi nhan truc tiep o cuoi duong (Direct Labeling).
+    - Ho tro 2 che do: 'rebased_100' (Chuan hoa goc 100) va 'excess_cum_pct' (Loi suat vuot troi vs VNI).
+    """
+    if df_sector.empty:
+        fig = go.Figure()
+        fig.update_layout(title="Không có dữ liệu ngành để hiển thị.")
+        return fig
+
+    fig = go.Figure()
+
+    is_excess_mode = (mode.lower() == "excess_cum_pct")
+
+    # 1. Duong co so (Baseline): Trong mode rebased la duong VN-Index, trong excess la duong 0.0%
+    if is_excess_mode:
+        min_date = df_sector["date"].min()
+        max_date = df_sector["date"].max()
+        fig.add_trace(
+            go.Scatter(
+                x=[min_date, max_date],
+                y=[0.0, 0.0],
+                mode="lines",
+                line=dict(color="#64748B", width=1.5, dash="dash"),
+                name="Mốc VN-Index (0.0% Excess)",
+                hoverinfo="skip",
+            )
+        )
+    elif not df_vni.empty:
+        fig.add_trace(
+            go.Scatter(
+                x=df_vni["date"],
+                y=df_vni["rebased_100"],
+                mode="lines",
+                line=dict(color=SECTOR_COLORS["VNINDEX"], width=2.5, dash="dash"),
+                name="<b>VN-Index (Thị trường chung)</b>",
+                hovertemplate="<b>VN-Index:</b> %{y:.1f} điểm<extra></extra>",
+            )
+        )
+        # Direct Label cho VN-Index
+        last_vni = df_vni.iloc[-1]
+        fig.add_annotation(
+            x=last_vni["date"],
+            y=last_vni["rebased_100"],
+            text=f" <b>VN-Index</b>: {last_vni['rebased_100']:.1f}",
+            showarrow=False,
+            xanchor="left",
+            yanchor="middle",
+            font=dict(color=SECTOR_COLORS["VNINDEX"], size=11, family="system-ui, sans-serif"),
+        )
+
+    # 2. Ve cac duong co phieu nganh
+    tickers = df_sector["ticker"].unique()
+    for ticker in tickers:
+        sub = df_sector[df_sector["ticker"] == ticker].sort_values("date")
+        if sub.empty:
+            continue
+
+        color = SECTOR_COLORS.get(ticker, QUALITATIVE_PALETTE[0])
+        sector_name = SECTOR_NAMES_VI.get(ticker, ticker)
+
+        y_vals = sub["excess_cum_pct"] if is_excess_mode else sub["rebased_100"]
+        unit_label = "% vượt trội" if is_excess_mode else "điểm (Base 100)"
+
+        fig.add_trace(
+            go.Scatter(
+                x=sub["date"],
+                y=y_vals,
+                mode="lines",
+                line=dict(color=color, width=2.0),
+                name=f"{ticker} ({sector_name})",
+                hovertemplate=f"<b>{ticker} ({sector_name}):</b> %{{y:.1f}} {unit_label}<extra></extra>",
+            )
+        )
+
+        # Direct Labeling o diem cuoi cua tung duong
+        last_row = sub.iloc[-1]
+        last_y = last_row["excess_cum_pct"] if is_excess_mode else last_row["rebased_100"]
+        sign_str = "+" if last_y > 0 and is_excess_mode else ""
+        label_text = f" <b>{ticker}</b> ({sector_name}): {sign_str}{last_y:.1f}"
+
+        fig.add_annotation(
+            x=last_row["date"],
+            y=last_y,
+            text=label_text,
+            showarrow=False,
+            xanchor="left",
+            yanchor="middle",
+            font=dict(color=color, size=11, family="system-ui, sans-serif"),
+        )
+
+    # 3. Layout Tufte
+    title_text = (
+        "<b>Lợi suất Vượt trội Tích lũy 5 Ngành Trụ cột so với VN-Index (Excess Cumulative Return %)</b>"
+        if is_excess_mode
+        else "<b>Sức mạnh Tương đối 5 Ngành Trụ cột Việt Nam (Chuẩn hóa Base = 100) vs VN-Index</b>"
+    )
+    y_axis_title = "Lợi suất Vượt trội so với VN-Index (%)" if is_excess_mode else "Chỉ số Sức mạnh Tương đối (Base = 100)"
+
+    base_layout = get_tufte_layout(title=title_text, height=height)
+    fig.update_layout(**base_layout)
+    fig.update_layout(
+        margin=dict(l=60, r=160, t=60, b=40),  # De khoang trong ben phai cho Direct Labeling
+        showlegend=True,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="right",
+            x=1.0,
+            font=dict(size=11),
+        ),
+    )
+    fig.update_yaxes(title=dict(text=y_axis_title, font=dict(size=12)))
+    return fig
+
+
+# ------------------------------------------------------------------------------
+# 5. TRUC QUAN HOA MA TRAN BETA & DO NHAY VI MO
+# ------------------------------------------------------------------------------
+def build_sector_beta_chart(df_betas: pd.DataFrame, height: int = 500) -> go.Figure:
+    """
+    Ve bieu do 2 panel ket hop:
+    - Panel 1 (Trai - 52%): Heatmap do nhay cam va he so tuong quan vi mo cua 5 nganh.
+    - Panel 2 (Phai - 48%): Grouped Bar Chart so sanh truc dien Market Beta (beta_vni)
+      va FX Beta (beta_usdvnd) cua tung nganh.
+    """
+    if df_betas.empty:
+        fig = go.Figure()
+        fig.update_layout(title="Không có dữ liệu Beta ngành.")
+        return fig
+
+    fig = make_subplots(
+        rows=1,
+        cols=2,
+        column_widths=[0.52, 0.48],
+        subplot_titles=[
+            "<b>Ma trận Tương quan Vĩ mô & Độ nhạy Ngành</b>",
+            "<b>Độ nhạy Market Beta (VN-Index) & FX Beta (USD/VND)</b>",
+        ],
+        horizontal_spacing=0.14,
+    )
+
+    # Label hang: Ticker + Ten nganh
+    y_labels = [f"{r['ticker']} - {r['sector']}" for _, r in df_betas.iterrows()]
+
+    # 1. Heatmap ma tran tuong quan vi mo (Panel 1)
+    heat_cols = ["beta_vni", "corr_vni", "beta_usdvnd", "corr_usdvnd", "corr_oil", "corr_sp500"]
+    heat_col_names = ["Market β", "Corr VNI", "FX β", "Corr FX", "Corr Dầu", "Corr S&P500"]
+    z_matrix = df_betas[heat_cols].values
+
+    # Tao text ma tran dinh dang so
+    text_matrix = [[f"{val:.2f}" for val in row] for row in z_matrix]
+
+    fig.add_trace(
+        go.Heatmap(
+            z=z_matrix,
+            x=heat_col_names,
+            y=y_labels,
+            text=text_matrix,
+            texttemplate="%{text}",
+            textfont=dict(size=11, family="system-ui, sans-serif"),
+            colorscale=COOLWARM_DIVERGING_SCALE,
+            zmid=0.0,
+            showscale=False,
+            hoverongaps=False,
+            hovertemplate="<b>%{y}</b><br>Chỉ số: %{x}<br>Giá trị: %{z:.3f}<extra></extra>",
+        ),
+        row=1,
+        col=1,
+    )
+
+    # 2. Grouped Horizontal Bar Chart (Panel 2)
+    tickers_list = df_betas["ticker"].tolist()
+    beta_vni_vals = df_betas["beta_vni"].tolist()
+    beta_fx_vals = df_betas["beta_usdvnd"].tolist()
+
+    fig.add_trace(
+        go.Bar(
+            y=y_labels,
+            x=beta_vni_vals,
+            orientation="h",
+            name="Market Beta (β VNI)",
+            marker=dict(color="#102C57"),
+            text=[f"{v:.2f}" for v in beta_vni_vals],
+            textposition="auto",
+            hovertemplate="<b>%{y}</b><br>Market Beta: %{x:.2f}<extra></extra>",
+        ),
+        row=1,
+        col=2,
+    )
+
+    fig.add_trace(
+        go.Bar(
+            y=y_labels,
+            x=beta_fx_vals,
+            orientation="h",
+            name="FX Sensitivity (β USD/VND)",
+            marker=dict(color="#0D9488"),
+            text=[f"{v:.2f}" for v in beta_fx_vals],
+            textposition="auto",
+            hovertemplate="<b>%{y}</b><br>FX Beta: %{x:.2f}<extra></extra>",
+        ),
+        row=1,
+        col=2,
+    )
+
+    # Duong tham chieu Beta = 1.0 (Ngang bang bien dong thi truong)
+    fig.add_vline(
+        x=1.0,
+        line_dash="dot",
+        line_color="#DC2626",
+        line_width=1.5,
+        annotation_text="β = 1.0 (Thị trường)",
+        annotation_position="top",
+        row=1,
+        col=2,
+    )
+
+    base_layout = get_tufte_layout(
+        title="<b>Phân tích Độ nhạy Ngành (Sector Sensitivity) đối với Biến động Thị trường & Tỷ giá USD/VND</b>",
+        height=height,
+    )
+    fig.update_layout(**base_layout)
+    fig.update_layout(
+        barmode="group",
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.05,
+            xanchor="right",
+            x=1.0,
+            font=dict(size=11),
+        ),
+        margin=dict(l=140, r=40, t=70, b=40),
+    )
+    fig.update_xaxes(title=dict(text="Giá trị Hệ số Beta", font=dict(size=11)), row=1, col=2)
+    return fig

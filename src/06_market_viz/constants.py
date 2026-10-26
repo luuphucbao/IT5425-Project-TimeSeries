@@ -45,20 +45,29 @@ COOLWARM_DIVERGING_SCALE = [
     [1.0, "#991B1B"],   # Tuong quan thuan chat (+1.0)
 ]
 
-# Bang mau dinh tinh (Qualitative Palette) cho so sanh da chuoi (toi da 5 mau)
+# Bang mau dinh tinh (Qualitative Palette) cho so sanh da chuoi (12 mau chuan Okabe-Ito / Tableau)
 QUALITATIVE_PALETTE = [
     "#102C57",  # Navy Blue
     "#0284C7",  # Sky Blue
     "#059669",  # Emerald Green
     "#D97706",  # Amber
     "#7C3AED",  # Violet
+    "#DC2626",  # Red
+    "#0D9488",  # Teal
+    "#E11D48",  # Rose
+    "#4F46E5",  # Indigo
+    "#CA8A04",  # Yellow Gold
+    "#16A34A",  # Forest Green
+    "#64748B",  # Slate Gray
 ]
 
 # ==============================================================================
 # 2. DANH MUC CHI SO TAI CHINH - VI MO THEO DOI
 # ==============================================================================
 
-DEFAULT_ASSETS: List[str] = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY"]
+DEFAULT_ASSETS: List[str] = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
+BLUECHIP_ASSETS: List[str] = ["VCB", "FPT", "HPG", "VIC", "MWG"]
+ALL_DAILY_ASSETS: List[str] = DEFAULT_ASSETS + BLUECHIP_ASSETS
 
 ASSET_METADATA: Dict[str, Dict[str, Any]] = {
     "VNINDEX": {
@@ -68,6 +77,7 @@ ASSET_METADATA: Dict[str, Dict[str, Any]] = {
         "unit": "Diem",
         "freq": "Daily",
         "has_ohlcv": True,
+        "source_table": "fact_timeseries",
         "color": "#102C57",
     },
     "SP500": {
@@ -77,6 +87,7 @@ ASSET_METADATA: Dict[str, Dict[str, Any]] = {
         "unit": "Diem",
         "freq": "Daily",
         "has_ohlcv": True,
+        "source_table": "fact_timeseries",
         "color": "#0284C7",
     },
     "OIL_WTI": {
@@ -86,6 +97,7 @@ ASSET_METADATA: Dict[str, Dict[str, Any]] = {
         "unit": "USD/thung",
         "freq": "Daily",
         "has_ohlcv": True,
+        "source_table": "fact_timeseries",
         "color": "#D97706",
     },
     "US10Y": {
@@ -95,6 +107,7 @@ ASSET_METADATA: Dict[str, Dict[str, Any]] = {
         "unit": "%",
         "freq": "Daily",
         "has_ohlcv": True,
+        "source_table": "fact_timeseries",
         "color": "#059669",
     },
     "DXY": {
@@ -104,8 +117,93 @@ ASSET_METADATA: Dict[str, Dict[str, Any]] = {
         "unit": "Diem",
         "freq": "Daily",
         "has_ohlcv": True,
+        "source_table": "fact_timeseries",
         "color": "#7C3AED",
     },
+    "USDVND": {
+        "name": "USD/VND Exchange Rate",
+        "full_name": "Ty gia Hoi doai USD/VND (Ngan hang Nha nuoc)",
+        "category": "FX",
+        "unit": "VND",
+        "freq": "Daily",
+        "has_ohlcv": True,
+        "source_table": "fact_timeseries",
+        "color": "#0D9488",
+    },
+    "VCB": {
+        "name": "Vietcombank (VCB)",
+        "full_name": "Ngan hang TMCP Ngoai thuong Viet Nam",
+        "category": "Banking",
+        "sector_vi": "Ngan hang",
+        "sector_en": "Banking",
+        "unit": "VND",
+        "freq": "Daily",
+        "has_ohlcv": True,
+        "source_table": "fact_vn_bluechips",
+        "color": "#059669",
+    },
+    "FPT": {
+        "name": "FPT Corporation (FPT)",
+        "full_name": "Cong ty Co phan FPT",
+        "category": "Technology",
+        "sector_vi": "Cong nghe",
+        "sector_en": "Technology",
+        "unit": "VND",
+        "freq": "Daily",
+        "has_ohlcv": True,
+        "source_table": "fact_vn_bluechips",
+        "color": "#2563EB",
+    },
+    "HPG": {
+        "name": "Hoa Phat Group (HPG)",
+        "full_name": "Cong ty Co phan Tap doan Hoa Phat",
+        "category": "Materials",
+        "sector_vi": "Thep & Vat lieu",
+        "sector_en": "Materials",
+        "unit": "VND",
+        "freq": "Daily",
+        "has_ohlcv": True,
+        "source_table": "fact_vn_bluechips",
+        "color": "#D97706",
+    },
+    "VIC": {
+        "name": "Vingroup (VIC)",
+        "full_name": "Tap doan Vingroup - CTCP",
+        "category": "Real Estate",
+        "sector_vi": "Bat dong san",
+        "sector_en": "Real Estate",
+        "unit": "VND",
+        "freq": "Daily",
+        "has_ohlcv": True,
+        "source_table": "fact_vn_bluechips",
+        "color": "#DC2626",
+    },
+    "MWG": {
+        "name": "Mobile World (MWG)",
+        "full_name": "Cong ty Co phan Dau tu The Gioi Di Dong",
+        "category": "Consumer",
+        "sector_vi": "Ban le",
+        "sector_en": "Consumer Discretionary",
+        "unit": "VND",
+        "freq": "Daily",
+        "has_ohlcv": True,
+        "source_table": "fact_vn_bluechips",
+        "color": "#7C3AED",
+    },
+}
+
+PSYCHOLOGICAL_LEVELS: Dict[str, List[float]] = {
+    "VNINDEX": [1000.0, 1200.0, 1500.0],
+    "SP500": [3000.0, 4000.0, 5000.0],
+    "OIL_WTI": [50.0, 80.0, 100.0],
+    "US10Y": [2.0, 3.0, 4.0, 5.0],
+    "DXY": [95.0, 100.0, 105.0],
+    "USDVND": [23000.0, 24000.0, 25000.0, 25500.0],
+    "VCB": [80000.0, 90000.0, 100000.0],
+    "FPT": [80000.0, 100000.0, 120000.0],
+    "HPG": [20000.0, 25000.0, 30000.0],
+    "VIC": [40000.0, 50000.0, 60000.0],
+    "MWG": [40000.0, 50000.0, 60000.0],
 }
 
 
@@ -115,7 +213,7 @@ def get_available_assets(loader: Optional[Any] = None) -> List[str]:
     Dam bao kien truc Data-driven: Khi Phan 1 nap them ma moi (vi du FPT, VIC...),
     Phan 6 tu dong nhan dien ma khong can sua code.
     """
-    assets = set(DEFAULT_ASSETS)
+    assets = set(ALL_DAILY_ASSETS)
     project_root = Path(__file__).resolve().parents[2]
     silver_dir = project_root / "data" / "02_silver"
 
@@ -125,23 +223,37 @@ def get_available_assets(loader: Optional[Any] = None) -> List[str]:
             if key not in ("MARKET_DAILY", "ALIGNED_MONTHLY", "MACRO_MONTHLY"):
                 assets.add(key)
 
-    # Thu truy van dim_indicator neu ket noi duoc DuckDB
+    # Thu truy van dim_indicator va fact_vn_bluechips neu ket noi duoc DuckDB
     try:
         if loader is not None and hasattr(loader, "query"):
             df_ind = loader.query("SELECT indicator_key FROM dim_indicator WHERE frequency = 'Daily'")
             if not df_ind.empty and "indicator_key" in df_ind.columns:
                 for k in df_ind["indicator_key"].dropna():
                     assets.add(str(k).upper().strip())
+            df_bc = loader.query("SELECT DISTINCT ticker FROM fact_vn_bluechips")
+            if not df_bc.empty and "ticker" in df_bc.columns:
+                for t in df_bc["ticker"].dropna():
+                    assets.add(str(t).upper().strip())
         else:
             db_path = project_root / "data" / "03_gold" / "financial_macro.duckdb"
             if db_path.exists():
                 import duckdb
                 con = duckdb.connect(str(db_path), read_only=True)
-                df_ind = con.execute("SELECT indicator_key FROM dim_indicator WHERE frequency = 'Daily'").df()
+                try:
+                    df_ind = con.execute("SELECT indicator_key FROM dim_indicator WHERE frequency = 'Daily'").df()
+                    if not df_ind.empty and "indicator_key" in df_ind.columns:
+                        for k in df_ind["indicator_key"].dropna():
+                            assets.add(str(k).upper().strip())
+                except Exception:
+                    pass
+                try:
+                    df_bc = con.execute("SELECT DISTINCT ticker FROM fact_vn_bluechips").df()
+                    if not df_bc.empty and "ticker" in df_bc.columns:
+                        for t in df_bc["ticker"].dropna():
+                            assets.add(str(t).upper().strip())
+                except Exception:
+                    pass
                 con.close()
-                if not df_ind.empty and "indicator_key" in df_ind.columns:
-                    for k in df_ind["indicator_key"].dropna():
-                        assets.add(str(k).upper().strip())
     except Exception:
         pass
 
@@ -157,7 +269,7 @@ def get_asset_metadata(indicator_key: str, loader: Optional[Any] = None) -> Dict
     if key in ASSET_METADATA:
         return ASSET_METADATA[key]
 
-    # Thu truy van tu DuckDB dim_indicator
+    # Thu truy van tu DuckDB dim_indicator hoac fact_vn_bluechips
     project_root = Path(__file__).resolve().parents[2]
     db_path = project_root / "data" / "03_gold" / "financial_macro.duckdb"
     try:
@@ -166,13 +278,44 @@ def get_asset_metadata(indicator_key: str, loader: Optional[Any] = None) -> Dict
             df = loader.query("SELECT * FROM dim_indicator WHERE indicator_key = ?", [key])
             if not df.empty:
                 row = df.iloc[0]
+            else:
+                df_bc = loader.query("SELECT DISTINCT ticker, sector_name FROM fact_vn_bluechips WHERE ticker = ?", [key])
+                if not df_bc.empty:
+                    bc_row = df_bc.iloc[0]
+                    return {
+                        "name": key,
+                        "full_name": f"{key} ({bc_row.get('sector_name', 'Stock')})",
+                        "category": str(bc_row.get("sector_name", "Stock")),
+                        "unit": "VND",
+                        "freq": "Daily",
+                        "has_ohlcv": True,
+                        "source_table": "fact_vn_bluechips",
+                        "color": COLOR_PRIMARY,
+                    }
         elif db_path.exists():
             import duckdb
             con = duckdb.connect(str(db_path), read_only=True)
-            df = con.execute("SELECT * FROM dim_indicator WHERE indicator_key = ?", [key]).df()
-            con.close()
-            if not df.empty:
-                row = df.iloc[0]
+            try:
+                df = con.execute("SELECT * FROM dim_indicator WHERE indicator_key = ?", [key]).df()
+                if not df.empty:
+                    row = df.iloc[0]
+                else:
+                    df_bc = con.execute("SELECT DISTINCT ticker, sector_name FROM fact_vn_bluechips WHERE ticker = ?", [key]).df()
+                    if not df_bc.empty:
+                        bc_row = df_bc.iloc[0]
+                        con.close()
+                        return {
+                            "name": key,
+                            "full_name": f"{key} ({bc_row.get('sector_name', 'Stock')})",
+                            "category": str(bc_row.get("sector_name", "Stock")),
+                            "unit": "VND",
+                            "freq": "Daily",
+                            "has_ohlcv": True,
+                            "source_table": "fact_vn_bluechips",
+                            "color": COLOR_PRIMARY,
+                        }
+            finally:
+                con.close()
 
         if row is not None:
             return {
@@ -182,6 +325,7 @@ def get_asset_metadata(indicator_key: str, loader: Optional[Any] = None) -> Dict
                 "unit": str(row.get("unit", "Diem")),
                 "freq": str(row.get("frequency", "Daily")),
                 "has_ohlcv": True,
+                "source_table": "fact_timeseries",
                 "color": COLOR_PRIMARY,
             }
     except Exception:
@@ -194,6 +338,7 @@ def get_asset_metadata(indicator_key: str, loader: Optional[Any] = None) -> Dict
         "unit": "Diem",
         "freq": "Daily",
         "has_ohlcv": True,
+        "source_table": "fact_timeseries",
         "color": COLOR_PRIMARY,
     }
 

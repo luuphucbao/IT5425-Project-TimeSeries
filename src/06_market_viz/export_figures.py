@@ -4,6 +4,7 @@
 # Tuan thu nghiem ngat nguyen ly thi giac: Claus Wilke, Edward Tufte, Stephen Few
 
 import sys
+from typing import List
 from pathlib import Path
 import pandas as pd
 import numpy as np
@@ -30,6 +31,13 @@ from correlation import (
 from distribution import (
     load_distribution_data,
     plot_distribution_violin,
+    plot_ridgeline_distribution,
+)
+from sector_performance import (
+    load_sector_data,
+    compute_sector_macro_betas,
+    build_sector_relative_strength_chart,
+    build_sector_beta_chart,
 )
 from events_linked import (
     plot_linked_event_view,
@@ -161,27 +169,69 @@ def export_macro_event_linked_figure(output_dir: Path = OUTPUT_DIR) -> Path:
     return out_path
 
 
-def export_all_figures(output_dir: Path = OUTPUT_DIR) -> None:
+
+def export_sector_relative_beta_figure(output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Xuat toan bo 4 bieu do mau cua Phan 6.
+    Xuat bieu do 5: So sanh Suc manh Tuong doi 5 Nganh va Do nhay Beta Vi mo.
+    """
+    out_path = output_dir / "p06_sector_relative_beta.png"
+    print(f"-> Dang sinh bieu do Suc manh Nganh & Beta Vi mo: {out_path.name}...")
+
+    df_betas = compute_sector_macro_betas()
+    fig = build_sector_beta_chart(df_betas, height=560)
+    fig.write_image(str(out_path), width=1280, height=600, scale=2)
+    print(f"   [OK] Da luu: {out_path} ({out_path.stat().st_size / 1024:.1f} KB)")
+    return out_path
+
+
+def export_return_ridgeline_figure(output_dir: Path = OUTPUT_DIR) -> Path:
+    """
+    Xuat bieu do 6: Ridge Plot tien hoa phan phoi loi suat VN-Index 10 nam (2015 - 2024).
+    """
+    out_path = output_dir / "p06_return_ridgeline_10y.png"
+    print(f"-> Dang sinh bieu do Ridge Plot 10 nam: {out_path.name}...")
+
+    df_vn = load_candlestick_data("VNINDEX", start="2015-01-01", end="2024-12-31", timeframe="D")
+    fig = plot_ridgeline_distribution(
+        df=df_vn,
+        asset="VNINDEX",
+        start_year=2015,
+        end_year=2024,
+        height=620,
+    )
+    fig.write_image(str(out_path), width=1180, height=640, scale=2)
+    print(f"   [OK] Da luu: {out_path} ({out_path.stat().st_size / 1024:.1f} KB)")
+    return out_path
+
+def export_all_figures(output_dir: Path = OUTPUT_DIR) -> List[Path]:
+    """
+    Xuat toan bo 6 bieu do mau xuat ban cua Phan 6.
     """
     print("=" * 80)
-    print("XUAT TOAN BO 4 BIEU DO MAU PHAN 6 (MARKET VIZ & EDA)")
+    print("XUAT TOAN BO 6 BIEU DO MAU XUAT BAN PHAN 6 (MARKET VIZ & EDA)")
     print(f"Thu muc dich: {output_dir}")
     print("=" * 80)
-    
+
     f1 = export_candlestick_figure(output_dir)
     f2 = export_correlation_heatmap_figure(output_dir)
     f3 = export_return_distribution_figure(output_dir)
     f4 = export_macro_event_linked_figure(output_dir)
-    
+    f5 = export_sector_relative_beta_figure(output_dir)
+    f6 = export_return_ridgeline_figure(output_dir)
+
+    # Tao them cac ban sao voi ten ngan gon dong nhat voi bao cao
+    import shutil
+    shutil.copyfile(output_dir / "p06_rolling_correlation_heatmap.png", output_dir / "p06_correlation_heatmap.png")
+    shutil.copyfile(output_dir / "p06_return_distribution_violin.png", output_dir / "p06_return_distributions.png")
+    shutil.copyfile(output_dir / "p06_macro_event_linked_view.png", output_dir / "p06_event_window_covid.png")
+
+    results = [f1, f2, f3, f4, f5, f6]
     print("=" * 80)
-    print("HOAN THANH XUAT TOAN BO BIEU DO CHUAN CHO PHAN 6!")
-    print(f"1. {f1.name}")
-    print(f"2. {f2.name}")
-    print(f"3. {f3.name}")
-    print(f"4. {f4.name}")
+    print("HOAN THANH XUAT TOAN BO 6 BIEU DO CHUAN CHO PHAN 6!")
+    for i, f in enumerate(results, 1):
+        print(f"{i}. {f.name}")
     print("=" * 80)
+    return results
 
 
 if __name__ == "__main__":

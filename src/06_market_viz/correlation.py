@@ -71,6 +71,8 @@ def load_aligned_returns(
     indicator_keys: Optional[List[str]] = None,
     start: Optional[Union[str, pd.Timestamp]] = None,
     end: Optional[Union[str, pd.Timestamp]] = None,
+    only_vn_trading_days: bool = True,
+    include_bluechips: bool = False,
 ) -> pd.DataFrame:
     """
     Trich xuat ma tran log_return da can chinh lich giao dich tu DataLoader SDK (freq='D').
@@ -107,7 +109,16 @@ def load_aligned_returns(
             freq="D",
             start=start,
             end=end,
+            only_vn_trading_days=only_vn_trading_days,
         )
+        if include_bluechips and not raw_df.empty:
+            df_bc = loader.get_bluechips(start=start, end=end)
+            if not df_bc.empty:
+                df_bc["date"] = pd.to_datetime(df_bc["date"]).dt.tz_localize(None)
+                piv_bc = df_bc.pivot(index="date", columns="ticker", values="log_return")
+                piv_bc = piv_bc.rename(columns={c: f"{c}_log_return" for c in piv_bc.columns})
+                raw_df["date"] = pd.to_datetime(raw_df["date"]).dt.tz_localize(None)
+                raw_df = pd.merge(raw_df, piv_bc, on="date", how="left")
     finally:
         if owns_loader and hasattr(loader, "close"):
             loader.close()
@@ -125,7 +136,7 @@ def load_aligned_returns(
             rename_map[col] = clean_name
 
     clean_df = raw_df[cols_to_keep].rename(columns=rename_map)
-    clean_df["date"] = pd.to_datetime(clean_df["date"])
+    clean_df["date"] = pd.to_datetime(clean_df["date"]).dt.tz_localize(None)
     clean_df = clean_df.sort_values("date").reset_index(drop=True)
 
     return clean_df

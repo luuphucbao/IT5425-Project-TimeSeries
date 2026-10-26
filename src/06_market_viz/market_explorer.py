@@ -4,6 +4,7 @@
 # Tuan thu nghiem ngat nguyen ly thi giac: Stephen Few, Claus Wilke, Edward Tufte
 
 import sys
+import datetime
 from pathlib import Path
 from typing import Optional, Union, Dict, Any, Tuple, List
 import pandas as pd
@@ -30,6 +31,9 @@ except ImportError:
 try:
     from .constants import (
         DEFAULT_ASSETS,
+        BLUECHIP_ASSETS,
+        ALL_DAILY_ASSETS,
+        PSYCHOLOGICAL_LEVELS,
         ECONOMIC_REGIMES,
         COLOR_PRIMARY,
         COLOR_SECONDARY,
@@ -42,6 +46,12 @@ try:
         get_available_assets,
         get_asset_metadata,
         get_tufte_layout,
+    )
+    from .sector_performance import (
+        load_sector_data,
+        compute_sector_macro_betas,
+        build_sector_relative_strength_chart,
+        build_sector_beta_chart,
     )
     from .candlestick import (
         load_candlestick_data,
@@ -73,6 +83,9 @@ try:
 except (ImportError, ValueError):
     from constants import (
         DEFAULT_ASSETS,
+        BLUECHIP_ASSETS,
+        ALL_DAILY_ASSETS,
+        PSYCHOLOGICAL_LEVELS,
         ECONOMIC_REGIMES,
         COLOR_PRIMARY,
         COLOR_SECONDARY,
@@ -85,6 +98,12 @@ except (ImportError, ValueError):
         get_available_assets,
         get_asset_metadata,
         get_tufte_layout,
+    )
+    from sector_performance import (
+        load_sector_data,
+        compute_sector_macro_betas,
+        build_sector_relative_strength_chart,
+        build_sector_beta_chart,
     )
     from candlestick import (
         load_candlestick_data,
@@ -167,7 +186,7 @@ def compute_summary_kpis(df: pd.DataFrame) -> Dict[str, Any]:
     pct = ((diff / prev_p) * 100) if prev_p != 0 else 0.0
 
     # 1-Year YoY Return
-    yoy_target = latest["date"] - pd.Timedelta(days=365)
+    yoy_target = latest["date"] - datetime.timedelta(days=365)
     past = valid_df[valid_df["date"] <= yoy_target]
     if not past.empty:
         p_past = float(past.iloc[-1]["close"])
