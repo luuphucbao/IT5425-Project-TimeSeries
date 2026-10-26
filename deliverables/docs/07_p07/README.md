@@ -2,7 +2,7 @@
 
 > **Chuyên đề:** Mô Phỏng Kịch Bản Cú Sốc (What-if Scenario Engine), Mạng Lưới Lan Truyền Rủi Ro PyVis & Sơ Đồ Sankey FEVD  
 > **Phụ trách:** Trần Quang Huy (MSSV: 20235112)  
-> **Trạng thái:** ✅ Sẵn sàng bàn giao cho Phần 8 (34/34 Unit Tests passed)
+> **Trạng thái:** ✅ Sẵn sàng bàn giao cho Phần 8 (36/36 Unit Tests passed)
 
 ---
 
