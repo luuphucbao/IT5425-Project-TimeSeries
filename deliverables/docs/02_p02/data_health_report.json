@@ -1,18 +1,20 @@
 {
     "title": "Bien Ban Nghiem Thu Chat Luong Du Lieu (Data Health Certificate)",
-    "timestamp": "2026-10-04 23:07:51",
+    "timestamp": "2026-10-26 22:20:35",
     "author": "Nguyen Thanh Long",
     "student_id": "20235142",
     "course": "IT5425 - Quan tri va Truc quan hoa Du lieu",
     "role": "Phan 2: Data Governance, Automated Quality Profiling & Metadata Catalog",
     "status": "VALIDATED",
-    "quality_gate": "18 Rules Pandera Contracts & Rolling Hampel Dynamic Filter",
+    "quality_gate": "Pandera Contracts (7 Schemas) & Rolling Hampel Dynamic Filter",
     "summary": {
-        "total_targets": 8,
-        "passed_targets": 8,
+        "total_targets": 11,
+        "passed_targets": 11,
         "failed_targets": 0,
         "overall_null_rate": "0.00%",
-        "star_schema_integrity": "100% Validated (0 Orphaned Keys)"
+        "star_schema_integrity": "100% Validated (0 Orphaned Keys)",
+        "technical_flooring_wti": "Preserved and Floored at +0.01 USD (2020-04-20) with OutlierFlag activated",
+        "calendar_alignment": "Synchronized via Forward-fill with is_trading_day_vn & is_trading_day_us flags"
     },
     "audit_targets": [
         {
@@ -31,10 +33,10 @@
         },
         {
             "Target": "OIL_WTI_clean.parquet",
-            "Rows": 2512,
+            "Rows": 2513,
             "Null Rate": "0.00%",
             "Pandera Status": "PASSED",
-            "Audit Detail": "Hop le | Min: 10.01, Max: 123.70"
+            "Audit Detail": "Hop le | Min: 0.01, Max: 123.70"
         },
         {
             "Target": "US10Y_clean.parquet",
@@ -51,25 +53,46 @@
             "Audit Detail": "Hop le | Min: 88.59, Max: 114.11"
         },
         {
-            "Target": "market_daily.parquet",
-            "Rows": 2608,
+            "Target": "USDVND_clean.parquet",
+            "Rows": 2607,
             "Null Rate": "0.00%",
             "Pandera Status": "PASSED",
-            "Audit Detail": "Dong bo 5 chi so | Max gap: 3 ngay"
+            "Audit Detail": "Hop le | Min: 20922.00, Max: 25469.00"
+        },
+        {
+            "Target": "market_daily.parquet",
+            "Rows": 2606,
+            "Null Rate": "0.00%",
+            "Pandera Status": "PASSED",
+            "Audit Detail": "Dong bo 6 chi so + co lich giao dich | Max gap: 3 ngay"
         },
         {
             "Target": "macro_monthly.parquet",
             "Rows": 120,
             "Null Rate": "0.00%",
             "Pandera Status": "PASSED",
-            "Audit Detail": "Tu 2015-01 den 2024-12 | Du 120 thang"
+            "Audit Detail": "Tu 2015-01 den 2024-12 | Du 120 thang (5 bien vi mo goc)"
+        },
+        {
+            "Target": "vn_bluechips_daily.parquet",
+            "Rows": 12911,
+            "Null Rate": "0.00%",
+            "Pandera Status": "PASSED",
+            "Audit Detail": "Hop le 5 ma (FPT, HPG, MWG, VCB, VIC) | 0 gia am/null"
         },
         {
             "Target": "fact_timeseries (DuckDB)",
-            "Rows": 12914,
+            "Rows": 15762,
             "Null Rate": "0.00%",
             "Pandera Status": "PASSED",
-            "Audit Detail": "Toan ven Star Schema (8 chi so) | 12,914 ban ghi"
+            "Audit Detail": "Toan ven Star Schema (11 chi so) | 15,762 ban ghi"
+        },
+        {
+            "Target": "fact_vn_bluechips (DuckDB)",
+            "Rows": 12911,
+            "Null Rate": "0.00%",
+            "Pandera Status": "PASSED",
+            "Audit Detail": "Toan ven Star Schema (5 ma co phieu) | 12,911 ban ghi"
         }
     ]
 }

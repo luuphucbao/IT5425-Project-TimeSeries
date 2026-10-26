@@ -1,12 +1,11 @@
 # visualize_data_health.py - Module truc quan hoa suc khoe du lieu (Data Health Visualization)
-# Nhom 8 - IT5425 | Thanh vien 2: Nguyen Thanh Long (20235142)
+# Nhom 7 (Nhom 8 cu) - IT5425 | Nguyen Thanh Long (20235142)
 #
-# LY DO KY THUAT & Y NGHIA KHOA HOC CUA BO 3 BIEU DO:
+# LY DO KY THUAT & Y NGHIA KHOA HOC CUA BO BIEU DO:
 # 1. Bieu do 1 - Missing Data Heatmap:
-#    - Chung minh truc quan su lech pha lich giao dich giua HOSE (Viet Nam) va NYSE (My) do le Tet,
-#      Quoc khanh, Thanksgiving... Truoc khi xu ly, moi chuoi khuyet khoang 94 - 110 phien.
-#    - Chung minh giai phap Forward-fill da lap day 100% o trong ma khong gay hien tuong ro ri du lieu
-#      tuong lai (No Look-ahead bias), dua ty le Null ve 0.00%.
+#    - Chung minh truc quan su lech pha lich giao dich giua HOSE (Viet Nam), NYSE (My) va Thi truong Ngoai hoi (USD/VND).
+#    - Chung minh giai phap Forward-fill da lap day 100% o trong ma khong gay hien tuong ro ri du lieu tuong lai,
+#      dua ty le Null ve 0.00% tren ca 6 chuoi thi truong.
 # 2. Bieu do 2 - Yearly Return Distribution (Violin & Boxplot):
 #    - Kiem chung tinh chat phi chuan (Non-Gaussian), duoi day (Fat-tailed) va do lech (Skewness)
 #      cua loi suat VN-Index va S&P 500.
@@ -14,8 +13,8 @@
 #      2020 (Covid-19) va 2022 (Fed that chat tien te va xung dot Nga - Ukraine).
 # 3. Bieu do 3 - Rolling Hampel Ribbon Plot:
 #    - Ve chuoi gia tri cung dai bien dong tin cay dong [\tilde{x}_t - 3*MAD_t, \tilde{x}_t + 3*MAD_t].
-#    - Minh chung thuyet phuc rang cac diem dot bien (nhu gia Dau WTI am ngay 20/04/2020 voi loi suat
-#      -60.17%) la cac cu soc kinh te that su (Economic Shocks) chu khong phai loi du lieu,
+#    - Minh chung thuyet phuc rang cac diem dot bien (nhu gia Dau WTI am ngay 20/04/2020 sau khi cat san +0.01 USD)
+#      la cac cu soc kinh te that su (Economic Shocks) chu khong phai loi du lieu,
 #      qua do khong xoa bo ma gan co de phuc vu kiem dinh Chow test (Phan 4) va mo hinh VAR (Phan 5).
 
 import os
@@ -55,9 +54,9 @@ plt.rcParams["axes.linewidth"] = 0.8
 
 def plot_missing_data_matrix(silver_dir: Path = SILVER_DIR, output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Bieu do 1: Ma tran du lieu khuyet thieu truoc va sau khi dong bo lich bang Forward-fill.
+    Bieu do 1: Ma tran du lieu khuyet thieu truoc va sau khi dong bo lich bang Forward-fill (6 chuoi).
     """
-    symbols = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY"]
+    symbols = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
     all_b_days = pd.date_range("2015-01-01", "2024-12-31", freq="B")
 
     # 1. Trich xuat ma tran khuyet thieu ban dau (truoc forward-fill)
@@ -81,14 +80,14 @@ def plot_missing_data_matrix(silver_dir: Path = SILVER_DIR, output_dir: Path = O
     else:
         df_after = df_raw.set_index("date")[symbols].ffill().bfill().isnull().astype(int)
 
-    fig, axes = plt.subplots(1, 2, figsize=(15, 4.8), dpi=300)
+    fig, axes = plt.subplots(1, 2, figsize=(15, 5.0), dpi=300)
 
     # Subplot 1: Truoc dong bo
     axes[0].imshow(df_before.T, aspect="auto", cmap="Blues_r", interpolation="nearest")
     axes[0].set_yticks(range(len(symbols)))
     axes[0].set_yticklabels(symbols, fontsize=10, fontweight="bold")
     axes[0].set_title(
-        "(a) Raw Calendar Mismatch (HOSE vs. NYSE: 94-110 Missing Days)",
+        "(a) Raw Calendar Mismatch (HOSE vs. NYSE / FX: Tet & US Holidays)",
         fontsize=11, fontweight="bold", pad=8
     )
     axes[0].set_xlabel("Business Day Index (2015 - 2024)", fontsize=10)
@@ -103,7 +102,7 @@ def plot_missing_data_matrix(silver_dir: Path = SILVER_DIR, output_dir: Path = O
     )
     axes[1].set_xlabel("Business Day Index (2015 - 2024)", fontsize=10)
 
-    plt.suptitle("Trading Calendar Alignment & Missing Data Profiling", fontsize=13, fontweight="bold", y=1.02)
+    plt.suptitle("Trading Calendar Alignment & Missing Data Profiling (6 Market Indicators)", fontsize=13, fontweight="bold", y=1.02)
     plt.tight_layout()
 
     out_file = output_dir / "missing_matrix.png"
@@ -218,16 +217,16 @@ def plot_hampel_bounds(
         label=f"Outliers / Shocks ({len(outliers)} points)"
     )
 
-    # 5. Chu thich dac biet cho cu soc lich su cua WTI thang 4/2020
+    # 5. Chu thich dac biet cho cu soc lich su cua WTI ngay 2020-04-20
     if symbol == "OIL_WTI":
-        wti_shock = outliers[outliers["value"] == outliers["value"].min()]
+        wti_shock = outliers[outliers["date"] == pd.Timestamp("2020-04-20")]
         if not wti_shock.empty:
             shock_date = wti_shock["date"].values[0]
             shock_val = wti_shock["value"].values[0]
             ax.annotate(
-                f"WTI Crash (2020-04-21: {shock_val:.2%})",
+                f"WTI Crash & Tech Floor (2020-04-20: {shock_val:.2%})",
                 xy=(shock_date, shock_val),
-                xytext=(shock_date + pd.Timedelta(days=120), shock_val - 0.15),
+                xytext=(shock_date + pd.Timedelta(days=120), -4.5),
                 arrowprops=dict(facecolor="#B42828", shrink=0.08, width=1.2, headwidth=6),
                 fontsize=9, fontweight="bold", color="#B42828"
             )
@@ -254,21 +253,21 @@ def plot_hampel_bounds(
 
 def generate_all_health_figures():
     """
-    Sinh day du bo ba bieu do suc khoe du lieu theo yeu cau cua BTL IT5425.
+    Sinh day du bo bieu do suc khoe du lieu theo yeu cau cua BTL IT5425.
     """
     print("\n" + "=" * 70)
     print("      KHOI TAO BO TRUC QUAN HOA SUC KHOE DU LIEU (DATA HEALTH VISUALIZATION)")
     print("      Thanh vien thuc hien: Nguyen Thanh Long (20235142)")
     print("=" * 70)
 
-    # 1. Bieu do Ma tran khuyet thieu
+    # 1. Bieu do Ma tran khuyet thieu (6 chuoi)
     plot_missing_data_matrix(SILVER_DIR, OUTPUT_DIR)
 
     # 2. Bieu do Phan phoi ty suat loi nhuan theo nam
     plot_yearly_return_distribution(SILVER_DIR, OUTPUT_DIR)
 
     # 3. Bieu do Dai bang truot Hampel cho cac tai san trong tam
-    for sym in ["OIL_WTI", "VNINDEX", "SP500"]:
+    for sym in ["OIL_WTI", "VNINDEX", "SP500", "USDVND"]:
         f_path = SILVER_DIR / f"{sym}_clean.parquet"
         if f_path.exists():
             plot_hampel_bounds(f_path, column="log_return", symbol=sym, output_dir=OUTPUT_DIR)

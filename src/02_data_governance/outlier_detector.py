@@ -1,5 +1,5 @@
 # outlier_detector.py - Module phat hien ngoai lai dong bang Rolling Hampel Filter
-# Nhom 8 - IT5425 | Thanh vien 2: Nguyen Thanh Long (20235142)
+# Nhom 7 (Nhom 8 cu) - IT5425 | Nguyen Thanh Long (20235142)
 #
 # LY DO KY THUAT & TOAN HOC:
 # 1. Tai sao khong dung Z-score 3-sigma truyen thong?
@@ -10,7 +10,7 @@
 # 2. Uu the vuot troi cua Rolling Hampel Filter (Robust Statistics):
 #    - Thay the Mean bang Trung vi truot (Rolling Median - \tilde{x}_t) va Std bang Do lech tuyet doi
 #      trung vi (MAD_t = 1.4826 * median(|x_i - \tilde{x}_t|)).
-#    - Co diem do vo (Breakdown Point) dat 50% (so voi 0% cua Z-score), giup khang nhiễu cuc tot.
+#    - Co diem do vo (Breakdown Point) dat 50% (so voi 0% cua Z-score), giup khang nhieu cuc tot.
 #    - He so 1.4826 = 1 / Phi^{-1}(0.75) dam bao tinh nhat quan voi phan phoi chuan N(0, 1).
 # 3. Triet ly xu ly du lieu (Khong xoa ngoai lai - Chi gan co):
 #    - Cac cu soc kinh te thuc te nhu gia Dau WTI am thang 4/2020 hay loi suat US10Y tang vot thang 3/2020
@@ -21,7 +21,7 @@
 import os
 import sys
 from pathlib import Path
-from typing import Dict, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -123,16 +123,36 @@ def rolling_zscore_filter(
 
 def classify_anomaly_reason(date: pd.Timestamp, symbol: str, return_val: float) -> str:
     """
-    Phan loai nguyen nhan ngoai lai: Cu soc kinh te (Economic Shock) vs Loi thu thap (Data Ingestion Error).
+    Phan loai nguyen nhan ngoai lai: Cu soc kinh te (Economic Shock) vs Can thiep ky thuat (Technical Flooring).
     Cac su kien lich su trong giai doan 2015 - 2024 da duoc doi chieu voi tin tuc tai chinh thuc te:
-      - 2020-03 den 2020-04: Covid-19 Shock toan cau & Gia Dau WTI roi xuong vung am.
+      - 2020-04-20 (OIL_WTI): Covid-19 Shock toan cau & Can thiep san duong ky thuat gia Dau WTI (+0.01 USD).
+      - 2020-04-21 (OIL_WTI): Nhip hoi phuc ky thuat cua gia Dau WTI sau phien am lich su.
+      - 2020-03 den 2020-04: Covid-19 Financial Shock toan cau.
       - 2022-02 den 2022-03: Xung dot Nga - Ukraine lam gia nang luong bien dong cuc dai.
-      - 2022-04 den 2022-11: Fed nang lai suat manh me, thi truong trai phieu My va chung khoan ban thao.
+      - 2022-04 den 2022-11: Fed nang lai suat manh me, thi truong trai phieu My va ty gia USD bien dong manh.
+      - 2022-10 den 2022-11: NHNN noi bien do ty gia USD/VND tu +-3% len +-5%.
+      - 2018-02, 2018-10, 2018-12: Chien tranh thuong mai My - Trung & Chung khoan toan cau ban thao.
     """
-    date_str = pd.to_datetime(date).strftime("%Y-%m")
+    date_dt = pd.to_datetime(date)
+    date_str_exact = date_dt.strftime("%Y-%m-%d")
+    date_str = date_dt.strftime("%Y-%m")
+
+    # Truong hop dac biet cua gia Dau WTI ngay 20/04 va 21/04/2020
+    if symbol == "OIL_WTI":
+        if date_str_exact == "2020-04-20":
+            return "WTI Crude Historic Negative Price Shock (Technical Floor at $0.01)"
+        elif date_str_exact == "2020-04-21":
+            return "WTI Technical Price Rebound Post-Negative Contract Expiry"
+
+    # Truong hop ty gia USD/VND
+    if symbol == "USDVND":
+        if date_str in ["2022-10", "2022-11"]:
+            return "SBV Widens USD/VND Trading Band (+-5%) & FX Intervention"
+        elif date_str in ["2024-04", "2024-05", "2024-06"]:
+            return "Global DXY Surge & SBV Treasury Bill / FX Pressure"
 
     if date_str in ["2020-03", "2020-04"]:
-        return "COVID-19 Financial Shock & WTI Oil Crash"
+        return "COVID-19 Global Financial Shock & Liquidity Strain"
     elif date_str in ["2022-02", "2022-03"]:
         return "Russia-Ukraine War & Commodity Price Spike"
     elif date_str in ["2022-05", "2022-06", "2022-09", "2022-10", "2022-11"]:
@@ -175,9 +195,9 @@ def detect_series_outliers(
 
 def audit_all_market_outliers(silver_dir: Path = SILVER_DIR) -> Dict[str, Dict]:
     """
-    Quet toan bo 5 chuoi tai chinh Silver, tinh toan so luong ngoai lai va xac dinh cac cu soc tieu bieu.
+    Quet toan bo 6 chuoi tai chinh Silver (bao gom USDVND), tinh toan ngoai lai va nhan dien cu soc.
     """
-    symbols = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY"]
+    symbols = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
     summary = {}
 
     print("\n" + "=" * 80)
@@ -226,5 +246,39 @@ def audit_all_market_outliers(silver_dir: Path = SILVER_DIR) -> Dict[str, Dict]:
     return summary
 
 
+def audit_bluechips_outliers(silver_dir: Path = SILVER_DIR) -> Dict[str, Dict]:
+    """
+    Quet ngoai lai bang Rolling Hampel Filter tren ro 5 co phieu Bluechips Viet Nam.
+    """
+    bc_path = silver_dir / "vn_bluechips_daily.parquet"
+    if not bc_path.exists():
+        return {}
+
+    df_all = pd.read_parquet(bc_path)
+    summary = {}
+
+    print("\n" + "=" * 80)
+    print("      QUET NGOAI LAI RO CO PHIEU VN_BLUECHIPS BANG ROLLING HAMPEL FILTER")
+    print("=" * 80)
+
+    for ticker, df_sub in df_all.groupby("ticker"):
+        df_sub = df_sub.sort_values("date").reset_index(drop=True)
+        analyzed_df = detect_series_outliers(df_sub, column="log_return", symbol=ticker)
+
+        total_rows = len(analyzed_df)
+        outliers_count = int(analyzed_df["OutlierFlag"].sum())
+        outlier_rate = outliers_count / total_rows if total_rows > 0 else 0.0
+
+        summary[ticker] = {
+            "total_rows": total_rows,
+            "outliers_count": outliers_count,
+            "outlier_rate": f"{outlier_rate:.2%}"
+        }
+        print(f"[*] {ticker:10}: Tong {total_rows:5d} phien | Phat hien {outliers_count:3d} ngoai lai ({outlier_rate:.2%})")
+
+    return summary
+
+
 if __name__ == "__main__":
     audit_all_market_outliers()
+    audit_bluechips_outliers()
