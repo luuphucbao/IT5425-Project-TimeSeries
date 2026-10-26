@@ -1,12 +1,11 @@
 # build_lakehouse.py - tao csdl duckdb theo mo hinh star schema va nap du lieu gold
-# Nhom 8 - IT5425
+# Nhom 7 - IT5425
 
 import sys
 from pathlib import Path
 import pandas as pd
 import duckdb
 
-# Them thu muc hien tai vao sys.path de import config
 CURRENT_DIR = Path(__file__).resolve().parent
 if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
@@ -31,77 +30,41 @@ except (ImportError, ValueError):
     )
 
 
-DEFAULT_SCHEMA_DDL = """
--- 1. Bang chieu thoi gian (dim_date)
-CREATE TABLE IF NOT EXISTS dim_date (
-    date_key INT PRIMARY KEY,
-    full_date DATE NOT NULL,
-    year INT NOT NULL,
-    quarter INT NOT NULL,
-    month INT NOT NULL,
-    week INT NOT NULL,
-    day_of_week INT NOT NULL,
-    is_trading_day_vn BOOLEAN,
-    is_trading_day_us BOOLEAN
-);
-
--- 2. Bang chieu chi so (dim_indicator)
-CREATE TABLE IF NOT EXISTS dim_indicator (
-    indicator_key VARCHAR(50) PRIMARY KEY,
-    indicator_name VARCHAR(100) NOT NULL,
-    category VARCHAR(50) NOT NULL,
-    frequency VARCHAR(20) NOT NULL,
-    unit VARCHAR(20) NOT NULL,
-    source_api VARCHAR(50) NOT NULL,
-    description VARCHAR(255)
-);
-
--- 3. Bang chieu su kien kinh te / diem gay cau truc (dim_events)
-CREATE TABLE IF NOT EXISTS dim_events (
-    event_key VARCHAR(50) PRIMARY KEY,
-    event_date DATE NOT NULL,
-    event_name VARCHAR(100) NOT NULL,
-    impact_level VARCHAR(20) NOT NULL,
-    category VARCHAR(50) NOT NULL
-);
-
--- 4. Bang Fact trung tam (fact_timeseries)
-CREATE TABLE IF NOT EXISTS fact_timeseries (
-    date_key INT NOT NULL REFERENCES dim_date(date_key),
-    indicator_key VARCHAR(50) NOT NULL REFERENCES dim_indicator(indicator_key),
-    raw_value DOUBLE,
-    log_value DOUBLE,
-    diff_value DOUBLE,
-    stationary_value DOUBLE,
-    daily_return DOUBLE,
-    log_return DOUBLE,
-    volume BIGINT,
-    PRIMARY KEY (date_key, indicator_key)
-);
-"""
-
-
 def build_star_schema(con):
-    # Doc file DDL schema.sql neu co, neu khong thi dung DDL mac dinh
     schema_file = CURRENT_DIR / "schema.sql"
-    if schema_file.exists():
-        with open(schema_file, "r", encoding="utf-8") as f:
-            ddl_sql = f.read()
-    else:
-        ddl_sql = DEFAULT_SCHEMA_DDL
+    if not schema_file.exists():
+        raise FileNotFoundError(f"Khong tim thay file schema.sql tai: {schema_file}")
 
-    # Xoa bang cu neu can de dam bao moi lan build deu sach se
-    con.execute("DROP TABLE IF EXISTS fact_timeseries;")
-    con.execute("DROP TABLE IF EXISTS dim_events;")
-    con.execute("DROP TABLE IF EXISTS dim_indicator;")
-    con.execute("DROP TABLE IF EXISTS dim_date;")
+    with open(schema_file, "r", encoding="utf-8") as f:
+        ddl_sql = f.read()
+
+    # Xoa bang va view cu neu co de dam bao tinh luy nghiem khi build lai
+    views_to_drop = [
+        "v_sector_relative_strength",
+        "v_market_macro_asof",
+        "v_technical_window_features",
+        "v_indicator_summary",
+        "v_aligned_monthly",
+        "v_market_daily_aligned",
+    ]
+    for v in views_to_drop:
+        con.execute(f"DROP VIEW IF EXISTS {v};")
+
+    tables_to_drop = [
+        "fact_vn_bluechips",
+        "fact_timeseries",
+        "dim_events",
+        "dim_indicator",
+        "dim_date",
+    ]
+    for t in tables_to_drop:
+        con.execute(f"DROP TABLE IF EXISTS {t};")
 
     con.execute(ddl_sql)
-    print("   [OK] Da khoi tao 4 bang Star Schema (dim_date, dim_indicator, dim_events, fact_timeseries)")
+    print("   [OK] Da khoi tao cac bang Star Schema (dim_date, dim_indicator, dim_events, fact_timeseries, fact_vn_bluechips)")
 
 
 def populate_dim_indicator(con):
-    # Nap danh muc chi so tu config vao dim_indicator
     rows = []
     for key, item in INDICATORS.items():
         rows.append((
@@ -110,20 +73,20 @@ def populate_dim_indicator(con):
             item.get("category", "Uncategorized"),
             item.get("frequency", "Daily"),
             item.get("unit", ""),
+            item.get("release_lag_days", 0),
             item.get("source", ""),
             item.get("description", "")
         ))
 
     con.executemany("""
-        INSERT INTO dim_indicator (indicator_key, indicator_name, category, frequency, unit, source_api, description)
-        VALUES (?, ?, ?, ?, ?, ?, ?);
+        INSERT INTO dim_indicator (indicator_key, indicator_name, category, frequency, unit, release_lag_days, source_api, description)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?);
     """, rows)
     count = con.execute("SELECT COUNT(*) FROM dim_indicator;").fetchone()[0]
     print(f"   [OK] Da nap {count} chi so vao bang dim_indicator")
 
 
 def populate_dim_events(con):
-    # Nap cac moc su kien kinh te / diem gay cau truc tu config
     rows = []
     for evt in KEY_ECONOMIC_EVENTS:
         rows.append((
@@ -143,7 +106,6 @@ def populate_dim_events(con):
 
 
 def populate_dim_date(con):
-    # Tao toan bo cac ngay tu START_DATE den END_DATE
     vn_file = (SILVER_DIR / "VNINDEX_clean.parquet").as_posix()
     us_file = (SILVER_DIR / "SP500_clean.parquet").as_posix()
 
@@ -191,8 +153,8 @@ def populate_dim_date(con):
 
 
 def populate_fact_timeseries(con):
-    # 1. Nap 5 chuoi thi truong tu cac file parquet rieng le
-    market_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY"]
+    # 1. Nap 6 chuoi thi truong & ty gia tu cac file parquet rieng le
+    market_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
     total_market_rows = 0
 
     for key in market_keys:
@@ -209,7 +171,8 @@ def populate_fact_timeseries(con):
             log_value,
             daily_return,
             log_return,
-            volume
+            volume,
+            outlier_flag
         )
         SELECT
             CAST(strftime(date, '%Y%m%d') AS INT) AS date_key,
@@ -218,7 +181,8 @@ def populate_fact_timeseries(con):
             CASE WHEN close > 0 THEN ln(close) ELSE NULL END AS log_value,
             daily_return,
             log_return,
-            volume
+            {'volume' if 'volume' in pd.read_parquet(pq_path).columns else 'NULL AS volume'},
+            {'outlier_flag' if 'outlier_flag' in pd.read_parquet(pq_path).columns else 'FALSE AS outlier_flag'}
         FROM read_parquet('{pq_path}')
         WHERE close IS NOT NULL;
         """
@@ -227,12 +191,12 @@ def populate_fact_timeseries(con):
         total_market_rows += key_count
         print(f"      -> Da nap {key:10}: {key_count} ban ghi vao fact_timeseries")
 
-    # 2. Nap cac chuoi vi mo tu macro_monthly.parquet
+    # 2. Nap 5 chuoi vi mo tu macro_monthly.parquet
     macro_path = (SILVER_DIR / "macro_monthly.parquet").as_posix()
     if (SILVER_DIR / "macro_monthly.parquet").exists():
         # CPI
         con.execute(f"""
-        INSERT INTO fact_timeseries (date_key, indicator_key, raw_value, log_value, daily_return, log_return, volume)
+        INSERT INTO fact_timeseries (date_key, indicator_key, raw_value, log_value, daily_return, log_return, volume, outlier_flag)
         SELECT
             CAST(strftime(date, '%Y%m%d') AS INT) AS date_key,
             'CPI' AS indicator_key,
@@ -240,14 +204,15 @@ def populate_fact_timeseries(con):
             CASE WHEN cpi > 0 THEN ln(cpi) ELSE NULL END AS log_value,
             cpi_mom / 100.0 AS daily_return,
             NULL AS log_return,
-            NULL AS volume
+            NULL AS volume,
+            FALSE AS outlier_flag
         FROM read_parquet('{macro_path}')
         WHERE cpi IS NOT NULL;
         """)
 
         # FEDFUNDS
         con.execute(f"""
-        INSERT INTO fact_timeseries (date_key, indicator_key, raw_value, log_value, daily_return, log_return, volume)
+        INSERT INTO fact_timeseries (date_key, indicator_key, raw_value, log_value, daily_return, log_return, volume, outlier_flag)
         SELECT
             CAST(strftime(date, '%Y%m%d') AS INT) AS date_key,
             'FEDFUNDS' AS indicator_key,
@@ -255,14 +220,15 @@ def populate_fact_timeseries(con):
             NULL AS log_value,
             fedfunds_diff AS daily_return,
             NULL AS log_return,
-            NULL AS volume
+            NULL AS volume,
+            FALSE AS outlier_flag
         FROM read_parquet('{macro_path}')
         WHERE fedfunds IS NOT NULL;
         """)
 
         # INDPRO
         con.execute(f"""
-        INSERT INTO fact_timeseries (date_key, indicator_key, raw_value, log_value, daily_return, log_return, volume)
+        INSERT INTO fact_timeseries (date_key, indicator_key, raw_value, log_value, daily_return, log_return, volume, outlier_flag)
         SELECT
             CAST(strftime(date, '%Y%m%d') AS INT) AS date_key,
             'INDPRO' AS indicator_key,
@@ -270,37 +236,91 @@ def populate_fact_timeseries(con):
             CASE WHEN indpro > 0 THEN ln(indpro) ELSE NULL END AS log_value,
             indpro_yoy / 100.0 AS daily_return,
             NULL AS log_return,
-            NULL AS volume
+            NULL AS volume,
+            FALSE AS outlier_flag
         FROM read_parquet('{macro_path}')
         WHERE indpro IS NOT NULL;
         """)
-        macro_count = con.execute("SELECT COUNT(*) FROM fact_timeseries WHERE indicator_key IN ('CPI', 'FEDFUNDS', 'INDPRO');").fetchone()[0]
-        print(f"      -> Da nap cac bien vi mo (CPI, FEDFUNDS, INDPRO): {macro_count} ban ghi")
+
+        # VN_CPI
+        con.execute(f"""
+        INSERT INTO fact_timeseries (date_key, indicator_key, raw_value, log_value, daily_return, log_return, volume, outlier_flag)
+        SELECT
+            CAST(strftime(date, '%Y%m%d') AS INT) AS date_key,
+            'VN_CPI' AS indicator_key,
+            vn_cpi AS raw_value,
+            CASE WHEN vn_cpi > 0 THEN ln(vn_cpi) ELSE NULL END AS log_value,
+            vn_cpi_mom / 100.0 AS daily_return,
+            NULL AS log_return,
+            NULL AS volume,
+            FALSE AS outlier_flag
+        FROM read_parquet('{macro_path}')
+        WHERE vn_cpi IS NOT NULL;
+        """)
+
+        # VN_RATE
+        con.execute(f"""
+        INSERT INTO fact_timeseries (date_key, indicator_key, raw_value, log_value, daily_return, log_return, volume, outlier_flag)
+        SELECT
+            CAST(strftime(date, '%Y%m%d') AS INT) AS date_key,
+            'VN_RATE' AS indicator_key,
+            vn_rate AS raw_value,
+            NULL AS log_value,
+            vn_rate_diff AS daily_return,
+            NULL AS log_return,
+            NULL AS volume,
+            FALSE AS outlier_flag
+        FROM read_parquet('{macro_path}')
+        WHERE vn_rate IS NOT NULL;
+        """)
+
+        macro_count = con.execute("SELECT COUNT(*) FROM fact_timeseries WHERE indicator_key IN ('CPI', 'FEDFUNDS', 'INDPRO', 'VN_CPI', 'VN_RATE');").fetchone()[0]
+        print(f"      -> Da nap 5 bien vi mo (CPI, FEDFUNDS, INDPRO, VN_CPI, VN_RATE): {macro_count} ban ghi")
 
     total_fact = con.execute("SELECT COUNT(*) FROM fact_timeseries;").fetchone()[0]
     print(f"   [OK] Tong cong fact_timeseries: {total_fact} ban ghi")
 
 
+def populate_fact_vn_bluechips(con):
+    bc_path = (SILVER_DIR / "vn_bluechips_daily.parquet").as_posix()
+    if not (SILVER_DIR / "vn_bluechips_daily.parquet").exists():
+        print("   [Canh bao] Khong tim thay vn_bluechips_daily.parquet, bo qua fact_vn_bluechips.")
+        return
+
+    con.execute(f"""
+    INSERT INTO fact_vn_bluechips (
+        date_key, ticker, sector_name, open, high, low, close, volume, daily_return, log_return
+    )
+    SELECT
+        CAST(strftime(date, '%Y%m%d') AS INT) AS date_key,
+        ticker,
+        sector_name,
+        open, high, low, close, volume, daily_return, log_return
+    FROM read_parquet('{bc_path}')
+    WHERE close IS NOT NULL;
+    """)
+    count = con.execute("SELECT COUNT(*) FROM fact_vn_bluechips;").fetchone()[0]
+    tickers = [r[0] for r in con.execute("SELECT DISTINCT ticker FROM fact_vn_bluechips ORDER BY ticker;").fetchall()]
+    print(f"   [OK] Da nap {count} ban ghi vao fact_vn_bluechips ({len(tickers)} ma: {', '.join(tickers)})")
+
+
 def create_useful_views(con):
-    # Tao cac VIEW tien ich de cac ban lam P2, P5, P6, P8 truy van truc tiep
     daily_file = (SILVER_DIR / "market_daily.parquet").as_posix()
     monthly_file = (SILVER_DIR / "aligned_monthly.parquet").as_posix()
 
-    # View dong bo hang ngay (da ffill, san sang de tinh tuong quan)
     if (SILVER_DIR / "market_daily.parquet").exists():
         con.execute(f"""
         CREATE OR REPLACE VIEW v_market_daily_aligned AS
         SELECT * FROM read_parquet('{daily_file}');
         """)
 
-    # View dong bo hang thang (kem vi mo, san sang cho mo hinh VAR o Phan 5)
     if (SILVER_DIR / "aligned_monthly.parquet").exists():
         con.execute(f"""
         CREATE OR REPLACE VIEW v_aligned_monthly AS
         SELECT * FROM read_parquet('{monthly_file}');
         """)
 
-    # View tong hop thong ke mo ta cho tung chi so
+    # View thong ke tong hop
     con.execute("""
     CREATE OR REPLACE VIEW v_indicator_summary AS
     SELECT
@@ -308,6 +328,7 @@ def create_useful_views(con):
         i.indicator_name,
         i.category,
         i.frequency,
+        i.release_lag_days,
         COUNT(f.raw_value) AS total_observations,
         MIN(d.full_date) AS start_date,
         MAX(d.full_date) AS end_date,
@@ -317,11 +338,11 @@ def create_useful_views(con):
     FROM fact_timeseries f
     JOIN dim_indicator i ON f.indicator_key = i.indicator_key
     JOIN dim_date d ON f.date_key = d.date_key
-    GROUP BY i.indicator_key, i.indicator_name, i.category, i.frequency
+    GROUP BY i.indicator_key, i.indicator_name, i.category, i.frequency, i.release_lag_days
     ORDER BY i.category, i.indicator_key;
     """)
 
-    # View ASOF JOIN: Can chinh chuoi ngay giao dich voi vi mo khong ro ri tuong lai
+    # View ASOF JOIN co cong bu do tre cong bo thuc te
     con.execute("""
     CREATE OR REPLACE VIEW v_market_macro_asof AS
     WITH market_daily_base AS (
@@ -333,21 +354,38 @@ def create_useful_views(con):
             MAX(CASE WHEN f.indicator_key = 'SP500' THEN f.log_return END) AS sp500_return,
             MAX(CASE WHEN f.indicator_key = 'OIL_WTI' THEN f.log_return END) AS oil_return,
             MAX(CASE WHEN f.indicator_key = 'DXY' THEN f.log_return END) AS dxy_return,
-            MAX(CASE WHEN f.indicator_key = 'US10Y' THEN f.raw_value END) AS us10y_yield
+            MAX(CASE WHEN f.indicator_key = 'US10Y' THEN f.raw_value END) AS us10y_yield,
+            MAX(CASE WHEN f.indicator_key = 'USDVND' THEN f.raw_value END) AS usdvnd_close,
+            MAX(CASE WHEN f.indicator_key = 'USDVND' THEN f.log_return END) AS usdvnd_return
         FROM fact_timeseries f
         JOIN dim_date d ON f.date_key = d.date_key
-        WHERE f.indicator_key IN ('VNINDEX', 'SP500', 'OIL_WTI', 'DXY', 'US10Y')
+        WHERE f.indicator_key IN ('VNINDEX', 'SP500', 'OIL_WTI', 'DXY', 'US10Y', 'USDVND')
         GROUP BY d.full_date, d.date_key
     ),
     macro_cpi AS (
-        SELECT d.full_date AS release_date, f.raw_value AS cpi_index, f.daily_return AS cpi_mom
+        SELECT (d.full_date + INTERVAL 15 DAY)::DATE AS release_date, f.raw_value AS cpi_index, f.daily_return AS cpi_mom
         FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
         WHERE f.indicator_key = 'CPI'
     ),
     macro_fed AS (
-        SELECT d.full_date AS release_date, f.raw_value AS fedfunds_rate, f.daily_return AS fedfunds_diff
+        SELECT (d.full_date + INTERVAL 1 DAY)::DATE AS release_date, f.raw_value AS fedfunds_rate, f.daily_return AS fedfunds_diff
         FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
         WHERE f.indicator_key = 'FEDFUNDS'
+    ),
+    macro_indpro AS (
+        SELECT (d.full_date + INTERVAL 16 DAY)::DATE AS release_date, f.raw_value AS indpro_index, f.daily_return AS indpro_mom
+        FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+        WHERE f.indicator_key = 'INDPRO'
+    ),
+    macro_vncpi AS (
+        SELECT (d.full_date + INTERVAL 5 DAY)::DATE AS release_date, f.raw_value AS vn_cpi_index, f.daily_return AS vn_cpi_mom
+        FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+        WHERE f.indicator_key = 'VN_CPI'
+    ),
+    macro_vnrate AS (
+        SELECT (d.full_date + INTERVAL 1 DAY)::DATE AS release_date, f.raw_value AS vn_rate, f.daily_return AS vn_rate_diff
+        FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+        WHERE f.indicator_key = 'VN_RATE'
     )
     SELECT 
         m.full_date,
@@ -358,19 +396,31 @@ def create_useful_views(con):
         m.oil_return,
         m.dxy_return,
         m.us10y_yield,
+        m.usdvnd_close,
+        m.usdvnd_return,
         c.cpi_index,
         c.cpi_mom,
         f.fedfunds_rate,
-        f.fedfunds_diff
+        f.fedfunds_diff,
+        p.indpro_index,
+        vc.vn_cpi_index,
+        vc.vn_cpi_mom,
+        vr.vn_rate
     FROM market_daily_base m
     ASOF LEFT JOIN macro_cpi c 
         ON m.full_date >= c.release_date
     ASOF LEFT JOIN macro_fed f 
         ON m.full_date >= f.release_date
+    ASOF LEFT JOIN macro_indpro p
+        ON m.full_date >= p.release_date
+    ASOF LEFT JOIN macro_vncpi vc
+        ON m.full_date >= vc.release_date
+    ASOF LEFT JOIN macro_vnrate vr
+        ON m.full_date >= vr.release_date
     ORDER BY m.full_date;
     """)
 
-    # View SQL Window Functions: Tinh toan day xuong CSDL (Pushdown Computation)
+    # View SQL Window Functions pushdown
     con.execute("""
     CREATE OR REPLACE VIEW v_technical_window_features AS
     SELECT 
@@ -406,7 +456,50 @@ def create_useful_views(con):
     JOIN dim_date d ON f.date_key = d.date_key;
     """)
 
-    print("   [OK] Da tao cac VIEW tien ich: v_market_daily_aligned, v_aligned_monthly, v_indicator_summary, v_market_macro_asof, v_technical_window_features")
+    # View Relative Strength Bluechips
+    con.execute("""
+    CREATE OR REPLACE VIEW v_sector_relative_strength AS
+WITH first_dates AS (
+    SELECT ticker, MIN(date_key) AS min_date_key
+    FROM fact_vn_bluechips
+    GROUP BY ticker
+),
+base_prices AS (
+    SELECT b.ticker, b.close AS base_close
+    FROM fact_vn_bluechips b
+    JOIN first_dates f ON b.ticker = f.ticker AND b.date_key = f.min_date_key
+),
+vn_first_date AS (
+    SELECT MIN(date_key) AS min_date_key
+    FROM fact_timeseries
+    WHERE indicator_key = 'VNINDEX'
+),
+vnindex_base AS (
+    SELECT f.raw_value AS base_vnindex
+    FROM fact_timeseries f
+    JOIN vn_first_date v ON f.date_key = v.min_date_key
+    WHERE f.indicator_key = 'VNINDEX'
+)
+SELECT 
+    d.full_date,
+    b.date_key,
+    b.ticker,
+    b.sector_name,
+    b.close,
+    ROUND((b.close / bp.base_close) * 100.0, 2) AS normalized_score_100,
+    ROUND(((b.close / bp.base_close) - (COALESCE(f_vn.raw_value, bp.base_close) / vb.base_vnindex)) * 100.0, 2) AS excess_return_vs_vnindex,
+    b.daily_return,
+    b.log_return,
+    b.volume
+FROM fact_vn_bluechips b
+JOIN dim_date d ON b.date_key = d.date_key
+JOIN base_prices bp ON b.ticker = bp.ticker
+CROSS JOIN vnindex_base vb
+LEFT JOIN fact_timeseries f_vn ON b.date_key = f_vn.date_key AND f_vn.indicator_key = 'VNINDEX'
+ORDER BY b.ticker, b.date_key;
+    """)
+
+    print("   [OK] Da tao cac VIEW tien ich: v_market_daily_aligned, v_aligned_monthly, v_indicator_summary, v_market_macro_asof, v_technical_window_features, v_sector_relative_strength")
 
 
 def run_build():
@@ -414,7 +507,6 @@ def run_build():
     print("BAT DAU KHOI TAO DUCKDB LAKEHOUSE - TANG GOLD (STAR SCHEMA)")
     print("=" * 65)
 
-    # Dam bao thu muc gold ton tai
     DUCKDB_DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     db_file = str(DUCKDB_DATABASE_PATH)
     print(f"-> Database path: {db_file}\n")
@@ -422,20 +514,23 @@ def run_build():
     con = duckdb.connect(db_file)
 
     try:
-        print("[1/5] Khoi tao Star Schema DDL...")
+        print("[1/6] Khoi tao Star Schema DDL...")
         build_star_schema(con)
 
-        print("\n[2/5] Nap bang chieu chi so (dim_indicator)...")
+        print("\n[2/6] Nap bang chieu chi so (dim_indicator)...")
         populate_dim_indicator(con)
 
-        print("\n[3/5] Nap bang chieu su kien (dim_events)...")
+        print("\n[3/6] Nap bang chieu su kien (dim_events)...")
         populate_dim_events(con)
 
-        print("\n[4/5] Tao bang chieu thoi gian (dim_date)...")
+        print("\n[4/6] Tao bang chieu thoi gian (dim_date)...")
         populate_dim_date(con)
 
-        print("\n[5/5] Nap du lieu vao bang Fact (fact_timeseries)...")
+        print("\n[5/6] Nap du lieu vao bang Fact trung tam (fact_timeseries)...")
         populate_fact_timeseries(con)
+
+        print("\n[6/6] Nap du lieu vao bang Fact Bluechips (fact_vn_bluechips)...")
+        populate_fact_vn_bluechips(con)
 
         print("\n-> Tao cac OLAP View ho tro...")
         create_useful_views(con)
