@@ -13,9 +13,9 @@ if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
 
 try:
-    from .config import START_DATE, END_DATE, INDICATORS, BRONZE_DIR
+    from .config import START_DATE, END_DATE, INDICATORS, BRONZE_DIR, VN_BLUECHIPS
 except (ImportError, ValueError):
-    from config import START_DATE, END_DATE, INDICATORS, BRONZE_DIR
+    from config import START_DATE, END_DATE, INDICATORS, BRONZE_DIR, VN_BLUECHIPS
 
 
 def fetch_vnstock_data(symbol="VNINDEX", start=None, end=None):
@@ -96,6 +96,10 @@ def run_ingestion():
             df = fetch_yfinance_data(info["symbol"])
         elif info["source"] == "fred_csv":
             df = fetch_fred_data(info["source_detail"])
+        elif info["source"] in ["gso_imf", "sbv_imf"]:
+            if save_path.exists():
+                df = pd.read_csv(save_path)
+                print(f"-> Su dung du lieu san co: {save_path.name}")
 
         if df is not None:
             df.to_csv(save_path, index=False)
@@ -103,7 +107,24 @@ def run_ingestion():
         else:
             summary[key] = "That bai"
 
-        time.sleep(0.5)
+        time.sleep(0.3)
+
+    # Crawl ro 5 co phieu Bluechips dai dien nganh
+    print("\n-> Dang kiem tra / tai ro 5 co phieu VN_BLUECHIPS...")
+    for ticker in VN_BLUECHIPS:
+        bc_save_path = BRONZE_DIR / f"BLUECHIP_{ticker}_raw.csv"
+        df_bc = None
+        if bc_save_path.exists():
+            df_bc = pd.read_csv(bc_save_path)
+            summary[f"BC_{ticker}"] = f"{len(df_bc)} dong (da luu vao {bc_save_path.name})"
+        else:
+            # Thu lay tu yfinance
+            df_bc = fetch_yfinance_data(f"{ticker}.VN")
+            if df_bc is not None:
+                df_bc.to_csv(bc_save_path, index=False)
+                summary[f"BC_{ticker}"] = f"{len(df_bc)} dong (da luu vao {bc_save_path.name})"
+            else:
+                summary[f"BC_{ticker}"] = "That bai"
 
     print("\n" + "=" * 60)
     print("KET QUA TAI DU LIEU THO:")

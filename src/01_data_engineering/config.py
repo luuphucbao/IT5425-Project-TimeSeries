@@ -31,6 +31,7 @@ TEST_START_DATE = "2024-01-01"
 INDICATORS = {
     # Du lieu thi truong chung khoan va hang hoa
     "VNINDEX": {
+        "release_lag_days": 0,
         "symbol": "VNINDEX",
         "name": "Chi so VN-Index",
         "source": "vnstock",
@@ -42,6 +43,7 @@ INDICATORS = {
         "description": "Chi so chung khoan Viet Nam"
     },
     "SP500": {
+        "release_lag_days": 0,
         "symbol": "^GSPC",
         "name": "Chi so S&P 500",
         "source": "yfinance",
@@ -53,6 +55,7 @@ INDICATORS = {
         "description": "Chi so chung khoan My"
     },
     "OIL_WTI": {
+        "release_lag_days": 0,
         "symbol": "CL=F",
         "name": "Gia dau tho WTI",
         "source": "yfinance",
@@ -64,6 +67,7 @@ INDICATORS = {
         "description": "Gia hop dong tuong lai dau tho"
     },
     "US10Y": {
+        "release_lag_days": 0,
         "symbol": "^TNX",
         "name": "Loi suat trai phieu My 10 nam",
         "source": "yfinance",
@@ -75,6 +79,7 @@ INDICATORS = {
         "description": "Loi suat trai phieu chinh phu My ky han 10 nam"
     },
     "DXY": {
+        "release_lag_days": 0,
         "symbol": "DX-Y.NYB",
         "name": "Chi so USD (DXY)",
         "source": "yfinance",
@@ -85,9 +90,22 @@ INDICATORS = {
         "url": "https://finance.yahoo.com/quote/DX-Y.NYB/",
         "description": "Do suc manh cua dong USD"
     },
+    "USDVND": {
+        "release_lag_days": 0,
+        "symbol": "VND=X",
+        "name": "Ty gia USD/VND",
+        "source": "yfinance",
+        "category": "Currency",
+        "frequency": "Daily",
+        "unit": "VND/USD",
+        "source_detail": "Yahoo Finance",
+        "url": "https://finance.yahoo.com/quote/VND=X/",
+        "description": "Ty gia giao ngay USD/VND"
+    },
 
     # Du lieu kinh te vi mo (lay truc tiep tu FRED)
     "CPI": {
+        "release_lag_days": 15,
         "symbol": "CPIAUCSL",
         "name": "Chi so gia tieu dung My (CPI)",
         "source": "fred_csv",
@@ -99,6 +117,7 @@ INDICATORS = {
         "description": "Do muc do lam phat (U.S. Bureau of Labor Statistics)"
     },
     "FEDFUNDS": {
+        "release_lag_days": 1,
         "symbol": "FEDFUNDS",
         "name": "Lai suat Fed",
         "source": "fred_csv",
@@ -110,6 +129,7 @@ INDICATORS = {
         "description": "Lai suat dieu hanh cua Fed (Federal Reserve Board)"
     },
     "INDPRO": {
+        "release_lag_days": 16,
         "symbol": "INDPRO",
         "name": "Chi so san xuat cong nghiep",
         "source": "fred_csv",
@@ -119,11 +139,47 @@ INDICATORS = {
         "source_detail": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=INDPRO",
         "url": "https://fred.stlouisfed.org/series/INDPRO",
         "description": "San luong san xuat cong nghiep (Federal Reserve Board)"
+    },
+    "VN_CPI": {
+        "release_lag_days": 5,
+        "symbol": "VN_CPI",
+        "name": "Chi so gia tieu dung Viet Nam",
+        "source": "gso_imf",
+        "category": "Macroeconomic",
+        "frequency": "Monthly",
+        "unit": "Index",
+        "source_detail": "Tong cuc Thong ke (GSO) & IMF IFS",
+        "url": "https://www.gso.gov.vn/",
+        "description": "Chi so CPI hang thang Viet Nam (2015 - 2024)"
+    },
+    "VN_RATE": {
+        "release_lag_days": 1,
+        "symbol": "VN_RATE",
+        "name": "Lai suat dieu hanh NHNN",
+        "source": "sbv_imf",
+        "category": "Macroeconomic",
+        "frequency": "Monthly",
+        "unit": "%",
+        "source_detail": "Ngan hang Nha nuoc Viet Nam (SBV) & IMF",
+        "url": "https://www.sbv.gov.vn/",
+        "description": "Lai suat tai cap von / chiet khau NHNN Viet Nam (2015 - 2024)"
     }
 }
 
 # May ma co phieu lon cua VN de phong khi can ve bieu do o phan 6
 VN_BLUECHIPS = ["VCB", "FPT", "HPG", "VIC", "MWG"]
+
+# Nguong cat san duong ky thuat cho gia dau WTI de khong bi loi logarithm khi close <= 0 (20/04/2020)
+WTI_PRICE_FLOOR = 0.01
+
+VN_BLUECHIPS_META = {
+    "VCB": {"name": "Vietcombank", "sector": "Banking"},
+    "FPT": {"name": "FPT Corp", "sector": "Technology"},
+    "HPG": {"name": "Hoa Phat Group", "sector": "Steel & Industrials"},
+    "VIC": {"name": "Vingroup", "sector": "Real Estate"},
+    "MWG": {"name": "Mobile World", "sector": "Retail & Consumer"},
+}
+
 
 # May moc su kien lon de ve sau cho ban lam phan 3 va 4 chay kiem dinh Chow test
 KEY_ECONOMIC_EVENTS = [
@@ -164,6 +220,8 @@ __all__ = [
     "TEST_START_DATE",
     "INDICATORS",
     "VN_BLUECHIPS",
+    "VN_BLUECHIPS_META",
+    "WTI_PRICE_FLOOR",
     "KEY_ECONOMIC_EVENTS",
 ]
 
