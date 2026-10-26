@@ -280,6 +280,11 @@ def test_gold_writer_is_idempotent_and_guarded(simulated_var, tmp_path):
 
 @requires_gold
 def test_run_pipeline_on_gold_without_writing():
+    if "visualizations" in sys.modules and "05_multidim_var" not in str(getattr(sys.modules["visualizations"], "__file__", "")):
+        del sys.modules["visualizations"]
+    if str(P5_DIR) in sys.path:
+        sys.path.remove(str(P5_DIR))
+    sys.path.insert(0, str(P5_DIR))
     import importlib.util
     spec = importlib.util.spec_from_file_location("p5_run_pipeline", P5_DIR / "run_pipeline.py")
     run_pipeline = importlib.util.module_from_spec(spec)
@@ -366,6 +371,11 @@ def test_plot_functions_return_figures(simulated_var, service):
 
 @requires_gold
 def test_export_figures_writes_png_to_given_folder(tmp_path):
+    if "visualizations" in sys.modules and "05_multidim_var" not in str(getattr(sys.modules["visualizations"], "__file__", "")):
+        del sys.modules["visualizations"]
+    if str(P5_DIR) in sys.path:
+        sys.path.remove(str(P5_DIR))
+    sys.path.insert(0, str(P5_DIR))
     import importlib.util
     spec = importlib.util.spec_from_file_location("p5_run_pipeline", P5_DIR / "run_pipeline.py")
     run_pipeline = importlib.util.module_from_spec(spec)

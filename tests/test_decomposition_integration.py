@@ -13,7 +13,7 @@ def test_p4_integration():
     if p4_path in sys.path:
         sys.path.remove(p4_path)
     sys.path.insert(0, p4_path)
-    for mod in ["main", "visualizations", "config_p4", "decomposition"]:
+    for mod in ["main", "visualizations", "config_p4", "decomposition", "data_access"]:
         if mod in sys.modules and "04_decomposition" not in getattr(sys.modules[mod], "__file__", ""):
             del sys.modules[mod]
     from main import main
@@ -87,3 +87,9 @@ def test_p4_integration():
     all_figs = get_all_p4_figures_for_dashboard("USDVND", db_path=db_path, dark_mode=True)
     assert set(all_figs.keys()) == {"stl_4panel", "seasonal_subseries", "cycle_plot", "trend_events"}
     assert all_figs["stl_4panel"].layout.template is not None
+
+    if p4_path in sys.path:
+        sys.path.remove(p4_path)
+    if "visualizations" in sys.modules:
+        del sys.modules["visualizations"]
+
