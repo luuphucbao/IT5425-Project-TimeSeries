@@ -8,13 +8,20 @@ PROJECT_ROOT = MODULE_DIR.parents[1]
 if str(MODULE_DIR) not in sys.path:
     sys.path.insert(0, str(MODULE_DIR))
 
-from data_transformation import plot_acf_pacf, run_pipeline  # noqa: E402
+from data_transformation import (  # noqa: E402
+    plot_acf_pacf,
+    plot_before_after_grid,
+    plot_pvalue_heatmap_static,
+    run_pipeline,
+)
 
 
 def main() -> None:
     result = run_pipeline()
     figure_dir = PROJECT_ROOT / "deliverables" / "figures" / "03_stationarity"
     figures = plot_acf_pacf(result.acf_pacf, figure_dir)
+    before_after_fig = plot_before_after_grid(result.transformed_series, result.diagnostics, figure_dir)
+    heatmap_fig = plot_pvalue_heatmap_static(result.diagnostics, figure_dir)
 
     selected = result.diagnostics[result.diagnostics["selected_for_p5"]]
     print("Part 3 stationarity pipeline complete.")
@@ -29,7 +36,11 @@ def main() -> None:
         print("\nCandidates not confirmed as I(0):")
         print(unresolved[["indicator_key", "transform_name", "stationarity_status"]].to_string(index=False))
 
-    print(f"ACF/PACF figures: {len(figures)} saved to {figure_dir}")
+    total_figs = len(figures) + 2
+    print(f"Figures saved: {total_figs} images in {figure_dir}")
+    print(f"  - ACF/PACF plots: {len(figures)} files")
+    print(f"  - Before vs After grid: {before_after_fig.name}")
+    print(f"  - ADF/KPSS Diagnostic heatmap: {heatmap_fig.name}")
     print("DuckDB outputs: fact_timeseries(diff_value, stationary_value), ")
     print("p3_stationarity_diagnostics, p3_acf_pacf")
 

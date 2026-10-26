@@ -32,17 +32,28 @@ ALPHA = 0.05
 MIN_TEST_OBSERVATIONS = 20
 DEFAULT_MAX_LAGS = 20
 
-# Candidate order is least destructive first. Tests are run for every listed
-# candidate; the first candidate passing both tests becomes the P5 handoff.
+# Danh muc ung vien bien doi cho toan bo 11 chi so vi mo - tai chinh
 TRANSFORM_CANDIDATES: dict[str, tuple[str, ...]] = {
     "VNINDEX": ("raw_value", "log_value", "log_diff_value"),
     "SP500": ("raw_value", "log_value", "log_diff_value"),
     "OIL_WTI": ("raw_value", "log_value", "log_diff_value"),
     "US10Y": ("raw_value", "diff_value"),
     "DXY": ("raw_value", "log_value", "log_diff_value"),
+    "USDVND": ("raw_value", "log_value", "log_diff_value"),
     "CPI": ("raw_value", "log_value", "log_diff_value", "log_diff2_value"),
     "FEDFUNDS": ("raw_value", "diff_value"),
     "INDPRO": ("raw_value", "log_value", "log_diff_value"),
+    "VN_CPI": ("raw_value", "log_value", "log_diff_value", "log_diff2_value"),
+    "VN_RATE": ("raw_value", "diff_value"),
+}
+
+# Quy chuan bien doi kinh te luong uu tien khi ung vien dat chuan dung dong thoi
+PREFERRED_P5_TRANSFORMS: dict[str, str] = {
+    "INDPRO": "log_diff_value",
+    "CPI": "log_diff2_value",
+    "VN_CPI": "log_diff_value",
+    "VN_RATE": "diff_value",
+    "USDVND": "log_diff_value",
 }
 
 DIAGNOSTIC_COLUMNS = [
@@ -262,9 +273,8 @@ def analyze_series(
         )
         candidates = calculate_transformations(dated_raw_values)
 
-        # Preserve the upstream decision to leave FEDFUNDS log_value null.
-        # All other positive source values use the existing Part 1 log definition.
-        if indicator_key == "FEDFUNDS":
+        # Preserve the upstream decision to leave FEDFUNDS and VN_RATE log_value null.
+        if indicator_key in {"FEDFUNDS", "VN_RATE"}:
             calculated_log = group["log_value"] if "log_value" in group else candidates["log_value"]
         else:
             calculated_log = candidates["log_value"]
@@ -302,10 +312,20 @@ def analyze_series(
             )
             candidate_results.append((transform_name, values, test_result))
 
-        selected = next(
-            (item for item in candidate_results if item[2]["stationarity_status"] == "stationary"),
-            None,
-        )
+        # Chon phep bien doi toi uu: Uu tien bien doi chuan kinh te luong neu da dat I(0)
+        preferred_name = PREFERRED_P5_TRANSFORMS.get(str(indicator_key))
+        selected = None
+        if preferred_name:
+            selected = next(
+                (item for item in candidate_results if item[0] == preferred_name and item[2]["stationarity_status"] == "stationary"),
+                None
+            )
+        if selected is None:
+            selected = next(
+                (item for item in candidate_results if item[2]["stationarity_status"] == "stationary"),
+                None,
+            )
+
         if selected is None:
             continue
 
@@ -474,10 +494,9 @@ def plot_acf_pacf(
     acf_pacf_frame: pd.DataFrame,
     output_dir: str | Path,
 ) -> list[Path]:
-    """Save ACF/PACF diagnostic figures with the requested Bartlett bands."""
+    """Save ACF/PACF diagnostic figures with requested Bartlett bands (300 DPI, lag >= 1)."""
 
     import matplotlib
-
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
@@ -485,40 +504,179 @@ def plot_acf_pacf(
     output_path.mkdir(parents=True, exist_ok=True)
     saved_paths: list[Path] = []
 
+    plt.style.use("seaborn-v0_8-whitegrid")
+    plt.rcParams["font.family"] = "sans-serif"
+    plt.rcParams["axes.edgecolor"] = "#333333"
+
     for indicator_key, group in acf_pacf_frame.groupby("indicator_key", sort=True):
-        transform_name = str(group["transform_name"].iloc[0])
-        lags = group["lag"].to_numpy()
-        band_low = float(group["bartlett_lower"].iloc[0])
-        band_high = float(group["bartlett_upper"].iloc[0])
-        fig, axes = plt.subplots(2, 1, figsize=(9, 6), sharex=True, constrained_layout=True)
+        # Chi ve do tre lag >= 1 theo nguyen ly Edward Tufte (Data-to-Ink), loai bo lag 0
+        displayed = group[group["lag"] >= 1].sort_values("lag")
+        if displayed.empty:
+            continue
+
+        transform_name = str(displayed["transform_name"].iloc[0])
+        lags = displayed["lag"].to_numpy()
+        band_low = float(displayed["bartlett_lower"].iloc[0])
+        band_high = float(displayed["bartlett_upper"].iloc[0])
+        nobs = int(displayed["nobs"].iloc[0])
+
+        fig, axes = plt.subplots(2, 1, figsize=(9.5, 6.2), sharex=True, dpi=300)
 
         for axis, column, title in zip(
             axes,
             ("acf_value", "pacf_value"),
-            ("ACF", "PACF"),
+            ("Hàm Tự Tương Quan (ACF)", "Hàm Tự Tương Quan Riêng Phần (PACF)"),
         ):
-            axis.axhline(0, color="black", linewidth=0.8)
-            axis.axhline(band_low, color="tab:red", linestyle="--", linewidth=1)
-            axis.axhline(band_high, color="tab:red", linestyle="--", linewidth=1)
-            axis.vlines(lags, 0, group[column].to_numpy(), color="tab:blue", linewidth=1.2)
-            axis.set_title(title)
-            axis.set_ylabel("Tự tương quan")
-            axis.grid(alpha=0.2)
-        axes[-1].set_xlabel("Độ trễ")
-        fig.suptitle(f"{indicator_key} — {transform_name} (Bartlett ±1.96/√T)")
+            vals = displayed[column].to_numpy()
+            # To dai bong mo Bartlett va duong net dut
+            axis.axhspan(band_low, band_high, color="#0284C7", alpha=0.15, label=f"Dải Bartlett ±1.96/√T (±{band_high:.4f})")
+            axis.axhline(band_low, color="#0284C7", linestyle="--", linewidth=1.0)
+            axis.axhline(band_high, color="#0284C7", linestyle="--", linewidth=1.0)
+            axis.axhline(0, color="#333333", linewidth=0.8)
+
+            # Highlight mau cam neu vuot nguong Bartlett
+            colors = ["#D97706" if np.abs(v) > band_high else "#102C57" for v in vals]
+            axis.vlines(lags, 0, vals, color=colors, linewidth=1.6)
+            axis.scatter(lags, vals, color=colors, s=24, zorder=5)
+
+            axis.set_title(title, fontsize=11, fontweight="bold", pad=6)
+            axis.set_ylabel("Hệ số tự tương quan", fontsize=10)
+            axis.set_ylim(-1.05, 1.05)
+            axis.grid(True, linestyle=":", alpha=0.5)
+
+        axes[-1].set_xlabel("Độ trễ (Lags k ≥ 1)", fontsize=10, fontweight="bold")
+        axes[-1].set_xticks(lags[::2] if len(lags) > 15 else lags)
+        axes[0].legend(loc="upper right", frameon=True, fontsize=9)
+
+        fig.suptitle(
+            f"Correlogram ACF / PACF: {indicator_key} — {transform_name}\n"
+            f"Mẫu T = {nobs:,} quan sát · Ngưỡng tiệm cận Bartlett ±1.96/√T (Ẩn độ trễ k=0)",
+            fontsize=12, fontweight="bold", y=0.98
+        )
+        plt.tight_layout()
 
         file_path = output_path / f"p3_acf_pacf_{str(indicator_key).lower()}.png"
-        fig.savefig(file_path, dpi=160)
+        fig.savefig(file_path, dpi=300, bbox_inches="tight")
         plt.close(fig)
         saved_paths.append(file_path)
 
     return saved_paths
 
 
+def plot_before_after_grid(
+    transformed_series: pd.DataFrame,
+    diagnostics: pd.DataFrame,
+    output_dir: str | Path,
+) -> Path:
+    """Save Before vs After comparison multi-panel figure at 300 DPI."""
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    # Chon 6 chi so tieu bieu dai dien cho thi truong & vi mo
+    key_indicators = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "USDVND", "CPI"]
+    fig, axes = plt.subplots(3, 2, figsize=(14, 10.5), dpi=300)
+    axes = axes.flatten()
+
+    for idx, ind in enumerate(key_indicators):
+        ax = axes[idx]
+        sub = transformed_series[transformed_series["indicator_key"] == ind].sort_values("full_date")
+        if sub.empty:
+            continue
+
+        diag = diagnostics[(diagnostics["indicator_key"] == ind) & (diagnostics["selected_for_p5"])]
+        t_name = str(diag["transform_name"].iloc[0]) if not diag.empty else "diff_value"
+
+        # Ve 2 truc tung tren cung 1 o
+        ax2 = ax.twinx()
+        l1 = ax.plot(sub["full_date"], sub["raw_value"], color="#102C57", lw=1.2, label=f"Gốc (raw_value)")
+        l2 = ax2.plot(sub["full_date"], sub["stationary_value"], color="#008F79", lw=1.0, alpha=0.85, label=f"Dừng ({t_name})")
+        ax2.axhline(0, color="#D97706", linestyle="--", lw=0.9, alpha=0.7)
+
+        ax.set_title(f"{ind}: Trước vs. Sau biến đổi ({t_name})", fontsize=11, fontweight="bold")
+        ax.set_ylabel("Giá trị gốc", color="#102C57", fontsize=9)
+        ax2.set_ylabel("Giá trị dừng I(0)", color="#008F79", fontsize=9)
+        ax.grid(True, linestyle=":", alpha=0.5)
+
+    plt.suptitle("So Sánh Chuỗi Thời Gian Trước và Sau Biến Đổi Dừng I(0) (2015 - 2024)", fontsize=13, fontweight="bold", y=0.99)
+    plt.tight_layout()
+
+    out_file = output_path / "p3_before_after_comparison.png"
+    plt.savefig(out_file, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    return out_file
+
+
+def plot_pvalue_heatmap_static(
+    diagnostics: pd.DataFrame,
+    output_dir: str | Path,
+    alpha: float = ALPHA,
+) -> Path:
+    """Save ADF vs KPSS p-value diagnostic heatmap figure at 300 DPI."""
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+
+    output_path = Path(output_dir)
+    output_path.mkdir(parents=True, exist_ok=True)
+
+    ordered = diagnostics.copy()
+    labels = [
+        f"{row.indicator_key} · {row.transform_name}" + (" *" if row.selected_for_p5 else "")
+        for row in ordered.itertuples()
+    ]
+
+    mat_values = []
+    text_labels = []
+    for row in ordered.itertuples():
+        adf_p = row.adf_pvalue
+        kpss_p = row.kpss_pvalue
+        adf_pass = pd.notna(adf_p) and float(adf_p) < alpha
+        kpss_pass = pd.notna(kpss_p) and float(kpss_p) >= alpha
+
+        mat_values.append([1 if adf_pass else 0, 1 if kpss_pass else 0])
+        t_adf = f"<0.0001" if pd.notna(adf_p) and float(adf_p) < 1e-4 else f"{float(adf_p):.4f}"
+        t_kpss = f"{float(kpss_p):.4f}" if pd.notna(kpss_p) else "—"
+        text_labels.append([t_adf, t_kpss])
+
+    mat = np.array(mat_values)
+
+    fig, ax = plt.subplots(figsize=(8, max(6.0, len(labels) * 0.32)), dpi=300)
+    cmap = sns.color_palette(["#F7C4C0", "#A8DDD4"])
+
+    sns.heatmap(
+        mat,
+        annot=np.array(text_labels),
+        fmt="",
+        cmap=cmap,
+        cbar=False,
+        yticklabels=labels,
+        xticklabels=[f"ADF (p < {alpha:g})", f"KPSS (p ≥ {alpha:g})"],
+        linewidths=0.8,
+        linecolor="white",
+        ax=ax
+    )
+
+    ax.set_title("Ma trận Chẩn đoán Đối ngẫu p-value ADF vs KPSS (11 Chỉ số)", fontsize=12, fontweight="bold", pad=12)
+    plt.tight_layout()
+
+    out_file = output_path / "p3_adf_kpss_heatmap.png"
+    plt.savefig(out_file, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    return out_file
+
+
 __all__ = [
     "ACF_PACF_COLUMNS",
     "ALPHA",
     "DIAGNOSTIC_COLUMNS",
+    "PREFERRED_P5_TRANSFORMS",
     "StationarityPipelineResult",
     "TRANSFORM_CANDIDATES",
     "analyze_series",
@@ -526,6 +684,8 @@ __all__ = [
     "calculate_transformations",
     "persist_results",
     "plot_acf_pacf",
+    "plot_before_after_grid",
+    "plot_pvalue_heatmap_static",
     "run_pipeline",
     "test_stationarity",
 ]

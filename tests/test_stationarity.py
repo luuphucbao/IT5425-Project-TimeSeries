@@ -147,3 +147,47 @@ def test_unconfirmed_series_is_not_exposed_to_part5():
 
     assert result.diagnostics["selected_for_p5"].sum() == 0
     assert result.transformed_series["stationary_value"].isna().all()
+
+
+def test_real_gold_database_has_11_indicators_and_correct_i0_flags():
+    real_db = PROJECT_ROOT / "data" / "03_gold" / "financial_macro.duckdb"
+    if not real_db.exists():
+        pytest.skip("DuckDB gold database not found, skipping real db test.")
+
+    with DataLoader(db_path=real_db) as loader:
+        diag = loader.query("SELECT * FROM p3_stationarity_diagnostics;")
+        fact_cols = set(
+            loader.query(
+                "SELECT column_name FROM information_schema.columns "
+                "WHERE table_schema = 'main' AND table_name = 'fact_timeseries';"
+            )["column_name"]
+        )
+
+    assert {"diff_value", "stationary_value"}.issubset(fact_cols)
+    assert len(diag["indicator_key"].unique()) == 11
+
+    selected = diag[diag["selected_for_p5"]]
+    assert len(selected) == 10
+    assert "FEDFUNDS" not in selected["indicator_key"].values
+
+    fed = diag[diag["indicator_key"] == "FEDFUNDS"]
+    assert (fed["selected_for_p5"] == False).all()  # noqa: E712
+    assert "inconclusive" in fed["stationarity_status"].values
+
+
+def test_wti_negative_flooring_prevents_nan_and_inf_in_real_data():
+    real_db = PROJECT_ROOT / "data" / "03_gold" / "financial_macro.duckdb"
+    if not real_db.exists():
+        pytest.skip("DuckDB gold database not found, skipping real db test.")
+
+    with DataLoader(db_path=real_db) as loader:
+        wti = loader.query(
+            "SELECT raw_value, diff_value, stationary_value "
+            "FROM fact_timeseries WHERE indicator_key = 'OIL_WTI' ORDER BY date_key;"
+        )
+
+    assert not wti.empty
+    # Cắt hàng đầu tiên (bị NaN do sai phân bậc 1)
+    stat = wti["stationary_value"].iloc[1:]
+    assert not np.isinf(stat).any(), "Chuỗi dừng WTI không được chứa vô hạn (inf)"
+    assert not stat.isna().any(), "Chuỗi dừng WTI không được chứa NaN ngoại trừ dòng đầu"

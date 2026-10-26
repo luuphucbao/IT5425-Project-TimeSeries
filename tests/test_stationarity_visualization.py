@@ -136,3 +136,43 @@ def test_dashboard_reads_pipeline_results_from_a_temporary_database(tmp_path):
     assert loaded.series["stationary_value"].notna().sum() == len(values) - 1
     assert not loaded.acf_pacf.empty
 
+
+
+def test_load_dashboard_data_on_real_database():
+    real_db = PROJECT_ROOT / "data" / "03_gold" / "financial_macro.duckdb"
+    if not real_db.exists():
+        pytest.skip("DuckDB gold database not found, skipping real db test.")
+
+    loaded = load_dashboard_data(real_db)
+
+    assert len(loaded.series["indicator_key"].unique()) == 11
+    assert len(loaded.diagnostics["indicator_key"].unique()) == 11
+    assert not loaded.acf_pacf.empty
+    selected_count = (loaded.diagnostics["selected_for_p5"] == True).sum()  # noqa: E712
+    assert selected_count == 10
+
+
+def test_deliverable_figures_exist_and_meet_requirements():
+    fig_dir = PROJECT_ROOT / "deliverables" / "figures" / "03_stationarity"
+    if not fig_dir.exists():
+        pytest.skip("Figures directory does not exist yet.")
+
+    expected_files = [
+        "p3_before_after_comparison.png",
+        "p3_adf_kpss_heatmap.png",
+        "p3_acf_pacf_vnindex.png",
+        "p3_acf_pacf_sp500.png",
+        "p3_acf_pacf_oil_wti.png",
+        "p3_acf_pacf_us10y.png",
+        "p3_acf_pacf_dxy.png",
+        "p3_acf_pacf_usdvnd.png",
+        "p3_acf_pacf_cpi.png",
+        "p3_acf_pacf_indpro.png",
+        "p3_acf_pacf_vn_cpi.png",
+        "p3_acf_pacf_vn_rate.png",
+    ]
+
+    for fname in expected_files:
+        fpath = fig_dir / fname
+        assert fpath.exists(), f"Thiếu file biểu đồ {fname}"
+        assert fpath.stat().st_size > 5000, f"File {fname} rỗng hoặc kích thước quá nhỏ"
