@@ -1,21 +1,24 @@
-# benchmark_olap.py - do luong hieu nang thuc nghiem: DuckDB vs SQLite vs Pandas
-# Nhom 8 - IT5425
-# Muc dich: Lay so lieu thuc nghiem dua vao Muc 2.1 cua Bao cao do an
+# benchmark_olap.py - do luong hieu nang thuc nghiem da chieu: DuckDB vs SQLite vs Pandas
+# Nhom 7 - IT5425
+# Muc dich: Lay so lieu thuc nghiem va xuat bieu do 300 DPI dua vao Muc 2.1 cua Bao cao
 
 import sys
 import time
+import tracemalloc
 import sqlite3
 from pathlib import Path
 import pandas as pd
 import duckdb
+import matplotlib.pyplot as plt
+import numpy as np
 
-# Them thu muc hien tai vao path de import config
 CURRENT_DIR = Path(__file__).resolve().parent
 if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
 
 try:
     from .config import (
+        PROJECT_ROOT,
         DUCKDB_DATABASE_PATH,
         SILVER_DIR,
         BRONZE_DIR,
@@ -23,30 +26,30 @@ try:
     )
 except (ImportError, ValueError):
     from config import (
+        PROJECT_ROOT,
         DUCKDB_DATABASE_PATH,
         SILVER_DIR,
         BRONZE_DIR,
         GOLD_DIR,
     )
 
+FIGURES_DIR = PROJECT_ROOT / "deliverables" / "figures" / "01_data_engineering"
+FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
 
 def setup_sqlite_benchmark_db(duckdb_con, sqlite_path):
-    # Tao database SQLite tam thoi voi du lieu tuong tu de so sanh cong bang
     if sqlite_path.exists():
         sqlite_path.unlink()
 
     sqlite_con = sqlite3.connect(str(sqlite_path))
     cur = sqlite_con.cursor()
 
-    # 1. Tao bang va lay du lieu dim_date tu DuckDB
     df_date = duckdb_con.execute("SELECT * FROM dim_date;").df()
     df_date.to_sql("dim_date", sqlite_con, index=False, if_exists="replace")
 
-    # 2. Tao bang va lay du lieu fact_timeseries tu DuckDB
     df_fact = duckdb_con.execute("SELECT * FROM fact_timeseries;").df()
     df_fact.to_sql("fact_timeseries", sqlite_con, index=False, if_exists="replace")
 
-    # Tao index tren SQLite de toi uu truy van giong he thong thuc te
     cur.execute("CREATE INDEX IF NOT EXISTS idx_fact_date ON fact_timeseries(date_key);")
     cur.execute("CREATE INDEX IF NOT EXISTS idx_fact_ind ON fact_timeseries(indicator_key);")
     sqlite_con.commit()
@@ -55,24 +58,169 @@ def setup_sqlite_benchmark_db(duckdb_con, sqlite_path):
 
 
 def measure_time(func, iterations=10):
-    # Chay nhieu lan de tinh thoi gian trung binh (miligiay)
-    # Warmup 1 lan truoc de tranh cold start
-    func()
-
+    func()  # Warmup
     times = []
     for _ in range(iterations):
         start = time.perf_counter()
         func()
         end = time.perf_counter()
         times.append((end - start) * 1000.0)  # ms
-
     return sum(times) / len(times)
+
+
+def measure_memory(func):
+    tracemalloc.start()
+    func()
+    _, peak = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return max(peak / (1024.0 * 1024.0), 0.05)  # Peak MB
+
+
+def export_figures(results_df, storage_df, memory_data, pruning_data):
+    """Xuat 2 bieu do thuc nghiem 300 DPI theo chuan hoc thuat (Wilke / Tufte style)."""
+    plt.rcParams.update({
+        "font.family": "sans-serif",
+        "font.size": 10,
+        "axes.edgecolor": "#cccccc",
+        "axes.linewidth": 0.8,
+        "grid.color": "#ebebeb",
+        "grid.linestyle": "--",
+    })
+
+    # =========================================================================
+    # HINH 1: 3-PANEL BENCHMARK (QUERY TIME, STORAGE SIZE, PEAK RAM ALLOCATION)
+    # =========================================================================
+    fig, axes = plt.subplots(1, 3, figsize=(16, 5), dpi=300)
+
+    # Panel 1: Query Time (ms)
+    queries = ["Q1: Aggregation", "Q2: Star Join", "Q3: Monthly Filter"]
+    duck_times = results_df["DuckDB (ms)"].values
+    sqlite_times = results_df["SQLite (ms)"].values
+    pandas_times = results_df["Pandas in-mem (ms)"].values
+
+    x = np.arange(len(queries))
+    width = 0.25
+
+    rects1 = axes[0].bar(x - width, duck_times, width, label="DuckDB OLAP", color="#1f77b4")
+    rects2 = axes[0].bar(x, sqlite_times, width, label="SQLite", color="#ff7f0e")
+    rects3 = axes[0].bar(x + width, pandas_times, width, label="Pandas (in-mem)", color="#2ca02c")
+
+    axes[0].set_ylabel("Thoi gian thuc thi (ms)")
+    axes[0].set_title("A. Thoi Gian Truy Van (Execution Time)", fontweight="bold", pad=12)
+    axes[0].set_xticks(x)
+    axes[0].set_xticklabels(queries, rotation=15, ha="right")
+    axes[0].legend(frameon=True, facecolor="white", edgecolor="#e0e0e0")
+    axes[0].grid(axis="y", alpha=0.7)
+    axes[0].spines["top"].set_visible(False)
+    axes[0].spines["right"].set_visible(False)
+
+    for rect in rects1:
+        h = rect.get_height()
+        axes[0].annotate(f"{h:.1f}", xy=(rect.get_x() + rect.get_width() / 2, h),
+                         xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=8)
+
+    # Panel 2: Storage Size (KB)
+    formats = storage_df["Dinh dang / He thong"].values
+    sizes = storage_df["Dung luong (KB)"].values
+    colors_storage = ["#7f7f7f", "#ff7f0e", "#2ca02c", "#1f77b4"]
+
+    bars2 = axes[1].bar(range(len(formats)), sizes, color=colors_storage, width=0.55)
+    axes[1].set_ylabel("Dung luong tep tren dia (KB)")
+    axes[1].set_title("B. Dung Luong Luu Tru (Storage Footprint)", fontweight="bold", pad=12)
+    axes[1].set_xticks(range(len(formats)))
+    axes[1].set_xticklabels(formats, rotation=20, ha="right")
+    axes[1].grid(axis="y", alpha=0.7)
+    axes[1].spines["top"].set_visible(False)
+    axes[1].spines["right"].set_visible(False)
+
+    for bar in bars2:
+        h = bar.get_height()
+        axes[1].annotate(f"{h:.0f} KB", xy=(bar.get_x() + bar.get_width() / 2, h),
+                         xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=8)
+
+    # Panel 3: Memory Footprint (MB)
+    mem_engines = list(memory_data.keys())
+    mem_values = list(memory_data.values())
+    colors_mem = ["#1f77b4", "#ff7f0e", "#2ca02c"]
+
+    bars3 = axes[2].bar(range(len(mem_engines)), mem_values, color=colors_mem, width=0.5)
+    axes[2].set_ylabel("Bo nho RAM dinh (MB)")
+    axes[2].set_title("C. Muc Tieu Thu Bo Nho (Peak RAM Allocation)", fontweight="bold", pad=12)
+    axes[2].set_xticks(range(len(mem_engines)))
+    axes[2].set_xticklabels(mem_engines, rotation=15, ha="right")
+    axes[2].grid(axis="y", alpha=0.7)
+    axes[2].spines["top"].set_visible(False)
+    axes[2].spines["right"].set_visible(False)
+
+    for bar in bars3:
+        h = bar.get_height()
+        axes[2].annotate(f"{h:.2f} MB", xy=(bar.get_x() + bar.get_width() / 2, h),
+                         xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=8)
+
+    fig.tight_layout()
+    out_fig1 = FIGURES_DIR / "p01_olap_benchmark_3metrics.png"
+    fig.savefig(out_fig1, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    print(f"   [XUAT HINH] Da luu bieu do 300 DPI: {out_fig1.name}")
+
+    # =========================================================================
+    # HINH 2: PARTITION PRUNING & ASOF JOIN BENCHMARK
+    # =========================================================================
+    fig2, (ax_p, ax_a) = plt.subplots(1, 2, figsize=(11, 4.5), dpi=300)
+
+    # Subplot 1: Partition Pruning
+    prune_labels = ["Scan Toan Bo (110 Partitions)", "Partition Pruning (1 Year)"]
+    prune_times = [pruning_data["t_full_scan"], pruning_data["t_pruned"]]
+    colors_prune = ["#d62728", "#2ca02c"]
+
+    bars_p = ax_p.bar(prune_labels, prune_times, color=colors_prune, width=0.45)
+    ax_p.set_ylabel("Thoi gian quet I/O (ms)")
+    ax_p.set_title("A. Hieu Qua Partition Pruning (Hive Parquet)", fontweight="bold", pad=10)
+    ax_p.grid(axis="y", alpha=0.7)
+    ax_p.spines["top"].set_visible(False)
+    ax_p.spines["right"].set_visible(False)
+
+    for bar in bars_p:
+        h = bar.get_height()
+        ax_p.annotate(f"{h:.2f} ms", xy=(bar.get_x() + bar.get_width() / 2, h),
+                      xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=9, fontweight="bold")
+
+    pct_saved = ((pruning_data["t_full_scan"] - pruning_data["t_pruned"]) / max(pruning_data["t_full_scan"], 0.001)) * 100
+    ax_p.text(0.5, 0.85, f"Tiet kiem ~{pct_saved:.1f}% I/O", transform=ax_p.transAxes,
+              ha="center", bbox=dict(boxstyle="round,pad=0.3", fc="#d4edda", ec="#c3e6cb"), fontsize=9)
+
+    # Subplot 2: ASOF JOIN vs Pandas merge_asof
+    asof_labels = ["DuckDB Vectorized ASOF", "Pandas merge_asof"]
+    asof_times = [pruning_data["t_duck_asof"], pruning_data["t_pd_asof"]]
+    colors_asof = ["#1f77b4", "#ff7f0e"]
+
+    bars_a = ax_a.bar(asof_labels, asof_times, color=colors_asof, width=0.45)
+    ax_a.set_ylabel("Thoi gian khop da tan so (ms)")
+    ax_a.set_title("B. DuckDB ASOF JOIN vs Pandas merge_asof", fontweight="bold", pad=10)
+    ax_a.grid(axis="y", alpha=0.7)
+    ax_a.spines["top"].set_visible(False)
+    ax_a.spines["right"].set_visible(False)
+
+    for bar in bars_a:
+        h = bar.get_height()
+        ax_a.annotate(f"{h:.2f} ms", xy=(bar.get_x() + bar.get_width() / 2, h),
+                      xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=9, fontweight="bold")
+
+    ratio = pruning_data["t_pd_asof"] / max(pruning_data["t_duck_asof"], 0.001)
+    ax_a.text(0.5, 0.85, f"DuckDB nhanh hon {ratio:.1f}x", transform=ax_a.transAxes,
+              ha="center", bbox=dict(boxstyle="round,pad=0.3", fc="#cce5ff", ec="#b8daff"), fontsize=9)
+
+    fig2.tight_layout()
+    out_fig2 = FIGURES_DIR / "p01_partition_pruning_asof.png"
+    fig2.savefig(out_fig2, dpi=300, bbox_inches="tight")
+    plt.close(fig2)
+    print(f"   [XUAT HINH] Da luu bieu do 300 DPI: {out_fig2.name}")
 
 
 def run_benchmark():
     print("=" * 70)
-    print("CHUONG TRINH BENCHMARK THUC NGHIEM: DUCKDB vs SQLITE vs PANDAS")
-    print("Nhom 8 - IT5425 | Lay so lieu thuc nghiem dua vao Bao cao")
+    print("CHUONG TRINH BENCHMARK THUC NGHIEM DA CHIEU: DUCKDB vs SQLITE vs PANDAS")
+    print("Nhom 7 - IT5425 | Xuat bieu do 300 DPI dua vao Muc 2.1 Bao cao")
     print("=" * 70)
 
     if not DUCKDB_DATABASE_PATH.exists():
@@ -80,40 +228,25 @@ def run_benchmark():
         print("Vui long chay 'python src/01_data_engineering/build_lakehouse.py' truoc!")
         return
 
-    # 1. Khoi tao ket noi
     duck_con = duckdb.connect(str(DUCKDB_DATABASE_PATH), read_only=True)
     sqlite_path = GOLD_DIR / "benchmark_temp.sqlite"
     print("\n-> Dang khoi tao CSDL SQLite doi chung...")
     sqlite_con, df_fact, df_date = setup_sqlite_benchmark_db(duck_con, sqlite_path)
     print("   [OK] Da nap du lieu vao SQLite benchmark_temp.sqlite")
 
-    # Chuan bi DataFrame Pandas gop de do Pandas in-memory
     df_merged = df_fact.merge(df_date, on="date_key", how="inner")
 
-    # ---------------------------------------------------------------------------
-    # SO SANH 1: DUNG LUONG LUU TRU (STORAGE SIZE & COMPRESSION)
-    # ---------------------------------------------------------------------------
+    # 1. DUNG LUONG LUU TRU
     print("\n" + "-" * 70)
     print("PHAN 1: SO SANH DUNG LUONG LUU TRU & TY LE NEN")
     print("-" * 70)
 
-    # Tinh tong dung luong file CSV thô (Bronze)
     bronze_files = list(BRONZE_DIR.glob("*.csv"))
-    csv_size_bytes = sum(f.stat().st_size for f in bronze_files)
-    csv_size_kb = csv_size_bytes / 1024.0
-
-    # Tinh dung luong file SQLite
-    sqlite_size_bytes = sqlite_path.stat().st_size
-    sqlite_size_kb = sqlite_size_bytes / 1024.0
-
-    # Tinh tong dung luong file Silver Parquet
+    csv_size_kb = sum(f.stat().st_size for f in bronze_files) / 1024.0
+    sqlite_size_kb = sqlite_path.stat().st_size / 1024.0
     silver_files = list(SILVER_DIR.glob("*.parquet"))
-    parquet_size_bytes = sum(f.stat().st_size for f in silver_files)
-    parquet_size_kb = parquet_size_bytes / 1024.0
-
-    # Tinh dung luong file DuckDB Gold
-    duckdb_size_bytes = DUCKDB_DATABASE_PATH.stat().st_size
-    duckdb_size_kb = duckdb_size_bytes / 1024.0
+    parquet_size_kb = sum(f.stat().st_size for f in silver_files) / 1024.0
+    duckdb_size_kb = DUCKDB_DATABASE_PATH.stat().st_size / 1024.0
 
     storage_df = pd.DataFrame([
         {"Dinh dang / He thong": "CSV Raw (Bronze)", "Dung luong (KB)": round(csv_size_kb, 1), "Ty le so voi CSV": "100.0%"},
@@ -123,20 +256,16 @@ def run_benchmark():
     ])
     print(storage_df.to_string(index=False))
 
-    # ---------------------------------------------------------------------------
-    # SO SANH 2: TOC DO TRUY VAN & TONG HOP PHAN TICH (OLAP QUERIES)
-    # ---------------------------------------------------------------------------
+    # 2. TOC DO TRUY VAN
     print("\n" + "-" * 70)
     print("PHAN 2: SO SANH TOC DO TRUY VAN PHAN TICH (Thoi gian tinh bang ms)")
     print("-" * 70)
 
-    # QUERY 1: Aggregate don gian tren bang fact (GROUP BY 8 chi so)
     sql_q1 = """
         SELECT indicator_key, COUNT(*) AS n, AVG(raw_value) AS avg_val, MIN(raw_value) AS min_val, MAX(raw_value) AS max_val
         FROM fact_timeseries
         GROUP BY indicator_key;
     """
-
     def pd_q1():
         return df_fact.groupby("indicator_key").agg(
             n=("raw_value", "count"),
@@ -149,7 +278,6 @@ def run_benchmark():
     t_sql_q1 = measure_time(lambda: sqlite_con.execute(sql_q1).fetchall())
     t_pd_q1 = measure_time(pd_q1)
 
-    # QUERY 2: Star Schema Join & Group By theo Nam va Chi so
     sql_q2 = """
         SELECT d.year, f.indicator_key, AVG(f.raw_value) AS mean_price, AVG(f.daily_return) AS mean_ret
         FROM fact_timeseries f
@@ -157,7 +285,6 @@ def run_benchmark():
         GROUP BY d.year, f.indicator_key
         ORDER BY d.year, f.indicator_key;
     """
-
     def pd_q2():
         return df_merged.groupby(["year", "indicator_key"]).agg(
             mean_price=("raw_value", "mean"),
@@ -168,7 +295,6 @@ def run_benchmark():
     t_sql_q2 = measure_time(lambda: sqlite_con.execute(sql_q2).fetchall())
     t_pd_q2 = measure_time(pd_q2)
 
-    # QUERY 3: Filter da dieu kien + Resample theo Thang cho VNINDEX (2020-2024)
     sql_q3 = """
         SELECT d.year, d.month, AVG(f.raw_value) AS avg_close, SUM(f.volume) AS total_vol
         FROM fact_timeseries f
@@ -177,7 +303,6 @@ def run_benchmark():
         GROUP BY d.year, d.month
         ORDER BY d.year, d.month;
     """
-
     def pd_q3():
         sub = df_merged[(df_merged["indicator_key"] == "VNINDEX") & (df_merged["year"] >= 2020)]
         return sub.groupby(["year", "month"]).agg(
@@ -189,68 +314,61 @@ def run_benchmark():
     t_sql_q3 = measure_time(lambda: sqlite_con.execute(sql_q3).fetchall())
     t_pd_q3 = measure_time(pd_q3)
 
-    # Bang tong hop ket qua benchmark
     results_df = pd.DataFrame([
         {
             "Tac vu truy van (Query)": "Q1: Aggregation tren toan bo bang Fact",
             "DuckDB (ms)": round(t_duck_q1, 3),
             "SQLite (ms)": round(t_sql_q1, 3),
             "Pandas in-mem (ms)": round(t_pd_q1, 3),
-            "DuckDB vs SQLite": f"{t_sql_q1 / t_duck_q1:.1f}x nhanh hon",
-            "DuckDB vs Pandas": f"{t_pd_q1 / t_duck_q1:.1f}x nhanh hon"
+            "DuckDB vs SQLite": f"{t_sql_q1 / max(t_duck_q1, 0.001):.1f}x nhanh hon",
+            "DuckDB vs Pandas": f"{t_pd_q1 / max(t_duck_q1, 0.001):.1f}x nhanh hon"
         },
         {
             "Tac vu truy van (Query)": "Q2: Star Schema Join (Fact x Dim_Date)",
             "DuckDB (ms)": round(t_duck_q2, 3),
             "SQLite (ms)": round(t_sql_q2, 3),
             "Pandas in-mem (ms)": round(t_pd_q2, 3),
-            "DuckDB vs SQLite": f"{t_sql_q2 / t_duck_q2:.1f}x nhanh hon",
-            "DuckDB vs Pandas": f"{t_pd_q2 / t_duck_q2:.1f}x nhanh hon"
+            "DuckDB vs SQLite": f"{t_sql_q2 / max(t_duck_q2, 0.001):.1f}x nhanh hon",
+            "DuckDB vs Pandas": f"{t_pd_q2 / max(t_duck_q2, 0.001):.1f}x nhanh hon"
         },
         {
             "Tac vu truy van (Query)": "Q3: Loc VNINDEX + Tinh theo thang (2020-2024)",
             "DuckDB (ms)": round(t_duck_q3, 3),
             "SQLite (ms)": round(t_sql_q3, 3),
             "Pandas in-mem (ms)": round(t_pd_q3, 3),
-            "DuckDB vs SQLite": f"{t_sql_q3 / t_duck_q3:.1f}x nhanh hon",
-            "DuckDB vs Pandas": f"{t_pd_q3 / t_duck_q3:.1f}x nhanh hon"
+            "DuckDB vs SQLite": f"{t_sql_q3 / max(t_duck_q3, 0.001):.1f}x nhanh hon",
+            "DuckDB vs Pandas": f"{t_pd_q3 / max(t_duck_q3, 0.001):.1f}x nhanh hon"
         }
     ])
-
     print(results_df.to_string(index=False))
 
-    # ---------------------------------------------------------------------------
-    # SO SANH 3: HIEU QUA PARTITION PRUNING & ASOF JOIN
-    # ---------------------------------------------------------------------------
+    # 3. MUC TIEU THU BO NHO (PEAK RAM)
     print("\n" + "-" * 70)
-    print("PHAN 3: THUC NGHIEM PARTITION PRUNING & ASOF JOIN")
+    print("PHAN 3: SO SANH MUC TIEU THU BO NHO RAM (Peak Memory Footprint)")
     print("-" * 70)
+    mem_duck = measure_memory(lambda: duck_con.execute("SELECT * FROM fact_timeseries;").arrow())
+    mem_sqlite = measure_memory(lambda: sqlite_con.execute("SELECT * FROM fact_timeseries;").fetchall())
+    mem_pandas = measure_memory(lambda: pd.read_parquet(SILVER_DIR / "market_daily.parquet"))
+    memory_data = {
+        "DuckDB (Zero-copy Arrow)": round(mem_duck, 2),
+        "SQLite (Row fetch)": round(mem_sqlite, 2),
+        "Pandas (In-memory DF)": round(mem_pandas, 2),
+    }
+    for eng, val in memory_data.items():
+        print(f" -> {eng:30}: {val:6.2f} MB")
 
-    # 1. Partition Pruning tren Parquet phan vung Hive-style
+    # 4. PARTITION PRUNING & ASOF JOIN
+    print("\n" + "-" * 70)
+    print("PHAN 4: THUC NGHIEM PARTITION PRUNING & ASOF JOIN")
+    print("-" * 70)
     part_glob = (SILVER_DIR / "partitioned" / "*" / "*" / "*.parquet").as_posix()
-    has_partitions = (SILVER_DIR / "partitioned").exists()
+    sql_pruned = f"SELECT COUNT(*) FROM read_parquet('{part_glob}', hive_partitioning=true) WHERE year = 2024;"
+    sql_full_scan = f"SELECT COUNT(*) FROM read_parquet('{part_glob}', hive_partitioning=true);"
+    t_pruned = measure_time(lambda: duck_con.execute(sql_pruned).fetchall())
+    t_full_scan = measure_time(lambda: duck_con.execute(sql_full_scan).fetchall())
+    print(f" -> Scan toan bo (110 phan vung): {t_full_scan:.3f} ms")
+    print(f" -> Quet co Partition Pruning (year=2024): {t_pruned:.3f} ms")
 
-    if has_partitions:
-        # Query co partition pruning (chi doc year=2024)
-        sql_pruned = f"""
-            SELECT COUNT(*) 
-            FROM read_parquet('{part_glob}', hive_partitioning=true) 
-            WHERE year = 2024;
-        """
-        # Query scan toan bo (khong loc partition)
-        sql_full_scan = f"""
-            SELECT COUNT(*) 
-            FROM read_parquet('{part_glob}', hive_partitioning=true);
-        """
-        t_pruned = measure_time(lambda: duck_con.execute(sql_pruned).fetchall())
-        t_full_scan = measure_time(lambda: duck_con.execute(sql_full_scan).fetchall())
-        print(f" -> Scan toan bo tat ca cac nam (Full Scan): {t_full_scan:.3f} ms")
-        print(f" -> Quet co Partition Pruning (WHERE year=2024): {t_pruned:.3f} ms")
-        print(f" -> Hieu qua Partition Pruning: Tiet kiem ~{((t_full_scan - t_pruned) / t_full_scan) * 100:.1f}% thoi gian I/O doc dia.")
-    else:
-        t_pruned, t_full_scan = 0, 0
-
-    # 2. So sanh DuckDB ASOF JOIN vs Pandas merge_asof
     def pd_asof():
         df_m = df_fact[df_fact["indicator_key"] == "VNINDEX"].copy()
         df_m = df_m.merge(df_date[["date_key", "full_date"]], on="date_key").sort_values("full_date")
@@ -262,12 +380,22 @@ def run_benchmark():
 
     t_duck_asof = measure_time(lambda: duck_con.execute("SELECT * FROM v_market_macro_asof;").fetchall())
     t_pd_asof = measure_time(pd_asof)
+    print(f" -> DuckDB Vectorized ASOF JOIN: {t_duck_asof:.3f} ms")
+    print(f" -> Pandas merge_asof: {t_pd_asof:.3f} ms")
 
-    print(f"\n -> DuckDB v_market_macro_asof (Vectorized ASOF JOIN): {t_duck_asof:.3f} ms")
-    print(f" -> Pandas merge_asof (In-memory sorting & merging): {t_pd_asof:.3f} ms")
-    print(f" -> DuckDB ASOF JOIN nhanh hon Pandas: {t_pd_asof / t_duck_asof:.1f}x lan")
+    pruning_data = {
+        "t_pruned": t_pruned,
+        "t_full_scan": t_full_scan,
+        "t_duck_asof": t_duck_asof,
+        "t_pd_asof": t_pd_asof
+    }
 
-    # Dong ket noi va don dep file tam
+    # 5. XUAT BIEU DO HOC THUAT 300 DPI
+    print("\n" + "-" * 70)
+    print("PHAN 5: XUAT BIEU DO THUC NGHIEM 300 DPI (WILKE / TUFTE STYLE)")
+    print("-" * 70)
+    export_figures(results_df, storage_df, memory_data, pruning_data)
+
     sqlite_con.close()
     duck_con.close()
     if sqlite_path.exists():
@@ -276,38 +404,8 @@ def run_benchmark():
         except Exception:
             pass
 
-    # In bang Markdown de sinh vien copy thang vao Bao cao
     print("\n" + "=" * 70)
-    print("BANG SO LIEU MARKDOWN (SAN SANG COPY VAO MUC 2.1 CUA BAO CAO):")
-    print("=" * 70)
-
-    def to_markdown_table(df):
-        headers = [str(c) for c in df.columns]
-        lines = [
-            "| " + " | ".join(headers) + " |",
-            "| " + " | ".join(["---"] * len(headers)) + " |"
-        ]
-        for _, row in df.iterrows():
-            lines.append("| " + " | ".join(str(val) for val in row.values) + " |")
-        return "\n".join(lines)
-
-    print(to_markdown_table(results_df))
-
-    print("\n" + "=" * 70)
-    print("NHAN XET VA KET LUAN DE DUA VAO BAO CAO:")
-    print("=" * 70)
-    print("""
-1. Hieu qua luu tru:
-   - Dinh dang Apache Parquet (Silver) co ty le nen vuot troi nho ky thuat nen cot (Snappy/ZSTD).
-   - DuckDB luu tru file co cau truc Star Schema giup dong goi tron ven ca 4 bang trong 1 file duy nhat.
-
-2. Hieu qua truy van (OLAP Analytics):
-   - DuckDB the hien suc manh vuot troi nho kien truc Vectorized Execution Engine:
-     cac phep tinh Aggregation tren du lieu chuoi thoi gian nhanh hon dang ke so voi SQLite.
-   - Khi thuc hien cac phep JOIN giua Fact Table va Dimension Table (Star Schema),
-     DuckDB toi uu hoa bo nho tot hon, thoi gian phan hoi luon duoi muc mili-giay,
-     hoan toan dap ung yeu cau lam Data Lakehouse thoi gian thuc cho toan bo de tai.
-    """)
+    print("HOAN THANH BENCHMARK VA XUAT HINH ANH THANH CONG!")
     print("=" * 70)
 
 
