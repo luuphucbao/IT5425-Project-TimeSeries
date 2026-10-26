@@ -189,14 +189,14 @@ def export_figures(results_df, storage_df, memory_data, pruning_data):
     ax_p.text(0.5, 0.85, f"Tiet kiem ~{pct_saved:.1f}% I/O", transform=ax_p.transAxes,
               ha="center", bbox=dict(boxstyle="round,pad=0.3", fc="#d4edda", ec="#c3e6cb"), fontsize=9)
 
-    # Subplot 2: ASOF JOIN vs Pandas merge_asof
-    asof_labels = ["DuckDB Vectorized ASOF", "Pandas merge_asof"]
+    # Subplot 2: ASOF JOIN: Full Pipeline Matching 5 Macro Series
+    asof_labels = ["DuckDB Vectorized ASOF\n(5 Joins + Views)", "Pandas merge_asof\n(5 Joins Loop)"]
     asof_times = [pruning_data["t_duck_asof"], pruning_data["t_pd_asof"]]
     colors_asof = ["#1f77b4", "#ff7f0e"]
 
     bars_a = ax_a.bar(asof_labels, asof_times, color=colors_asof, width=0.45)
     ax_a.set_ylabel("Thoi gian khop da tan so (ms)")
-    ax_a.set_title("B. DuckDB ASOF JOIN vs Pandas merge_asof", fontweight="bold", pad=10)
+    ax_a.set_title("B. Khop Noi Da Tan So (5 Chuoi Vi Mo)", fontweight="bold", pad=10)
     ax_a.grid(axis="y", alpha=0.7)
     ax_a.spines["top"].set_visible(False)
     ax_a.spines["right"].set_visible(False)
@@ -206,9 +206,16 @@ def export_figures(results_df, storage_df, memory_data, pruning_data):
         ax_a.annotate(f"{h:.2f} ms", xy=(bar.get_x() + bar.get_width() / 2, h),
                       xytext=(0, 3), textcoords="offset points", ha="center", va="bottom", fontsize=9, fontweight="bold")
 
-    ratio = pruning_data["t_pd_asof"] / max(pruning_data["t_duck_asof"], 0.001)
-    ax_a.text(0.5, 0.85, f"DuckDB nhanh hon {ratio:.1f}x", transform=ax_a.transAxes,
-              ha="center", bbox=dict(boxstyle="round,pad=0.3", fc="#cce5ff", ec="#b8daff"), fontsize=9)
+    speedup = pruning_data["t_pd_asof"] / max(pruning_data["t_duck_asof"], 0.001)
+    if speedup >= 1.0:
+        box_text = f"DuckDB nhanh hon {speedup:.1f}x"
+        box_fc, box_ec = "#cce5ff", "#b8daff"
+    else:
+        box_text = f"Pandas nhanh hon {(1.0/speedup):.1f}x (du lieu nho in-mem)"
+        box_fc, box_ec = "#fff3cd", "#ffeeba"
+
+    ax_a.text(0.5, 0.85, box_text, transform=ax_a.transAxes,
+              ha="center", bbox=dict(boxstyle="round,pad=0.3", fc=box_fc, ec=box_ec), fontsize=9)
 
     fig2.tight_layout()
     out_fig2 = FIGURES_DIR / "p01_partition_pruning_asof.png"
@@ -369,19 +376,23 @@ def run_benchmark():
     print(f" -> Scan toan bo (110 phan vung): {t_full_scan:.3f} ms")
     print(f" -> Quet co Partition Pruning (year=2024): {t_pruned:.3f} ms")
 
-    def pd_asof():
-        df_m = df_fact[df_fact["indicator_key"] == "VNINDEX"].copy()
-        df_m = df_m.merge(df_date[["date_key", "full_date"]], on="date_key").sort_values("full_date")
-        df_c = df_fact[df_fact["indicator_key"] == "CPI"].copy()
-        df_c = df_c.merge(df_date[["date_key", "full_date"]], on="date_key").sort_values("full_date")
-        df_m["full_date"] = pd.to_datetime(df_m["full_date"])
-        df_c["full_date"] = pd.to_datetime(df_c["full_date"])
-        return pd.merge_asof(df_m, df_c, on="full_date", direction="backward")
+    # Chuan bi pipeline tuong duong cho Pandas: 5 phep merge_asof voi 5 chuoi vi mo co cong bu do tre cong bo
+    df_m = df_fact[df_fact["indicator_key"] == "VNINDEX"].merge(df_date[["date_key", "full_date"]], on="date_key").sort_values("full_date")
+    df_m["full_date"] = pd.to_datetime(df_m["full_date"])
+
+    def pd_full_asof():
+        m = df_m[["full_date", "raw_value"]].rename(columns={"raw_value": "vnindex"}).copy()
+        for ind, lag in [("CPI", 15), ("FEDFUNDS", 1), ("INDPRO", 16), ("VN_CPI", 5), ("VN_RATE", 1)]:
+            c = df_fact[df_fact["indicator_key"] == ind].merge(df_date[["date_key", "full_date"]], on="date_key").sort_values("full_date")
+            c["full_date"] = pd.to_datetime(c["full_date"]) + pd.Timedelta(days=lag)
+            c = c[["full_date", "raw_value"]].rename(columns={"raw_value": ind.lower()})
+            m = pd.merge_asof(m, c, on="full_date", direction="backward")
+        return m
 
     t_duck_asof = measure_time(lambda: duck_con.execute("SELECT * FROM v_market_macro_asof;").fetchall())
-    t_pd_asof = measure_time(pd_asof)
-    print(f" -> DuckDB Vectorized ASOF JOIN: {t_duck_asof:.3f} ms")
-    print(f" -> Pandas merge_asof: {t_pd_asof:.3f} ms")
+    t_pd_asof = measure_time(pd_full_asof)
+    print(f" -> DuckDB Vectorized ASOF JOIN (5 chuoi vi mo): {t_duck_asof:.3f} ms")
+    print(f" -> Pandas merge_asof (5 chuoi vi mo): {t_pd_asof:.3f} ms")
 
     pruning_data = {
         "t_pruned": t_pruned,
