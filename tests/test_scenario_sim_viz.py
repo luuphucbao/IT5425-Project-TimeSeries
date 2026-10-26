@@ -451,6 +451,20 @@ def test_pipeline_writes_all_outputs_to_given_folder(tmp_path):
     assert names == expected_files
 
 
+@requires_p5
+def test_preset_resets_when_slider_moves_and_can_be_reloaded():
+    from streamlit.testing.v1 import AppTest
+
+    app = AppTest.from_file(str(P7_DIR / "scenario_simulator.py"), default_timeout=60).run()
+    app.selectbox(key="p07_preset").set_value("energy_crisis").run()
+    assert app.slider(key="p07_daily_market_OIL_WTI").value == 35.0
+    app.slider(key="p07_daily_market_OIL_WTI").set_value(10.0).run()
+    assert app.selectbox(key="p07_preset").value == ""
+    app.selectbox(key="p07_preset").set_value("energy_crisis").run()
+    assert app.slider(key="p07_daily_market_OIL_WTI").value == 35.0
+    assert not app.exception
+
+
 def test_component_shows_guidance_when_p5_tables_missing(tmp_path):
     '''CSDL không có bảng Phần 5 (hoặc không tồn tại): hiện hướng dẫn, không văng traceback'''
     from streamlit.testing.v1 import AppTest

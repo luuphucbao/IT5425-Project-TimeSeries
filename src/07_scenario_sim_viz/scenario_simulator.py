@@ -69,6 +69,12 @@ def _apply_preset(model_key: str) -> None:
         st.session_state[f"p07_{model_key}_{key}"] = float(shocks.get(key, 0.0))
 
 
+def _clear_preset() -> None:
+    '''Người dùng tự kéo thanh trượt: ô kịch bản mẫu về "Tự chọn" để không hiển thị sai và chọn lại được'''
+    if st.session_state.get("p07_preset"):
+        st.session_state["p07_preset"] = ""
+
+
 def _metric_cards(result, unit: str) -> None:
     data = result[result["indicator_key"] == TARGET_INDICATOR].sort_values("horizon")
     responses = data["response"].to_numpy()
@@ -101,7 +107,8 @@ def _shock_panel(model_key: str, db_path: str | None) -> None:
             st.session_state[state_key] = float(spec["default"])
         with column:
             shocks[key] = st.slider(f"{spec['label']} ({UNIT_LABELS[spec['unit']]})", float(spec["min"]),
-                                    float(spec["max"]), step=float(spec["step"]), key=state_key)
+                                    float(spec["max"]), step=float(spec["step"]), key=state_key,
+                                    on_change=_clear_preset)
 
     active = {k: v for k, v in shocks.items() if v != 0}
     if not active:
