@@ -9,7 +9,13 @@ def test_p4_integration():
         pytest.skip("Gold DB not found")
 
     import sys
-    sys.path.append(str(Path("src/04_decomposition").resolve()))
+    p4_path = str(Path("src/04_decomposition").resolve())
+    if p4_path in sys.path:
+        sys.path.remove(p4_path)
+    sys.path.insert(0, p4_path)
+    for mod in ["main", "visualizations", "config_p4", "decomposition"]:
+        if mod in sys.modules and "04_decomposition" not in getattr(sys.modules[mod], "__file__", ""):
+            del sys.modules[mod]
     from main import main
     from visualizations import build_p4_figure_from_duckdb, get_all_p4_figures_for_dashboard
 

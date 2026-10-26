@@ -1,0 +1,396 @@
+# test_simulation.py - Bo kiem thu tu dong toan dien cho Module 07: Scenario Simulation & Risk Network
+# Nhom 7 - IT5425: Quan tri du lieu va Truc quan hoa chuoi thoi gian
+# Tuan thu nghiem ngat pytest testing standard, kiem thu toan ven tu tinh toan ma tran toi giao dien truc quan
+
+import os
+import sys
+import time
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import pytest
+import plotly.graph_objects as go
+import matplotlib.pyplot as plt
+
+# ------------------------------------------------------------------------------
+# 1. NAP DUONG DAN HE THONG VA CAC MODULE CUA DU AN
+# ------------------------------------------------------------------------------
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+VIZ_07_DIR = PROJECT_ROOT / "src" / "07_scenario_sim_viz"
+VAR_05_DIR = PROJECT_ROOT / "src" / "05_multidim_var"
+DE_01_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
+
+if str(VIZ_07_DIR) in sys.path:
+    sys.path.remove(str(VIZ_07_DIR))
+sys.path.insert(0, str(VIZ_07_DIR))
+
+for path_dir in [str(VAR_05_DIR), str(DE_01_DIR), str(PROJECT_ROOT)]:
+    if path_dir not in sys.path:
+        sys.path.insert(0, path_dir)
+
+for mod_name in ["constants", "data_access", "network_graph", "sankey_diagram", "whatif_engine", "scenario_simulator"]:
+    if mod_name in sys.modules:
+        mod_file = getattr(sys.modules[mod_name], "__file__", "")
+        if "07_scenario_sim_viz" not in str(mod_file):
+            del sys.modules[mod_name]
+
+try:
+    from constants import (
+        COLOR_MARKET_NODE,
+        COLOR_MACRO_NODE,
+        COLOR_EDGE_POSITIVE,
+        COLOR_EDGE_NEGATIVE,
+        COLOR_BASELINE_LINE,
+        COLOR_SHOCK_HAWKISH,
+        HISTORICAL_SCENARIOS,
+        SHOCK_PARAMS_CONFIG,
+        SYSTEM_VARIABLES_11,
+        VARIABLE_LABELS,
+        VARIABLE_CATEGORIES,
+        SANKEY_COLORS,
+        get_tufte_layout,
+    )
+    from data_access import ScenarioDataAccessor
+    from network_graph import (
+        build_networkx_graph,
+        build_pyvis_network_html,
+        plot_static_network_graph,
+    )
+    from sankey_diagram import (
+        prepare_sankey_data,
+        build_fevd_sankey_chart,
+    )
+    from whatif_engine import (
+        run_whatif_simulation,
+        build_scenario_fan_chart,
+        build_scenario_comparator,
+    )
+    from scenario_simulator import (
+        render_scenario_simulator,
+        ScenarioSimulatorComponent,
+    )
+except ImportError as e:
+    pytest.fail(f"Loi import module tu src/07_scenario_sim_viz: {e}")
+
+
+# ==============================================================================
+# FIXTURES DUNG CHUNG CHO TEST SUITE PHAN 7
+# ==============================================================================
+@pytest.fixture(scope="module")
+def sample_granger_df():
+    """Mau DataFrame Granger causality hop le phuc vu kiem thu Network Graph."""
+    data = [
+        {"source": "FEDFUNDS", "target": "VNINDEX", "f_stat": 4.85, "p_value": 0.005, "lag_order": 2, "is_significant": True},
+        {"source": "OIL_WTI", "target": "CPI", "f_stat": 6.12, "p_value": 0.001, "lag_order": 2, "is_significant": True},
+        {"source": "DXY", "target": "USDVND", "f_stat": 5.40, "p_value": 0.003, "lag_order": 1, "is_significant": True},
+        {"source": "USDVND", "target": "VNINDEX", "f_stat": 3.20, "p_value": 0.025, "lag_order": 2, "is_significant": True},
+        {"source": "SP500", "target": "VNINDEX", "f_stat": 7.80, "p_value": 0.0005, "lag_order": 1, "is_significant": True},
+        {"source": "INDPRO", "target": "VNINDEX", "f_stat": 1.10, "p_value": 0.350, "lag_order": 2, "is_significant": False},
+        {"source": "US10Y", "target": "SP500", "f_stat": 2.50, "p_value": 0.045, "lag_order": 2, "is_significant": True},
+    ]
+    return pd.DataFrame(data)
+
+
+@pytest.fixture(scope="module")
+def sample_fevd_df():
+    """Mau DataFrame FEVD phuc vu kiem thu Sankey Diagram."""
+    rows = []
+    targets = ["VNINDEX", "USDVND", "SP500"]
+    shocks = ["FEDFUNDS", "OIL_WTI", "DXY", "US10Y"]
+    
+    for t in targets:
+        shares = [0.25, 0.20, 0.30, 0.25]
+        for s, sh in zip(shocks, shares):
+            rows.append({
+                "target": t,
+                "source": s,
+                "horizon": 12,
+                "variance_share": sh,
+            })
+    return pd.DataFrame(rows)
+
+
+@pytest.fixture(scope="module")
+def data_accessor():
+    """Tao doi tuong ScenarioDataAccessor ket noi DuckDB Gold."""
+    return ScenarioDataAccessor()
+
+
+# ==============================================================================
+# TEST CASES
+# ==============================================================================
+
+def test_constants_and_preset_scenarios():
+    """Kiem tra cac hang so, bang mau, danh muc bien va 4 kich ban mau."""
+    # 1. Kiem tra danh muc 11 bien
+    assert len(SYSTEM_VARIABLES_11) == 11
+    assert "VNINDEX" in SYSTEM_VARIABLES_11
+    assert "FEDFUNDS" in SYSTEM_VARIABLES_11
+    assert "OIL_WTI" in SYSTEM_VARIABLES_11
+    assert "USDVND" in SYSTEM_VARIABLES_11
+
+    # 2. Kiem tra cau hinh thanh truot cu soc
+    assert "FEDFUNDS" in SHOCK_PARAMS_CONFIG
+    assert "OIL_WTI" in SHOCK_PARAMS_CONFIG
+    fed_cfg = SHOCK_PARAMS_CONFIG["FEDFUNDS"]
+    assert fed_cfg["min"] <= 0.0 <= fed_cfg["max"]
+    assert "bps" in fed_cfg["unit"] or "điểm %" in fed_cfg["unit"]
+    assert fed_cfg["is_rate"] is True
+
+    oil_cfg = SHOCK_PARAMS_CONFIG["OIL_WTI"]
+    assert oil_cfg["unit"] == "%"
+    assert oil_cfg["is_rate"] is False
+
+    # 3. Kiem tra cac kich ban preset lich su
+    assert "baseline" in HISTORICAL_SCENARIOS
+    assert "hawkish_fed" in HISTORICAL_SCENARIOS
+    assert "covid_lockdown" in HISTORICAL_SCENARIOS
+    assert "bond_liquidity_shock" in HISTORICAL_SCENARIOS
+    assert "energy_crisis" in HISTORICAL_SCENARIOS
+
+    hawkish = HISTORICAL_SCENARIOS["hawkish_fed"]
+    assert hawkish["shocks"].get("FEDFUNDS", 0) > 0
+
+    # 4. Kiem tra ham layout Tufte
+    layout = get_tufte_layout(title="Test Tufte")
+    assert layout["plot_bgcolor"].lower() == "#ffffff"
+    assert "title" in layout
+    assert "Test Tufte" in layout["title"]["text"]
+
+
+def test_data_accessor_gold_queries(data_accessor):
+    """Kiem tra kha nang truy van CSDL Gold qua ScenarioDataAccessor."""
+    # 1. Bang Granger Causality
+    granger_df = data_accessor.get_granger_causality(frequency="MONTHLY", p_value_max=0.10)
+    assert isinstance(granger_df, pd.DataFrame)
+    if not granger_df.empty:
+        assert "source" in granger_df.columns
+        assert "target" in granger_df.columns
+        assert "f_stat" in granger_df.columns
+        assert "p_value" in granger_df.columns
+
+    # 2. Bang FEVD
+    fevd_df = data_accessor.get_fevd(frequency="MONTHLY", horizon=12)
+    assert isinstance(fevd_df, pd.DataFrame)
+    if not fevd_df.empty:
+        assert "source" in fevd_df.columns
+        assert "target" in fevd_df.columns
+        assert "variance_share" in fevd_df.columns
+
+    # 3. Bang Chow Test
+    chow_df = data_accessor.get_chow_tests()
+    assert isinstance(chow_df, pd.DataFrame)
+
+    # 4. Khoi tao VAR Analytics Service
+    var_svc = data_accessor.get_var_service(frequency="MONTHLY")
+    assert var_svc is not None
+
+
+def test_networkx_graph_construction_and_centrality(sample_granger_df):
+    """Kiem tra dung do thi mang luoi NetworkX va do luong Centrality."""
+    G = build_networkx_graph(sample_granger_df, p_value_threshold=0.05)
+    assert G.is_directed()
+    assert G.number_of_nodes() > 0
+    assert G.number_of_edges() > 0
+
+    # Kiem tra thuoc tinh node
+    for node, data in G.nodes(data=True):
+        assert "label" in data
+        assert "category" in data
+        assert "out_degree" in data
+        assert "in_degree" in data
+        assert "betweenness" in data
+        assert data["out_degree"] >= 0
+        assert 0.0 <= data["betweenness"] <= 1.0
+
+    # Kiem tra thuoc tinh edge
+    for u, v, data in G.edges(data=True):
+        assert "f_stat" in data
+        assert "p_value" in data
+        assert data["p_value"] <= 0.05
+        assert "title" in data
+
+
+def test_hairball_filtering_p_value(sample_granger_df):
+    """Kiem tra co che loc p-value chong roi mat (Hairball Filter)."""
+    g_strict = build_networkx_graph(sample_granger_df, p_value_threshold=0.005)
+    g_relaxed = build_networkx_graph(sample_granger_df, p_value_threshold=0.05)
+
+    assert g_strict.number_of_edges() <= g_relaxed.number_of_edges()
+    # Canh có p_value = 0.025 khong duoc xuat hien trong g_strict
+    for u, v, data in g_strict.edges(data=True):
+        assert data["p_value"] <= 0.005
+
+
+def test_pyvis_html_generation_in_ram(sample_granger_df):
+    """Kiem tra sinh chuoi HTML PyVis hoan toan trong RAM ma khong ghi file."""
+    html_dark = build_pyvis_network_html(
+        sample_granger_df,
+        p_value_threshold=0.05,
+        physics_enabled=True,
+        theme="dark",
+    )
+    assert isinstance(html_dark, str)
+    assert len(html_dark) > 500
+    assert "<html" in html_dark or "<div" in html_dark or "vis-network" in html_dark
+    assert "#0e1117" in html_dark  # Mau nen dark mode
+
+    html_light = build_pyvis_network_html(
+        sample_granger_df,
+        p_value_threshold=0.05,
+        physics_enabled=False,
+        theme="light",
+    )
+    assert isinstance(html_light, str)
+    assert len(html_light) > 500
+    assert "#ffffff" in html_light  # Mau nen light mode
+
+
+def test_plot_static_network_graph(sample_granger_df):
+    """Kiem tra ham ve bieu do tinh Matplotlib cho bao cao hoc thuat."""
+    fig = plot_static_network_graph(sample_granger_df, p_value_threshold=0.05)
+    assert isinstance(fig, plt.Figure)
+    plt.close(fig)
+
+
+def test_sankey_data_preparation_and_figure(sample_fevd_df):
+    """Kiem tra chuyen doi du lieu FEVD va tao bieu do Sankey Diagram Plotly."""
+    sankey_data = prepare_sankey_data(sample_fevd_df, horizon=12, min_variance_share=0.05)
+    assert "node_labels" in sankey_data
+    assert "node_colors" in sankey_data
+    assert "link_sources" in sankey_data
+    assert "link_targets" in sankey_data
+    assert "link_values" in sankey_data
+
+    # Kiem tra tong ti le cac nguon toi dich
+    assert len(sankey_data["link_sources"]) == len(sankey_data["link_targets"]) == len(sankey_data["link_values"])
+
+    fig = build_fevd_sankey_chart(sample_fevd_df, horizon=12, min_variance_share=0.05)
+    assert isinstance(fig, go.Figure)
+    assert len(fig.data) == 1
+    assert fig.data[0].type == "sankey"
+
+
+def test_whatif_engine_execution_and_latency(data_accessor):
+    """Kiem tra toc do thuc thi What-if Engine duoi 100ms va do chinh xac ket qua."""
+    var_svc = data_accessor.get_var_service(frequency="MONTHLY")
+    if var_svc is None:
+        pytest.skip("Chua co VARAnalyticsService duoc khoi tao tu CSDL Gold.")
+
+    shock_dict = {
+        "FEDFUNDS": 1.0,
+        "OIL_WTI": 20.0,
+        "USDVND": 2.0,
+    }
+
+    t_start = time.perf_counter()
+    sim_result = run_whatif_simulation(
+        service=var_svc,
+        shocks=shock_dict,
+        target_var="VNINDEX",
+        horizon=12,
+    )
+    t_elapsed_ms = (time.perf_counter() - t_start) * 1000.0
+
+    # Tieu chi hieu nang: Phai duoi 100ms
+    assert t_elapsed_ms < 100.0, f"Thoi gian mo phong ({t_elapsed_ms:.1f}ms) vuot qua nguong 100ms!"
+
+    # Kiem tra cau truc DataFrame ket qua tra ve
+    assert isinstance(sim_result, pd.DataFrame)
+    assert not sim_result.empty
+    assert len(sim_result) == 12  # Horizon 1 toi 12
+    assert "horizon" in sim_result.columns
+    assert "baseline_level" in sim_result.columns
+    assert "shocked_level" in sim_result.columns
+    assert "delta_level_pct" in sim_result.columns
+    assert "lower_level_80" in sim_result.columns
+    assert "upper_level_80" in sim_result.columns
+    assert "lower_level_95" in sim_result.columns
+    assert "upper_level_95" in sim_result.columns
+
+    # Kiem tra gia tri hop le khong bi NaN
+    assert not sim_result["baseline_level"].isna().any()
+    assert not sim_result["shocked_level"].isna().any()
+
+
+def test_whatif_nonlinear_log_conversion(data_accessor):
+    """Kiem tra chuyen doi phi tuyen ln(1 + delta) khong bi loi NaN khi co cu soc am."""
+    var_svc = data_accessor.get_var_service(frequency="MONTHLY")
+    if var_svc is None:
+        pytest.skip("Chua co VARAnalyticsService duoc khoi tao.")
+
+    # Cu soc giam gia dau -30%
+    negative_shock = {"OIL_WTI": -30.0}
+    sim_result = run_whatif_simulation(
+        service=var_svc,
+        shocks=negative_shock,
+        target_var="VNINDEX",
+        horizon=12,
+    )
+
+    # Tat ca cac diem du bao phai la so thuc hop le, khong co NaN hoac Inf
+    assert not sim_result["shocked_level"].isna().any()
+    assert not np.isinf(sim_result["shocked_level"]).any()
+
+
+def test_scenario_fan_chart_nested_bands(data_accessor):
+    """Kiem tra dai tin cay 80% long hoan toan ben trong dai tin cay 95% tren Fan Chart."""
+    var_svc = data_accessor.get_var_service(frequency="MONTHLY")
+    if var_svc is None:
+        pytest.skip("Chua co VARAnalyticsService duoc khoi tao.")
+
+    sim_result = run_whatif_simulation(
+        service=var_svc,
+        shocks={"FEDFUNDS": 1.0},
+        target_var="VNINDEX",
+        horizon=12,
+    )
+
+    # Kiem tra toan hoc: lower_95 <= lower_80 <= upper_80 <= upper_95
+    for _, row in sim_result.iterrows():
+        assert row["lower_level_95"] <= row["lower_level_80"] + 1e-3
+        assert row["upper_level_80"] <= row["upper_level_95"] + 1e-3
+        assert row["lower_level_80"] <= row["upper_level_80"]
+
+    # Kiem tra ham ve Plotly Figure
+    fig = build_scenario_fan_chart(sim_result, target_var="VNINDEX")
+    assert isinstance(fig, go.Figure)
+    assert len(fig.data) >= 5  # Bao gom 95% lower/upper, 80% lower/upper, baseline, shocked
+
+
+def test_scenario_comparator_multiples(data_accessor):
+    """Kiem tra khung nhin doi chieu da kich ban tao du cac duong quy dao."""
+    var_svc = data_accessor.get_var_service(frequency="MONTHLY")
+    if var_svc is None:
+        pytest.skip("Chua co VARAnalyticsService duoc khoi tao.")
+
+    fig = build_scenario_comparator(var_svc, target_var="VNINDEX", horizon=12)
+    assert isinstance(fig, go.Figure)
+    # Phai co it nhat 4 kich ban duoc ve
+    assert len(fig.data) >= 4
+
+
+def test_component_class_interface():
+    """Kiem tra lop ScenarioSimulatorComponent co day du phuong thuc render."""
+    component = ScenarioSimulatorComponent()
+    assert hasattr(component, "render")
+    assert hasattr(component, "data_accessor")
+    assert callable(component.render)
+
+
+def test_exported_figures_exist_and_valid():
+    """Kiem tra su ton tai va kich thuoc hop le (> 50 KB) cua 5 bieu do mau xuat ban."""
+    fig_dir = PROJECT_ROOT / "deliverables" / "figures" / "07_scenario_sim_viz"
+    expected_files = [
+        "p07_granger_risk_network.png",
+        "p07_fevd_impact_sankey.png",
+        "p07_whatif_fan_chart_hawkish.png",
+        "p07_whatif_fan_chart_oil_shock.png",
+        "p07_scenario_comparison_grid.png",
+    ]
+
+    for fname in expected_files:
+        fpath = fig_dir / fname
+        assert fpath.exists(), f"Thieu tep bieu do xuat ban: {fname}"
+        file_size_kb = fpath.stat().st_size / 1024.0
+        assert file_size_kb > 50.0, f"Tep {fname} co kich thuoc qua nho ({file_size_kb:.1f} KB <= 50 KB)!"

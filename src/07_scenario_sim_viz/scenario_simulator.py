@@ -1,0 +1,357 @@
+# scenario_simulator.py - Dong goi Component Streamlit What-if Policy Simulator
+# Phan 7: Truc quan hoa Mo phong Kich ban Chinh sach (What-if Engine) & Mang luoi Rui ro Lan truyen
+# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
+# Tuan thu nguyen ly thi giac: Stephen Few, Claus Wilke, Edward Tufte
+
+import sys
+from pathlib import Path
+from typing import Optional, Union, Dict, Any, List
+import pandas as pd
+import numpy as np
+import streamlit as st
+import streamlit.components.v1 as components
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+P07_DIR = PROJECT_ROOT / "src" / "07_scenario_sim_viz"
+P05_DIR = PROJECT_ROOT / "src" / "05_multidim_var"
+
+for p in [str(PROJECT_ROOT), str(P07_DIR), str(P05_DIR)]:
+    if p not in sys.path:
+        sys.path.insert(0, p)
+
+try:
+    from constants import (
+        HISTORICAL_SCENARIOS,
+        SHOCK_PARAMS_CONFIG,
+        VARIABLE_LABELS,
+        COLOR_PRIMARY,
+        COLOR_SECONDARY,
+        COLOR_ACCENT,
+        COLOR_TEXT,
+        COLOR_SUBTEXT,
+        COLOR_GRID,
+    )
+    from data_access import ScenarioDataAccessor
+    from network_graph import build_pyvis_network_html, build_networkx_graph
+    from sankey_diagram import build_fevd_sankey_chart
+    from whatif_engine import (
+        run_whatif_simulation,
+        build_scenario_fan_chart,
+        build_scenario_comparator,
+    )
+except ImportError:
+    from .constants import (
+        HISTORICAL_SCENARIOS,
+        SHOCK_PARAMS_CONFIG,
+        VARIABLE_LABELS,
+        COLOR_PRIMARY,
+        COLOR_SECONDARY,
+        COLOR_ACCENT,
+        COLOR_TEXT,
+        COLOR_SUBTEXT,
+        COLOR_GRID,
+    )
+    from .data_access import ScenarioDataAccessor
+    from .network_graph import build_pyvis_network_html, build_networkx_graph
+    from .sankey_diagram import build_fevd_sankey_chart
+    from .whatif_engine import (
+        run_whatif_simulation,
+        build_scenario_fan_chart,
+        build_scenario_comparator,
+    )
+
+
+# ------------------------------------------------------------------------------
+# 1. CAC HAM CACHE DU LIEU DUCKDB CHO STREAMLIT
+# ------------------------------------------------------------------------------
+@st.cache_resource(show_spinner=False)
+def get_cached_accessor(db_path: Optional[str] = None) -> ScenarioDataAccessor:
+    return ScenarioDataAccessor(db_path=db_path)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_cached_granger(model_frequency: str = "MONTHLY", max_p_value: float = 0.05) -> pd.DataFrame:
+    accessor = get_cached_accessor()
+    return accessor.load_granger_causality(model_frequency=model_frequency, max_p_value=max_p_value)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_cached_fevd(model_frequency: str = "MONTHLY", horizon: int = 12) -> pd.DataFrame:
+    accessor = get_cached_accessor()
+    return accessor.load_fevd_matrix(model_frequency=model_frequency, horizon=horizon)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_cached_irf(model_frequency: str = "MONTHLY") -> pd.DataFrame:
+    accessor = get_cached_accessor()
+    return accessor.load_irf_curves(model_frequency=model_frequency)
+
+
+# ------------------------------------------------------------------------------
+# 2. HAM RENDER GIAO DIEN CHINH CUA PHAN 7
+# ------------------------------------------------------------------------------
+def render_scenario_simulator(
+    db_path: Optional[str] = None,
+    model_frequency: str = "MONTHLY",
+) -> None:
+    """
+    Render giao dien Component Mo phong Kich ban Chinh sach & Mang luoi Rui ro.
+    San sang nhung truc tiep lam Tab 4 cua Web Dashboard tap trung (Phan 8).
+    """
+    accessor = get_cached_accessor(db_path)
+    try:
+        service = accessor.get_var_service(model_key=model_frequency)
+    except Exception as e:
+        st.error(f"Lỗi khởi tạo dịch vụ VAR Analytics Service: {e}")
+        return
+
+    st.markdown(
+        """
+        <div style="margin-bottom: 15px;">
+            <h2 style="color: #102C57; margin-bottom: 4px;">🎮 Giả Lập Kịch Bản Chính Sách (What-if Engine) & Mạng Lưới Rủi Ro Lan Truyền</h2>
+            <p style="color: #64748B; font-size: 14px; margin: 0;">
+                Mô phỏng phản hồi động học của thị trường chứng khoán Việt Nam trước các cú sốc vĩ mô toàn cầu & nội địa (Dựa trên hệ VAR 11 biến).
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # --------------------------------------------------------------------------
+    # SIDEBAR: DIEU KHIEN THAM SO CU SOC VA CHON KICH BAN
+    # --------------------------------------------------------------------------
+    st.sidebar.markdown("### 🎛️ Bảng Điều Khiển Cú Sốc Vĩ Mô")
+
+    # 1. Hop chon kich ban mau
+    scenario_options = {k: v["name"] for k, v in HISTORICAL_SCENARIOS.items()}
+    chosen_preset_key = st.sidebar.selectbox(
+        "Kịch bản mẫu có sẵn:",
+        options=list(scenario_options.keys()),
+        format_func=lambda k: scenario_options[k],
+        index=0,
+        help="Nạp nhanh các giả định cú sốc thực tế trong lịch sử",
+    )
+    preset_data = HISTORICAL_SCENARIOS[chosen_preset_key]
+    preset_shocks = preset_data.get("shocks", {})
+
+    st.sidebar.caption(f"ℹ️ *{preset_data['desc']}*")
+    st.sidebar.markdown("---")
+
+    # 2. Thanh truot can thiep 5 cu soc
+    st.sidebar.markdown("##### ⚡ Can thiệp biên độ cú sốc:")
+    current_shocks = {}
+
+    for var, cfg in SHOCK_PARAMS_CONFIG.items():
+        preset_val = preset_shocks.get(var, 0.0)
+        val = st.sidebar.slider(
+            label=f"{cfg['name']} ({cfg['unit']}):",
+            min_value=float(cfg["min"]),
+            max_value=float(cfg["max"]),
+            value=float(preset_val),
+            step=float(cfg["step"]),
+            help=cfg["desc"],
+        )
+        if abs(val) > 1e-4:
+            current_shocks[var] = val
+
+    st.sidebar.markdown("---")
+    target_var = st.sidebar.selectbox(
+        "🎯 Tài sản đích quan sát:",
+        options=["VNINDEX", "SP500", "USDVND"],
+        format_func=lambda v: f"{v} - {VARIABLE_LABELS.get(v, v)}",
+        index=0,
+    )
+    sim_horizon = st.sidebar.slider("⏱️ Kỳ hạn mô phỏng (Tháng):", min_value=6, max_value=24, value=12, step=3)
+
+    # --------------------------------------------------------------------------
+    # TAI TINH TOAN MO PHONG WHAT-IF
+    # --------------------------------------------------------------------------
+    df_sim = run_whatif_simulation(
+        service=service,
+        shocks=current_shocks,
+        target_var=target_var,
+        horizon=sim_horizon,
+    )
+
+    # --------------------------------------------------------------------------
+    # HANG TREN: 4 THE KPI TOM TAT (STEPHEN FEW SUMMARY CARDS)
+    # --------------------------------------------------------------------------
+    last_row = df_sim.iloc[-1]
+    last_base_lvl = last_row["baseline_level"]
+    last_shock_lvl = last_row["shocked_level"]
+    last_delta_pct = last_row["delta_level_pct"]
+
+    # Diem lech cuc dai
+    max_idx = int(np.argmax(np.abs(df_sim["delta_level_pct"])))
+    peak_row = df_sim.iloc[max_idx]
+    peak_delta = peak_row["delta_level_pct"]
+    peak_h = peak_row["horizon"]
+
+    kpi1, kpi2, kpi3, kpi4 = st.columns(4)
+    with kpi1:
+        st.metric(
+            label="Kịch bản đang chọn",
+            value=preset_data["tag"],
+            delta=chosen_preset_key.replace("_", " ").title(),
+            delta_color="off",
+        )
+    with kpi2:
+        sign = "+" if peak_delta > 0 else ""
+        st.metric(
+            label=f"Lệch cực đại (T+{peak_h}T)",
+            value=f"{sign}{peak_delta:.2f}%",
+            delta="So với đường cơ sở",
+            delta_color="normal" if peak_delta >= 0 else "inverse",
+        )
+    with kpi3:
+        st.metric(
+            label=f"Dự báo T+{sim_horizon}T (Sau sốc)",
+            value=f"{last_shock_lvl:,.1f} điểm",
+            delta=f"{last_delta_pct:+.2f}% vs cơ sở ({last_base_lvl:,.1f})",
+            delta_color="normal" if last_delta_pct >= 0 else "inverse",
+        )
+    with kpi4:
+        active_shocks_count = len(current_shocks)
+        st.metric(
+            label="Số cú sốc kích hoạt",
+            value=f"{active_shocks_count} biến",
+            delta="Hệ VAR 11 biến",
+            delta_color="off",
+        )
+
+    st.markdown("<hr style='margin: 12px 0 20px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
+
+    # --------------------------------------------------------------------------
+    # KHU VUC NOI DUNG CHINH: 3 SUBTABS CHUYEN SAU
+    # --------------------------------------------------------------------------
+    tab_fan, tab_network, tab_sankey = st.tabs([
+        "📈 Giả Lập What-if & Fan Chart Dự Báo",
+        "🕸️ Mạng Lưới Rủi Ro Lan Truyền (PyVis Force-Directed)",
+        "🌊 Sơ Đồ Dòng Chảy Tác Động FEVD (Sankey)",
+    ])
+
+    # --------------------------------------------------------------------------
+    # SUBTAB 1: DYNAMIC FAN CHART & SCENARIO COMPARATOR
+    # --------------------------------------------------------------------------
+    with tab_fan:
+        view_col1, view_col2 = st.columns([3, 1])
+        with view_col1:
+            st.markdown(f"##### Dự báo Quỹ đạo {VARIABLE_LABELS.get(target_var, target_var)} ({target_var})")
+        with view_col2:
+            display_mode = st.radio(
+                "Không gian hiển thị:",
+                options=["Mức điểm (Base 100)", "Tỷ suất sinh lời (%)"],
+                index=0,
+                horizontal=True,
+            )
+
+        mode_code = "level" if "Mức điểm" in display_mode else "return"
+        fig_fan = build_scenario_fan_chart(
+            df_sim=df_sim,
+            target_var=target_var,
+            mode=mode_code,
+            scenario_name=preset_data["name"],
+            height=520,
+        )
+        st.plotly_chart(fig_fan, use_container_width=True)
+
+        st.markdown("<hr style='margin: 15px 0;'/>", unsafe_allow_html=True)
+        st.markdown("##### 🔬 Đối Chiếu Đa Kịch Bản Chính Sách Chuẩn Hóa")
+        fig_comp = build_scenario_comparator(
+            service=service,
+            target_var=target_var,
+            horizon=sim_horizon,
+            height=460,
+        )
+        st.plotly_chart(fig_comp, use_container_width=True)
+
+    # --------------------------------------------------------------------------
+    # SUBTAB 2: PYVIS NETWORK GRAPH (INTERACTIVE FORCE-DIRECTED)
+    # --------------------------------------------------------------------------
+    with tab_network:
+        st.markdown("##### Mạng Lưới Lan Truyền Rủi Ro Nhân Quả Granger (Interactive Force-Directed Graph)")
+        st.caption(
+            "Đồ thị biểu diễn quan hệ nhân quả có hướng giữa 11 biến vĩ mô và thị trường. "
+            "Độ lớn nút: Khả năng phát tán rủi ro (Out-degree) | Độ dày cạnh: Độ tin cậy thống kê F | Xanh: Cùng chiều, Đỏ: Nghịch đảo."
+        )
+
+        net_ctrl1, net_ctrl2, net_ctrl3 = st.columns([2, 1, 1])
+        with net_ctrl1:
+            p_filter = st.select_slider(
+                "Lọc ngưỡng ý nghĩa thống kê p-value (Chống Hairball):",
+                options=[0.01, 0.05, 0.10],
+                value=0.05,
+                format_func=lambda p: f"p <= {p} ({'Nghiêm ngặt' if p==0.01 else 'Chuẩn' if p==0.05 else 'Rộng'})",
+            )
+        with net_ctrl2:
+            physics_on = st.checkbox("Mô phỏng vật lý (Physics)", value=True)
+        with net_ctrl3:
+            theme_dark = st.checkbox("Nền tối (Dark Mode)", value=False)
+
+        bg_c = "#0E1117" if theme_dark else "#FFFFFF"
+        font_c = "#FAFAFA" if theme_dark else "#1E293B"
+
+        df_granger_all = get_cached_granger(model_frequency=model_frequency, max_p_value=p_filter)
+        df_irf_all = get_cached_irf(model_frequency=model_frequency)
+
+        # Sinh HTML truc tiep trong RAM
+        pyvis_html = build_pyvis_network_html(
+            df_granger=df_granger_all,
+            df_irf=df_irf_all,
+            p_threshold=p_filter,
+            height="580px",
+            bgcolor=bg_c,
+            font_color=font_c,
+            physics=physics_on,
+        )
+        components.html(pyvis_html, height=600, scrolling=False)
+
+        # Bang thong ke nut trung tam
+        G = build_networkx_graph(df_granger_all, p_threshold=p_filter, df_irf=df_irf_all)
+        out_degs = sorted([(n, G.nodes[n]["out_degree"], G.nodes[n]["in_degree"], G.nodes[n]["betweenness"]) for n in G.nodes()], key=lambda x: x[1], reverse=True)
+        df_centrality = pd.DataFrame(out_degs, columns=["Biến số", "Phát tán (Out-degree)", "Hấp thụ (In-degree)", "Độ trung gian (Betweenness)"])
+        with st.expander("📊 Xem bảng xếp hạng Bậc Trung tâm & Phát tán Rủi ro của các Biến số"):
+            st.dataframe(df_centrality, use_container_width=True)
+
+    # --------------------------------------------------------------------------
+    # SUBTAB 3: SANKEY DIAGRAM (FEVD RISK FLOW)
+    # --------------------------------------------------------------------------
+    with tab_sankey:
+        st.markdown(f"##### Sơ Đồ Dòng Chảy Phân Rã Phương Sai Sai Số Dự Báo (FEVD ở kỳ hạn {sim_horizon} tháng)")
+        st.caption(
+            "Minh họa tỷ lệ phần trăm biến động sai số của các tài sản tài chính (Bên phải) "
+            "bắt nguồn từ các cú sốc vĩ mô toàn cầu và trong nước (Bên trái)."
+        )
+
+        sankey_ctrl1, sankey_ctrl2 = st.columns([2, 2])
+        with sankey_ctrl1:
+            min_share_val = st.slider("Ngưỡng lọc luồng đóng góp tối thiểu (%):", min_value=1.0, max_value=8.0, value=2.0, step=0.5) / 100.0
+        with sankey_ctrl2:
+            sankey_targets = st.multiselect(
+                "Biến đích hiển thị:",
+                options=["VNINDEX", "SP500", "USDVND"],
+                default=["VNINDEX", "SP500", "USDVND"],
+            )
+
+        df_fevd_all = get_cached_fevd(model_frequency=model_frequency, horizon=sim_horizon)
+        fig_sankey = build_fevd_sankey_chart(
+            df_fevd=df_fevd_all,
+            horizon=sim_horizon,
+            target_vars=sankey_targets,
+            min_share=min_share_val,
+            height=540,
+        )
+        st.plotly_chart(fig_sankey, use_container_width=True)
+
+
+class ScenarioSimulatorComponent:
+    """Class wrapper dong goi component san sang tich hop vao Streamlit Dashboard."""
+
+    def __init__(self, db_path: Optional[str] = None, model_frequency: str = "MONTHLY"):
+        self.db_path = db_path
+        self.model_frequency = model_frequency
+        self.data_accessor = ScenarioDataAccessor(db_path=db_path)
+        self.accessor = self.data_accessor
+
+    def render(self) -> None:
+        render_scenario_simulator(db_path=self.db_path, model_frequency=self.model_frequency)
