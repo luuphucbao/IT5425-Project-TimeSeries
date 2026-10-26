@@ -195,14 +195,18 @@ class ScenarioEngine:
     # Cảnh báo ngoài vùng lịch sử
 
     def historical_range(self) -> pd.DataFrame:
-        '''Giá trị nhỏ nhất / lớn nhất từng quan sát của mỗi biến trong đúng ma trận ước lượng của Phần 5'''
+        '''Độ lệch nhỏ nhất / lớn nhất so với trung bình của mỗi biến trong đúng ma trận ước lượng của Phần 5.
+        Cú sốc là độ lệch khỏi đường cơ sở, nên so với độ lệch khỏi trung bình chứ không với giá trị của chuỗi:
+        với chuỗi lợi suất (trung bình ~0) hai cách gần như trùng nhau, còn INDPRO được Phần 3 giữ ở mức gốc
+        (~85-104 điểm) thì chỉ có so độ lệch mới đúng.'''
         if self._history is None:
             from data_loader import DataLoader
             from data_prep import build_model_input
 
             with DataLoader(db_path=self._db_path) as loader:
                 endog = build_model_input(self.model_key, loader)["endog"]
-            self._history = pd.DataFrame({"min": endog.min(), "max": endog.max()})
+            deviation = endog - endog.mean()
+            self._history = pd.DataFrame({"min": deviation.min(), "max": deviation.max()})
         return self._history
 
     def out_of_history(self, shocks: dict[str, float]) -> list[str]:

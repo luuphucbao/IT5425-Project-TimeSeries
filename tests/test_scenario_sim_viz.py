@@ -181,6 +181,16 @@ def test_out_of_history_flags_extreme_shocks(engine):
     assert engine.out_of_history({"US10Y": 1.5}) == ["US10Y"]
 
 
+@requires_p5
+def test_level_series_history_uses_deviation_not_level():
+    '''INDPRO được giữ ở mức gốc (~100 điểm): cú sốc nhỏ không bị cảnh báo, cú sốc lớn hơn mọi độ lệch thì bị'''
+    engine = ScenarioEngine("monthly_macro")
+    history = engine.historical_range()
+    assert history.loc["INDPRO", "min"] < 0 < history.loc["INDPRO", "max"]
+    assert engine.out_of_history({"INDPRO": 0.25}) == []
+    assert engine.out_of_history({"INDPRO": history.loc["INDPRO", "max"] + 1}) == ["INDPRO"]
+
+
 # Chạy trên Gold thật
 
 @requires_p5
