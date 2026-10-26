@@ -21,6 +21,7 @@ try:
         START_DATE,
         END_DATE,
         SILVER_DIR,
+        VN_BLUECHIPS,
     )
 except (ImportError, ValueError):
     from config import (
@@ -29,6 +30,7 @@ except (ImportError, ValueError):
         START_DATE,
         END_DATE,
         SILVER_DIR,
+        VN_BLUECHIPS,
     )
 
 
@@ -43,6 +45,20 @@ class IncrementalIngestionPipeline:
 
     def __init__(self, db_path=None):
         self.db_path = Path(db_path) if db_path else DUCKDB_DATABASE_PATH
+
+
+    def get_bluechip_watermark(self, con, ticker: str) -> str:
+        """Truy van High-Water Mark cua mot ma co phieu trong fact_vn_bluechips."""
+        sql = """
+        SELECT COALESCE(MAX(d.full_date), DATE '2015-01-01') AS watermark_date
+        FROM fact_vn_bluechips b
+        JOIN dim_date d ON b.date_key = d.date_key
+        WHERE b.ticker = ?;
+        """
+        res = con.execute(sql, [ticker.upper().strip()]).fetchone()
+        if res and res[0] is not None:
+            return str(res[0])
+        return START_DATE
 
     def get_watermark(self, con, indicator_key: str) -> str:
         """
@@ -167,7 +183,7 @@ class IncrementalIngestionPipeline:
         Thuc thi toan bo pipeline nạp tăng dần cho danh sách chỉ số được chỉ định.
         """
         if indicator_keys is None:
-            indicator_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY"]
+            indicator_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
 
         con = duckdb.connect(str(self.db_path))
         results = {}
@@ -211,5 +227,9 @@ if __name__ == "__main__":
         for k in INDICATORS.keys():
             wm = pipeline.get_watermark(con, k)
             print(f" - {k:12}: {wm}")
+        print("\nDANH SACH WATERMARK CO PHIEU BLUECHIPS:")
+        for t in VN_BLUECHIPS:
+            wm_bc = pipeline.get_bluechip_watermark(con, t)
+            print(f" - {t:12}: {wm_bc}")
     finally:
         con.close()

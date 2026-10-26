@@ -181,7 +181,7 @@ class DataLoader:
             frame["date"] = pd.to_datetime(frame["date"])
         return frame
 
-    def get_aligned_returns(self, indicator_keys=None, freq="D", start=None, end=None):
+    def get_aligned_returns(self, indicator_keys=None, freq="D", start=None, end=None, only_vn_trading_days=False):
         """
         Lay ma tran log_return da dong bo lich (Calendar Alignment) giua cac thi truong.
         - freq='D': Du lieu hang ngay (Mon-Fri) da ffill khong ro ri thong tin.
@@ -195,6 +195,9 @@ class DataLoader:
                 raise FileNotFoundError("Chua tim thay market_daily.parquet tai data/02_silver!")
             df = pd.read_parquet(view_or_file)
             df["date"] = pd.to_datetime(df["date"])
+
+            if only_vn_trading_days and "is_trading_day_vn" in df.columns:
+                df = df[df["is_trading_day_vn"] == True]
 
             if start:
                 df = df[df["date"] >= pd.to_datetime(start)]
@@ -384,6 +387,70 @@ class DataLoader:
             params.append(event_key.strip())
         sql += " ORDER BY event_date ASC, indicator_key ASC;"
         return self.query(sql, params)
+
+
+    def get_bluechips(self, tickers=None, start=None, end=None):
+        """
+        Lay chuoi du lieu giao dich OHLCV va loi suat cua 5 ma co phieu Bluechips (VCB, FPT, HPG, VIC, MWG)
+        tu bang fact_vn_bluechips. Phuc vu Phan 6 va Phan 8.
+        """
+        sql = """
+        SELECT
+            d.full_date AS date,
+            b.ticker,
+            b.sector_name,
+            b.open,
+            b.high,
+            b.low,
+            b.close,
+            b.volume,
+            b.daily_return,
+            b.log_return
+        FROM fact_vn_bluechips b
+        JOIN dim_date d ON b.date_key = d.date_key
+        WHERE 1=1
+        """
+        params = []
+        if tickers:
+            t_list = [t.upper().strip() for t in tickers]
+            placeholders = ", ".join("?" for _ in t_list)
+            sql += f" AND b.ticker IN ({placeholders})"
+            params.extend(t_list)
+        if start:
+            sql += " AND d.full_date >= ?"
+            params.append(str(start))
+        if end:
+            sql += " AND d.full_date <= ?"
+            params.append(str(end))
+        sql += " ORDER BY b.ticker ASC, d.full_date ASC;"
+        df = self.query(sql, params if params else None)
+        if not df.empty and "date" in df.columns:
+            df["date"] = pd.to_datetime(df["date"])
+        return df
+
+    def get_sector_relative_strength(self, tickers=None, start=None, end=None):
+        """
+        Lay chi so suc manh tuong doi Base 100 va loi suat vuot troi (Excess return vs VN-Index)
+        cua 5 nganh Bluechips tu khung nhin v_sector_relative_strength.
+        """
+        sql = "SELECT * FROM v_sector_relative_strength WHERE 1=1"
+        params = []
+        if tickers:
+            t_list = [t.upper().strip() for t in tickers]
+            placeholders = ", ".join("?" for _ in t_list)
+            sql += f" AND ticker IN ({placeholders})"
+            params.extend(t_list)
+        if start:
+            sql += " AND full_date >= ?"
+            params.append(str(start))
+        if end:
+            sql += " AND full_date <= ?"
+            params.append(str(end))
+        sql += " ORDER BY ticker ASC, full_date ASC;"
+        df = self.query(sql, params if params else None)
+        if not df.empty and "full_date" in df.columns:
+            df["full_date"] = pd.to_datetime(df["full_date"])
+        return df
 
     def close(self):
         """Dong ket noi DuckDB."""
