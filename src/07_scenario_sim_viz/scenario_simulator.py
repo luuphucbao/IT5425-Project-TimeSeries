@@ -61,6 +61,26 @@ def get_network_html(model_key: str, db_path: str | None = None) -> str:
     return risk_network.render_network_html(engine.variables, engine.service.granger, engine.service.irf)
 
 
+@st.cache_data(ttl=30, show_spinner=False)
+def get_missing_tables(db_path: str | None = None) -> list[str]:
+    '''Kiểm tra bảng Phần 5 không mở DuckDB ở mỗi lần kéo thanh trượt; hết hạn sau 30 giây để nhận ra
+    ngay khi người dùng vừa chạy pipeline Phần 5'''
+    return missing_p5_tables(db_path)
+
+
+@st.cache_data(show_spinner=False)
+def get_compare_table(model_key: str, db_path: str | None = None):
+    return get_engine(model_key, db_path).compare_scenarios(SCENARIOS, TARGET_INDICATOR)
+
+
+@st.cache_data(show_spinner=False)
+def get_sankey(model_key: str, db_path: str | None = None):
+    '''Sankey và câu kể chuyện không phụ thuộc thanh trượt nên chỉ dựng một lần cho mỗi mô hình'''
+    fevd = get_engine(model_key, db_path).service.fevd
+    figure = risk_sankey.build_sankey_figure(fevd, model_key, unit=HORIZON_UNITS[model_key])
+    return figure, risk_sankey.dominant_external_source(fevd, TARGET_INDICATOR, SANKEY_HORIZON)
+
+
 def _apply_preset(model_key: str) -> None:
     '''Đổ giá trị của kịch bản mẫu vào các thanh trượt (chỉ mô hình ngày có kịch bản mẫu)'''
     preset = st.session_state.get("p07_preset", "")
@@ -162,7 +182,7 @@ def render_scenario_simulator(in_tab: bool = True, *, db_path: str | Path | None
     st.caption("Kéo thanh trượt để giả lập cú sốc lãi suất, giá dầu, đồng USD hoặc chứng khoán Mỹ. "
                "Kết quả tính từ hàm phản ứng xung lực của mô hình VAR ở Phần 5, không huấn luyện lại.")
 
-    missing = missing_p5_tables(db_path)
+    missing = get_missing_tables(db_path)
     if missing:
         st.error("CSDL Gold chưa có kết quả của Phần 5 (thiếu " + ", ".join(missing) + "). "
                  "Hãy chạy: python src/05_multidim_var/run_pipeline.py --no-figures")
@@ -170,7 +190,7 @@ def render_scenario_simulator(in_tab: bool = True, *, db_path: str | Path | None
     model_key = st.radio("Khung thời gian", list(MODEL_LABELS), format_func=MODEL_LABELS.get,
                          horizontal=True, key="p07_model")
     try:
-        engine = get_engine(model_key, db_path)
+        get_engine(model_key, db_path)  # nạp và cache trước để báo lỗi gọn nếu kết quả Phần 5 hỏng
     except (FileNotFoundError, ValueError, duckdb.Error) as exc:
         st.error(f"Chưa đọc được kết quả Phần 5: {exc}. Hãy chạy python src/05_multidim_var/run_pipeline.py.")
         return
@@ -189,7 +209,7 @@ def render_scenario_simulator(in_tab: bool = True, *, db_path: str | Path | None
         if model_key != "daily_market":
             st.info("Bốn kịch bản mẫu được định nghĩa trên mô hình ngày. Chọn khung thời gian \"Ngắn hạn\" để so sánh.")
         else:
-            table = engine.compare_scenarios(SCENARIOS, TARGET_INDICATOR)
+            table = get_compare_table(model_key, db_path)
             st.plotly_chart(scenario_charts.comparator_figure(table, TARGET_INDICATOR, unit),
                             use_container_width=True, key="p07_compare")
             st.caption("Biên độ mỗi kịch bản nằm trong vùng biến động một phiên từng quan sát 2015–2024.")
@@ -200,9 +220,8 @@ def render_scenario_simulator(in_tab: bool = True, *, db_path: str | Path | None
         components.html(get_network_html(model_key, db_path), height=660, scrolling=False)
 
     with tab_sankey:
-        st.plotly_chart(risk_sankey.build_sankey_figure(engine.service.fevd, model_key, unit=unit),
-                        use_container_width=True, key=f"p07_sankey_{model_key}")
-        source, share = risk_sankey.dominant_external_source(engine.service.fevd, TARGET_INDICATOR, SANKEY_HORIZON)
+        sankey_figure, (source, share) = get_sankey(model_key, db_path)
+        st.plotly_chart(sankey_figure, use_container_width=True, key=f"p07_sankey_{model_key}")
         st.caption(f"Sau {SANKEY_HORIZON} {unit}, nguồn bên ngoài lớn nhất của biến động {TARGET_INDICATOR} là {source} "
                    f"({share:.1f}%).")
 
