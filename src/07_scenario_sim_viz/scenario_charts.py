@@ -91,8 +91,6 @@ def comparator_figure(table: pd.DataFrame, indicator_key: str, unit: str = "kỳ
 # Bản PNG cho báo cáo
 
 def _mpl_axes(title: str, x_title: str, y_title: str):
-    import matplotlib
-    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     fig, ax = plt.subplots(figsize=(8, 4.6))

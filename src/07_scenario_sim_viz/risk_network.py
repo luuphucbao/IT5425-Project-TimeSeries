@@ -200,8 +200,6 @@ def save_network_html(html: str, path: Path) -> Path:
 
 def plot_network_png(variables: list[str], granger: pd.DataFrame, irf: pd.DataFrame, title: str = ""):
     '''Bản tĩnh matplotlib của cùng mạng lưới để chèn vào báo cáo LaTeX (bố trí vòng tròn, cố định)'''
-    import matplotlib
-    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.lines import Line2D
 

@@ -120,6 +120,8 @@ def main(argv=None) -> int:
     parser.add_argument("--fed-total", type=float, default=1.0, help="Tổng mức Fed tăng lãi suất (điểm %%)")
     parser.add_argument("--no-html", action="store_true", help="Không xuất HTML mạng lưới")
     args = parser.parse_args(argv)
+    import matplotlib
+    matplotlib.use("Agg")  # CLI không có giao diện; chỉ đặt backend ở đây, không đổi trong các hàm thư viện
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 

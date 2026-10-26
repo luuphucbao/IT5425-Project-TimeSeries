@@ -119,8 +119,6 @@ def spread_labels(anchors: list[float], gap: float) -> list[float]:
 def plot_sankey_png(fevd: pd.DataFrame, model_key: str, targets=DEFAULT_TARGETS,
                     horizon: int = SANKEY_HORIZON, unit: str = "kỳ"):
     '''Bản tĩnh matplotlib (hai cột khối chồng và dải băng cong) để chèn LaTeX ở 300 DPI'''
-    import matplotlib
-    matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.patches import PathPatch, Rectangle
     from matplotlib.path import Path as MplPath
