@@ -5,6 +5,7 @@ không chứa số liệu thống kê tĩnh lấy từ dữ liệu.
 """
 
 from pathlib import Path
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DATA_ENGINEERING_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
 DEFAULT_DB_PATH = PROJECT_ROOT / "data" / "03_gold" / "financial_macro.duckdb"
@@ -13,24 +14,87 @@ PLOTLY_JS_PATH = PROJECT_ROOT / "deliverables" / "figures" / "04_decomposition" 
 CHAPTER_PATH = PROJECT_ROOT / "deliverables" / "chapters" / "05_multidim_var.tex"
 DOCS_DIR = PROJECT_ROOT / "deliverables" / "docs" / "05_p05"
 
+# Ánh xạ bí danh tần suất / mã mô hình
+MODEL_FREQUENCY_ALIASES = {
+    "DAILY": "daily_market",
+    "MONTHLY": "monthly_macro",
+    "MONTHLY_VARX": "monthly_varx",
+    "daily_market": "daily_market",
+    "monthly_macro": "monthly_macro",
+    "monthly_varx": "monthly_varx",
+}
+
+# Phương thức quy đổi ngược mức điểm chỉ số từ chuỗi dừng
+LEVEL_RECONSTRUCTION_MODE = {
+    "VNINDEX": "log_return",
+    "SP500": "log_return",
+    "OIL_WTI": "log_return",
+    "DXY": "log_return",
+    "USDVND": "log_return",
+    "CPI": "log_return",
+    "INDPRO": "log_return",
+    "VN_CPI": "log_return",
+    "US10Y": "diff",
+    "FEDFUNDS": "diff",
+    "VN_RATE": "diff",
+}
+
 # Thứ tự biến trong "endog" = thứ tự Cholesky
 MODEL_CONFIGS = {
     "daily_market": {
         "frequency": "Daily",
-        "endog": ["US10Y", "OIL_WTI", "DXY", "SP500", "VNINDEX"],
+        "model_frequency": "DAILY",
+        "endog": ["OIL_WTI", "US10Y", "DXY", "SP500", "USDVND", "VNINDEX"],
         "exog": [],
         "event_dummies": True,
         "maxlags": 10,
         "horizon": 12,
+        "lock_bic_lag": False,
+        "only_vn_trading_days": True,
     },
-    "monthly_macro" : {
+    "monthly_macro": {
         "frequency": "Monthly",
-        "endog": ["CPI", "INDPRO", "SP500", "VNINDEX"],
-        "exog": ["FEDFUNDS"],
-        "exog_transform": "diff",
+        "model_frequency": "MONTHLY",
+        "endog": [
+            "FEDFUNDS",
+            "CPI",
+            "INDPRO",
+            "US10Y",
+            "OIL_WTI",
+            "DXY",
+            "SP500",
+            "USDVND",
+            "VN_RATE",
+            "VN_CPI",
+            "VNINDEX",
+        ],
+        "exog": [],
         "event_dummies": True,
-        "maxlags": 6,
+        "maxlags": 3,
         "horizon": 12,
+        "lock_bic_lag": True,
+        "only_vn_trading_days": False,
+    },
+    "monthly_varx": {
+        "frequency": "Monthly",
+        "model_frequency": "MONTHLY_VARX",
+        "endog": [
+            "OIL_WTI",
+            "US10Y",
+            "DXY",
+            "SP500",
+            "USDVND",
+            "VN_RATE",
+            "VN_CPI",
+            "VNINDEX",
+        ],
+        "exog": ["FEDFUNDS", "CPI", "INDPRO"],
+        "exog_transform": "stationary",
+        "event_dummies": True,
+        "maxlags": 4,
+        "horizon": 12,
+        "lock_bic_lag": True,
+        "only_vn_trading_days": False,
     },
 }
 
