@@ -1,0 +1,972 @@
+% !TeX program = xelatex
+% !TeX encoding = utf-8
+\documentclass[11pt,a4paper]{article}
+\usepackage[vietnamese]{babel}
+\usepackage{fontspec}
+\setmainfont{Times New Roman}
+\setmonofont[Scale=0.9]{Consolas}
+\usepackage{geometry}
+\geometry{top=2cm, bottom=2cm, left=2cm, right=2cm, headheight=15pt}
+
+\usepackage{amsmath, amssymb, amsfonts, bm}
+\usepackage{xcolor}
+\usepackage{colortbl}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=1.5em, itemsep=3pt, topsep=3pt}
+\emergencystretch=3em
+
+\usepackage{titlesec}
+\definecolor{primary}{RGB}{16, 44, 87}       % Navy Blue
+\definecolor{secondary}{RGB}{40, 80, 140}    % Lighter Blue
+\definecolor{accent}{RGB}{180, 40, 40}       % Wine Red
+\definecolor{darkgray}{RGB}{50, 50, 50}
+\definecolor{lightbg}{RGB}{246, 248, 252}
+\definecolor{tableheader}{RGB}{225, 235, 248}
+\definecolor{subtleborder}{RGB}{190, 205, 225}
+
+\titleformat{\section}{\large\bfseries\color{primary}}{\thesection.}{0.5em}{}[\vspace{1pt}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{secondary}}{\thesubsection.}{0.4em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\color{darkgray}}{\thesubsubsection.}{0.3em}{}
+\titlespacing*{\section}{0pt}{10pt}{5pt}
+\titlespacing*{\subsection}{0pt}{8pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{6pt}{3pt}
+
+\usepackage[most]{tcolorbox}
+\tcbset{
+    enhanced,
+    breakable,
+    boxrule=0.8pt,
+    colback=lightbg,
+    colframe=secondary,
+    arc=3pt,
+    boxsep=4pt,
+    left=6pt, right=6pt, top=6pt, bottom=6pt
+}
+
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{darkgray}\textbf{IT5425 - Quản Trị Dữ Liệu \& Trực Quan Hóa} | Nhóm 7}
+\fancyhead[R]{\small\color{darkgray}\textbf{Kế Hoạch Triển Khai 8 Phần Chuyên Môn \& Phân Công 7 Thành Viên}}
+\fancyfoot[L]{\small\color{darkgray}Đại học Bách Khoa Hà Nội (HUST) - SOICT}
+\fancyfoot[R]{\small\color{darkgray}Trang \thepage/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.5pt}
+\renewcommand{\footrulewidth}{0.5pt}
+
+\usepackage[colorlinks=true, linkcolor=secondary, urlcolor=secondary, citecolor=accent]{hyperref}
+
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\begin{document}
+
+% ==================== TRANG BÌA / HEADER ====================
+\begin{center}
+    {\large \textbf{ĐẠI HỌC BÁCH KHOA HÀ NỘI}}\\[2pt]
+    {\large \textbf{TRƯỜNG CÔNG NGHỆ THÔNG TIN VÀ TRUYỀN THÔNG (SOICT)}}\\[6pt]
+    \rule{0.6\textwidth}{1pt}\\[10pt]
+    
+    {\Large \bfseries \color{primary} KẾ HOẠCH TOÀN DIỆN TRIỂN KHAI BÀI TẬP LỚN}\\[4pt]
+    {\large \bfseries \color{secondary} HỌC PHẦN: QUẢN TRỊ DỮ LIỆU VÀ TRỰC QUAN HÓA (IT5425) -- KỲ 2026.1}\\[6pt]
+    
+    \begin{tcolorbox}[colback=white, colframe=primary, boxrule=1pt, arc=4pt]
+        \centering
+        \textbf{\large ĐỀ TÀI DỰ ÁN ĐỀ XUẤT:}\\[3pt]
+        {\large \color{accent} \textbf{Hệ Thống Quản Trị Hồ Dữ Liệu Đa Tầng (Medallion Lakehouse) \& Trực Quan Hóa Chuỗi Thời Gian:}}\\
+        {\large \textbf{Phân Tích Kinh Tế Lượng Đa Biến \& Mô Phỏng Lan Truyền Cú Sốc Vĩ Mô -- Tài Chính (2015 -- 2024)}}\\[4pt]
+        \small \textit{(Topic: Time series, Stationary Process Statistics, Trend/Seasonality Decomposition, Nonparametric Methods, Multidimensional ARMA/VAR, Forecasting, Variance Decomposition \& Economic Applications)}\\[6pt]
+        \rule{0.8\textwidth}{0.4pt}\\[4pt]
+        \footnotesize
+        \textbf{Nhóm sinh viên thực hiện (Nhóm 7):}\\
+        \textbf{Lưu Phúc Bảo} (202416131 - Nhóm trưởng, P1 \& P6) \quad\textbullet\quad
+        \textbf{Nguyễn Thành Long} (20235142, P2) \quad\textbullet\quad
+        \textbf{Vũ Hoàng Dương} (202416175, P3)\\
+        \textbf{Nguyễn Minh Tuấn} (20232356, P4) \quad\textbullet\quad
+        \textbf{Đỗ Hồng Đức} (20235040, P5) \quad\textbullet\quad
+        \textbf{Trần Quang Huy} (20235112, P7) \quad\textbullet\quad
+        \textbf{Nguyễn Hữu Dũng} (20235052, P8)
+    \end{tcolorbox}
+\end{center}
+
+\vspace{5pt}
+
+\begin{tcolorbox}[colback=lightbg, colframe=accent, title=\textbf{QUY TẮC SỐNG CÒN CỦA DỰ ÁN (CHỈ ĐẠO CỐT LÕI TỪ GIẢNG VIÊN)}]
+    \begin{itemize}
+        \item \textbf{Định hướng cốt lõi của môn học (Chỉ đạo trực tiếp từ Giảng viên):} Học phần mang tên \textbf{"Quản trị dữ liệu và Trực quan hóa"} (IT5425), do đó giảng viên đã chỉ đạo rõ: \textbf{Dự án tuyệt đối không cần và không nên sa đà quá sâu vào các chứng minh toán học hàn lâm hay các mô hình AI/Machine Learning phức tạp}. 
+        \begin{itemize}
+            \item \textbf{Trọng tâm Quản trị dữ liệu (Data Management):} Tập trung vào kiến trúc lưu trữ tệp cột phân tích (DuckDB OLAP, Apache Parquet), thiết kế mô hình dữ liệu (Star Schema), đường ống trích xuất và biến đổi (ETL/ELT), kiểm định chất lượng tự động (Data Profiling theo DAMA-DMBOK), và tối ưu hóa hiệu năng truy vấn.
+            \item \textbf{Trọng tâm Trực quan hóa (Data Visualization):} Tập trung vào ứng dụng các nguyên lý thị giác chuẩn mực (Claus Wilke, Edward Tufte, Stephen Few), kỹ thuật tương tác dữ liệu (Linked Views, Brushing \& Linking), trực quan hóa dữ liệu đồ thị mạng lưới (Graph Visualization), và kịch bản kể chuyện dữ liệu (Data Storytelling).
+            \item \textbf{Vai trò của mô hình chuỗi thời gian:} Đóng vai trò là \textbf{Quy trình Biến đổi Dữ liệu (Data Transformation \& Feature Engineering)} và \textbf{Dịch vụ Phân tích (Analytics Services)} phục vụ cho tầng trực quan hóa. Toàn bộ sử dụng thư viện chuẩn (\texttt{statsmodels}, \texttt{scipy}), tuyệt đối không tự lập trình lại thuật toán toán học từ đầu.
+        \end{itemize}
+        \item \textbf{Đánh giá cá nhân trên sản phẩm nhóm:} Bài tập lớn thực hiện theo nhóm 7 sinh viên, nhưng giảng viên vấn đáp và chấm điểm độc lập từng cá nhân. Từng thành viên sẽ được hỏi sâu về chuyên môn mình phụ trách.
+        \item \textbf{Cấu trúc 8 phần chuyên môn độc lập \& Phân bổ công việc:} Dự án chia thành \textbf{8 phần chuyên môn độc lập}. \textbf{Nhóm trưởng đảm nhiệm 2 phần chuyên môn}, bao phủ hai mảng nội dung chính của môn học: \textbf{Phần 1 (Quản trị Dữ liệu Lakehouse)} triển khai trong Sprint 1 làm hạ tầng dữ liệu, và \textbf{Phần 6 (Trực quan hóa Tương tác \& Giám sát Thị trường)} kết nối trực tiếp vào giao diện dashboard. Sáu thành viên còn lại mỗi người phụ trách một phần chuyên môn độc lập.
+        \item \textbf{Phân công trách nhiệm rõ ràng:} Tránh phân công hình thức (người chỉ làm slide, người chỉ viết báo cáo). Từng thành viên tự làm chủ phần việc của mình từ chuẩn bị dữ liệu, thiết kế đồ thị, viết báo cáo đến bảo vệ trong phiên vấn đáp.
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ==================== MỤC LỤC TỔNG THỂ ====================
+\tableofcontents
+\vspace{10pt}
+
+% ==================== PHẦN 1: TỔNG QUAN & ĐỀ TÀI ====================
+\section{Tổng Quan Đề Tài \& Bài Toán Nghiệp Vụ}
+
+\subsection{Yêu cầu của Chủ đề được phân công}
+Chủ đề nhóm được phân công bao hàm trọn vẹn chu trình phân tích chuỗi thời gian từ cơ bản đến nâng cao:
+\begin{enumerate}
+    \item \textbf{Thống kê cho quá trình dừng (Stationary Process):} Điều kiện dừng yếu/dừng nghiêm ngặt, kết quả tiệm cận (Asymptotic results: Định lý giới hạn trung tâm CLT cho chuỗi phụ thuộc, tính vững của hiệp phương sai mẫu, công thức Bartlett).
+    \item \textbf{Ước lượng xu hướng và tính mùa vụ (Trend \& Seasonality):} Phân rã chuỗi thời gian (cộng gộp/nhân), lọc cổ điển (Moving Average), phương pháp tham số (Polynomial, Fourier Harmonics) và nhận diện điểm gãy cấu trúc (Structural Breaks).
+    \item \textbf{Phương pháp phi tham số (Nonparametric Methods):} Hồi quy hạt nhân phi tham số (Kernel Smoothing: Nadaraya-Watson), Hồi quy đa thức cục bộ (LOESS/LOWESS), Phân rã STL kháng nhiễu (Robust STL Decomposition) tách xu thế và mùa vụ linh hoạt.
+    \item \textbf{Chuỗi thời gian đa chiều (Multidimensional Time Series):} Mô hình Vector Autoregressive (VAR), Vector Moving Average (VMA), VARMA/VARIMA; điều kiện dừng đa biến, ước lượng tham số (Multivariate OLS, MLE), kiểm định quan hệ nhân quả Granger (Granger Causality).
+    \item \textbf{Dự báo \& Phân rã phương sai (Forecasting \& Variance Decomposition):} Dự báo vector $h$-bước, dải tin cậy sai số; phân rã phương sai sai số dự báo (FEVD - Forecast Error Variance Decomposition); phân tích hàm phản ứng đẩy (IRF - Impulse Response Functions) mô phỏng cú sốc lan truyền.
+    \item \textbf{Ứng dụng kinh tế - tài chính (Economic \& Financial Modeling):} Mô hình hóa dữ liệu vĩ mô và tài chính thực tế, tạo giá trị kể chuyện (Data Storytelling).
+\end{enumerate}
+
+\subsection{Bài toán Nghiệp vụ Đề xuất (Business Problem Definition)}
+\textbf{Tên bài toán:} \textit{"Nghiên cứu tác động lan truyền giữa biến động vĩ mô Quốc tế \& Nội địa (Lạm phát, Lãi suất điều hành Fed/NHNN, Tỷ giá USD/VND) và Thị trường Tài chính Việt Nam (Chỉ số VN-Index, Phân hóa 5 Nhóm ngành Trụ cột Bluechips, S\&P 500, Giá Dầu thô) giai đoạn 2015 -- 2024".}
+
+\textbf{Ý nghĩa thực tiễn \& Kể chuyện (Storytelling Value):}
+\begin{itemize}
+    \item Khi Cục Dự trữ Liên bang Mỹ (Fed) thay đổi lãi suất điều hành (\texttt{FEDFUNDS}) hoặc giá dầu thế giới (\texttt{OIL\_WTI}) biến động mạnh, cú sốc đó truyền dẫn qua kênh tỷ giá thực tế (\texttt{USDVND}), lãi suất điều hành nội địa (\texttt{VN\_RATE}) và lạm phát Việt Nam (\texttt{VN\_CPI}) vào chỉ số \texttt{VNINDEX} như thế nào?
+    \item Mất bao lâu để thị trường chứng khoán Việt Nam hấp thụ một cú sốc vĩ mô (qua Hàm phản ứng đẩy IRF)? Biến số ngoại sinh hay nội địa nào đóng vai trò nguồn cơn gây ra biến động lớn nhất (qua Phân rã phương sai FEVD)? Khi xảy ra cú sốc tỷ giá và lãi suất, nhóm ngành nào trên sàn HOSE (Ngân hàng \texttt{VCB}, Công nghệ \texttt{FPT}, Thép \texttt{HPG}, Bất động sản \texttt{VIC}, Bán lẻ \texttt{MWG}) chịu tổn thương nặng nhất hay kháng cự tốt nhất?
+    \item Dữ liệu kinh tế vĩ mô có tính mùa vụ (chu kỳ quý, tiêu dùng cuối năm) và các điểm đứt gãy cấu trúc lớn (Đại dịch Covid-19 năm 2020, Đợt thắt chặt tiền tệ và khủng hoảng trái phiếu năm 2022), đòi hỏi sự phối hợp giữa phân rã phi tham số (Robust STL) và kiểm định điểm gãy cấu trúc (Chow test).
+\end{itemize}
+
+\subsection{Đánh Giá Tính Ứng Dụng Thực Tiễn \& Chân Dung Người Dùng (User Personas)}
+
+\textbf{1. Giá trị ứng dụng thực chất của hệ thống:}
+\begin{itemize}
+    \item \textbf{Kiến trúc Quản trị Dữ liệu chuẩn doanh nghiệp (Reference Architecture):} Sự kết hợp giữa mô hình \textbf{Medallion Lakehouse} (Bronze CSV $\to$ Silver Parquet Hive-partitioned $\to$ Gold DuckDB Star Schema) và hợp đồng kiểm định chất lượng dữ liệu tự động bằng \texttt{pandera} (\texttt{strict=True}) phản ánh đúng tiêu chuẩn kỹ nghệ dữ liệu hiện đại cho các hệ thống BI/Analytics tài chính.
+    \item \textbf{Xử lý triệt để bài toán lệch tần suất và độ trễ công bố (Publication Lag):} Sử dụng toán tử \texttt{ASOF JOIN} trong DuckDB kết hợp cộng bù độ trễ công bố thực tế (\texttt{release\_lag\_days}) để ghép nối chuỗi vĩ mô tháng vào chuỗi giao dịch ngày mà không gây rò rỉ dữ liệu tương lai (\textit{Look-ahead bias}).
+    \item \textbf{Chuyển hóa từ Dashboard mô tả (Descriptive) sang Hỗ trợ ra quyết định (Prescriptive):} Việc đóng gói ma trận phản ứng xung lực $\boldsymbol{\Psi}_h$ vào bộ nhớ RAM để tái tính toán tức thời quỹ đạo dự báo khi kéo thanh trượt cú sốc (\textit{What-if Stress Testing}) giúp người dùng định lượng ngay biên độ rủi ro trước các kịch bản chính sách.
+    \item \textbf{Khép kín kênh truyền dẫn Vĩ mô Quốc tế $\to$ Vĩ mô Nội địa $\to$ Ngành Cổ phiếu Việt Nam:} Khắc phục triệt để hạn chế chỉ dùng biến số Mỹ để giải thích VN-Index bằng cách bổ sung trực tiếp tỷ giá \texttt{USDVND}, lạm phát \texttt{VN\_CPI}, lãi suất \texttt{VN\_RATE} và 5 cổ phiếu đại diện ngành (\texttt{VN\_BLUECHIPS}).
+\end{itemize}
+
+\textbf{2. Phân định 3 nhóm đối tượng người dùng mục tiêu (Target User Personas) của Dashboard:}
+Sản phẩm Web Dashboard cuối cùng phục vụ 3 nhóm người dùng có nhu cầu nhận thức khác nhau, do đó giao diện được thiết kế theo kiến trúc \textbf{2 Chế độ Khung nhìn (Dual-Mode UX)} để tránh làm rối mắt người dùng nghiệp vụ bởi các thông số kỹ thuật:
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{|L{3.8cm}|Y|L{4.8cm}|}
+\hline
+\rowcolor{tableheader}
+\textbf{Chân dung Người dùng (User Persona)} & \textbf{Nhu cầu Nghiệp vụ \& Phân tích Cốt lõi} & \textbf{Chế độ Khung nhìn \& Các Tab Sử dụng Chính} \\
+\hline
+\textbf{1. Chuyên viên Phân tích Vĩ mô, Quản lý Quỹ \& Quản trị Rủi ro} \newline \textit{(Primary Business Users)} & Theo dõi xu thế thị trường, tương quan liên thị trường, mức độ phân hóa ngành Bluechips và kiểm tra sức chịu đựng danh mục (\textit{Stress-testing}) trước cú sốc lãi suất Fed/NHNN, tỷ giá USD/VND hoặc giá dầu. & \textbf{Chế độ Nghiệp vụ (Storytelling Mode):} \newline $\bullet$ \textbf{Tab 1} (Giám sát Thị trường, Tỷ giá \& Ngành Bluechips) \newline $\bullet$ \textbf{Tab 3} (Dự báo VAR Fan Chart \& FEVD) \newline $\bullet$ \textbf{Tab 4} (Mô phỏng What-if \& Mạng lưới Rủi ro PyVis) \\
+\hline
+\textbf{2. Chuyên gia Kinh tế lượng \& Nhà nghiên cứu Định lượng (Quant Researchers)} \newline \textit{(Analytical Users)} & Kiểm tra giả thuyết thống kê, đánh giá tính dừng của chuỗi, bóc tách xu thế/mùa vụ, xác nhận điểm gãy cấu trúc lịch sử và kiểm định nhân quả Granger / độ nhạy thứ tự biến Cholesky. & \textbf{Chế độ Nghiệp vụ \& Chẩn đoán:} \newline $\bullet$ \textbf{Tab 2} (Phân rã Robust STL \& Kiểm định Chow test) \newline $\bullet$ \textbf{Tab 3} (Ma trận Granger \& OIRF) \newline $\bullet$ \textbf{Tab 6} (Chẩn đoán dừng ADF/KPSS \& Correlogram Bartlett) \\
+\hline
+\textbf{3. Kỹ sư Dữ liệu \& Quản trị viên Hệ thống (Data Engineers / Stewards)} \newline \textit{(Internal Technical Users)} & Giám sát sức khỏe đường ống ETL, kiểm tra chứng chỉ hợp đồng dữ liệu \texttt{pandera}, tỷ lệ khuyết thiếu, phát hiện ngoại lai (Hampel Filter) và tra cứu Data Catalog / Lineage. & \textbf{Chế độ Quản trị Kỹ thuật (Engineering Mode):} \newline $\bullet$ \textbf{Tab 5} (Quản trị Hồ Dữ liệu, Pandera Contracts \& Sức khỏe Lakehouse) \\
+\hline
+\end{tabularx}
+\caption{Ma trận ánh xạ 3 nhóm đối tượng người dùng mục tiêu với kiến trúc 2 chế độ khung nhìn trên Dashboard}
+\end{table}
+
+\subsection{Bộ Dữ liệu Mở rộng Toàn diện \& Phương thức Thu thập Tự động (Dataset Specification)}
+Để phản ánh trung thực kênh truyền dẫn từ kinh tế toàn cầu vào thị trường Việt Nam, bộ dữ liệu được nâng cấp toàn diện lên \textbf{11 chuỗi chỉ số vĩ mô -- tài chính liên tục 10 năm (01/01/2015 -- 31/12/2024)} kết hợp với \textbf{5 chuỗi cổ phiếu trụ cột đại diện 5 ngành kinh tế trên sàn HOSE (\texttt{VN\_BLUECHIPS})}:
+
+\textbf{A. Nhóm 6 Chuỗi Thị trường Tài chính \& Tỷ giá Tần suất Ngày (\texttt{Daily}):}
+\begin{enumerate}
+    \item \textbf{Chỉ số VN-Index (\texttt{VNINDEX}):} Thị trường chứng khoán Việt Nam (biến mục tiêu trọng tâm) -- Tần suất Ngày, Đơn vị: Điểm -- Nguồn: Vietcap / HOSE qua thư viện \texttt{vnstock} (\texttt{source="VCI"}).
+    \item \textbf{Chỉ số S\&P 500 (\texttt{SP500}):} Thị trường tài chính Mỹ \& Khẩu vị rủi ro toàn cầu (\texttt{\^{}GSPC}) -- Tần suất Ngày, Đơn vị: Điểm -- Nguồn: Yahoo Finance (\texttt{yfinance}).
+    \item \textbf{Giá Dầu thô WTI (\texttt{OIL\_WTI}):} Chi phí năng lượng đầu vào \& hàng hóa thế giới (\texttt{CL=F}) -- Tần suất Ngày, Đơn vị: USD/thùng -- Nguồn: NYMEX / Yahoo Finance (\texttt{yfinance}). \textit{Lưu ý xử lý dị biệt kỹ thuật:} Đối với điểm dị biệt kỹ thuật ngày đáo hạn hợp đồng tương lai 20/04/2020 (giá đóng cửa của \texttt{CL=F} rơi xuống $-37.63\text{ USD/thùng}$), hệ thống áp dụng kỹ thuật cắt ngưỡng sàn dương tối thiểu (Winsorizing/Flooring tại $+0.01\text{ USD}$) hoặc đối chiếu kiểm chứng sang chuỗi WTI giao ngay (Spot FRED \texttt{DCOILWTICO} không bị âm) trước khi lấy logarit, vừa bảo toàn cú sốc sụt giảm lịch sử vừa ngăn ngừa phát sinh \texttt{NaN}/$-\infty$ làm vỡ hợp đồng Pandera (\texttt{nullable=False}) và lỗi kiểm định nghiệm đơn vị.
+    \item \textbf{Lợi suất Trái phiếu Chính phủ Mỹ 10 năm (\texttt{US10Y}):} Lãi suất phi rủi ro quốc tế \& chi phí vốn ngoại (\texttt{\^{}TNX}) -- Tần suất Ngày, Đơn vị: \% -- Nguồn: CBOE / Yahoo Finance (\texttt{yfinance}).
+    \item \textbf{Chỉ số Dollar Index (\texttt{DXY}):} Sức mạnh đồng USD quốc tế so với rổ 6 ngoại tệ mạnh (\texttt{DX-Y.NYB}) -- Tần suất Ngày, Đơn vị: Điểm -- Nguồn: ICE / Yahoo Finance (\texttt{yfinance}).
+    \item \textbf{Tỷ giá Giao ngay USD/VND (\texttt{USDVND}):} Kênh truyền dẫn áp lực tỷ giá trực tiếp vào dòng vốn ngoại và chính sách tiền tệ Việt Nam (\texttt{VND=X}) -- Tần suất Ngày, Đơn vị: VND/USD -- Nguồn: Yahoo Finance (\texttt{yfinance}).
+\end{enumerate}
+
+\textbf{B. Nhóm 5 Chuỗi Kinh tế Vĩ mô Quốc tế \& Nội địa Việt Nam Tần suất Tháng (\texttt{Monthly}):}
+\begin{enumerate}[resume]
+    \item \textbf{Chỉ số Giá Tiêu dùng Mỹ (\texttt{CPI}):} Thước đo áp lực lạm phát Mỹ (\texttt{CPIAUCSL}) -- Tần suất Tháng, Đơn vị: Điểm Index -- Nguồn: FRED CSV (\texttt{fredgraph.csv?id=CPIAUCSL}).
+    \item \textbf{Lãi suất Điều hành Fed Funds (\texttt{FEDFUNDS}):} Lãi suất chính sách tiền tệ của Cục Dự trữ Liên bang Mỹ -- Tần suất Tháng, Đơn vị: \% -- Nguồn: FRED CSV (\texttt{fredgraph.csv?id=FEDFUNDS}).
+    \item \textbf{Chỉ số Sản xuất Công nghiệp Mỹ (\texttt{INDPRO}):} Chu kỳ sản xuất thực tế \& cầu nhập khẩu toàn cầu -- Tần suất Tháng, Đơn vị: Điểm Index -- Nguồn: FRED CSV (\texttt{fredgraph.csv?id=INDPRO}).
+    \item \textbf{Chỉ số Giá Tiêu dùng / Lạm phát Việt Nam (\texttt{VN\_CPI}):} Thước đo lạm phát nội địa Việt Nam -- Tần suất Tháng, Đơn vị: Điểm Index / \% YoY -- Nguồn: Chuỗi CPI tháng chuẩn của IMF cho Việt Nam đồng bộ qua FRED CSV (\texttt{id=VNDCPIALLMINMEI}) hoặc trực tiếp từ cổng IMF IFS API (\texttt{PCPI\_IX} tần suất \texttt{M}). \textit{Lưu ý kỹ thuật:} Tuyệt đối không sử dụng các mã \texttt{FPCPITOTLZGVNM} / \texttt{FP.CPI.TOTL} từ World Bank do đây là dữ liệu tần suất Năm (Annual); việc đưa chuỗi năm vào nội suy sẽ làm sai lệch và tạo thành phần mùa vụ giả tạo khi phân rã Robust STL (\texttt{period=12}) ở Phần 4.
+    \item \textbf{Lãi suất Điều hành / Chiết khấu NHNN Việt Nam (\texttt{VN\_RATE}):} Phản ánh phản ứng chính sách tiền tệ của Ngân hàng Nhà nước Việt Nam (\textit{State Bank of Vietnam}) -- Tần suất Tháng, Đơn vị: \% -- Nguồn: IMF International Financial Statistics đồng bộ qua FRED CSV (\texttt{INTDSRVNM193N}).
+\end{enumerate}
+
+\textbf{C. Nhóm 5 Chuỗi Cổ phiếu Trụ cột Phân hóa Ngành tại Việt Nam (\texttt{VN\_BLUECHIPS}):}
+\begin{itemize}
+    \item Bao gồm 5 mã cổ phiếu đầu ngành đã khai báo trong \texttt{config.py}: \textbf{\texttt{VCB}} (Ngân hàng -- nhạy cảm lãi suất/tỷ giá), \textbf{\texttt{FPT}} (Công nghệ \& Xuất khẩu phần mềm -- hưởng lợi USD tăng), \textbf{\texttt{HPG}} (Thép \& Công nghiệp nặng -- nhạy cảm chu kỳ sản xuất và giá nguyên liệu), \textbf{\texttt{VIC}} (Bất động sản -- nhạy cảm chi phí vốn và trái phiếu), \textbf{\texttt{MWG}} (Bán lẻ tiêu dùng -- nhạy cảm lạm phát \texttt{VN\_CPI} và sức mua nội địa).
+    \item \textbf{Nguồn \& Cách lấy tự động:} Tải tự động 10 năm dữ liệu OHLCV (2015 -- 2024) thông qua hàm \texttt{fetch\_vnstock\_data(symbol)} (\texttt{source="VCI"}) trong \texttt{ingest\_raw.py} và lưu trữ vào bảng chuyên biệt \texttt{fact\_vn\_bluechips} trong DuckDB Gold để phục vụ phân tích độ nhạy ngành ở Phần 6 và Phần 8.
+\end{itemize}
+
+\begin{tcolorbox}[colback=lightbg, colframe=accent, title=\textbf{CƠ CHẾ TỰ ĐỘNG HÓA THU THẬP \& ĐỒNG BỘ KIẾN TRÚC MÃ NGUỒN 8 PHÂN HỆ}]
+    \small
+    \begin{itemize}
+        \item \textbf{Cơ chế thu thập tự động 100\% bằng Python (Không cần nhập tay hay API Key trả phí):}
+        \begin{enumerate}[label=\arabic*)]
+            \item \textit{Tỷ giá \texttt{USDVND}:} Gọi trực tiếp hàm \texttt{fetch\_yfinance\_data("VND=X")} đã có trong \texttt{src/01\_data\_engineering/ingest\_raw.py}.
+            \item \textit{Vĩ mô nội địa \texttt{VN\_CPI} và \texttt{VN\_RATE}:} Gọi hàm \texttt{fetch\_fred\_data(url)} tải CSV trực tiếp từ cổng FRED/IMF với mã CPI tháng chuẩn \texttt{id=VNDCPIALLMINMEI} (IMF IFS). Đối với lãi suất điều hành \texttt{VN\_RATE} (\texttt{id=INTDSRVNM193N}), do IMF có thể cập nhật trễ các tháng cuối năm 2023--2024, hệ thống tích hợp thêm cơ chế đối chiếu / cập nhật bổ sung từ biểu lãi suất tái cấp vốn và chiết khấu chính thức của Ngân hàng Nhà nước Việt Nam (SBV) để đảm bảo đủ 120 tháng liên tục (2015 -- 2024), loại bỏ triệt để rủi ro khuyết đuôi dữ liệu.
+            \item \textit{Rổ 5 cổ phiếu \texttt{VN\_BLUECHIPS} (\texttt{VCB, FPT, HPG, VIC, MWG}):} Vòng lặp gọi hàm \texttt{fetch\_vnstock\_data(ticker)} từ thư viện \texttt{vnstock}, lưu vào \texttt{data/01\_bronze/BLUECHIP\_\{ticker\}\_raw.csv} và nạp vào bảng \texttt{fact\_vn\_bluechips}.
+        \end{enumerate}
+        \item \textbf{Cơ chế Tự động hóa Thu thập \& Đồng bộ Kiến trúc Mã nguồn 8 Phân hệ:}
+        \begin{itemize}
+            \item \textbf{Phần 1 (\texttt{config.py}, \texttt{ingest\_raw.py}, \texttt{clean\_transform.py}, \texttt{build\_lakehouse.py}):} Bổ sung \texttt{USDVND}, \texttt{VN\_CPI}, \texttt{VN\_RATE} vào \texttt{INDICATORS}; bổ sung cộng bù độ trễ công bố (\texttt{release\_lag\_days}) khi tạo view \texttt{v\_market\_macro\_asof}; nạp thêm bảng \texttt{fact\_vn\_bluechips}; cập nhật \texttt{test\_data\_engineering.py} (\texttt{len(close\_cols) == 6}).
+            \item \textbf{Phần 2 (\texttt{schemas.py}, \texttt{quality\_check.py}):} Mở rộng danh sách \texttt{Check.isin} trong \texttt{FactTimeseriesSchema}, \texttt{DecompositionSchema}, \texttt{ChowTestSchema}; thêm cột \texttt{USDVND\_close}, \texttt{USDVND\_log\_return} vào \texttt{AlignedMarketDailySchema} và \texttt{vn\_cpi}, \texttt{vn\_rate} vào \texttt{MacroMonthlySchema}; bổ sung \texttt{BluechipsSchema}.
+            \item \textbf{Phần 3 \& Phần 4 (\texttt{data\_transformation.py}, \texttt{decomposition.py}, \texttt{visualizations.py}):} Chạy tự động pipeline kiểm định dừng ADF/KPSS và phân rã Robust STL + Chow test trên các chuỗi mới; Phần 4 bổ sung hàm Python trả về trực tiếp đối tượng \texttt{plotly.graph\_objects.Figure} từ DuckDB để đồng bộ giao diện với Phần 8.
+            \item \textbf{Phần 5, 6, 7, 8:} Phần 5 cập nhật cấu hình VAR/VARX với kênh truyền dẫn tỷ giá \texttt{USDVND} và biến giả cấu trúc cho lãi suất điều hành; Phần 6 bổ sung biểu đồ so sánh sức mạnh tương đối (Relative Performance) và độ nhạy 5 ngành \texttt{VN\_BLUECHIPS}; Phần 7 bổ sung thanh trượt cú sốc tỷ giá \texttt{USDVND} \& lãi suất; Phần 8 tổ chức lại giao diện theo 2 chế độ khung nhìn (Dual-Mode UX).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+% ==================== PHẦN 2: KIẾN TRÚC QUẢN TRỊ DỮ LIỆU ====================
+\section{Kiến Trúc Quản Trị Dữ Liệu \& Nền Tảng Kỹ Thuật (Data Management)}
+
+Học phần có tên \textbf{"Quản trị dữ liệu và Trực quan hóa"}, do đó khâu \textbf{Quản trị dữ liệu (Data Management)} cần được triển khai bài bản, chuyên nghiệp theo đúng chuẩn ngành khoa học máy tính:
+
+\subsection{Kiến trúc Lakehouse \& Hệ Quản trị Dữ liệu Phân tích (OLAP Engine)}
+\begin{itemize}
+    \item \textbf{Công nghệ lưu trữ OLAP:} Sử dụng \textbf{DuckDB} kết hợp định dạng tệp cột \textbf{Apache Parquet}. DuckDB là hệ quản trị cơ sở dữ liệu OLAP in-process hiện đại, tối ưu hóa xử lý véc-tơ (vectorized query execution) cực nhanh trên dữ liệu chuỗi thời gian, hoàn toàn đáp ứng nội dung Chương 2 (Hệ thống quản lý tệp) và Chương 3 (Mô hình OLAP) của học phần.
+    \item \textbf{Tổ chức Dữ liệu Phân tầng (Medallion Architecture):}
+    \begin{itemize}
+        \item \textbf{Bronze Layer (Raw Data):} Lưu trữ dữ liệu thô tải từ API dưới dạng CSV nguyên bản bất biến (Immutable audit trail) kèm timestamp tải cho 11 chỉ số vĩ mô -- thị trường và 5 mã cổ phiếu đầu ngành \texttt{VN\_BLUECHIPS}.
+        \item \textbf{Silver Layer (Cleaned \& Partitioned Parquet):} Dữ liệu đã làm sạch, xử lý khuyết thiếu, đồng bộ lịch giao dịch HOSE/NYSE qua forward-fill không rò rỉ dữ liệu (\texttt{market\_daily.parquet}), chuỗi vĩ mô Quốc tế \& Việt Nam hợp nhất kèm ngày hiệu lực công bố (\texttt{macro\_monthly.parquet}), dữ liệu 5 cổ phiếu trụ (\texttt{vn\_bluechips\_daily.parquet}), và kho phân vùng Hive-style theo \texttt{indicator=\{key\}/year=\{YYYY\}/} hỗ trợ Partition Pruning.
+        \item \textbf{Lưu ý kỹ thuật về Quy mô phân vùng (Giải quyết bài toán Small File Problem):} Với bộ dữ liệu quy mô vừa ($\sim 16.000 \div 28.000$ bản ghi), việc chia nhỏ thành 80--110 phân vùng Hive theo \texttt{(indicator, year)} khiến mỗi tệp Parquet vật lý chỉ nặng vài chục KB. Trong môi trường Big Data thực tế, nhiều tệp quá nhỏ sẽ gây chi phí I/O mở tệp (\textit{Small File Problem}). Do đó, hệ thống duy trì song song \textbf{2 chiến lược lưu trữ ở tầng Silver}: (1) Các tệp Parquet hợp nhất theo tần suất (\texttt{market\_daily.parquet}, \texttt{macro\_monthly.parquet}) tối ưu cho quét tuần tự tốc độ cao, và (2) Kho phân vùng Hive-style dùng để kiểm chứng thực nghiệm cơ chế \textbf{Partition Pruning} của bộ tối ưu hóa truy vấn DuckDB theo đúng yêu cầu học thuật của môn học.
+        \item \textbf{Gold Layer (Analytical Star Schema Mart):} CSDL DuckDB tập trung (\texttt{financial\_macro.duckdb}) chứa các bảng chiều, bảng trung tâm \texttt{fact\_timeseries}, bảng cổ phiếu ngành \texttt{fact\_vn\_bluechips}, các bảng phân rã, chẩn đoán dừng, và các bảng lưu trữ kết quả mô hình VAR/FEVD/IRF.
+    \end{itemize}
+\end{itemize}
+
+\subsection{Thiết kế Mô hình Dữ liệu (Star Schema Design)}
+\begin{tcolorbox}[colback=white, colframe=secondary, title=\textbf{Lược đồ Star Schema Mở rộng trong DuckDB (\texttt{financial\_macro.duckdb})}]
+    \begin{itemize}
+        \item \textbf{Bảng Chiều Thời gian (\texttt{dim\_date}):} 3.653 dòng (2015 -- 2024), \texttt{date\_key (PK, INT), full\_date (DATE), year, quarter, month, day, day\_name, is\_weekend, is\_trading\_day}.
+        \item \textbf{Bảng Chiều Chỉ số (\texttt{dim\_indicator}):} Danh mục các chỉ số vĩ mô -- tài chính chuẩn hóa (bao gồm 8 chỉ số nền tảng và các chỉ số mở rộng \texttt{USDVND}, \texttt{VN\_CPI}, \texttt{VN\_RATE}), \texttt{indicator\_key (PK, VARCHAR), indicator\_name, category, frequency, unit, release\_lag\_days, source, description}.
+        \item \textbf{Bảng Sự kiện / Điểm gãy (\texttt{dim\_events}):} 3 sự kiện lớn định hình kinh tế vĩ mô (\texttt{EVT\_COVID19\_CRASH}, \texttt{EVT\_FED\_RATE\_HIKE\_2022}, \texttt{EVT\_VN\_BOND\_CRUNCH\_2022}), \texttt{event\_key (PK), event\_name, event\_date, category, impact\_level, description}.
+        \item \textbf{Bảng Fact Chuỗi thời gian (\texttt{fact\_timeseries}):} Lưu trữ toàn bộ các chuỗi chỉ số vĩ mô và thị trường (\texttt{date\_key (FK), indicator\_key (FK), raw\_value, log\_value, diff\_value, stationary\_value, daily\_return, log\_return, volume, outlier\_flag}). Đạt chứng nhận Data Health Certificate với bộ quy tắc Pandera (\texttt{strict=True}).
+        \item \textbf{Bảng Fact Cổ phiếu Ngành Trụ cột (\texttt{fact\_vn\_bluechips}):} Lưu trữ dữ liệu giao dịch OHLCV và lợi suất của 5 cổ phiếu đại diện ngành (\texttt{VCB}, \texttt{FPT}, \texttt{HPG}, \texttt{VIC}, \texttt{MWG}), \texttt{date\_key (FK), ticker, sector\_name, open, high, low, close, volume, daily\_return, log\_return}.
+        \item \textbf{Bảng Phân rã Chuỗi (\texttt{fact\_decomposition}):} Lưu trữ kết quả phân rã do Phần 4 nạp vào, \texttt{date\_key (FK), indicator\_key (FK), raw\_value, trend\_component, seasonal\_component, residual\_component, seasonally\_adjusted, method}.
+        \item \textbf{Bảng Điểm gãy Cấu trúc (\texttt{fact\_chow\_test}):} Bản ghi kiểm định Chow test do Phần 4 nạp vào, \texttt{event\_key, indicator\_key, f\_stat, p\_value, df\_num, df\_denom, is\_significant}.
+        \item \textbf{Bảng Chẩn đoán Tính dừng (\texttt{p3\_stationarity\_diagnostics}):} Bản ghi kiểm định đối ứng ADF vs KPSS do Phần 3 nạp vào, kèm bảng \texttt{p3\_acf\_pacf} lưu hệ số tự tương quan và dải Bartlett.
+        \item \textbf{Các Views OLAP chuyên sâu:} \texttt{v\_market\_macro\_asof} (nối \texttt{ASOF JOIN} trên mốc ngày công bố thực tế \texttt{effective\_release\_date = period\_date + release\_lag\_days} chống tuyệt đối rò rỉ dữ liệu tương lai), \texttt{v\_technical\_window\_features} (đẩy tính toán Window Function SMA/Volatility xuống CSDL), \texttt{v\_sector\_relative\_strength} (so sánh sức mạnh 5 ngành Bluechips với VN-Index), \texttt{v\_indicator\_summary}, \texttt{v\_aligned\_monthly}.
+        \item \textbf{Lược đồ Bảng Kết quả Mô hình VAR/VARX (Phần 5 nạp):} Chuẩn hóa cột khóa phân định mô hình \texttt{model\_frequency} (\texttt{'DAILY'} vs \texttt{'MONTHLY'}) và cấu trúc khóa chính composite tường minh trong 4 bảng kết quả DuckDB Gold để kết nối chuẩn xác với Phần 7 và Phần 8:
+        \begin{itemize}
+            \item \texttt{fact\_var\_forecast}: Khóa chính \texttt{(model\_frequency, indicator\_key, horizon)}, lưu vector dự báo $h=1\dots 12$ kỳ (\texttt{forecast\_return}), các dải tin cậy $50\%, 80\%, 95\%$ (\texttt{lower\_50, upper\_50, lower\_80, upper\_80, lower\_95, upper\_95}), và mức điểm chỉ số quy đổi ngược tích lũy (\texttt{forecast\_level, lower\_level\_95, upper\_level\_95}).
+            \item \texttt{fact\_granger\_causality}: Khóa chính \texttt{(model\_frequency, cause\_key, effect\_key, lag\_p)}, lưu giá trị thống kê $F/\chi^2$ (\texttt{f\_stat}), $p$-value (\texttt{p\_value}) và cờ ý nghĩa thống kê (\texttt{is\_significant}).
+            \item \texttt{fact\_fevd}: Khóa chính \texttt{(model\_frequency, target\_key, shock\_key, horizon)}, lưu tỷ lệ phân rã phương sai sai số dự báo (\texttt{variance\_share} từ $0.0 \div 1.0$).
+            \item \texttt{fact\_irf}: Khóa chính \texttt{(model\_frequency, impulse\_key, response\_key, horizon)}, lưu giá trị phản ứng xung lực Cholesky trực giao (\texttt{irf\_value}) kèm khoảng tin cậy sai số chuẩn (\texttt{lower\_ci, upper\_ci}).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\subsection{Cấu trúc Kho Mã nguồn Dự án (Repository Structure)}
+{\footnotesize
+\begin{verbatim}
+IT5425-Project-TimeSeries/
+|-- data/
+|   |-- 01_bronze/              # Raw CSV crawled from APIs (11 indicators + 5 Bluechips)
+|   |-- 02_silver/              # Parquet Silver: market_daily, macro_monthly, partitioned/
+|   +-- 03_gold/                # DuckDB Star Schema Lakehouse: financial_macro.duckdb
+|-- src/
+|   |-- 01_data_engineering/    # P1: DuckDB Lakehouse, Incremental ETL, DataLoader SDK (Lead)
+|   |-- 02_data_governance/     # P2: Pandera Contracts, Hampel Filter, Data Catalog (TV Long)
+|   |-- 03_stationarity/        # P3: Stationarity (ADF/KPSS), Bartlett Correlogram (TV Duong)
+|   |-- 04_decomposition/       # P4: Robust STL, Chow Test, Small Multiples (TV Tuan)
+|   |-- 05_multidim_var/        # P5: Multidim VAR/VARX, Fan Chart & FEVD Service (TV Duc)
+|   |-- 06_market_viz/          # P6: Interactive Market & Bluechips Visual Monitor (Lead)
+|   |-- 07_scenario_sim_viz/    # P7: What-if Scenario Engine & PyVis Network Graph (TV Huy)
+|   +-- 08_web_dashboard/       # P8: Streamlit Dual-Mode Dashboard & Storytelling (TV Dung)
+|-- reports/
+|   |-- figures/                # High-res 300 DPI figures & interactive HTML artifacts
+|   |-- data_health_report.json # Data Health Certificate (Machine-readable)
+|   +-- chapters/               # 6 chương báo cáo đồng bộ với phân công chuyên môn:
+|       |-- 01_tong_quan.tex    # Ch.1: Tổng quan & bài toán nghiệp vụ (P1 - Lead)
+|       |-- 02_lakehouse.tex    # Ch.2: DuckDB Lakehouse & Governance (P1 & P2)
+|       |-- 03_stationarity.tex # Ch.3: Biến đổi dữ liệu & ADF/KPSS (P3 - Dương)
+|       |-- 04_decomp_chow.tex  # Ch.4: Phân rã STL & Chow test (P4 - Tuấn)
+|       |-- 05_var_model.tex    # Ch.5: Mô hình VAR/VARX & Fan Chart (P5 - Đức)
+|       +-- 06_dashboard.tex    # Ch.6: Trực quan hóa & Dashboard (P6, P7, P8)
+|-- tests/                      # Automated Unit Tests covering P1..P8
+|-- BaoCao.tex / BaoCao.pdf     # Comprehensive Final Project Report
+|-- README.md                   # Architecture Guide, Data Lineage & Pipeline Runbook
++-- requirements.txt            # Project Python dependencies
+\end{verbatim}
+}
+
+% ==================== PHẦN 3: MA TRẬN 8 PHẦN CHUYÊN MÔN & PHÂN CÔNG ====================
+\section{Ma Trận 8 Phần Chuyên Môn \& Kế Hoạch Phân Công Chuẩn Hóa Theo Đề Cương}
+
+Đề tài bám sát $100\%$ chủ đề kỹ thuật được giảng viên giao cho nhóm:
+\begin{tcolorbox}[colback=lightbg, colframe=primary, title=\textbf{CHỦ ĐỀ CHÍNH THỨC CỦA ĐỀ TÀI (COURSE PROJECT TOPIC)}]
+    \textit{"Time series, Statistics for stationary process: Asymptotic results for stationary time series. Estimating trend and seasonality. Nonparametric methods. Multidimensional time series, multidimensional ARMA and ARIMA models, parameter estimation, forecasting, variance decomposition; Statistical applications to economics, modelling of economics and financial data."}
+\end{tcolorbox}
+
+Để hiện thực hóa trọn vẹn chủ đề trên theo đúng định hướng cốt lõi của giảng viên \textbf{"tập trung vào Quản trị dữ liệu \& Trực quan hóa, không sa đà vào toán lý thuyết hay AI"}, dự án được chuẩn hóa thành \textbf{3 Trụ cột Chiến lược vững chắc} gồm \textbf{8 phần chuyên môn kỹ thuật khép kín (End-to-End)}:
+\begin{enumerate}
+    \item \textbf{Trụ cột I: Quản trị Dữ liệu Kinh tế \& Tài chính (Data Engineering \& Governance -- 2 Phần):} Thu thập dữ liệu API thực tế, kiến trúc Lakehouse trên DuckDB OLAP, kiểm định chất lượng tự động với \texttt{pandera} theo chuẩn DAMA-DMBOK và quản lý Data Catalog.
+    \item \textbf{Trụ cột II: Quy Trình Biến Đổi Dữ Liệu \& Dịch Vụ Phân Tích (Data Transformation \& Statistical Services -- 3 Phần):} Đóng vai trò là các bước xử lý dữ liệu và trích xuất đặc trưng (Feature Engineering) phục vụ trực quan hóa, tận dụng thư viện chuẩn (\texttt{statsmodels}, \texttt{scipy}):
+    \begin{itemize}
+        \item \textit{Phần 3 (TV 3):} Quy trình Biến đổi Dữ liệu (Log, Sai phân), Kiểm định Dừng (ADF/KPSS) \& Trực quan hóa Chẩn đoán (Diagnostic Correlogram, Ngưỡng tiệm cận Bartlett).
+        \item \textit{Phần 4 (TV 4):} Phân rã Dữ liệu thành các Chiều Phân tích (Trend, Seasonality, Residual) \& Trực quan hóa Mùa vụ (Small Multiples, Structural Breaks).
+        \item \textit{Phần 5 (TV 5):} Dịch vụ Phân tích Mô hình VAR Đa chiều, Quản lý Lược đồ Dữ liệu Dự báo \& Trực quan hóa Sự không chắc chắn (Uncertainty Fan Chart, FEVD Stacked Area).
+    \end{itemize}
+    \item \textbf{Trụ cột III: Trực quan hóa Dữ liệu, Mô phỏng Kịch bản \& Kể chuyện Dữ liệu (Data Visualization \& Storytelling -- 3 Phần):} Ứng dụng các nguyên lý thị giác chuẩn mực (Claus Wilke, Stephen Few): Trực quan hóa tương tác và giám sát thị trường (Nến OHLCV, Volume profile, Rolling correlation, Linked Views), Mô phỏng What-if kịch bản kinh tế \& Trực quan hóa Đồ thị mạng lưới (PyVis Network Graph), và Kiến trúc Dashboard Streamlit tập trung dẫn dắt câu chuyện dữ liệu (Data Storytelling). Khâu khảo sát và kiểm định chất lượng dữ liệu cơ bản được thực hiện ở Phần 2.
+\end{enumerate}
+
+\textbf{Cơ chế phân bổ cho nhóm 7 thành viên:}
+\begin{itemize}
+    \item \textbf{Nhóm trưởng (Team Lead):} Đảm nhiệm \textbf{2 phần chuyên môn}, bao phủ hai mảng nội dung chính của môn học:
+    \begin{enumerate}[label=\alph*)]
+        \item \textbf{Phần 1 (Quản trị Dữ liệu, DuckDB Lakehouse \& Pipeline ETL):} Xây dựng hạ tầng dữ liệu trong Sprint 1 để cung cấp CSDL sạch cho cả nhóm.
+        \item \textbf{Phần 6 (Trực quan hóa Tương tác \& Giám sát Thị trường Tài chính -- Vĩ mô):} Tiếp nhận trực tiếp CSDL từ Phần 1, xây dựng module phân tích thị giác tương tác với biểu đồ nến OHLCV, Volume profile, ma trận tương quan đa tài sản trượt động và kỹ thuật Linked Views.
+    \end{enumerate}
+    \item \textbf{6 Thành viên còn lại (TV 2 $\to$ TV 7):} Mỗi thành viên phụ trách \textbf{1 phần chuyên môn độc lập} tương ứng (TV 2: Phần 2; TV 3: Phần 3; TV 4: Phần 4; TV 5: Phần 5; TV 6: Phần 7; TV 7: Phần 8), chịu trách nhiệm từ quy trình biến đổi dữ liệu, thiết kế trực quan hóa, viết báo cáo đến bảo vệ trong phiên vấn đáp.
+\end{itemize}
+
+\vspace{5pt}
+
+\subsection{Sơ Đồ Luồng Xử Lý \& Mối Quan Hệ Tiên Quyết Giữa 8 Phần Chuyên Môn}
+
+Hệ thống được thiết kế theo luồng công việc khép kín, trong đó kết quả đầu ra của phần đi trước là điều kiện tiên quyết cho các phần phía sau:
+
+\begin{tcolorbox}[colback=lightbg, colframe=primary, title=\textbf{SƠ ĐỒ CHUYỂN GIAO DỮ LIỆU \& QUAN HỆ TIÊN QUYẾT GIỮA 3 TRỤ CỘT}]
+    \small
+    \textbf{1. Trụ cột I: Quản trị \& Hạ tầng Dữ liệu (Hạ tầng nền tảng -- Hoàn thành sớm nhất):}
+    \begin{itemize}
+        \item \textbf{Phần 1} (DuckDB Lakehouse \& ETL -- \textit{Nhóm trưởng}) $\longrightarrow$ Bàn giao CSDL thô/chuẩn hóa cho $\longrightarrow$ \textbf{Phần 2} \& các module phân tích/trực quan.
+        \item \textbf{Phần 2} (Data Governance \& Quality Profiling) $\longrightarrow$ Cấp chứng chỉ dữ liệu sạch (\textit{Validated Gold Dataset}) \& Data Catalog cho $\longrightarrow$ \textbf{Phần 3, 4, 5, 6, 7, 8}.
+    \end{itemize}
+    \textbf{2. Trụ cột II: Quy Trình Biến Đổi Dữ Liệu \& Dịch Vụ Phân Tích (Data Transformation \& Analytics Services):}
+    \begin{itemize}
+        \item \textbf{Phần 3} (Biến đổi Dữ liệu \& Chẩn đoán Dừng) $\longrightarrow$ Bàn giao chuỗi dừng $I(0)$ \& bảng chẩn đoán ACF/Bartlett cho $\longrightarrow$ \textbf{Phần 5} (\textit{Tiên quyết cho VAR}) và tích hợp vào \textbf{Phần 8}.
+        \item \textbf{Phần 4} (Phân rã Dữ liệu thành Chiều Trend/Season/Residual) $\longrightarrow$ Bàn giao các trường dữ liệu phân tích đã tách và mốc điểm gãy cho $\longrightarrow$ \textbf{Phần 5} và \textbf{Phần 8}.
+        \item \textbf{Phần 5} (Mô hình $\text{VAR}(p)$, Granger, Dự báo Fan Chart \& FEVD) $\longrightarrow$ Bàn giao lược đồ bảng kết quả mô hình (Granger matrix, Fan forecast, FEVD proportions) cho $\longrightarrow$ \textbf{Phần 7} (\textit{Tiên quyết cho What-if Engine}) và \textbf{Phần 8}.
+    \end{itemize}
+    \textbf{3. Trụ cột III: Trực quan hóa Dữ liệu \& Web Dashboard (Trải nghiệm tương tác \& Kể chuyện):}
+    \begin{itemize}
+        \item \textbf{Phần 6} (Interactive Market Visual Analytics \& Giám sát Thị trường -- \textit{Nhóm trưởng}) $\longrightarrow$ Đóng gói Tab Giám sát Thị trường (Nến OHLCV, Volume Profile, Rolling Correlation, Linked Views) vào $\longrightarrow$ \textbf{Phần 8}.
+        \item \textbf{Phần 7} (Trực quan hóa Mô phỏng Kịch bản What-if \& Mạng lưới Tác động) $\longrightarrow$ Đóng gói Tab Giả lập động (Sliders, Recalculated Fan Chart, Interactive Network Graph PyVis, FEVD Stacked Area) vào $\longrightarrow$ \textbf{Phần 8}.
+        \item \textbf{Phần 8} (Kiến trúc Dashboard Tập trung, UX/UI, Visual Storytelling \& Master Slide) $\longrightarrow$ Tích hợp toàn bộ hệ thống, tối ưu hóa Caching/Session State, hoàn thiện kịch bản kể chuyện dữ liệu và điều phối buổi bảo vệ.
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+\subsubsection*{Bảng Ma trận Mối quan hệ Liên hệ \& Ràng buộc Tiên quyết Giữa 8 Phần Chuyên Môn}
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\textwidth}{|C{1.2cm}|C{2.7cm}|Y|Y|C{2.0cm}|}
+\hline
+\rowcolor{tableheader}
+\textbf{Phần} & \textbf{Người Phụ Trách} & \textbf{Điều Kiện Tiên Quyết Bắt Buộc (Prerequisites)} & \textbf{Sản Phẩm Đầu Ra Bàn Giao (Outputs / Handoff)} & \textbf{Tiếp Nhận Trực Tiếp} \\
+\hline
+\textbf{Phần 1} & \textbf{Lưu Phúc Bảo} \newline (202416131 - Lead) \newline \textit{\color{primary}[Đạt 100\% + Mở rộng]} & Không có ràng buộc nội bộ (Thu thập từ \texttt{vnstock}, \texttt{yfinance}, \texttt{FRED/IMF/SBV}). & CSDL DuckDB Gold Star Schema (\texttt{financial\_macro.duckdb} gồm 11 chỉ số + bảng \texttt{fact\_vn\_bluechips}), kho Parquet Silver, \texttt{ASOF JOIN} bù độ trễ công bố, SDK \texttt{DataLoader}. & Phần 2, 3, 4, 5, 6, 8 \\
+\hline
+\textbf{Phần 2} & \textbf{Nguyễn Thành Long} \newline (20235142) \newline \textit{\color{primary}[Đạt 100\% + Mở rộng]} & \textbf{Tiên quyết: Phần 1} (Dữ liệu nguồn trích xuất vào Lakehouse). & Bộ quy tắc Pandera Contracts (\texttt{strict=True} mở rộng cho \texttt{USDVND}, \texttt{VN\_CPI}, \texttt{VN\_RATE}, \texttt{BluechipsSchema}), Data Health Certificate, Hampel Filter, Data Catalog. & Phần 3, 4, 5, 6, 7, 8 \\
+\hline
+\textbf{Phần 3} & \textbf{Vũ Hoàng Dương} \newline (202416175) \newline \textit{\color{primary}[Đạt 100\% + Mở rộng]} & \textbf{Tiên quyết: Phần 1, 2} (Bộ dữ liệu Gold sạch đã kiểm định). & Pipeline biến đổi Log/Diff, ma trận đối ứng song song ADF vs KPSS nạp các chuỗi đạt $I(0)$ vào CSDL, dải Bartlett $\pm 1.96/\sqrt{T}$, bảng chẩn đoán dừng. & \textbf{Phần 5} (tiên quyết cho VAR), Phần 8 \\
+\hline
+\textbf{Phần 4} & \textbf{Nguyễn Minh Tuấn} \newline (20232356) \newline \textit{\color{primary}[Đạt 100\% + Mở rộng]} & \textbf{Tiên quyết: Phần 1, 2} (Dữ liệu chuỗi sạch từ DuckDB). & 3 chiều dữ liệu phân rã (Trend, Season, Residual) và \texttt{seasonally\_adjusted} trong \texttt{fact\_decomposition}, kết quả \texttt{fact\_chow\_test}, API trả về \texttt{plotly.Figure} trực tiếp + HTMLs. & \textbf{Phần 5}, Phần 8 \\
+\hline
+\textbf{Phần 5} & \textbf{Đỗ Hồng Đức} \newline (20235040) \newline \textit{\color{accent}[Sprint 3]} & \textbf{Tiên quyết: Phần 3} (Chuỗi dừng $I(0)$ qua \texttt{DataLoader}); Chuỗi khử mùa vụ \& biến giả điểm gãy từ \textbf{P4}. & Lược đồ kết quả VAR/VARX trong DuckDB Gold (\texttt{fact\_var\_forecast} dải tin cậy 50/80/95\%, \texttt{fact\_granger\_causality}, \texttt{fact\_fevd}, \texttt{fact\_irf}), SDK dịch vụ \texttt{var\_service.py}. & \textbf{Phần 7} (tiên quyết cho What-if), Phần 8 \\
+\hline
+\textbf{Phần 6} & \textbf{Lưu Phúc Bảo} \newline (202416131 - Lead) \newline \textit{\color{primary}[Đạt 100\% + Mở rộng]} & \textbf{Tiên quyết: Phần 1, 2} (CSDL DuckDB và dữ liệu chuỗi + 5 mã \texttt{VN\_BLUECHIPS} đã làm sạch). & Module Trực quan hóa Tương tác \& Giám sát Thị trường: Nến OHLCV, Sức mạnh tương đối 5 ngành Bluechips, Rolling Correlation Heatmap, Violin chu kỳ kinh tế, Linked Views. & \textbf{Phần 8} (Tích hợp Tab 1 Market Explorer) \\
+\hline
+\textbf{Phần 7} & \textbf{Trần Quang Huy} \newline (20235112) \newline \textit{\color{accent}[Sprint 3]} & \textbf{Tiên quyết: Phần 5} (Kết quả mô hình VAR/VARX, Granger, FEVD, IRF) \& \textbf{Phần 4} (\texttt{dim\_events}, \texttt{fact\_chow\_test}). & Module Mô phỏng What-if kịch bản cú sốc (Sliders động Lãi suất, Dầu, Tỷ giá \texttt{USDVND}, Dynamic Fan Chart $<0.1$s), Đồ thị Mạng lưới PyVis (lọc ngưỡng $p$-value), Sankey Diagram. & \textbf{Phần 8} (Tích hợp Tab 4 Simulator) \\
+\hline
+\textbf{Phần 8} & \textbf{Nguyễn Hữu Dũng} \newline (20235052) \newline \textit{\color{accent}[Sprint 4]} & \textbf{Tiên quyết: P1} (CSDL), \textbf{P2} (Quality), \textbf{P3--P5} (Model), \textbf{P6--P7} (UI components). & Web Dashboard Streamlit tập trung phân tách \textbf{2 Chế độ Khung nhìn (Dual-Mode UX: 4 Tabs Nghiệp vụ + 2 Tabs Kỹ thuật)}, Caching đa tầng, Master Slide, Storytelling 3 hồi. & Toàn nhóm \& Giảng viên \\
+\hline
+\end{tabularx}
+\caption{Bảng ma trận quan hệ phụ thuộc và điều kiện tiên quyết giữa 8 phần chuyên môn kỹ thuật (Chuẩn hóa Đề cương)}
+\end{table}
+
+\clearpage
+\subsection{Bản Đặc Tả Chi Tiết 8 Phần Chuyên Môn Kỹ Thuật}
+
+\vspace{5pt}
+
+% ----- PHẦN 1 -----
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 1: DATA ENGINEERING, LAKEHOUSE, INCREMENTAL INGESTION \& DUCKDB OLAP (NHÓM TRƯỞNG -- XONG SỚM NHẤT)}]
+    \textbf{Người phụ trách:} \textbf{Nhóm trưởng (TV 1 - Lead)} -- \textit{Cam kết tập trung triển khai và hoàn thành sớm nhất trong Sprint 1 làm hạ tầng nền tảng cho toàn bộ dự án.}\\
+    \textbf{Chuyên đề kỹ thuật:} \textit{Kỹ nghệ Dữ liệu Nâng cao, Hồ Dữ liệu Phân tầng, Pipeline Nạp Tăng dần \& Tối ưu Truy vấn DuckDB OLAP (Advanced Data Engineering, Medallion Lakehouse, Incremental Ingestion, Partition Pruning \& ASOF Joins)}
+    \begin{itemize}
+        \item \textbf{Mối liên hệ công việc \& Ràng buộc tiên quyết:}
+        \begin{itemize}
+            \item \textbf{Yêu cầu tiên quyết (Prerequisites):} \textbf{Không có ràng buộc nội bộ}. Phần 1 là mắt xích khởi đầu toàn bộ dự án, hoạt động độc lập và chịu trách nhiệm xây dựng nền tảng dữ liệu cho cả nhóm từ các nguồn API thực tế (\texttt{yfinance}, \texttt{fredapi}, \texttt{vnstock}).
+            \item \textbf{Đầu ra bàn giao \& Phối hợp (Outputs / Handoff):} Bàn giao CSDL DuckDB (\texttt{financial\_macro.duckdb}) với mô hình Star Schema chuẩn, kho tệp cột Apache Parquet phân vùng Hive-style, SDK \texttt{DataLoader} hỗ trợ Zero-copy Arrow memory streaming, và báo cáo benchmark hiệu năng cho \textbf{Phần 2} kiểm định chất lượng cùng \textbf{Phần 6, 8} (Trực quan hóa \& Dashboard).
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:}
+        \begin{itemize}
+            \item Lý thuyết về hệ thống tệp cột và mã hóa nén (Parquet Columnar Format, Run-length Encoding RLE, Dictionary Encoding, Snappy Compression); Cơ chế Cắt tỉa phân vùng (Partition Pruning) giúp giảm tải I/O đĩa.
+            \item Kiến trúc CSDL phân tích OLAP in-process và Thực thi truy vấn vector hóa (Vectorized Query Execution trong DuckDB); Cơ chế chia sẻ bộ nhớ không sao chép Zero-copy Apache Arrow.
+            \item Lý thuyết nối chuỗi thời gian lệch tần suất không rò rỉ dữ liệu: Thuật toán \textbf{\texttt{ASOF JOIN} (As-Of Join)} khớp mốc thời gian vĩ mô công bố chậm với chuỗi giao dịch hàng ngày; Khái niệm Watermarking và nạp dữ liệu tăng dần (Incremental Ingestion vs Full Refresh).
+            \item Tính toán đẩy xuống CSDL (Pushdown Computation): Sử dụng SQL Window Functions thay vì xử lý tuần tự trên ứng dụng.
+        \end{itemize}
+        \item \textbf{Quản trị dữ liệu \& Lập trình:}
+        \begin{itemize}
+            \item Xây dựng pipeline tự động hóa trích xuất dữ liệu từ các nguồn mở (\texttt{yfinance} cho \texttt{SP500, OIL\_WTI, US10Y, DXY, USDVND}; \texttt{FRED/IMF/World Bank} cho \texttt{CPI, FEDFUNDS, INDPRO, VN\_CPI, VN\_RATE}; và \texttt{vnstock} cho \texttt{VNINDEX} cùng 5 mã trụ \texttt{VN\_BLUECHIPS}: \texttt{VCB, FPT, HPG, VIC, MWG}).
+            \item Lập trình cơ chế \textbf{Watermarking \& Incremental Ingestion}: Tự động kiểm tra mốc \texttt{MAX(DateKey)} trong CSDL để chỉ kéo delta các phiên mới và thực thi câu lệnh \texttt{MERGE INTO / INSERT OR REPLACE} vào bảng Fact thay vì tải lại toàn bộ 10 năm.
+            \item Cấu trúc tệp cột Parquet tầng Silver kết hợp 2 chế độ: Tệp hợp nhất theo tần suất (\texttt{market\_daily.parquet}, \texttt{macro\_monthly.parquet} chống hiện tượng \textit{Small File Problem}) và kho phân vùng \textbf{Hive-style Partitioning} (\texttt{indicator=.../year=.../data.parquet}) phục vụ thực nghiệm Partition Pruning.
+            \item Xử lý điểm dị biệt kỹ thuật giá dầu âm ngày 20/04/2020 của \texttt{CL=F} trong \texttt{clean\_transform.py}: Áp dụng cơ chế cắt ngưỡng sàn dương tối thiểu (Winsorizing/Flooring tại $+0.01\text{ USD}$) hoặc đối chiếu kiểm chứng sang giá WTI giao ngay FRED (\texttt{DCOILWTICO}) trước khi lấy logarit, đảm bảo không sinh \texttt{NaN}/$-\infty$, bảo toàn tuyệt đối hợp đồng Pandera (\texttt{nullable=False}).
+            \item Xử lý kỳ nghỉ Tết Nguyên Đán khi forward-fill đồng bộ lịch HOSE/NYSE: Gán cờ \texttt{is\_trading\_day} chuẩn xác theo từng sàn. Trong các kỳ nghỉ Tết của Việt Nam (5--7 phiên liên tiếp HOSE đóng cửa trong khi NYSE vẫn giao dịch), việc forward-fill giá \texttt{VNINDEX} tạo chuỗi lợi suất bằng $0.0$; hệ thống thiết lập quy tắc chỉ lọc trên tập ngày giao dịch hiệu lực của thị trường mục tiêu (\texttt{is\_trading\_day = True}) khi tính lợi suất, ma trận tương quan và ước lượng mô hình, tránh làm trôi lệch biến động về $0$.
+            \item Thiết kế và triển khai CSDL DuckDB với mô hình hình sao (Star Schema: \texttt{dim\_date}, \texttt{dim\_indicator}, \texttt{dim\_events}, \texttt{fact\_timeseries}, \texttt{fact\_vn\_bluechips}).
+            \item Triển khai thuật toán \textbf{\texttt{ASOF JOIN}} trong DuckDB SQL có cộng bù độ trễ công bố thực tế (\texttt{effective\_release\_date = period\_date + release\_lag\_days}, ví dụ CPI tháng 5 công bố vào giữa tháng 6) để hợp nhất chuỗi vĩ mô vào dữ liệu giao dịch ngày mà triệt tiêu hoàn toàn Look-ahead bias.
+            \item Đẩy các phép tính biến động, trung bình trượt xuống CSDL bằng \textbf{SQL Window Functions}.
+            \item Đóng gói SDK \texttt{DataLoader} với cơ chế Zero-copy Arrow streaming và mở rộng phương thức \texttt{get\_stationary\_series()}, \texttt{get\_bluechips\_series()} hỗ trợ truy vấn nhanh cho Phần 5 và Phần 6.
+        \end{itemize}
+        \item \textbf{Trực quan hóa chuẩn mực:}
+        \begin{itemize}
+            \item Sơ đồ kiến trúc Medallion Lakehouse phân tầng chi tiết (Bronze raw $\to$ Silver Partitioned $\to$ Gold Star Schema).
+            \item Sơ đồ trực quan hóa thuật toán \texttt{ASOF JOIN} có bù độ trễ công bố so sánh với phép Left Join thông thường.
+            \item Biểu đồ Benchmark hiệu năng chuyên sâu đa chiều: So sánh DuckDB vs SQLite vs Pandas CSV trên 3 khía cạnh: Thời gian truy vấn (Query Time), Dung lượng lưu trữ đĩa (Storage Footprint), và Mức sử dụng bộ nhớ RAM (Memory Footprint) khi scale dữ liệu.
+        \end{itemize}
+        \item \textbf{Nội dung Báo cáo \& Slide:} Viết Chương 1 (Bối cảnh, nghiệp vụ bài toán) \& Chương 2, Mục 2.1 (Kiến trúc Quản trị Dữ liệu, Lakehouse, Incremental Pipeline \& DuckDB OLAP); Soạn slide trình bày mở đầu, kiến trúc kho dữ liệu và quy trình nạp dữ liệu tăng dần.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Tại sao hệ thống của em không tải lại toàn bộ 10 năm mỗi khi có dữ liệu mới, và cơ chế Incremental Ingestion hoạt động ra sao?"} (Trả lời: Cơ chế Watermark truy vấn \texttt{MAX(DateKey)} hiện hữu, chỉ kéo delta từ API và thực thi lệnh \texttt{MERGE INTO}, tiết kiệm 95\% thời gian I/O mạng và CPU).
+            \item \textit{"Khi kết hợp chuỗi ngày với chuỗi vĩ mô tháng công bố trễ (như CPI tháng 5 đến giữa tháng 6 mới công bố), em xử lý bằng kỹ thuật CSDL nào để không bị Look-ahead bias?"} (Trả lời: Em thiết lập cột ngày hiệu lực công bố \texttt{effective\_release\_date = period\_date + release\_lag\_days} trong tầng Silver, sau đó dùng toán tử \texttt{ASOF JOIN} trong DuckDB để khớp ngày giao dịch với bản ghi vĩ mô gần nhất đã thực sự công bố trước hoặc tại ngày đó).
+            \item \textit{"Cơ chế Hive-style Partitioning trong Parquet giúp tối ưu truy vấn như thế nào, và nhóm xử lý bài toán Small File Problem ra sao khi dữ liệu chỉ có vài chục nghìn dòng?"} (Trả lời: Cấu trúc \texttt{indicator=.../year=...} giúp bộ tối ưu hóa DuckDB thực hiện Partition Pruning, bỏ qua các thư mục năm không nằm trong mệnh đề \texttt{WHERE}. Đồng thời, nhận thức rõ việc chia nhỏ dữ liệu quy mô vừa thành hơn 80 tệp nhỏ sẽ gây chi phí mở tệp (Small File Problem) trong thực tế, nhóm lưu song song bảng hợp nhất \texttt{market\_daily.parquet} và bảng Fact trong DuckDB để đạt tốc độ quét vector nhanh nhất).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ----- PHẦN 2 -----
+\begin{tcolorbox}[colback=white, colframe=secondary, title=\textbf{PHẦN 2: DATA GOVERNANCE, AUTOMATED QUALITY PROFILING \& METADATA CATALOG}]
+    \textbf{Người phụ trách:} \textbf{Thành viên 2 (TV 2)} -- \textit{Triển khai song hành cùng Nhóm trưởng ngay trong Sprint 1 để kiểm định và cấp chứng chỉ chất lượng dữ liệu.}\\
+    \textbf{Chuyên đề kỹ thuật:} \textit{Quản trị Dữ liệu, Kiểm định Chất lượng Tự động \& Quản lý Siêu dữ liệu (Data Governance, Quality Profiling \& Metadata Catalog)}
+    \begin{itemize}
+        \item \textbf{Mối liên hệ công việc \& Ràng buộc tiên quyết:}
+        \begin{itemize}
+            \item \textbf{Yêu cầu tiên quyết (Prerequisites):} \textbf{Tiên quyết nhận dữ liệu từ Phần 1} (dữ liệu thô và các tệp Parquet tầng Bronze/Silver trong DuckDB).
+            \item \textbf{Đầu ra bàn giao \& Phối hợp (Outputs / Handoff):} Nghiệm thu chất lượng dữ liệu, cấp chứng nhận bộ dữ liệu sạch đạt chuẩn (\textit{Validated Gold Dataset}); bàn giao báo cáo Data Profiling, từ điển siêu dữ liệu (Data Catalog) và bảng theo dõi dòng dữ liệu (Data Lineage) cho toàn bộ các phần phân tích (\textbf{Phần 3, 4, 5}) và trực quan (\textbf{Phần 6, 7, 8}).
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:} Khung quản trị chất lượng dữ liệu DAMA-DMBOK với 6 tiêu chí cốt lõi (Completeness, Accuracy, Consistency, Timeliness, Validity, Uniqueness); Cơ sở toán học phát hiện ngoại lai (Outlier Detection) trong chuỗi thời gian: Rolling Hampel Filter (dựa trên trung vị và MAD), Moving Z-score; Lý thuyết về Schema Evolution và Data Drift (sự trôi dạt phân phối dữ liệu theo thời gian). Cơ chế phân biệt ranh giới giữa dị biệt kỹ thuật (cần can thiệp sàn dương để chống sập toán tử logarit) và cú sốc kinh tế thực có thực (cần bảo toàn biên độ).
+        \item \textbf{Quản trị dữ liệu \& Lập trình:}
+        \begin{itemize}
+            \item Xây dựng bộ quy tắc kiểm định dữ liệu tự động (Data Quality Testing) bằng thư viện \texttt{pandera} (\texttt{FactTimeseriesSchema}, \texttt{AlignedMarketDailySchema}, \texttt{MacroMonthlySchema} và \texttt{BluechipsSchema} bao quát đầy đủ các chỉ số quốc tế và nội địa \texttt{USDVND, VN\_CPI, VN\_RATE} cùng 5 cổ phiếu \texttt{VN\_BLUECHIPS} với \texttt{strict=True} đạt 100\%): kiểm tra Schema, kiểu dữ liệu, miền giá trị hợp lệ (Value bounds), tính đơn điệu thời gian (Monotonic Timestamps), tỷ lệ khuyết thiếu tối đa cho phép (\texttt{nullable=False}).
+            \item Phối hợp với Phần 1 kiểm chứng điểm dị biệt giá dầu âm ngày 20/04/2020: Đảm bảo sau bước cắt ngưỡng sàn dương kỹ thuật (Flooring), chuỗi \texttt{OIL\_WTI} vượt qua 100\% kiểm định miền giá trị dương nghiêm ngặt mà không sinh \texttt{NaN}, đồng thời cờ cảnh báo ngoại lai (\texttt{outlier\_flag}) vẫn được kích hoạt để đánh dấu sự kiện kinh tế lịch sử.
+            \item Tự động hóa pipeline gắn cờ bất thường (Anomaly/Outlier Flagging) và tạo báo cáo kiểm thử tự động (Quality Test Report) sau mỗi lần nạp dữ liệu mới.
+            \item Thiết kế và duy trì Data Catalog, Data Dictionary và sơ đồ Data Lineage từ nguồn API thô đến bảng Fact hoàn thiện.
+        \end{itemize}
+        \item \textbf{Trực quan hóa chuẩn mực:} Thiết kế Dashboard Giám sát Sức khỏe Dữ liệu (Data Health \& Profiling Dashboard): Heatmap ma trận dữ liệu khuyết (Missing Data Matrix), Biểu đồ phân phối biến thiên theo thời gian (Boxplot/Violin plot), Biểu đồ dải băng trượt phát hiện ngoại lai (Hampel Filter Bounds).
+        \item \textbf{Nội dung Báo cáo \& Slide:} Viết Chương 2, Mục 2.2 (Quản trị Dữ liệu, Kiểm định Chất lượng Tự động \& Data Catalog); Soạn slide và thuyết trình về hệ thống Data Governance \& Profiling.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Tại sao nhóm cần xây dựng pipeline Data Profiling tự động thay vì kiểm tra dữ liệu thủ công bằng Pandas?"} (Trả lời: Đảm bảo tính lặp lại, phát hiện sớm lỗi dữ liệu khuyết/drift ngay tại cổng vào, ngăn chặn hoàn toàn hiện tượng Garbage-in Garbage-out vào mô hình chuỗi thời gian).
+            \item \textit{"Làm thế nào để phân biệt một điểm dị biệt (Outlier) là do lỗi thu thập dữ liệu hay là một biến cố kinh tế có thực (Economic Shock)?"} (Trả lời: Kiểm tra chéo đa nguồn và đối chiếu liên thị trường; nếu nhiều chuỗi cùng biến động đột biến đồng thời thì đó là cú sốc hệ thống cần giữ lại, nếu chỉ 1 chuỗi vọt đơn lẻ vô lý thì gắn cờ làm sạch).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ----- PHẦN 3 -----
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 3: BIẾN ĐỔI DỮ LIỆU, KIỂM ĐỊNH TÍNH DỪNG \& TRỰC QUAN HÓA CHẨN ĐOÁN (THÀNH VIÊN 3)}]
+    \textbf{Người phụ trách:} \textbf{Thành viên 3 (TV 3)}\\
+    \textbf{Chuyên đề kỹ thuật:} \textit{Quy trình Biến đổi Dữ liệu, Kiểm định Nghiệm đơn vị \& Trực quan hóa Chẩn đoán Tính Dừng (Data Transformation Pipeline, Unit Root Diagnostics \& Visual Correlogram with Bartlett Bands)}
+    \begin{itemize}
+        \item \textbf{Mối liên hệ công việc \& Ràng buộc tiên quyết:}
+        \begin{itemize}
+            \item \textbf{Yêu cầu tiên quyết (Prerequisites):} Nhận bộ dữ liệu sạch đã kiểm định (\textit{Validated Gold Dataset}) từ \textbf{Phần 1 \& Phần 2}.
+            \item \textbf{Đầu ra bàn giao \& Phối hợp (Outputs / Handoff):} Cung cấp các chuỗi đã biến đổi dừng $I(0)$ lưu vào bảng Fact CSDL DuckDB, kết quả kiểm định nghiệm đơn vị ADF/KPSS, dải ngưỡng tiệm cận Bartlett $\pm 1.96/\sqrt{T}$ làm \textbf{tiền đề cho Phần 5} (Mô hình VAR) và bàn giao biểu đồ chẩn đoán cho \textbf{Phần 8}.
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:}
+        \begin{itemize}
+            \item Bản chất trực quan của Quá trình Dừng (Stationary Process): Tính ổn định của kỳ vọng và hiệp phương sai theo thời gian; Nguy cơ hồi quy giả mạo (Spurious Regression) và tương quan phi lý khi phân tích các chuỗi có xu thế trôi dạt.
+            \item Các phép biến đổi dữ liệu (Data Transformations): Log-transformation (ổn định phương sai), Sai phân bậc 1 ($d=1$, triệt tiêu xu thế trôi dạt), Tính tỷ suất sinh lời Log-returns.
+            \item Ý nghĩa tiệm cận của công thức Bartlett (Bartlett's Formula): Đóng vai trò là \textbf{ngưỡng chẩn đoán trực quan (Diagnostic Threshold)} trên biểu đồ tự tương quan ACF. Với giả thiết nhiễu trắng, dải tin cậy $95\%$ tiệm cận là $\pm 1.96/\sqrt{T}$; bất kỳ độ trễ nào vượt ra ngoài dải này thể hiện dữ liệu còn tính phụ thuộc thời gian cần xử lý.
+            \item Kiểm định nghiệm đơn vị chẩn đoán: Kiểm định ADF ($H_0$: chuỗi không dừng) đối chiếu với kiểm định KPSS ($H_0$: chuỗi dừng) để phân loại chính xác trạng thái chuỗi.
+        \end{itemize}
+        \item \textbf{Quản trị Dữ liệu \& Lập trình:}
+        \begin{itemize}
+            \item Xây dựng pipeline tự động thực thi các phép biến đổi dữ liệu (Log, Differencing), ghi trực tiếp các cột biến đổi (\texttt{log\_value}, \texttt{diff\_value}) vào bảng Fact trong DuckDB. Tiếp nhận an toàn chuỗi \texttt{OIL\_WTI} đã được xử lý sàn dương kỹ thuật từ Phần 1, triệt tiêu hoàn toàn rủi ro phát sinh \texttt{NaN}/$-\infty$ khi tính toán $\ln(P_t)$ và $\ln(P_t/P_{t-1})$.
+            \item Tận dụng thư viện chuẩn \texttt{statsmodels.tsa.stattools} để chạy kiểm định ADF, KPSS và tính toán hàm tự tương quan ACF/PACF (không tự viết thuật toán giải tích từ đầu).
+            \item Đóng gói module \texttt{data\_transformation.py} cung cấp chuỗi dừng $I(0)$ chuẩn hóa cho các module phân tích phía sau.
+        \end{itemize}
+        \item \textbf{Trực quan hóa chuẩn mực:}
+        \begin{itemize}
+            \item Interactive Correlogram (ACF/PACF) với dải ngưỡng chẩn đoán Bartlett $\pm 1.96/\sqrt{T}$ hiển thị dạng bóng mờ/đường nét đứt chuẩn mực.
+            \item Biểu đồ so sánh trực quan Trước vs Sau Biến đổi (Raw vs Transformed Line Chart): Làm nổi bật sự biến đổi từ chuỗi trôi dạt không ổn định sang chuỗi dừng dao động quanh mốc 0.
+            \item Ma trận nhiệt (Heatmap) chẩn đoán chéo $p$-value giữa ADF và KPSS giúp người phân tích đánh giá tính dừng tức thì.
+        \end{itemize}
+        \item \textbf{Nội dung Báo cáo \& Slide:} Viết Chương 3 (Biến đổi Dữ liệu, Kiểm định Nghiệm đơn vị \& Trực quan hóa Chẩn đoán); Soạn slide và thuyết trình chuyên đề biến đổi dữ liệu chuỗi thời gian.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Tại sao chuỗi thời gian không dừng lại nguy hiểm cho phân tích dữ liệu, và pipeline của em đã biến đổi dữ liệu như thế nào để đưa về dạng dừng?"} (Trả lời: Chuỗi không dừng có xu thế trôi dạt khiến các biến không liên quan vẫn có tương quan giả tạo cao; pipeline áp dụng log và sai phân bậc 1 để triệt tiêu xu thế, đưa kỳ vọng và phương sai về trạng thái ổn định bất biến thời gian).
+            \item \textit{"Em đã thiết kế biểu đồ chẩn đoán ACF/PACF như thế nào để người phân tích nhận diện nhanh tính phụ thuộc thời gian?"} (Trả lời: Sử dụng biểu đồ Correlogram với dải tiệm cận Bartlett $\pm 1.96/\sqrt{T}$ làm vạch ngưỡng chẩn đoán trực quan; bất kỳ độ trễ nào vượt qua dải này sẽ được cảnh báo dữ liệu chưa sạch tính phụ thuộc thời gian).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ----- PHẦN 4 -----
+\begin{tcolorbox}[colback=white, colframe=secondary, title=\textbf{PHẦN 4: PHÂN RÃ DỮ LIỆU THÀNH CÁC CHIỀU PHÂN TÍCH \& TRỰC QUAN HÓA MÙA VỤ (THÀNH VIÊN 4)}]
+    \textbf{Người phụ trách:} \textbf{Thành viên 4 (TV 4)}\\
+    \textbf{Chuyên đề kỹ thuật:} \textit{Phân rã Dữ liệu thành các Chiều Phân tích, Kỹ thuật Trích xuất Đặc trưng \& Trực quan hóa Mùa vụ Đa Khung Thời Gian (Data Decomposition, Feature Extraction \& Multi-temporal Seasonality Visualization)}
+    \begin{itemize}
+        \item \textbf{Mối liên hệ công việc \& Ràng buộc tiên quyết:}
+        \begin{itemize}
+            \item \textbf{Yêu cầu tiên quyết (Prerequisites):} Nhận dữ liệu chuỗi sạch từ DuckDB (\textbf{Phần 1 \& Phần 2}).
+            \item \textbf{Đầu ra bàn giao \& Phối hợp (Outputs / Handoff):} Tách chuỗi gốc thành 3 trường dữ liệu mới (\texttt{trend\_component}, \texttt{seasonal\_component}, \texttt{residual\_component}) lưu vào bảng \texttt{fact\_decomposition} trong DuckDB Gold; cung cấp chuỗi đã hiệu chỉnh mùa vụ và siêu dữ liệu điểm gãy cấu trúc (\texttt{fact\_chow\_test}) cho \textbf{Phần 5}; đồng thời cung cấp module hàm Python trả về trực tiếp đối tượng \texttt{plotly.graph\_objects.Figure} từ DuckDB (bên cạnh bộ 32+ tệp HTML lưu trữ minh chứng) để \textbf{Phần 8} render đồng bộ với bộ lọc thời gian Sidebar và chế độ Dark/Light mode mà không bị đóng khung cứng nhắc trong \texttt{iframe}.
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:}
+        \begin{itemize}
+            \item Phân rã chuỗi thời gian dưới góc độ Kỹ nghệ Đặc trưng (Feature Engineering): Phân tách một cột dữ liệu thô thành 3 chiều thông tin độc lập: Xu thế dài hạn ($T_t$), Chu kỳ mùa vụ lặp lại ($S_t$), và Nhiễu bất thường ($I_t$).
+            \item Tiêu chí lựa chọn mô hình Cộng gộp vs Mô hình Nhân: Đối với các chuỗi giá chứng khoán có xu thế tăng trưởng lũy thừa suốt 10 năm (\texttt{VNINDEX}, \texttt{SP500}), biên độ dao động mùa vụ tính trên giá gốc (\texttt{raw\_value}) sẽ phình to tỷ lệ thuận theo quy mô thị trường (mô hình nhân: $Y_t = T_t \times S_t \times I_t$). Để áp dụng thuật toán Robust STL (vốn xây dựng trên mô hình cộng gộp), hệ thống thực hiện phân rã trên không gian logarit: $\ln(Y_t) = T_t + S_t + I_t$. Khi đó, chuỗi đã khử mùa vụ quy đổi về mức giá thực tế được tính bằng công thức chuẩn xác: $\text{seasonally\_adjusted} = \exp(\text{log\_value} - \text{seasonal\_component})$, tránh hoàn toàn hiện tượng biên độ mùa vụ bị phóng đại sai lệch.
+            \item Chu chuẩn tham số chu kỳ mùa vụ (\texttt{period}) theo tần suất dữ liệu:
+            \begin{itemize}
+                \item Với \textbf{5 chuỗi kinh tế vĩ mô tần suất Tháng}: Thiết lập \texttt{period=12} (chu kỳ 12 tháng/năm chuẩn mực).
+                \item Với \textbf{6 chuỗi tài sản tần suất Ngày}: Khi phân rã trực tiếp trên chuỗi ngày, áp dụng \texttt{period=252} (chu kỳ một năm giao dịch tài chính) hoặc \texttt{period=21} (chu kỳ tháng giao dịch); hoặc tổng hợp chuỗi về trung bình tháng trước khi phân rã để trực quan hóa Seasonal Subseries Plot đồng bộ theo 12 tháng.
+            \end{itemize}
+            \item Phương pháp tham số vs Phi tham số: Phân rã tham số (Polynomial + Seasonal Dummies) và Phân rã phi tham số mềm dẻo (Robust STL Decomposition sử dụng thư viện chuẩn \texttt{statsmodels}).
+            \item Nhận diện điểm gãy cấu trúc (Structural Breaks via Chow test) đóng vai trò là siêu dữ liệu sự kiện (Event Metadata) và cung cấp biến giả chuyển đổi chế độ (Regime Shift Dummies) cho mô hình kinh tế lượng ở Phần 5.
+        \end{itemize}
+        \item \textbf{Quản trị Dữ liệu \& Lập trình:}
+        \begin{itemize}
+            \item Triển khai thuật toán Robust STL từ thư viện chuẩn \texttt{statsmodels.tsa.seasonal} cho toàn bộ danh mục chỉ số, phân định chính xác tham số chu kỳ \texttt{period=12} (cho chuỗi Tháng) và \texttt{period=252}/\texttt{period=21} (cho chuỗi Ngày).
+            \item Thiết kế Schema lưu trữ 3 thành phần phân rã trực tiếp vào bảng Gold \texttt{fact\_decomposition} trong DuckDB, hỗ trợ truy vấn chuỗi đã khử mùa vụ theo công thức chuẩn hóa: $\text{seasonally\_adjusted} = \exp(\text{log\_value} - \text{seasonal\_component})$ (hoặc $\text{log\_sa} = \text{log\_value} - \text{seasonal\_component}$ trên thang log).
+            \item Lập trình kiểm định điểm gãy cấu trúc Chow test tại các mốc biến động vĩ mô để gắn cờ sự kiện trong CSDL và xuất bản API hàm dựng đồ thị Plotly động cho giao diện Streamlit.
+        \end{itemize}
+        \item \textbf{Trực quan hóa chuẩn mực:}
+        \begin{itemize}
+            \item Biểu đồ 4 tầng phân rã tương tác (Raw, Trend, Seasonal, Residual) liên kết chung trục thời gian (Shared X-axis).
+            \item Áp dụng kỹ thuật \textbf{Small Multiples} (Claus Wilke): Biểu đồ Seasonal Subseries Plot (chia nhỏ biểu đồ theo từng tháng/quý qua các năm để phát hiện sự trôi dạt quy luật mùa vụ).
+            \item Biểu đồ chu kỳ Cycle Plot và Biểu đồ đường xu thế LOESS tích hợp nhãn chú thích điểm gãy cấu trúc (Event Annotations).
+        \end{itemize}
+        \item \textbf{Nội dung Báo cáo \& Slide:} Viết Chương 4 (Phân rã Dữ liệu thành các Chiều Phân tích \& Trực quan hóa Mùa vụ); Soạn slide và thuyết trình chuyên đề phân rã chuỗi thời gian.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Việc phân rã dữ liệu thành 3 thành phần Trend/Seasonality/Residual đem lại lợi ích gì cho việc quản trị dữ liệu trong kho Lakehouse?"} (Trả lời: Giúp làm giàu kho dữ liệu phân tích Gold layer, cho phép người dùng truy vấn linh hoạt chuỗi đã khử mùa vụ hoặc chỉ lấy xu thế dài hạn mà không cần tính toán lại từ đầu).
+            \item \textit{"Em đã áp dụng nguyên lý thị giác nào (Small Multiples, Visual Encoding) để trực quan hóa tính mùa vụ của các chỉ số kinh tế?"} (Trả lời: Áp dụng kỹ thuật Small Multiples của Claus Wilke và Tufte để tách từng tháng thành một khung nhìn con, giúp người dùng so sánh nhanh mẫu hình tiêu dùng cuối năm hoặc chu kỳ kinh tế mà không bị rối mắt bởi đồ thị chồng chéo).
+            \item \textit{"Tại sao chuỗi VN-Index không thể dùng công thức khử mùa vụ cộng gộp giản đơn raw - seasonal, và tham số period trong Robust STL được thiết lập thế nào giữa chuỗi Ngày và Tháng?"} (Trả lời: VN-Index tăng trưởng theo cấp số nhân trong 10 năm, nếu dùng mô hình cộng gộp $Y = T + S + I$ trên giá gốc thì biên độ dao động mùa vụ sẽ bị phóng đại giả tạo ở các năm sau. Em thực hiện Robust STL trên thang logarit và tính chuỗi khử mùa vụ chuẩn xác bằng $\exp(\text{log\_value} - \text{seasonal})$. Đồng thời, em phân định rạch ròi \texttt{period=12} cho chuỗi Tháng và \texttt{period=252} (hoặc chuyển về trung bình tháng) cho chuỗi Ngày để phản ánh đúng chu kỳ giao dịch).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ----- PHẦN 5 -----
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 5: DỊCH VỤ MÔ HÌNH HÓA ĐA BIẾN, QUẢN LÝ LƯỢC ĐỒ DỰ BÁO \& TRỰC QUAN HÓA SỰ KHÔNG CHẮC CHẮN (ĐỖ HỒNG ĐỨC)}]
+    \textbf{Người phụ trách:} \textbf{Đỗ Hồng Đức} --- MSSV: \textbf{20235040} (TV 5)\\
+    \textbf{Chuyên đề kỹ thuật:} \textit{Dịch vụ Phân tích Mô hình VAR Đa chiều, Quản lý Lược đồ Dữ liệu Dự báo \& Trực quan hóa Sự Không Chắc Chắn (Multivariate VAR Analytics Service, Forecast Output Schema Management \& Uncertainty Visualization)}
+    \begin{itemize}
+        \item \textbf{Mối liên hệ công việc \& Ràng buộc tiên quyết thực tế:}
+        \begin{itemize}
+            \item \textbf{Yêu cầu tiên quyết (Prerequisites):}
+            \begin{itemize}
+                \item \textbf{Nhận dữ liệu từ Phần 1:} SDK \texttt{DataLoader} với các phương thức \texttt{get\_aligned\_returns(freq='M')}, \texttt{get\_asof\_aligned()} và danh mục sự kiện \texttt{dim\_events}.
+                \item \textbf{Nhận dữ liệu dừng $I(0)$ từ Phần 3:} Truy vấn trực tiếp qua \texttt{DataLoader.get\_stationary\_series()}. Các chuỗi tài sản thị trường và vĩ mô (bao gồm cả tỷ giá \texttt{USDVND} và lạm phát \texttt{VN\_CPI}) sau biến đổi Log-return / Sai phân bậc 1 đều đạt chuẩn dừng $I(0)$ ở mức ý nghĩa $5\%$ qua kiểm định đối chiếu ADF vs KPSS. Riêng chuỗi lãi suất điều hành (\texttt{FEDFUNDS}, \texttt{VN\_RATE}) thay đổi theo bước nhảy bậc thang chính sách nên KPSS bác bỏ tính dừng quanh mức trung bình giản đơn. \textbf{Tuyệt đối không lấy sai phân bậc hai ($\Delta^2$)} cho lãi suất vì sẽ làm mất ý nghĩa kinh tế (biến thành gia tốc lãi suất), gây hiện tượng \textit{over-differencing} và mâu thuẫn đơn vị với thanh trượt kịch bản ở Phần 7. Thay vào đó, Phần 5 triển khai 2 cấu hình mô hình chuẩn mực:
+                \begin{enumerate}[label=\arabic*)]
+                    \item \textit{Hệ VAR 6 biến tài sản thị trường \& tỷ giá hàng ngày thuần túy $I(0)$ (\texttt{model\_frequency='DAILY'}):} \texttt{[OIL\_WTI, US10Y, DXY, SP500, USDVND, VNINDEX]}. \textbf{Xử lý lệch múi giờ giao dịch (Non-synchronous Trading Alignment) \& Kỳ nghỉ Tết:} Do sàn HOSE đóng cửa lúc 14:45 chiều giờ Việt Nam (trước khi phiên Mỹ cùng ngày lịch $t$ mở cửa), biến động của thị trường Mỹ ngày $t$ thực chất diễn ra sau phiên Việt Nam ngày $t$. Phân rã Cholesky bóc tách tương quan cùng ngày ($h=0$); vì vậy, cú sốc từ thị trường Mỹ ngày $t$ không thể tác động tức thời lên \texttt{VNINDEX} ngày $t$, mà hiệu ứng truyền dẫn sẽ xuất hiện chuẩn xác ở \textbf{bước $h = 1$ (tức ngày $t+1$)} trên đồ thị OIRF Ngày. Đồng thời, dữ liệu ước lượng VAR Ngày được lọc nghiêm ngặt theo các ngày giao dịch hiệu lực của HOSE (\texttt{is\_trading\_day = True}), loại bỏ chuỗi ngày nghỉ Tết Nguyên Đán để không bóp méo ma trận hiệp phương sai.
+                    \item \textit{Hệ VAR / VARX vĩ mô -- tài chính hàng tháng (\texttt{model\_frequency='MONTHLY'}):} Hợp nhất toàn bộ 11 biến vĩ mô và thị trường trong giai đoạn 10 năm ($T = 120$ quan sát tháng). \textbf{Giải quyết triệt để bẫy thiếu bậc tự do (Curse of Dimensionality):} Nếu đưa toàn bộ 11 biến làm biến nội sinh ($K=11$) trong $\text{VAR}(p)$, mỗi bậc trễ tiêu tốn $K^2 = 121$ tham số (ở $p=2$ mỗi phương trình phải ước lượng tới $25 \div 26$ hệ số trên chỉ 120 quan sát, làm dải tin cậy Fan Chart phình rộng). Nhóm xử lý bài toán này bằng 2 phương án kinh tế lượng vững chắc:
+                    \begin{itemize}
+                        \item \textbf{Phương án A (Ưu tiên -- VARX / Nền kinh tế Mở Nhỏ - Small Open Economy Block Exogeneity):} Khối biến vĩ mô Mỹ (\texttt{FEDFUNDS, CPI, INDPRO}) đóng vai trò biến ngoại sinh dẫn dắt (\texttt{exog}) trong mô hình \texttt{VARX}, chỉ tác động một chiều vào khối biến nội địa \& thị trường (\texttt{OIL\_WTI, DXY, SP500, USDVND, VN\_RATE, VN\_CPI, VNINDEX}) làm nội sinh ($K=7$), triệt tiêu các hệ số phản hồi ngược phi thực tế từ kinh tế Việt Nam sang Fed và tiết kiệm đáng kể bậc tự do;
+                        \item \textbf{Phương án B (Hệ VAR 11 biến nội sinh toàn phần):} Được sử dụng để xuất bản đầy đủ đồ thị mạng lưới nhân quả Granger 2 chiều và Cholesky IRF, nhưng bắt buộc \textbf{khóa bậc trễ tối ưu ở $p^* = 1$ theo tiêu chuẩn phạt nặng Schwarz-Bayesian (BIC)}, khống chế số tham số ở mức $\approx 14$ tham số/phương trình trên 120 dòng quan sát, bảo toàn dải tin cậy và ý nghĩa thống kê của mô hình.
+                    \end{itemize}
+                \end{enumerate}
+                \item \textbf{Tham khảo dữ liệu từ Phần 4:} Khai thác chuỗi đã khử mùa vụ (\texttt{seasonally\_adjusted}) từ bảng \texttt{fact\_decomposition} để triệt tiêu nhiễu chu kỳ khi ước lượng chuỗi vĩ mô; sử dụng kết quả kiểm định điểm gãy cấu trúc từ bảng \texttt{fact\_chow\_test} và 3 mốc sự kiện trong \texttt{dim\_events} (\texttt{EVT\_COVID19\_CRASH}, \texttt{EVT\_FED\_RATE\_HIKE\_2022}, \texttt{EVT\_VN\_BOND\_CRUNCH\_2022}) để thiết lập biến giả chế độ (Regime Shift Dummies).
+            \end{itemize}
+            \item \textbf{Đầu ra bàn giao \& Phối hợp (Outputs / Handoff):}
+            \begin{itemize}
+                \item \textbf{Quản lý Lược đồ CSDL DuckDB Gold (Output Schema Management):} Khởi tạo và ghi có cấu trúc các bảng kết quả mô hình vào Lakehouse, bổ sung trường khóa phân định tần suất \texttt{model\_frequency} (\texttt{'DAILY'} vs \texttt{'MONTHLY'}) trong 4 bảng: \texttt{fact\_var\_forecast} (vector dự báo $h=1\dots 12$ kỳ kèm các dải tin cậy $50\%, 80\%, 95\%$ và mức điểm chỉ số quy đổi ngược), \texttt{fact\_granger\_causality} (ma trận kiểm định nhân quả Granger 2 chiều), \texttt{fact\_fevd} (ma trận phân rã phương sai sai số dự báo qua các bước $h$), và \texttt{fact\_irf} (hàm phản ứng xung lực Cholesky kèm dải tin cậy).
+                \item \textbf{Đóng gói SDK dịch vụ phân tích (\texttt{var\_service.py}):} Cung cấp class \texttt{VARAnalyticsService} với:
+                \begin{enumerate}[label=\alph*)]
+                    \item \textbf{Phương thức \texttt{simulate\_shock(shock\_variable, delta\_shock, horizon)} chuẩn hóa đơn vị:} Vận hành trên Hệ VAR/VARX tần suất Tháng (\texttt{model\_frequency='MONTHLY'}, hợp nhất 11 biến). Khi người dùng tác động cú sốc $\delta_j$ từ thanh trượt UI, hệ thống chuẩn hóa theo đường chéo ma trận Cholesky $P_{jj}$ ($\Delta \boldsymbol{Y}_{t+h} = \boldsymbol{\Psi}_h \cdot \boldsymbol{e}_j (\delta_j / P_{jj})$) và quy đổi phần trăm sang log-return $\ln(1 + \delta)$ cho các chuỗi tỷ suất sinh lời, phản hồi tức thì ($<100$ms) trong RAM cho \textbf{Phần 7}.
+                    \item \textbf{Thuật toán Tích lũy \& Biến đổi Ngược với Phương sai Sai số Tích lũy $\boldsymbol{\Omega}_{\text{cum}}(h)$:} Từ dự báo lợi suất dừng $\hat{r}_{T+1}, \dots, \hat{r}_{T+h}$, tự động quy đổi ngược về \textbf{Mức điểm chỉ số dự phóng}: $\widehat{\text{Level}}_{T+h} = \text{Level}_T \cdot \exp(\sum_{i=1}^h \hat{r}_{T+i})$. Dải tin cậy $50\%, 80\%, 95\%$ được tính toán chuẩn xác dựa trên độ lệch chuẩn của ma trận phương sai tích lũy $\boldsymbol{\Omega}_{\text{cum}}(h) = \sum_{k=0}^{h-1} \boldsymbol{\Xi}_k \boldsymbol{\Sigma} \boldsymbol{\Xi}_k'$ (với $\boldsymbol{\Xi}_k = \sum_{j=0}^k \boldsymbol{\Phi}_j$), loại bỏ triệt để hiện tượng dải tin cậy bị hẹp sai lệch do bỏ qua hiệp phương sai chéo giữa các bước dự báo.
+                \end{enumerate}
+                \item Bàn giao toàn bộ biểu đồ Fan Chart, FEVD Area Chart và Granger Heatmap cho \textbf{Phần 8} tích hợp vào Tab 3 (Chế độ Phân tích Nghiệp vụ) của Dashboard tập trung.
+            \end{itemize}
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:}
+        \begin{itemize}
+            \item Hệ phương trình tự hồi quy vector $\text{VAR}(p)$: $\boldsymbol{Y}_t = \boldsymbol{c} + \sum_{i=1}^p \boldsymbol{A}_i \boldsymbol{Y}_{t-i} + \boldsymbol{\epsilon}_t$, với $\boldsymbol{\epsilon}_t \sim \text{WN}(\boldsymbol{0}, \boldsymbol{\Sigma})$. Mô hình đóng vai trò là một \textbf{Analytics Worker} đa biến phân tích đồng thời mối tương tác qua lại giữa hệ thống chỉ số vĩ mô và tài chính.
+            \item Tiêu chuẩn thông tin lựa chọn bậc trễ tối ưu $p^*$: AIC (Akaike), BIC/SC (Schwarz-Bayesian), HQIC (Hannan-Quinn). Ưu tiên BIC để chọn mô hình cô đọng, tránh quá khớp khi số lượng tham số tăng theo bậc $K^2 p$.
+            \item Kiểm tra chẩn đoán tính ổn định (Multivariate Stability Condition): Nghiệm của đa thức đặc trưng $\det(\boldsymbol{I}_K - \sum_{i=1}^p \boldsymbol{A}_i z^i) = 0$ phải nằm hoàn toàn bên ngoài đường tròn đơn vị (tất cả các giá trị riêng ma trận đồng hành $|\lambda_i| < 1$).
+            \item Kiểm định tự tương quan phần dư (Portmanteau Whiteness Test): Đảm bảo phần dư $\boldsymbol{\epsilon}_t$ không còn tính phụ thuộc thời gian (nhiễu trắng).
+            \item Quan hệ nhân quả Granger (Granger Causality): Kiểm định giả thuyết $H_0: \boldsymbol{A}_{i, xy} = 0, \forall i=1\dots p$ xem biến số $X$ có hỗ trợ cải thiện khả năng dự báo biến $Y$ hay không thông qua thống kê phân phối $F$ và $\chi^2$.
+            \item Hàm phản ứng xung lực trực giao hóa (Orthogonalized IRF -- OIRF): Sử dụng phân rã Cholesky $\boldsymbol{\Sigma} = \boldsymbol{P}\boldsymbol{P}'$ để cô lập các cú sốc cấu trúc độc lập ($\boldsymbol{u}_t = \boldsymbol{P}^{-1} \boldsymbol{\epsilon}_t$); phân tích độ nhạy cảm của thứ tự biến số (Variable Ordering Sensitivity) từ biến vĩ mô ngoại sinh dẫn dắt trước đến biến giá thị trường tài chính sau.
+            \item Phân rã phương sai sai số dự báo (FEVD): Đo lường tỷ lệ phần trăm sai số dự báo ở bước $h$ của biến $Y_i$ được giải thích bởi cú sốc xuất phát từ biến $Y_j$ so với các biến khác trong hệ thống.
+            \item Dự báo vector $h$-bước và \textbf{Phương sai Sai số Dự báo Tích lũy (Cumulative Forecast Uncertainty)}: Sai số dự báo bước đơn lẻ là $\boldsymbol{\Omega}(h) = \sum_{i=0}^{h-1} \boldsymbol{\Phi}_i \boldsymbol{\Sigma} \boldsymbol{\Phi}_i'$. Đối với tổng tích lũy lợi suất dùng để quy đổi ngược về điểm số chỉ số $\widehat{\text{Level}}_{T+h}$, sai số dự báo giữa các kỳ có hiệp phương sai chéo. Định nghĩa ma trận tích lũy $\boldsymbol{\Xi}_k = \sum_{j=0}^k \boldsymbol{\Phi}_j$, ma trận hiệp phương sai sai số tích lũy tại bước $h$ là:
+            $$\boldsymbol{\Omega}_{\text{cum}}(h) = \sum_{k=0}^{h-1} \boldsymbol{\Xi}_k \boldsymbol{\Sigma} \boldsymbol{\Xi}_k'$$
+            Khoảng tin cậy Fan Chart mức điểm được dựng từ $\pm z_{\alpha} \sqrt{[\boldsymbol{\Omega}_{\text{cum}}(h)]_{jj}}$, phản ánh trung thực sự bất định tích lũy dài hạn.
+            \item Động học mô phỏng cú sốc chuẩn hóa đơn vị: Sử dụng ma trận phản ứng Cholesky trực giao $\boldsymbol{\Psi}_h = \boldsymbol{\Phi}_h \boldsymbol{P}$ (\texttt{orth\_irfs}). Do cột $j$ phản ánh phản ứng trước 1 độ lệch chuẩn cấu trúc $P_{jj}$, tác động của cú sốc thực tế $\delta_j$ được chuẩn hóa theo:
+            $$\Delta \boldsymbol{Y}_{t+h} = \boldsymbol{\Psi}_h \cdot \boldsymbol{e}_j \left(\frac{\delta_j}{P_{jj}}\right)$$
+        \end{itemize}
+        \item \textbf{Quản trị Dữ liệu \& Lập trình:}
+        \begin{itemize}
+            \item Thư mục mã nguồn: \texttt{src/05\_multidim\_var/}, bộ kiểm thử tự động: \texttt{tests/test\_var\_model.py}.
+            \item Huấn luyện mô hình $\text{VAR}(p)$ bằng thư viện chuẩn \texttt{statsmodels.tsa.api.VAR}, lựa chọn bậc trễ tối ưu qua tiêu chuẩn BIC/AIC (không tự viết giải thuật đại số ma trận từ đầu).
+            \item Thiết lập pipeline tự động: (1) Nạp dữ liệu từ \texttt{DataLoader} $\to$ (2) Kiểm tra bậc trễ $\to$ (3) Fit mô hình $\to$ (4) Kiểm tra tính ổn định Unit Circle $\to$ (5) Tính ma trận Granger, IRF, FEVD $\to$ (6) Dự báo $h=1\dots 12$ kỳ kèm các dải tin cậy $\to$ (7) Nạp các bảng kết quả vào DuckDB Gold.
+            \item Đóng gói module SDK \texttt{var\_service.py} với các hàm tiện ích:
+            \begin{itemize}
+                \item \texttt{get\_forecast\_table()}: Lấy bảng dự báo và khoảng tin cậy phục vụ giao diện web.
+                \item \texttt{get\_granger\_matrix()}: Lấy ma trận quan hệ nhân quả phục vụ vẽ Heatmap và đồ thị mạng lưới.
+                \item \texttt{get\_fevd\_table()}: Lấy tỷ lệ phân rã phương sai phục vụ vẽ biểu đồ diện tích xếp chồng.
+                \item \texttt{simulate\_shock(shock\_variable, delta\_shock, horizon)}: Tái tính toán nhanh phản ứng động lực học của hệ thống khi có cú sốc can thiệp, phục vụ tức thời cho \textbf{Phần 7}.
+                \item \texttt{reconstruct\_index\_level(forecast\_returns, baseline\_level)}: Biến đổi ngược tích lũy từ dự báo log-return sang mức điểm số chỉ số thực tế kèm dải biên độ tin cậy.
+            \end{itemize}
+        \end{itemize}
+        \item \textbf{Trực quan hóa chuẩn mực (Theo Chuẩn Claus Wilke \& Edward Tufte):}
+        \begin{itemize}
+            \item \textbf{Trực quan hóa sự không chắc chắn (Visualizing Uncertainty):} Biểu đồ Fan Chart đa tầng với các dải bóng mờ tin cậy $50\%$, $80\%$, $95\%$ (theo chuẩn Claus Wilke và Ngân hàng Trung ương Anh -- Bank of England). Bổ sung nút gạt chuyển đổi (Toggle Switch) trên Tab 3 cho phép xem ở 2 chế độ: \textbf{Mức điểm chỉ số (Index Level)} giúp nhà đầu tư / quản lý quỹ hình dung điểm số tuyệt đối (ví dụ $1.150 \div 1.300$ điểm) và \textbf{Tỷ suất sinh lời dừng (Stationary Return \%)} cho nhà nghiên cứu định lượng; độ rộng dải bóng mờ lan rộng thể hiện trung thực rủi ro sai số tăng dần trong tương lai.
+            \item \textbf{Biểu đồ Diện tích Xếp chồng $100\%$ (100\% Stacked Area Chart):} Thể hiện phân rã phương sai FEVD qua các bước thời gian $h=1\dots 12$, gán nhãn trực tiếp (Direct Labeling) tỷ lệ \% đóng góp cú sốc của từng nguồn biến số vào biến động VN-Index.
+            \item \textbf{Ma trận Nhiệt (Heatmap) Nhân quả Granger:} Sử dụng bảng màu phân kỳ chuẩn mực (Coolwarm Diverging), ô số thể hiện giá trị $p$-value kèm đánh dấu ngôi sao ($*$) tại ngưỡng $p < 0.05$ và ($**$) tại ngưỡng $p < 0.01$.
+            \item \textbf{Hệ thống Đồ thị Phản ứng Xung lực OIRF Đa Khung nhìn (Subplots):} Chia sẻ chung trục hoành, có đường tham chiếu 0 và dải bóng mờ sai số chuẩn $\pm 2\text{SE}$.
+        \end{itemize}
+        \item \textbf{Nội dung Báo cáo \& Slide:} Viết Chương 5 (Dịch vụ Mô hình hóa Đa biến, Lược đồ Dự báo \& Trực quan hóa Sự Không Chắc Chắn); Thuyết trình chuyên đề mô hình kinh tế lượng đa biến VAR.
+        \item \textbf{Bộ Câu hỏi Vấn đáp Cá nhân Trọng tâm Thầy sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Em đã xử lý chuỗi FEDFUNDS bị KPSS từ chối tính dừng như thế nào trước khi đưa vào mô hình VAR, và tại sao không lấy sai phân bậc 2 ($\Delta^2$)?"} (Trả lời: \texttt{FEDFUNDS} là lãi suất điều hành thay đổi theo bước nhảy bậc thang chính sách tại các kỳ họp FOMC, không phải là chuỗi $I(2)$. Nếu lấy sai phân bậc 2 ($\Delta^2 \text{FEDFUNDS}$), biến số biến thành gia tốc thay đổi lãi suất, mất hoàn toàn ý nghĩa kinh tế, gây hiện tượng \textit{over-differencing} và lệch đơn vị với thanh trượt kịch bản What-if. Do đó, em sử dụng mức thay đổi lãi suất bậc 1 ($\Delta \text{FEDFUNDS}$) kết hợp với biến giả điểm gãy cấu trúc (Structural Break Dummies năm 2020 và 2022 từ Chow test của Phần 4) hoặc đưa vào làm biến chính sách ngoại sinh trong mô hình \texttt{VARX}).
+            \item \textit{"Tại sao khi trực quan hóa kết quả dự báo trong kinh tế lượng, việc chỉ vẽ một đường nét liền duy nhất là sai lầm nghiêm trọng theo Claus Wilke, và em đã thiết kế Fan Chart ra sao?"} (Trả lời: Dự báo tương lai luôn chứa đựng sự bất định không thể triệt tiêu. Một đường nét liền duy nhất tạo ra ảo tưởng về sự chính xác tuyệt đối (Illusion of certainty). Em đã áp dụng kỹ thuật Fan Chart của Claus Wilke và Bank of England với 3 dải bóng mờ tin cậy $50\%, 80\%, 95\%$ lan rộng dần theo thời gian. Đồng thời, vì mô hình chạy trên chuỗi dừng $I(0)$ dao động quanh $0$ rất khó hình dung điểm số thực tế, em đã lập trình bước biến đổi ngược tích lũy $\widehat{\text{Level}}_{T+h} = \text{Level}_T \cdot \exp(\sum_{i=1}^h \hat{r}_{T+i})$ kèm dải sai số phương sai cộng dồn, cung cấp nút gạt xem trực tiếp điểm số VN-Index cho người làm nghiệp vụ).
+            \item \textit{"Em đã tổ chức và lưu trữ dữ liệu đầu ra của mô hình VAR (dự báo, khoảng tin cậy, FEVD, Granger) vào CSDL Lakehouse như thế nào để tầng Dashboard truy vấn tối ưu?"} (Trả lời: Em thiết kế 4 bảng kết quả có lược đồ chuẩn hóa trong DuckDB Gold (\texttt{fact\_var\_forecast}, \texttt{fact\_granger\_causality}, \texttt{fact\_fevd}, \texttt{fact\_irf}) với cột khóa \texttt{model\_frequency} (\texttt{'DAILY'} vs \texttt{'MONTHLY'}) để phân tách rạch ròi giữa tần suất ngày và tháng. Việc lưu sẵn các kết quả tính toán phân tích giúp giao diện web chỉ việc thực thi câu lệnh SELECT với thời gian phản hồi dưới $0.05$s mà không phải huấn luyện lại mô hình nặng nề).
+            \item \textit{"Hệ VAR 11 biến tần suất tháng trên mẫu 120 dòng có bị quá khớp (Curse of Dimensionality) không, và em đã xử lý thế nào?"} (Trả lời: Nếu đưa 11 biến làm nội sinh với $p=2$, mỗi phương trình tốn tới 26 tham số trên 120 dòng quan sát, gây thiếu bậc tự do nghiêm trọng. Em giải quyết bằng 2 cách: (1) Áp dụng cấu hình Nền kinh tế Mở Nhỏ (Small Open Economy -- VARX), đặt khối biến Mỹ \texttt{FEDFUNDS, CPI, INDPRO} làm biến ngoại sinh \texttt{exog}, khối nội địa làm nội sinh ($K=7$); (2) Nếu dùng VAR 11 biến để vẽ mạng Granger, em khóa chặt bậc trễ tối ưu ở $p^*=1$ theo tiêu chuẩn phạt nặng BIC, giới hạn ở mức 14 tham số/phương trình, bảo toàn ý nghĩa thống kê của dải Fan Chart).
+            \item \textit{"Thứ tự sắp xếp các biến (Variable Ordering) trong phân rã Cholesky và sự lệch múi giờ giao dịch giữa Mỹ và Việt Nam được xử lý thế nào trong IRF và FEVD?"} (Trả lời: Sàn HOSE đóng cửa lúc 14:45 chiều giờ Việt Nam trước khi phiên Mỹ cùng ngày $t$ mở cửa. Do phân rã Cholesky tách tương quan cùng ngày ($h=0$), cú sốc Mỹ ngày $t$ không thể tác động tức thời lên Việt Nam ngày $t$, mà tác động truyền dẫn xuất hiện ở bước $h=1$ (tức ngày $t+1$) trên OIRF Ngày. Em đặt \texttt{VNINDEX} ở vị trí cuối cùng trong phân rã Cholesky và lọc bỏ các ngày nghỉ Tết Nguyên Đán (\texttt{is\_trading\_day = True}) để không làm méo mó tương quan).
+            \item \textit{"Module \texttt{var\_service.py} của em chuẩn hóa đơn vị cú sốc What-if và tính toán phương sai tích lũy Fan Chart thế nào để không bị sai lệch toán học?"} (Trả lời: Thứ nhất, khi người dùng kéo thanh trượt $\delta_j$ (ví dụ $+0.50\%$ lãi suất), vì cột ma trận Cholesky $\boldsymbol{\Psi}_h$ đo phản ứng trước 1 độ lệch chuẩn $P_{jj}$, em chuẩn hóa cú sốc bằng $\Delta \boldsymbol{Y}_{t+h} = \boldsymbol{\Psi}_h \cdot \boldsymbol{e}_j (\delta_j / P_{jj})$ và quy đổi phần trăm sang log-return $\ln(1+\delta)$. Thứ hai, khi quy đổi Fan Chart về điểm số chỉ số $\widehat{\text{Level}}$, em sử dụng ma trận phương sai tích lũy $\boldsymbol{\Omega}_{\text{cum}}(h) = \sum_{k=0}^{h-1} \boldsymbol{\Xi}_k \boldsymbol{\Sigma} \boldsymbol{\Xi}_k'$ có tính đến hiệp phương sai chéo giữa các bước dự báo, giúp dải Fan Chart cánh quạt phản ánh trung thực biên độ rủi ro).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ----- PHẦN 6 -----
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 6: PHÂN TÍCH THỊ GIÁC TƯƠNG TÁC \& GIÁM SÁT THỊ TRƯỜNG TÀI CHÍNH -- VĨ MÔ (NHÓM TRƯỞNG)}]
+    \textbf{Người phụ trách:} \textbf{Nhóm trưởng (TV 1 - Lead)} -- \textit{Đảm nhiệm phân hệ trực quan hóa thứ hai, kết nối hạ tầng dữ liệu từ Phần 1 vào hệ thống giám sát thị trường và giao diện tương tác.}\\
+    \textbf{Chuyên đề kỹ thuật:} \textit{Phân tích Thị giác Tương tác \& Bảng Giám sát Thị trường Tài chính Đa Khung Thời gian (Interactive Market Visual Analytics \& Financial Market Monitor)}
+    \begin{itemize}
+        \item \textbf{Mối liên hệ công việc \& Ràng buộc tiên quyết:}
+        \begin{itemize}
+            \item \textbf{Yêu cầu tiên quyết (Prerequisites):} \textbf{Tiên quyết: Phần 1, 2} (Nhận CSDL DuckDB từ \textbf{Phần 1} và chứng chỉ chất lượng dữ liệu sạch từ \textbf{Phần 2}; hoàn toàn độc lập, không phụ thuộc vào các mô hình thống kê của P3--P5). Khâu kiểm tra chất lượng và khảo sát phân phối ban đầu (Data Profiling) đã được hoàn tất ở Phần 2.
+            \item \textbf{Đầu ra bàn giao \& Phối hợp (Outputs / Handoff):} Bàn giao toàn bộ module giao diện Trực quan hóa Tương tác \& Giám sát Thị trường (Interactive Market Explorer component) để tích hợp vào \textbf{Phần 8} (Web Dashboard trung tâm).
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:}
+        \begin{itemize}
+            \item Nguyên lý thị giác trong trực quan hóa dữ liệu (Claus Wilke, 2019): Mã hóa vị trí, độ dài, màu sắc; Nguyên tắc tối ưu hóa tỷ lệ Data-to-Ink (Edward Tufte).
+            \item Kỹ thuật tương tác dữ liệu chuỗi thời gian: Linked Views, Brush \& Link (chọn vùng dữ liệu ở đồ thị A làm sáng tỏ vùng tương ứng ở đồ thị B), Small Multiples (chuỗi đồ thị nhỏ cùng thang đo).
+            \item Biểu đồ nến kỹ thuật (Candlestick / OHLCV) kết hợp Khối lượng giao dịch (Volume Profile / Order Flow), các dải biến động Bollinger Bands.
+        \end{itemize}
+        \item \textbf{Trực quan hóa \& Lập trình:}
+        \begin{itemize}
+            \item Xây dựng module Web tương tác chuyên sâu bằng Plotly / Altair / Streamlit kết nối trực tiếp DuckDB.
+            \item Lập trình biểu đồ nến tương tác đa khung thời gian (Daily, Weekly, Monthly) với Range Slider, Volume Bar song song cho \texttt{VNINDEX} và rổ 5 cổ phiếu đầu ngành \texttt{VN\_BLUECHIPS} (\texttt{VCB}, \texttt{FPT}, \texttt{HPG}, \texttt{VIC}, \texttt{MWG}).
+            \item Thiết kế biểu đồ So sánh Sức mạnh Tương đối \& Độ nhạy Ngành (Sector Relative Performance \& Beta Sensitivity) đối chiếu biến động của 5 ngành trụ cột Việt Nam với tỷ giá \texttt{USDVND} và lãi suất \texttt{FEDFUNDS}/\texttt{VN\_RATE}.
+            \item Xây dựng Ma trận Tương quan Đa tài sản Động (Dynamic Cross-Asset Correlation Heatmap) với thanh trượt Rolling Window (30, 60, 90 ngày) sử dụng bảng màu Diverging chuẩn mực, tính toán nghiêm ngặt trên tập ngày giao dịch thực tế của HOSE (\texttt{is\_trading\_day = True}), triệt tiêu chuỗi ngày có lợi suất $0.0$ giả tạo trong các kỳ nghỉ Tết Nguyên Đán.
+            \item Thiết kế tính năng Linked-view filtering: Người dùng nhấp vào một mốc biến động vĩ mô (ví dụ: ngày công bố CPI hoặc đợt tăng tỷ giá \texttt{USDVND}), hệ thống tự động đánh dấu sự kiện (Event Annotation) và highlight biến động giá cổ phiếu trong tuần tương ứng.
+            \item Trực quan hóa phân phối biến thiên đa chiều: Ridge Plots và Violin Plots so sánh phân phối lợi suất qua các chu kỳ kinh tế (Bình thường vs Suy thoái).
+        \end{itemize}
+        \item \textbf{Trực quan hóa chuẩn mực:} Interactive Candlestick + Volume Subplot; Rolling Correlation Heatmap (Coolwarm Diverging); Ridge plot phân phối lợi suất theo chu kỳ; Direct Labeling trên các mốc biến cố lịch sử.
+        \item \textbf{Nội dung Báo cáo \& Slide:} Viết Chương 6, Mục 6.1 (Phân tích Thị giác Tương tác \& Giám sát Thị trường Tài chính Vĩ mô); Thuyết trình chuyên đề trực quan hóa thị trường.
+        \item \textbf{Câu hỏi Vấn đáp Trọng tâm Thầy sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Em đã áp dụng kỹ thuật Linked Views và Visual Encoding như thế nào để người dùng không bị quá tải thông tin thị trường?"} (Trả lời: Phân cấp thông tin, đồ thị chính hiển thị xu thế tổng quan, chỉ tải chi tiết Volume/Order flow khi người dùng thực hiện Brush-and-Link trên một khoảng thời gian cụ thể).
+            \item \textit{"Tại sao dùng biểu đồ Violin kết hợp Boxplot tốt hơn biểu đồ cột trung bình khi biểu diễn phân phối lợi suất tài chính?"} (Trả lời: Lợi suất tài chính có tính chất Fat-tailed và Skewness bất đối xứng cao; biểu đồ cột trung bình che giấu hoàn toàn rủi ro đuôi, trong khi Violin plot thể hiện chính xác mật độ phân phối xác suất).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ----- PHẦN 7 -----
+\begin{tcolorbox}[colback=white, colframe=primary, title=\textbf{PHẦN 7: TRỰC QUAN HÓA MÔ PHỎNG KỊCH BẢN CHÍNH SÁCH (WHAT-IF ENGINE) \& MẠNG LƯỚI RỦI RO LAN TRUYỀN (TRẦN QUANG HUY)}]
+    \textbf{Người phụ trách:} \textbf{Trần Quang Huy} --- MSSV: \textbf{20235112} (TV 6)\\
+    \textbf{Chuyên đề kỹ thuật:} \textit{Trực quan hóa Mô phỏng Kịch bản Chính sách, Động cơ Giả lập What-if Tương tác \& Mạng lưới Lan truyền Rủi ro (Interactive Policy What-if Simulation Engine, Prescriptive Visualization \& Dynamic PyVis Risk Network)}
+    \begin{itemize}
+        \item \textbf{Mối liên hệ công việc \& Ràng buộc tiên quyết thực tế:}
+        \begin{itemize}
+            \item \textbf{Yêu cầu tiên quyết (Prerequisites):}
+            \begin{itemize}
+                \item \textbf{Nhận dữ liệu mô hình từ Phần 5:} Bảng quan hệ nhân quả \texttt{fact\_granger\_causality}, bảng phân rã phương sai \texttt{fact\_fevd}, bảng xung lực \texttt{fact\_irf} từ DuckDB Gold (truy vấn theo \texttt{model\_frequency='MONTHLY'} để bao quát đủ 11 biến), và API tính toán động học \texttt{simulate\_shock()} từ SDK \texttt{var\_service.py}.
+                \item \textbf{Nhận bối cảnh lịch sử từ Phần 4:} 3 mốc sự kiện lớn từ \texttt{dim\_events} và 33 kết quả kiểm định điểm gãy cấu trúc \texttt{fact\_chow\_test} (11 chỉ số $\times$ 3 sự kiện lịch sử) để thiết lập các kịch bản kiểm tra sức chịu đựng lịch sử (Historical Stress-Testing Scenarios): Cú sốc phong tỏa Covid-19 tháng 03/2020, Cú sốc Fed tăng lãi suất dồn dập tháng 03/2022, và Cú sốc thị trường trái phiếu doanh nghiệp Việt Nam tháng 10/2022.
+            \end{itemize}
+            \item \textbf{Đầu ra bàn giao \& Phối hợp (Outputs / Handoff):}
+            \begin{itemize}
+                \item Đóng gói module giao diện hoàn chỉnh \texttt{scenario\_simulator.py} với hàm \texttt{render\_scenario\_simulator()} sẵn sàng nhúng trực tiếp làm Tab 4 (Chế độ Phân tích Nghiệp vụ) của ứng dụng Web Dashboard (\textbf{Phần 8}).
+                \item Xuất bản chuỗi HTML mạng lưới tương tác sinh trực tiếp trong RAM qua \texttt{net.generate\_html()} và sơ đồ Sankey luồng rủi ro.
+            \end{itemize}
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:}
+        \begin{itemize}
+            \item Nguyên lý mô phỏng hỗ trợ ra quyết định dựa trên kịch bản (Scenario-based Decision Making): Cung cấp khả năng đánh giá tác động giả định trước khi quyết sách được ban hành.
+            \item \textbf{Trực quan hóa Dữ liệu Đồ thị Mạng lưới (Graph / Network Visualization -- Nội dung cốt lõi Chương 7 học phần IT5425):}
+            \begin{itemize}
+                \item Thuật toán bố trí mạng lực đàn hồi (Force-Directed Layout: Fruchterman-Reingold / Barnes-Hut): Mô phỏng các nút đẩy nhau bằng lực tĩnh điện Coulomb và các cạnh hút nhau bằng lực đàn hồi Hooke, đưa hệ thống về trạng thái cân bằng năng lượng tối thiểu.
+                \item Mã hóa hình học (Geometric Visual Encoding): Kích thước nút (Node Size) tỷ lệ thuận với bậc ảnh hưởng phát tán rủi ro (Out-degree Centrality / Total Spillover); màu sắc nút phân cụm theo nhóm thực thể (Thị trường tài chính vs Vĩ mô chính sách); hướng mũi tên cạnh (Directed Edge) chỉ chiều quan hệ nhân quả Granger ($X \to Y$); độ dày nét cạnh tỷ lệ nghịch với $p$-value ($p < 0.01$ nét đậm, $p < 0.05$ nét mảnh); màu sắc cạnh phân kỳ theo chiều tác động (Xanh: tác động cùng chiều, Đỏ: tác động nghịch đảo).
+                \item Giải quyết triệt để hiện tượng mạng lưới "mớ bòng bong" (Hairball Problem): Cung cấp thanh trượt lọc ngưỡng ý nghĩa thống kê ($p < 0.05$ hoặc $p < 0.01$) để triệt tiêu các liên kết nhiễu mờ nhạt; tích hợp tính năng Ego Network Focus (nhấp vào một nút sẽ làm sáng các đường lan truyền trực tiếp/gián tiếp và làm mờ phần còn lại).
+            \end{itemize}
+            \item Sơ đồ Dòng chảy Lan truyền Rủi ro (Impact Flow Sankey Diagram): Thể hiện định lượng luồng phân bổ rủi ro từ nguồn cú sốc (Lãi suất, Giá dầu, DXY) vào các biến tài sản thị trường (VN-Index, S\&P 500) dựa trên ma trận tỷ lệ FEVD.
+            \item Cơ chế biểu diễn VMA trực giao hóa chuẩn hóa đơn vị cú sốc: $\Delta \boldsymbol{Y}_{t+h} = \boldsymbol{\Psi}_h \cdot \boldsymbol{e}_j \left(\frac{\delta_j}{P_{jj}}\right)$, trong đó $\boldsymbol{\Psi}_h = \boldsymbol{\Phi}_h \boldsymbol{P}$ là ma trận phản ứng Cholesky trực giao và $P_{jj}$ là phần tử đường chéo ma trận Cholesky. Đối với các cú sốc biến tỷ suất sinh lời (như giá dầu $\Delta \text{OIL\_WTI}$), thanh trượt phần trăm được chuyển đổi phi tuyến sang log-return $\ln(1 + \delta)$ trước khi nhân ma trận, đảm bảo tính nhất quán tuyệt đối giữa không gian điều khiển tuyến tính trên UI và không gian logarit của mô hình kinh tế lượng.
+        \end{itemize}
+        \item \textbf{Quản trị Dữ liệu, Lập trình \& Tối ưu Hiệu năng:}
+        \begin{itemize}
+            \item Thư mục mã nguồn: \texttt{src/07\_scenario\_sim\_viz/}, bộ kiểm thử tự động: \texttt{tests/test\_simulation.py}.
+            \item \textbf{Động cơ Tính toán lại Phản hồi Nhanh (Reactive Recalculation Engine):} Lập trình bộ điều khiển tham số (Interactive Sliders) vận hành trên Hệ VAR/VARX Tần suất Tháng (\texttt{model\_frequency='MONTHLY'}, hợp nhất 11 biến vĩ mô và thị trường) cho phép người dùng thay đổi các giả định cú sốc vĩ mô (kèm nút gạt chuyển đổi tần suất Ngắn hạn vs Trung hạn):
+            \begin{itemize}
+                \item Cú sốc Lãi suất điều hành Fed \& Nội địa: $\Delta \text{FEDFUNDS} \in [+0.25\%, +2.0\%]$, $\Delta \text{VN\_RATE} \in [+0.50\%, +2.0\%]$ (đồng bộ $100\%$ đơn vị sai phân bậc 1 với Phần 5).
+                \item Cú sốc Giá Năng lượng / Dầu mỏ: $\Delta \text{OIL\_WTI} \in [-30\%, +50\%]$.
+                \item Cú sốc Tỷ giá \texttt{USDVND} \& Sức mạnh đồng USD: $\Delta \text{USDVND} \in [-3\%, +5\%]$ và $\Delta \text{DXY} \in [-10\%, +10\%]$.
+            \end{itemize}
+            \item Tối ưu hóa tính toán trong bộ nhớ RAM qua tích chập ma trận trọng số $\boldsymbol{\Psi}$ được nạp sẵn từ \texttt{var\_service.py} kết hợp chuẩn hóa đơn vị $\delta_j / P_{jj}$ và chuyển đổi log-return $\ln(1 + \delta_{\text{oil}})$, đảm bảo thời gian tính toán lại quỹ đạo dự báo mới đạt tốc độ $< 100$ms, không gây đơ trình duyệt web.
+            \item Xây dựng mạng lưới tương tác cao bằng thư viện \textbf{\texttt{PyVis}}: Người dùng có thể kéo thả vật lý các nút, zoom xoay 360 độ, bật/tắt trọng lực (Physics toggle), và nhấp chọn biến để kiểm tra mạng lan truyền cục bộ. \textbf{Tối ưu hiệu năng \& đồng bộ giao diện khi nhúng Streamlit:} Sử dụng phương thức \texttt{net.generate\_html()} để sinh chuỗi HTML trực tiếp trong bộ nhớ RAM và truyền thẳng vào \texttt{st.components.v1.html()}, tuyệt đối không ghi file tạm ra đĩa cứng khi người dùng kéo thanh trượt $p$-value để triệt tiêu độ trễ I/O ($<100$ms). Đồng thời, nhận trực tiếp tham số màu nền và phông chữ (\texttt{bgcolor}, \texttt{font\_color}) từ \texttt{st.session\_state} của Phần 8 để đồ thị PyVis tự động đồng bộ $100\%$ khi chuyển đổi chế độ Dark/Light Mode.
+        \end{itemize}
+        \item \textbf{Trực quan hóa chuẩn mực:}
+        \begin{itemize}
+            \item Interactive Force-Directed Network Graph (PyVis) với thanh lọc ngưỡng $p$-value và bảng chú giải màu sắc rõ ràng.
+            \item Dynamic Scenario Fan Chart: Đường dự báo động phản hồi thời gian thực khi kéo thanh trượt kịch bản cú sốc, đi kèm các dải bóng mờ tin cậy $80\%$ và $95\%$.
+            \item Sankey Diagram dòng lan truyền rủi ro tài chính -- vĩ mô.
+            \item Khung nhìn so sánh đa kịch bản (Scenario Comparator): Đối chiếu đồng thời 4 kịch bản (Đường cơ sở Baseline, Kịch bản Diều hâu Hawkish Fed, Kịch bản Cú sốc năng lượng Energy Crisis, và Kịch bản Suy thoái kép).
+        \end{itemize}
+        \item \textbf{Nội dung Báo cáo \& Slide:} Viết Chương 6, Mục 6.2 (Trực quan hóa Mô phỏng Kịch bản Chính sách \& Đồ thị Mạng lưới Lan truyền Rủi ro); Thuyết trình chuyên đề mô phỏng tương tác và trực quan hóa mạng lưới.
+        \item \textbf{Bộ Câu hỏi Vấn đáp Cá nhân Trọng tâm Thầy sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Em đã áp dụng các nguyên lý trực quan hóa đồ thị mạng lưới ở Chương 7 giáo trình IT5425 như thế nào (Bố trí lực đàn hồi, mã hóa kích thước nút và cạnh)?"} (Trả lời: Em sử dụng thuật toán Force-Directed Fruchterman-Reingold của PyVis để cân bằng lực đẩy tĩnh điện và lực kéo lò xo. Nút được mã hóa độ lớn theo Out-Degree Centrality thể hiện mức độ phát tán cú sốc, màu nút phân biệt tài sản vs vĩ mô; cạnh có hướng theo chiều Granger, độ dày tỷ lệ nghịch với $p$-value và màu cạnh mã hóa tác động cùng chiều hay ngược chiều).
+            \item \textit{"Khi mạng lưới quan hệ có nhiều liên kết, làm thế nào em giải quyết hiện tượng 'mớ bòng bong' (Hairball Problem) để người dùng không bị rối loạn thông tin?"} (Trả lời: Em thiết kế 3 cơ chế kiểm soát nhận thức: Thứ nhất, thanh trượt lọc ngưỡng ý nghĩa thống kê $p < 0.05$ và $p < 0.01$ để loại bỏ liên kết yếu; Thứ hai, tính năng Ego Network Highlight làm nổi bật chỉ các đường liên kết trực tiếp khi nhấp vào một nút; Thứ ba, hỗ trợ tắt chế độ vật lý Physics để cố định các cụm nút sau khi đồ thị đạt trạng thái ổn định).
+            \item \textit{"Cơ chế tính toán lại (Reactive Recalculation) khi người dùng kéo thanh trượt kịch bản What-if và lọc mạng lưới PyVis được tối ưu hóa như thế nào để đạt tốc độ dưới 0.1 giây mà không làm đơ trình duyệt?"} (Trả lời: Thay vì huấn luyện lại mô hình VAR tốn nhiều giây, em tận dụng ma trận Cholesky trực giao $\boldsymbol{\Psi}_h$ được Phần 5 tính sẵn. Khi người dùng kéo thanh trượt cú sốc $\delta_j$, thuật toán chuẩn hóa đơn vị $\Delta \boldsymbol{Y}_{t+h} = \boldsymbol{\Psi}_h \cdot \boldsymbol{e}_j (\delta_j / P_{jj})$ và quy đổi log-return cho giá dầu $\ln(1+\delta_{\text{oil}})$ được thực thi tức thời qua phép nhân ma trận vector trong RAM với độ trễ dưới $50$ms. Đặc biệt với đồ thị PyVis, em sử dụng phương thức \texttt{net.generate\_html()} sinh chuỗi HTML trực tiếp trong RAM truyền vào \texttt{components.html()} thay vì ghi file đĩa, đồng thời nhận theme từ \texttt{st.session\_state} để đồng bộ màu nền Dark/Light mode mượt mà).
+            \item \textit{"Sơ đồ Sankey Diagram của em thể hiện dòng lan truyền rủi ro kinh tế như thế nào từ các biến nguồn đến các chỉ số chứng khoán?"} (Trả lời: Em trích xuất các hệ số phân rã phương sai FEVD từ bảng \texttt{fact\_fevd} ở bước $h=12$. Độ rộng các dải băng Sankey thể hiện chính xác tỷ lệ phần trăm đóng góp biến động từ các nguồn cú sốc vĩ mô toàn cầu (Lãi suất, Giá dầu, DXY) phân nhánh chảy vào biến đích VN-Index và S\&P 500, giúp người xem nhận diện trực quan nguồn cơn gây rủi ro chính).
+            \item \textit{"Em đã kết nối dữ liệu mốc sự kiện từ Phần 4 và ma trận nhân quả từ Phần 5 như thế nào để xây dựng các kịch bản kiểm tra sức chịu đựng (Stress-Testing)?"} (Trả lời: Dựa vào các mốc gãy cấu trúc thực tế trong \texttt{fact\_chow\_test} (như Covid-19 tháng 04/2020 với cú sốc giá dầu lịch sử, đợt tăng lãi suất 2022), em thiết lập các biên độ sốc thực tế vào thanh trượt (Stress parameters), giúp các kịch bản What-if phản ánh trung thực các tình huống khủng hoảng lịch sử đã từng diễn ra thay vì các con số giả định tùy tiện).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{5pt}
+
+% ----- PHẦN 8 -----
+\begin{tcolorbox}[colback=white, colframe=secondary, title=\textbf{PHẦN 8: KIẾN TRÚC WEB DASHBOARD TẬP TRUNG, VISUAL STORYTELLING \& BỘ SLIDE THUYẾT TRÌNH NHÓM (NGUYỄN HỮU DŨNG)}]
+    \textbf{Người phụ trách:} \textbf{Nguyễn Hữu Dũng} --- MSSV: \textbf{20235052} (TV 7)\\
+    \textbf{Chuyên đề kỹ thuật:} \textit{Kiến trúc Hệ thống Web Dashboard, Tối ưu Hiệu năng Truy vấn, Kể chuyện Dữ liệu \& Chiến lược Thuyết trình Nhóm (Central Dashboard Architecture, UX/UI Performance, Data Storytelling \& Master Presentation)}
+    \begin{itemize}
+        \item \textbf{Mối liên hệ công việc \& Ràng buộc tiên quyết thực tế:}
+        \begin{itemize}
+            \item \textbf{Yêu cầu tiên quyết (Prerequisites):}
+            \begin{itemize}
+                \item Nhận kết nối CSDL DuckDB Gold (\texttt{financial\_macro.duckdb}) qua SDK \texttt{DataLoader} từ \textbf{Phần 1}.
+                \item Nhận chứng nhận chất lượng dữ liệu sạch \texttt{data\_health\_report.json} từ \textbf{Phần 2}.
+                \item Tích hợp 6 module giao diện chuyên sâu từ các thành viên và tổ chức thành \textbf{Kiến trúc 2 Chế độ Khung nhìn (Dual-Mode UX)} trên Sidebar để phục vụ tách biệt nhóm người dùng Nghiệp vụ và nhóm Kỹ thuật, giữ mạch kể chuyện kinh tế xuyên suốt:
+                \begin{itemize}
+                    \item \textbf{Chế độ 1 -- Phân tích Nghiệp vụ \& Kể chuyện Kinh tế (4 Tabs):} \newline
+                    $\circ$ \textbf{Tab 1 -- Giám sát Thị trường, Tỷ giá \texttt{USDVND} \& Phân hóa 5 Ngành Bluechips:} Component \texttt{market\_explorer.py} (Phần 6 -- Nhóm trưởng). \newline
+                    $\circ$ \textbf{Tab 2 -- Phân rã Xu hướng, Mùa vụ Robust STL \& Điểm gãy Lịch sử Chow Test:} Render trực tiếp đối tượng \texttt{plotly.Figure} từ DuckDB (Phần 4 -- TV Tuấn). \newline
+                    $\circ$ \textbf{Tab 3 -- Mô hình VAR/VARX Đa biến, Dự báo Fan Chart \& Phân rã Rủi ro FEVD:} Component \texttt{var\_service.py} (Phần 5 -- TV Đức). \newline
+                    $\circ$ \textbf{Tab 4 -- Giả lập Kịch bản Chính sách What-if \& Mạng lưới Rủi ro PyVis:} Component \texttt{scenario\_simulator.py} (Phần 7 -- TV Huy).
+                    \item \textbf{Chế độ 2 -- Quản trị Kỹ thuật \& Kiểm định Thống kê (2 Tabs):} \newline
+                    $\circ$ \textbf{Tab 5 -- Quản trị Hồ Dữ liệu, Pandera Contracts \& Sức khỏe Lakehouse:} Component \texttt{visualize\_data\_health.py} (Phần 2 -- TV Long). \newline
+                    $\circ$ \textbf{Tab 6 -- Chẩn đoán Tính dừng ADF/KPSS \& Tự tương quan Bartlett:} Component \texttt{stationarity\_dashboard.py} (Phần 3 -- TV Dương).
+                \end{itemize}
+            \end{itemize}
+            \item \textbf{Đầu ra bàn giao \& Phối hợp (Outputs / Handoff):} Sản phẩm ứng dụng Web Dashboard tập trung Streamlit hoàn chỉnh hoạt động mượt mà; Bộ Master Slide thuyết trình nhóm đồng bộ nhận diện; Kịch bản Data Storytelling 3 hồi; Điều phối buổi báo cáo và diễn tập vấn đáp nội bộ cho nhóm.
+        \end{itemize}
+        \item \textbf{Cơ sở lý thuyết:}
+        \begin{itemize}
+            \item Kiến trúc phần mềm Dashboard hiện đại: Mô hình luồng dữ liệu một chiều (Unidirectional Data Flow), Quản lý trạng thái phiên làm việc (Session State Management), Chiến lược Bộ nhớ đệm Đa tầng (Multi-tier Caching).
+            \item Nguyên lý thiết kế giao diện thông tin (Dashboard UX/UI Design theo Stephen Few, 2006, 2013 \& Claus Wilke, 2019):
+            \begin{itemize}
+                \item Phân cấp thị giác nhận thức (Visual Hierarchy): Bố cục phân tầng 3 lớp: \textbf{Top} (Executive KPI Cards với số liệu tổng hợp then chốt) $\to$ \textbf{Middle} (Khung nhìn trực quan phân tích chuyên sâu với các biểu đồ tương tác chính) $\to$ \textbf{Bottom} (Bảng dữ liệu chi tiết có thể lọc và xuất file).
+                \item Bố cục lưới (Grid Layout), Nguyên tắc tương phản (Contrast) và quy luật tiệm cận Gestalt: Gom nhóm thông tin liên quan, tránh phân mảnh chú ý.
+                \item Nhận diện màu sắc có chủ đích: Bảng màu doanh nghiệp Navy Blue (\#102C57), màu phân kỳ Coolwarm cho tương quan, xanh ngọc (\#00A86B) và đỏ thẫm (\#D32F2F) cho nến thị trường.
+            \end{itemize}
+            \item Khung phương pháp Kể chuyện bằng Dữ liệu (Storytelling with Data -- Cole Nussbaumer Knaflic): Cấu trúc kịch bản 3 hồi kịch tính: Bối cảnh bình thường mới $\to$ Cú sốc khủng hoảng \& Xung đột $\to$ Mô hình hóa kinh tế lượng \& Quyết sách hành động.
+        \end{itemize}
+        \item \textbf{Kỹ thuật \& Triển khai Hệ thống:}
+        \begin{itemize}
+            \item Thư mục mã nguồn: \texttt{src/08\_web\_dashboard/}, bộ kiểm thử tự động: \texttt{tests/test\_dashboard.py}.
+            \item Xây dựng ứng dụng Web Dashboard tập trung bằng Streamlit đa trang kết nối backend DuckDB OLAP với chế độ an toàn \texttt{read\_only=True}.
+            \item \textbf{Chiến lược Tối ưu Hiệu năng Toàn diện (Performance Engineering):}
+            \begin{itemize}
+                \item Tầng kết nối: Sử dụng decorator \texttt{@st.cache\_resource} duy trì một connection DuckDB duy nhất giữa các phiên, ngăn ngừa nghẽn I/O tệp.
+                \item Tầng dữ liệu: Sử dụng decorator \texttt{@st.cache\_data} với cơ chế băm tham số (Parameter hashing) để lưu kết quả truy vấn vào bộ nhớ đệm RAM.
+                \item Đẩy tính toán xuống CSDL (Pushdown Computation): Toàn bộ các phép lọc ngày, tính tổng hợp, trung bình trượt được thực thi trực tiếp bằng engine DuckDB SQL vector hóa trước khi gửi DataFrame về Python.
+                \item Cơ chế Tải trễ (Lazy Loading): Dữ liệu của từng tab chỉ được truy vấn khi người dùng nhấp vào tab đó, đảm bảo thời gian khởi động ban đầu $< 1.5$s và thời gian chuyển tab tức thì dưới $0.5$s.
+                \item Tầng nhúng đồ thị mạng lưới in-memory: Quản trị biến trạng thái giao diện Dark/Light mode trong \texttt{st.session\_state} truyền theme (\texttt{bgcolor}, \texttt{font\_color}) sang component PyVis (Phần 7); đồng thời nhúng chuỗi HTML in-memory sinh từ RAM qua \texttt{st.components.v1.html()} triệt tiêu hoàn toàn xung đột I/O tệp.
+            \end{itemize}
+            \item Thiết kế thanh Sidebar điều hướng thông minh: Bộ chọn khoảng thời gian nhanh (1M, 6M, 1Y, 5Y, Toàn mẫu 10Y), bộ chuyển đổi giao diện Dark/Light mode, huy hiệu kiểm định chất lượng (Data Health Badge), và liên kết truy cập Data Catalog.
+            \item Thiết kế bộ Master Slide Template (16:9) đồng nhất nhận diện thương hiệu cho 7 thành viên; biên soạn kịch bản thuyết trình nhóm (Presentation Master Script).
+        \end{itemize}
+        \item \textbf{Trực quan hóa chuẩn mực:} Thiết kế Dashboard Layout đạt chuẩn Stephen Few (KPI Cards ở trên cùng, Biểu đồ phân tích ở giữa, Bảng chi tiết ở dưới); Storytelling Flow trực quan; Style Guide đồ họa chuẩn mực cho toàn bộ báo cáo và slide.
+        \item \textbf{Nội dung Báo cáo \& Slide:} Viết Chương 6, Mục 6.3 (Kiến trúc Dashboard, Quản trị Hiệu năng \& Kể chuyện Dữ liệu Vĩ mô); Tổng hợp và dàn trang toàn bộ báo cáo LaTeX PDF; Trực tiếp điều phối demo sản phẩm trong buổi báo cáo.
+        \item \textbf{Bộ Câu hỏi Vấn đáp Trọng tâm Thầy sẽ hỏi:}
+        \begin{itemize}
+            \item \textit{"Làm sao em giải quyết triệt để bài toán hiệu năng (Performance) khi tích hợp cùng lúc nhiều biểu đồ tương tác lớn từ 7 thành viên trên Dashboard Streamlit?"} (Trả lời: Em kết hợp 3 kỹ thuật: (1) Caching đa tầng với \texttt{@st.cache\_resource} và \texttt{@st.cache\_data}; (2) Kỹ thuật Lazy Loading chỉ render tab khi người dùng click; và (3) Đẩy toàn bộ phép tính toán nặng xuống engine DuckDB thực thi vector hóa trước khi trả dữ liệu về giao diện, giúp thời gian phản hồi đạt dưới $0.5$s).
+            \item \textit{"Em đã áp dụng các nguyên tắc thiết kế Dashboard của Stephen Few (Phân cấp thị giác, bố cục lưới, vị trí KPI cards) như thế nào trong giao diện web?"} (Trả lời: Em tổ chức giao diện theo luật thị giác từ trên xuống dưới: 4 thẻ KPI Card tóm tắt sức khỏe thị trường ở vị trí cao nhất; khu vực trung tâm dành cho biểu đồ tương tác chuyên sâu; và đáy trang là bảng số liệu chi tiết. Em tuân thủ nghiêm ngặt nguyên tắc loại bỏ rác đồ họa (Chartjunk), giảm độ đậm đường lưới để tối đa hóa tỷ lệ Data-to-Ink).
+            \item \textit{"Em đã áp dụng cấu trúc câu chuyện 3 hồi của Cole Knaflic (Bối cảnh $\to$ Cú sốc $\to$ Quyết sách) và kiến trúc 2 chế độ khung nhìn (Dual-Mode UX) vào Dashboard ra sao?"} (Trả lời: Em tách các Tab kỹ thuật sang Chế độ Quản trị (Tab 5 Data Health, Tab 6 Stationarity) để không làm đứt mạch nhận thức của nhà phân tích kinh tế. Trong Chế độ Nghiệp vụ, luồng 4 Tabs đi đúng 3 hồi: Hồi 1 (Tab 1): Bối cảnh thị trường, tỷ giá \texttt{USDVND} và phân hóa 5 ngành Bluechips; Hồi 2 (Tab 2): Cú sốc đứt gãy cấu trúc lịch sử qua đại dịch và lạm phát 2022; Hồi 3 (Tab 3, 4): Mô hình hóa kinh tế lượng VAR/VARX và công cụ What-if hỗ trợ dự báo tương lai và ra quyết định phòng ngừa rủi ro).
+            \item \textit{"Cơ chế Lazy Loading và Pushdown Computation xuống DuckDB OLAP giúp giảm thiểu tải RAM và tăng tốc chuyển tab như thế nào?"} (Trả lời: Streamlit mặc định chạy lại toàn bộ script mỗi tương tác. Bằng cách chia hàm render theo từng tab và tận dụng SQL View trong DuckDB để tính toán trước, trình duyệt chỉ nhận về vài chục dòng số liệu tổng hợp thay vì kéo cả $\sim 28.000+$ dòng thô (11 chỉ số vĩ mô và 5 mã cổ phiếu Bluechips 10 năm) vào bộ nhớ RAM máy khách, triệt tiêu hoàn toàn độ trễ).
+            \item \textit{"Em đã điều phối và thiết kế bộ Master Slide thuyết trình nhóm ra sao để 7 thành viên trình bày mạch lạc, đồng bộ nhận diện trong thời lượng quy định?"} (Trả lời: Em xây dựng Master Slide Template chuẩn 16:9 với hệ thống Design Tokens thống nhất về font chữ, bảng màu và tỷ lệ Data-to-Ink của Tufte. Em phân bổ khung thời gian 3 phút cho mỗi bạn theo cấu trúc cố định: 1 phút nói về Quản trị dữ liệu đã làm và 2 phút nói về Quyết định thiết kế thị giác và phát hiện nghiệp vụ).
+        \end{itemize}
+    \end{itemize}
+\end{tcolorbox}
+
+\vspace{10pt}
+
+% ==================== BẢNG TỔNG KẾT ĐÓNG GÓP ====================
+\clearpage
+\subsection{Bảng Ma trận Tóm tắt Phân công 7 Thành Viên \& Tỷ lệ Đóng góp}
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{|C{1.2cm}|L{3.4cm}|Y|C{2.0cm}|C{1.8cm}|}
+\hline
+\rowcolor{tableheader}
+\textbf{STT} & \textbf{Họ và Tên \& MSSV} & \textbf{Phần Chuyên Môn Kỹ Thuật Đảm Nhiệm} & \textbf{Phạm vi Báo cáo} & \textbf{\% Đóng góp} \\
+\hline
+\textbf{TV 1} & \textbf{Lưu Phúc Bảo} \newline MSSV: \textbf{202416131} \newline \textit{(Nhóm trưởng)} & \textbf{Đảm nhiệm 2 phân hệ chuyên môn:} \newline $\bullet$ \textbf{Phần 1:} Data Engineering, DuckDB Lakehouse \& ETL \newline $\bullet$ \textbf{Phần 6:} Trực quan hóa Tương tác \& Giám sát Thị trường Nến/Volume & Chương 1, 2 (2.1) + Chương 6 (6.1) & \textbf{25.0\%} \newline (12.5\% $\times$ 2) \\
+\hline
+\textbf{TV 2} & \textbf{Nguyễn Thành Long} \newline MSSV: \textbf{20235142} & \textbf{Phần 2:} Data Governance, Kiểm định Chất lượng Tự động (24+ Pandera rules bao phủ 4 Schemas), Hampel Filter \& Data Catalog & Chương 2 (2.2) & 12.5\% \\
+\hline
+\textbf{TV 3} & \textbf{Vũ Hoàng Dương} \newline MSSV: \textbf{202416175} & \textbf{Phần 3:} Biến đổi Dữ liệu (Log/Diff), Kiểm định Nghiệm đơn vị (ADF/KPSS), Chuỗi $I(0)$ \& Correlogram Bartlett & Chương 3 & 12.5\% \\
+\hline
+\textbf{TV 4} & \textbf{Nguyễn Minh Tuấn} \newline MSSV: \textbf{20232356} & \textbf{Phần 4:} Phân rã Robust STL, Khử Mùa vụ lưu DuckDB Gold, Kiểm định Điểm gãy Chow Test \& Small Multiples & Chương 4 & 12.5\% \\
+\hline
+\textbf{TV 5} & \textbf{Đỗ Hồng Đức} \newline MSSV: \textbf{20235040} & \textbf{Phần 5:} Dịch vụ Phân tích VAR Đa biến, Lược đồ Dự báo \& Trực quan hóa Sự không chắc chắn (Fan Chart, FEVD) & Chương 5 & 12.5\% \\
+\hline
+\textbf{TV 6} & \textbf{Trần Quang Huy} \newline MSSV: \textbf{20235112} & \textbf{Phần 7:} Trực quan hóa Mô phỏng Kịch bản What-if (Sliders động), Đồ thị Mạng lưới PyVis \& Sankey Flow & Chương 6 (6.2) & 12.5\% \\
+\hline
+\textbf{TV 7} & \textbf{Nguyễn Hữu Dũng} \newline MSSV: \textbf{20235052} & \textbf{Phần 8:} Kiến trúc Dashboard Streamlit tập trung 6 Tabs, Tối ưu Caching, Master Slide \& Data Storytelling & Chương 6 (6.3) & 12.5\% \\
+\hline
+\rowcolor{lightbg}
+\multicolumn{4}{|c|}{\textbf{TỔNG CỘNG 8 PHẦN CHUYÊN MÔN (12.5\% $\times$ 8)}} & \textbf{100.0\%} \\
+\hline
+\end{tabularx}
+\caption{Bảng phân công 8 phần chuyên môn cho 7 thành viên (Nhóm trưởng 2 phần: P1 \& P6) và tỷ lệ đóng góp}
+\end{table}
+
+\begin{tcolorbox}[colback=lightbg, colframe=secondary]
+    \small \textbf{Ghi chú phân công:}
+    \begin{itemize}
+        \item \textbf{Nhóm trưởng đảm nhiệm Phần 1 \& Phần 6:} Kết nối tầng lưu trữ dữ liệu DuckDB (Backend) với tầng phân tích trực quan hóa thị trường (Frontend). Nhóm trưởng hoàn thành Phần 1 trong Sprint 1, sau đó phối hợp cùng TV 2 (nghiệm thu Data Quality) để triển khai Phần 6 trong Sprint 2.
+        \item \textbf{6 Thành viên còn lại (TV 2 $\to$ TV 7):} Mỗi thành viên tự chủ 1 chuyên đề độc lập từ xử lý dữ liệu, lập trình, trực quan hóa đến viết báo cáo và bảo vệ trong phiên vấn đáp.
+    \end{itemize}
+\end{tcolorbox}
+
+% ==================== PHẦN 4: LỘ TRÌNH TRIỂN KHAI ====================
+\section{Lộ Trình Triển Khai Chi Tiết (Project Roadmap \& Timeline)}
+
+Theo đề cương học phần IT5425, bài tập nhóm được báo cáo vào các tuần cuối kỳ. Dưới đây là lộ trình triển khai chi tiết chia làm 6 giai đoạn (Sprints), được cập nhật bám sát tình trạng thực tế của kho mã nguồn:
+
+\begin{enumerate}[leftmargin=1.8em, label=\textbf{Giai đoạn \arabic*:}]
+    \item \textbf{Khởi động, Xây dựng Lakehouse \& Quản trị Chất lượng Dữ liệu (Tuần 1 -- Tuần 3) -- \textit{\color{primary}[ĐÃ HOÀN THÀNH NỀN TẢNG \& MỞ RỘNG DỮ LIỆU NỘI ĐỊA]}:}
+    \begin{itemize}
+        \item Cả nhóm họp thống nhất danh mục chỉ số vĩ mô -- tài chính quốc tế và nội địa Việt Nam (\texttt{VNINDEX, SP500, OIL\_WTI, US10Y, DXY, USDVND, CPI, FEDFUNDS, INDPRO, VN\_CPI, VN\_RATE}) cùng rổ 5 cổ phiếu trụ cột ngành \texttt{VN\_BLUECHIPS} (\texttt{VCB, FPT, HPG, VIC, MWG}).
+        \item \textbf{Nhóm trưởng (Lưu Phúc Bảo)} triển khai \textbf{Phần 1}: Pipeline thu thập tự động từ 3 nguồn API mở (\texttt{vnstock}, \texttt{yfinance}, \texttt{FRED/IMF/SBV}), Medallion Lakehouse 3 tầng, kho Parquet Silver song hành (bảng hợp nhất chống \textit{Small File Problem} + phân vùng Hive-style kiểm chứng \textit{Partition Pruning}), Star Schema trên DuckDB Gold, nạp tăng dần Incremental Ingestion với Watermarking, toán tử \texttt{ASOF JOIN} bù độ trễ công bố (\texttt{release\_lag\_days}), và SDK \texttt{DataLoader} Zero-copy.
+        \item \textbf{Nguyễn Thành Long (TV 2)} triển khai \textbf{Phần 2}: Xây dựng bộ quy tắc kiểm định Pandera Schema Contracts (\texttt{strict=True}) bao phủ toàn bộ các chuỗi chỉ số và bảng \texttt{BluechipsSchema}, thuật toán Rolling Hampel Filter phát hiện ngoại lai bảo toàn cú sốc, xuất bản chứng nhận chất lượng \texttt{data\_health\_report.json} và Data Catalog.
+    \end{itemize}
+    
+    \item \textbf{Biến đổi Dữ liệu, Phân rã Đa chiều \& Xây dựng Module Thị trường (Tuần 4 -- Tuần 6) -- \textit{\color{primary}[ĐÃ HOÀN THÀNH \& ĐỒNG BỘ MỞ RỘNG]}:}
+    \begin{itemize}
+        \item \textbf{Vũ Hoàng Dương (TV 3)} thực hiện \textbf{Phần 3}: Pipeline biến đổi dữ liệu (Log/Diff), kiểm định nghiệm đơn vị đối chiếu song song ADF vs KPSS nạp các chuỗi đạt $I(0)$ vào Lakehouse, thiết kế biểu đồ Correlogram tích hợp dải tiệm cận Bartlett $\pm 1.96/\sqrt{T}$ làm ngưỡng chẩn đoán, đóng gói \texttt{stationarity\_dashboard.py}.
+        \item \textbf{Nguyễn Minh Tuấn (TV 4)} thực hiện \textbf{Phần 4}: Phân rã phi tham số Robust STL đối chứng Parametric Baseline, tách chuỗi thành 3 trường (Trend/Season/Residual) lưu bảng \texttt{fact\_decomposition}, thực hiện kiểm định điểm gãy cấu trúc Chow test lưu bảng \texttt{fact\_chow\_test}, cung cấp API trả về đối tượng \texttt{plotly.Figure} trực tiếp cho Streamlit cùng bộ biểu đồ HTML lưu trữ.
+        \item \textbf{Nhóm trưởng (Lưu Phúc Bảo)} thực hiện \textbf{Phần 6}: Xây dựng hệ thống biểu đồ nến tương tác OHLCV tích hợp Volume đa khung thời gian, so sánh sức mạnh tương đối 5 nhóm ngành \texttt{VN\_BLUECHIPS}, ma trận Rolling Correlation động, phân phối lợi suất Violin theo 4 chu kỳ kinh tế và cơ chế Linked Views sự kiện vĩ mô; đóng gói component \texttt{market\_explorer.py}.
+    \end{itemize}
+
+    \item \textbf{Dịch vụ Phân tích VAR/VARX Đa biến, Lược đồ Dự báo \& Mô phỏng Kịch bản (Tuần 7 -- Tuần 9) -- \textit{\color{accent}[TRỌNG TÂM TRIỂN KHAI KẾ TIẾP]}:}
+    \begin{itemize}
+        \item \textbf{Đỗ Hồng Đức (TV 5)} triển khai \textbf{Phần 5}: Nạp các chuỗi dừng $I(0)$ từ SDK \texttt{DataLoader} qua hàm \texttt{get\_stationary\_series()}; giải quyết bài toán thiếu bậc tự do (Curse of Dimensionality) qua cấu hình Nền kinh tế Mở Nhỏ (Small Open Economy -- VARX) hoặc khóa bậc trễ BIC $p^*=1$; xử lý độ trễ lệch múi giờ Mỹ -- Việt Nam ($h=1$ trên OIRF Ngày) và lọc ngày giao dịch HOSE (\texttt{is\_trading\_day = True}) loại bỏ chuỗi ngày nghỉ Tết; kiểm soát lãi suất điều hành ($\Delta \text{FEDFUNDS}, \Delta \text{VN\_RATE}$) kèm biến giả điểm gãy cấu trúc; kiểm tra ổn định Unit Circle, tính ma trận Granger hai chiều, OIRF Cholesky và FEVD; xuất bản 4 bảng kết quả (\texttt{fact\_var\_forecast, fact\_granger\_causality, fact\_fevd, fact\_irf}) với khóa chính composite vào DuckDB Gold; đóng gói SDK \texttt{var\_service.py} cung cấp thuật toán chuẩn hóa cú sốc $\delta_j / P_{jj}$ cho Phần 7; dựng Fan Chart đa tầng dải tin cậy 50/80/95\% dựa trên ma trận phương sai sai số tích lũy $\boldsymbol{\Omega}_{\text{cum}}(h)$ và FEVD Stacked Area. Viết \texttt{tests/test\_var\_model.py}.
+        \item \textbf{Trần Quang Huy (TV 6)} triển khai \textbf{Phần 7}: Kết nối kết quả từ Phần 5 và sự kiện từ Phần 4, lập trình module What-if Simulator phản hồi nhanh ($<100$ms) với các thanh trượt tham số cú sốc (Lãi suất, Giá dầu, Tỷ giá \texttt{USDVND} đồng nhất đơn vị với Phần 5); xây dựng Đồ thị Mạng lưới Tương tác PyVis (Chương 7 IT5425) với thuật toán Force-Directed, thanh lọc ngưỡng $p$-value chống Hairball; vẽ Sankey Diagram dòng rủi ro; đóng gói component \texttt{scenario\_simulator.py}. Viết \texttt{tests/test\_simulation.py}.
+    \end{itemize}
+
+    \item \textbf{Tích hợp Hệ thống Dashboard, Tối ưu Hiệu năng \& Visual Storytelling (Tuần 10 -- Tuần 11) -- \textit{\color{accent}[TRIỂN KHAI KẾ TIẾP]}:}
+    \begin{itemize}
+        \item \textbf{Nguyễn Hữu Dũng (TV 7)} triển khai \textbf{Phần 8}: Xây dựng ứng dụng Streamlit tập trung tích hợp 6 Tabs phân tách theo \textbf{2 Chế độ Khung nhìn (Dual-Mode UX: 4 Tabs Nghiệp vụ Storytelling + 2 Tabs Kỹ thuật Quản trị/Chẩn đoán)} kết nối DuckDB Gold; cài đặt Caching đa tầng (\texttt{@st.cache\_resource}, \texttt{@st.cache\_data}) kết hợp Pushdown SQL DuckDB đảm bảo chuyển tab tức thì dưới 0.5s; thiết kế layout chuẩn Stephen Few và Sidebar thông minh; biên soạn kịch bản Visual Storytelling 3 hồi (Cole Knaflic); thiết kế Master Slide Template 16:9. Viết \texttt{tests/test\_dashboard.py}.
+    \end{itemize}
+
+    \item \textbf{Hoàn thiện Báo cáo LaTeX, Slide \& Tích hợp Kiểm thử Toàn diện (Tuần 12):}
+    \begin{itemize}
+        \item Toàn bộ 7 thành viên hoàn thiện chương báo cáo chuyên môn trong \texttt{BaoCao.tex} (Nhóm trưởng viết Chương 1, 2.1 và 6.1; các thành viên viết trọn vẹn chương của mình với đầy đủ lý thuyết, mã nguồn, biểu đồ 300 DPI và bộ 5 câu hỏi vấn đáp cá nhân).
+        \item Mỗi thành viên tự thiết kế $3 \div 4$ slide thuyết trình theo đúng Master Template đồng bộ của nhóm.
+        \item Biên dịch và rà soát báo cáo PDF hoàn chỉnh, đảm bảo không có lỗi tham chiếu hay tràn lề.
+    \end{itemize}
+
+    \item \textbf{Diễn tập Vấn đáp Giả lập (Mock Defense) \& Báo cáo Chính thức (Tuần 13 -- Tuần 15):}
+    \begin{itemize}
+        \item Tổ chức 01 buổi diễn tập nội bộ: từng thành viên thuyết trình trong 3 phút (1 phút Quản trị dữ liệu, 2 phút Trực quan hóa và phát hiện kinh tế), các thành viên khác đặt các câu hỏi vấn đáp chuyên sâu để rèn luyện bản lĩnh phản biện.
+        \item Đóng gói mã nguồn Git, CSDL DuckDB, báo cáo PDF và slide nộp lên hệ thống của giảng viên đúng hạn.
+    \end{itemize}
+\end{enumerate}
+
+% ==================== PHẦN 5: QUY CHUẨN ĐỒ HỌA & STORYTELLING ====================
+\section{Quy Chuẩn Đồ Họa \& Kể Chuyện Dữ Liệu (Theo Chuẩn Wilke \& Knaflic)}
+
+Để đạt điểm tuyệt đối ở tiêu chí \textit{"Sự sáng tạo và tính chuẩn mực trong trực quan hóa"}, toàn nhóm phải tuân thủ nghiêm ngặt các nguyên tắc sau:
+\begin{itemize}
+    \item \textbf{Quy chuẩn màu sắc (Color Scales):}
+    \begin{itemize}
+        \item \textbf{Chuỗi thời gian đơn lẻ:} Dùng màu đơn sắc trung tính hoặc Navy Blue (\#102C57).
+        \item \textbf{Nhiều chuỗi so sánh:} Dùng bảng màu định tính (Qualitative palette) có độ tương phản rõ ràng, tối đa không quá $5$ màu cùng lúc.
+        \item \textbf{Ma trận tương quan / Heatmap:} Bắt buộc dùng bảng màu phân kỳ (Diverging palette: Coolwarm từ Xanh dương $\to$ Trắng $\to$ Đỏ cam), giá trị 0 ở trung tâm màu trắng.
+        \item \textbf{Tránh tuyệt đối màu Rainbow/Jet:} Vì làm sai lệch cảm nhận thị giác về độ lớn (theo giáo trình Claus Wilke).
+    \end{itemize}
+    \item \textbf{Tối ưu hóa tỷ lệ Data-to-Ink (Edward Tufte \& Cole Knaflic):}
+    \begin{itemize}
+        \item Loại bỏ các đường lưới (Gridlines) đậm màu, chỉ để đường lưới mờ nhạt (Alpha = 0.2).
+        \item Gán nhãn trực tiếp (Direct Labeling) vào cuối đường đồ thị thay vì đặt bảng chú giải (Legend) ở góc xa khiến mắt người xem phải đảo qua lại.
+        \item Dùng màu nổi bật (Accent Color) duy nhất cho thông điệp chính muốn truyền tải, các thông tin nền làm mờ bằng màu xám.
+    \end{itemize}
+    \item \textbf{Trực quan hóa sự không chắc chắn (Visualizing Uncertainty):} Khi vẽ kết quả dự báo và đồ thị IRF, bắt buộc phải có vùng bóng mờ (Shaded Confidence Band) thể hiện khoảng tin cậy $50\%$, $80\%$, $95\%$, tuyệt đối không chỉ vẽ một đường dự báo điểm đơn độc.
+    \item \textbf{Trực quan hóa dữ liệu đồ thị (Graph Visualization):} Đối với mạng lưới nhân quả Granger, các nút (Nodes) thể hiện các biến số kinh tế, các cạnh có hướng (Directed Edges) thể hiện hướng tác động, độ dày cạnh thể hiện mức độ ý nghĩa thống kê ($p$-value).
+\end{itemize}
+
+% ==================== PHẦN 6: QUY TRÌNH PHỐI HỢP & BẢO VỆ ====================
+\section{Quy Trình Phối Hợp Nhóm \& Chiến Thuật Bảo Vệ Cá Nhân}
+
+\subsection{Kỹ thuật Phối hợp Git \& Chia sẻ Tài nguyên}
+\begin{itemize}
+    \item Tạo nhánh tính năng (\textit{Feature Branch}) chuẩn hóa theo 8 phần chuyên môn:
+    \begin{itemize}
+        \item \texttt{feature/p01-data-pipeline} (Nhóm trưởng merge đầu tiên vào \texttt{main} -- \textit{Đã hoàn tất}).
+        \item \texttt{feature/p02-data-governance} \quad\textbullet\quad \texttt{feature/p03-stationary-process} (\textit{Đã hoàn tất}).
+        \item \texttt{feature/p04-trend-seasonality-stl} \quad\textbullet\quad \texttt{feature/p06-market-viz} (\textit{Đã hoàn tất}).
+        \item \texttt{feature/p05-multivariate-var} (\textit{Đang triển khai}).
+        \item \texttt{feature/p07-scenario-sim-viz} \quad\textbullet\quad \texttt{feature/p08-dashboard-storytelling} (\textit{Đang triển khai}).
+    \end{itemize}
+    \item Không commit dữ liệu thô dung lượng lớn lên Git; toàn bộ dữ liệu mẫu được nén trong \texttt{data.zip} đặt trên Google Drive nhóm, hoặc tái tạo qua các script tự động.
+    \item Tổ chức họp Sprint ngắn (15 phút online) định kỳ vào tối Chủ nhật hàng tuần để rà soát tiến độ và giải quyết các điểm nghẽn.
+\end{itemize}
+
+\subsection{Chiến thuật Thuyết trình \& Trả lời Vấn đáp Cá nhân trước Giảng viên}
+\begin{tcolorbox}[colback=lightbg, colframe=accent, title=\textbf{CHIẾN THUẬT GHI ĐIỂM TỐI ĐA TRONG PHIÊN VẤN ĐÁP CỦA THẦY}]
+    \begin{enumerate}
+        \item \textbf{Slide phân công đóng góp:} Trình bày rõ ràng bảng đóng góp 7 thành viên phụ trách 8 phần chuyên môn (trong đó Nhóm trưởng phụ trách 2 phần: Phần 1 làm hạ tầng dữ liệu và Phần 6 trực quan hóa tương tác).
+        \item \textbf{Khi đến lượt cá nhân thuyết trình (3 phút):} Đi thẳng vào đúng 2 trọng tâm cốt lõi của môn học:
+        \begin{itemize}
+            \item \textit{"Về Quản trị dữ liệu:"} Em đã tổ chức/biến đổi dữ liệu gì, lưu trữ vào cấu trúc bảng/tệp cột nào trong DuckDB/Parquet, và tối ưu truy vấn ra sao?
+            \item \textit{"Về Trực quan hóa dữ liệu:"} Biểu đồ của em được thiết kế theo nguyên lý thị giác nào (Visual encodings, bảng màu, giảm Data-to-Ink, Linked views, Small multiples, Graph network), và phát hiện nghiệp vụ then chốt là gì?
+        \end{itemize}
+        \item \textbf{Khi thầy đặt câu hỏi vấn đáp:}
+        \begin{itemize}
+            \item Tuyệt đối tự tin, tập trung trả lời trúng đích vào quy trình xử lý dữ liệu và các quyết định thiết kế thị giác. Tuyệt đối không sa đà vào việc liệt kê các công thức toán học hàn lâm mà thầy đã dặn không cần thiết.
+            \item Nêu bật được ý nghĩa nghiệp vụ kể chuyện (Storytelling): Biểu đồ đó phản ánh hiện tượng kinh tế thực tế gì và hỗ trợ người dùng ra quyết định ra sao.
+            \item Nắm vững luồng dữ liệu (Data Lineage) nối tiếp từ phần của mình sang phần của các bạn khác, chứng minh tính liên kết hữu cơ và tinh thần phối hợp nhóm chuẩn mực.
+        \end{itemize}
+    \end{enumerate}
+\end{tcolorbox}
+
+% ==================== PHẦN 7: TIÊU CHÍ ĐÁNH GIÁ THÀNH CÔNG ====================
+\section{Tiêu Chí Đánh Giá Thành Công (Success Metrics)}
+\begin{itemize}
+    \item \textbf{Tiêu chí Quản trị Dữ liệu (Data Management):}
+    \begin{itemize}
+        \item $100\%$ dữ liệu 10 năm của hệ thống chỉ số vĩ mô -- tài chính quốc tế, nội địa (\texttt{USDVND, VN\_CPI, VN\_RATE}) và 5 cổ phiếu trụ cột ngành (\texttt{VN\_BLUECHIPS}) được lưu trữ toàn vẹn trong DuckDB Star Schema (0 giá trị Null sau forward-fill, chống tuyệt đối rò rỉ dữ liệu qua \texttt{ASOF JOIN} bù độ trễ công bố \texttt{release\_lag\_days}).
+        \item $100\%$ vượt qua 24+ quy tắc kiểm định Pandera Schema Contracts (mở rộng với \texttt{BluechipsSchema} và các chuỗi mới) với cờ \texttt{strict=True}.
+        \item Hiệu năng truy vấn phân tích OLAP vượt trội (nhanh hơn SQLite ít nhất 50 lần trên các phép lọc gom nhóm lớn).
+    \end{itemize}
+    \item \textbf{Tiêu chí Kiểm thử Tự động (Testing \& Code Quality):}
+    \begin{itemize}
+        \item Toàn bộ bộ kiểm thử đạt $100\%$ passed (hiện tại đã đạt 68/68 bài tests cho 5 phân hệ P1, P2, P3, P4, P6; cam kết đạt trên 80 bài tests khi hoàn thiện P5, P7, P8).
+        \item Mã nguồn Python chuẩn mực PEP 8, có type hints, docstrings và cấu trúc module hóa rõ ràng.
+    \end{itemize}
+    \item \textbf{Tiêu chí Trực quan hóa \& Kể chuyện (Visualization \& Storytelling):}
+    \begin{itemize}
+        \item Tuân thủ $100\%$ nguyên tắc Tufte (tối đa Data-to-Ink), Wilke (bảng màu khoa học, trực quan hóa sự không chắc chắn) và Stephen Few (phân cấp nhận thức thông tin).
+        \item Dashboard Streamlit phản hồi mượt mà ($<0.5$s chuyển tab), hỗ trợ trải nghiệm kể chuyện dữ liệu 3 hồi xuyên suốt.
+    \end{itemize}
+\end{itemize}
+
+\vspace{15pt}
+\begin{center}
+    \small \textit{Hà Nội, Tháng 10 Năm 2026}\\
+    \textbf{TẬP THỂ THÀNH VIÊN NHÓM BÀI TẬP LỚN IT5425 -- ĐỒNG LÒNG \& CAM KẾT HOÀN THÀNH XUẤT SẮC}
+\end{center}
+
+\end{document}

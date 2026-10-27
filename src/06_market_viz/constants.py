@@ -35,6 +35,14 @@ COLOR_BG = "#FFFFFF"
 COLOR_TEXT = "#1E293B"
 COLOR_SUBTEXT = "#64748B"
 
+# Tokens tuong ung cho Dark mode
+COLOR_DARK_BG = "#0E1117"
+COLOR_DARK_CARD = "#1E293B"
+COLOR_DARK_BORDER = "#334155"
+COLOR_DARK_TEXT = "#F8FAFC"
+COLOR_DARK_SUBTEXT = "#94A3B8"
+COLOR_DARK_GRID = "rgba(255, 255, 255, 0.08)"
+
 # Bang mau phan ky (Diverging Color Scale) cho Ma tran Tuong quan Heatmap
 # Tuan thu nghiem ngat Wilke (2019): Coolwarm tu Xanh duong (-1.0) -> Trang (0.0) -> Do cam (+1.0)
 COOLWARM_DIVERGING_SCALE = [

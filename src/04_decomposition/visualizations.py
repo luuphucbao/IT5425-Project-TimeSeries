@@ -9,8 +9,20 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from config_p4 import DEFAULT_DB_PATH, FIGURE_DIR
-from data_access import GoldRepository
+try:
+    from config_p4 import DEFAULT_DB_PATH, FIGURE_DIR
+except (ImportError, AttributeError):
+    from .config_p4 import DEFAULT_DB_PATH, FIGURE_DIR
+
+try:
+    from data_access import GoldRepository
+except (ImportError, AttributeError):
+    import importlib.util
+    _p4_da = Path(__file__).resolve().parent / "data_access.py"
+    _spec = importlib.util.spec_from_file_location("p4_da_local", _p4_da)
+    _mod = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_mod)
+    GoldRepository = _mod.GoldRepository
 
 
 NAVY = "#102C57"

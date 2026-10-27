@@ -83,6 +83,10 @@ QUICK_DATE_RANGES = {
 # 4. DANH MUC CHI SO VI MO VA RO CO PHIEU TRU (BLUECHIPS)
 # ==============================================================================
 
+DEFAULT_ASSETS: List[str] = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
+BLUECHIP_ASSETS: List[str] = ["VCB", "FPT", "HPG", "VIC", "MWG"]
+ALL_DAILY_ASSETS: List[str] = DEFAULT_ASSETS + BLUECHIP_ASSETS
+
 SYSTEM_INDICATORS = {
     "VNINDEX": {"name": "VN-Index (Việt Nam)", "category": "Market", "unit": "Điểm"},
     "SP500": {"name": "S&P 500 (Hoa Kỳ)", "category": "Market", "unit": "Điểm"},

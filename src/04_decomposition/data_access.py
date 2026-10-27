@@ -2,6 +2,18 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
+# Fallback export ScenarioDataAccessor de tranh xung dot namespace data_access voi Phan 7
+try:
+    _p7_da_file = Path(__file__).resolve().parents[1] / "07_scenario_sim_viz" / "data_access.py"
+    if _p7_da_file.exists():
+        import importlib.util
+        _spec_p7 = importlib.util.spec_from_file_location("p7_da_accessor", _p7_da_file)
+        _mod_p7 = importlib.util.module_from_spec(_spec_p7)
+        _spec_p7.loader.exec_module(_mod_p7)
+        ScenarioDataAccessor = _mod_p7.ScenarioDataAccessor
+except Exception:
+    pass
+
 
 class GoldRepository:
     def __init__(self, db_path: Path):

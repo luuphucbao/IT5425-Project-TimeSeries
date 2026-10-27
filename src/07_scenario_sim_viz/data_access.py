@@ -24,6 +24,20 @@ except ImportError:
 try:
     from var_service import VARAnalyticsService
 except ImportError:
+    from .var_service import VARAnalyticsService
+
+# Fallback export GoldRepository de tranh xung dot namespace data_access voi Phan 4
+try:
+    _p4_da_file = PROJECT_ROOT / "src" / "04_decomposition" / "data_access.py"
+    if _p4_da_file.exists():
+        import importlib.util
+        _spec_p4 = importlib.util.spec_from_file_location("p4_da_repo", _p4_da_file)
+        _mod_p4 = importlib.util.module_from_spec(_spec_p4)
+        _spec_p4.loader.exec_module(_mod_p4)
+        GoldRepository = _mod_p4.GoldRepository
+except Exception:
+    pass
+except ImportError:
     VARAnalyticsService = None
 
 

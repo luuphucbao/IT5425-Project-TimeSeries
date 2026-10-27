@@ -15,11 +15,13 @@ P06_DIR = PROJECT_ROOT / "src" / "06_market_viz"
 P07_DIR = PROJECT_ROOT / "src" / "07_scenario_sim_viz"
 P08_DIR = PROJECT_ROOT / "src" / "08_web_dashboard"
 
-for p in [str(PROJECT_ROOT), str(P04_DIR), str(P05_DIR), str(P06_DIR), str(P07_DIR), str(P08_DIR)]:
+for p in [str(PROJECT_ROOT), str(P08_DIR)]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
 try:
+    if "constants" in sys.modules and getattr(sys.modules["constants"], "__file__", "") != str(P08_DIR / "constants.py"):
+        del sys.modules["constants"]
     from constants import (
         COLOR_PRIMARY,
         COLOR_SECONDARY,
@@ -29,22 +31,35 @@ try:
         SYSTEM_INDICATORS,
         STORYTELLING_ACTS,
     )
-except ImportError:
-    from .constants import (
-        COLOR_PRIMARY,
-        COLOR_SECONDARY,
-        COLOR_ACCENT,
-        COLOR_BULLISH,
-        COLOR_BEARISH,
-        SYSTEM_INDICATORS,
-        STORYTELLING_ACTS,
-    )
+except Exception:
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location("p8_const_biz", P08_DIR / "constants.py")
+    _mod = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_mod)
+    COLOR_PRIMARY = _mod.COLOR_PRIMARY
+    COLOR_SECONDARY = _mod.COLOR_SECONDARY
+    COLOR_ACCENT = _mod.COLOR_ACCENT
+    COLOR_BULLISH = _mod.COLOR_BULLISH
+    COLOR_BEARISH = _mod.COLOR_BEARISH
+    SYSTEM_INDICATORS = _mod.SYSTEM_INDICATORS
+    STORYTELLING_ACTS = _mod.STORYTELLING_ACTS
 
 try:
     import streamlit as st
     HAS_STREAMLIT = True
 except ImportError:
     HAS_STREAMLIT = False
+
+
+def _prepare_module_env(target_dir: Path, conflict_modules: list) -> None:
+    """Xoa cac module trung ten (constants, visualizations, data_access) trong sys.modules de cach ly namespace."""
+    for mod in conflict_modules:
+        if mod in sys.modules:
+            del sys.modules[mod]
+    str_path = str(target_dir)
+    if str_path in sys.path:
+        sys.path.remove(str_path)
+    sys.path.insert(0, str_path)
 
 
 def render_business_storytelling_tabs(
@@ -86,7 +101,11 @@ def render_business_storytelling_tabs(
         )
 
         try:
-            # Lazy import component Phan 6
+            # Lazy import component Phan 6 voi moi truong namespace sach
+            _prepare_module_env(
+                P06_DIR,
+                ["constants", "market_explorer", "candlestick", "correlation", "distribution", "events_linked", "sector_performance"],
+            )
             from market_explorer import render_market_explorer
             render_market_explorer(in_tab=True)
         except Exception as e:
@@ -107,7 +126,8 @@ def render_business_storytelling_tabs(
         )
 
         try:
-            # Lazy import ham truc quan hoa Phan 4
+            # Lazy import ham truc quan hoa Phan 4 voi namespace sach
+            _prepare_module_env(P04_DIR, ["visualizations", "data_access", "config_p4", "decomposition"])
             from visualizations import build_p4_figure_from_duckdb, get_all_p4_figures_for_dashboard
 
             col_p4_1, col_p4_2 = st.columns([2, 3])
@@ -180,6 +200,8 @@ def render_business_storytelling_tabs(
         )
 
         try:
+            # Lazy import ham truc quan hoa Phan 5 voi namespace sach
+            _prepare_module_env(P05_DIR, ["visualizations", "data_access", "var_service"])
             from visualizations import build_p5_dashboard_figures
 
             col_p5_1, col_p5_2 = st.columns([2, 2])
@@ -246,7 +268,11 @@ def render_business_storytelling_tabs(
         )
 
         try:
-            # Lazy import component Phan 7
+            # Lazy import component Phan 7 voi namespace sach
+            _prepare_module_env(
+                P07_DIR,
+                ["constants", "data_access", "scenario_simulator", "network_graph", "whatif_engine", "sankey_diagram"],
+            )
             from scenario_simulator import ScenarioSimulatorComponent
             sim_component = ScenarioSimulatorComponent(db_path=str(backend.db_path), model_frequency="MONTHLY")
             sim_component.render()

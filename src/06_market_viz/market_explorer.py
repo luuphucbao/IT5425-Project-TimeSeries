@@ -155,6 +155,18 @@ def get_cached_macro_events() -> pd.DataFrame:
     return load_macro_events()
 
 
+@st.cache_data(show_spinner=False)
+def get_cached_sector_data() -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Tai va cache du lieu suc manh 5 nganh tru cot va VN-Index."""
+    return load_sector_data()
+
+
+@st.cache_data(show_spinner=False)
+def get_cached_sector_betas() -> pd.DataFrame:
+    """Tinh toan va cache he so Beta va do nhay vi mo cho 5 co phieu nganh."""
+    return compute_sector_macro_betas()
+
+
 # ------------------------------------------------------------------------------
 # 3. TINH TOAN 4 THE KPI TOM TAT CHUAN STEPHEN FEW
 # ------------------------------------------------------------------------------
@@ -329,7 +341,11 @@ def render_market_explorer(in_tab: bool = True):
     # --------------------------------------------------------------------------
     view_mode = st.radio(
         "Chế độ hiển thị chính:",
-        options=["Nến Kỹ thuật & Khối lượng (OHLCV)", "Lọc Liên kết Sự kiện (Linked Views / Brush-and-Link)"],
+        options=[
+            "Nến Kỹ thuật & Khối lượng (OHLCV)",
+            "Phân Hóa Sức Mạnh & Beta 5 Ngành (Bluechips)",
+            "Lọc Liên kết Sự kiện (Linked Views / Brush-and-Link)",
+        ],
         horizontal=True,
     )
 
@@ -352,6 +368,62 @@ def render_market_explorer(in_tab: bool = True):
             fig_candle = add_event_annotations_to_figure(fig_candle, events=events_df, row=1, col=1)
 
         st.plotly_chart(fig_candle, use_container_width=True)
+
+    elif view_mode == "Phân Hóa Sức Mạnh & Beta 5 Ngành (Bluechips)":
+        # Che do Phan hoa 5 Co phieu Bluechips Tru cot (VCB, FPT, HPG, VIC, MWG)
+        sub_col1, sub_col2 = st.columns([2, 1])
+        with sub_col1:
+            calc_mode_label = st.radio(
+                "Cách tính sức mạnh tương đối:",
+                options=[
+                    "Chuẩn hóa Base-100 (Rebased 100)",
+                    "Lợi suất vượt trội lũy kế vs VN-Index (Excess Return %)",
+                ],
+                horizontal=True,
+            )
+            calc_mode = "rebased_100" if "Base-100" in calc_mode_label else "excess_cum_pct"
+
+        with sub_col2:
+            st.caption(
+                "ℹ️ **Direct Labeling (Edward Tufte):** Nhãn tên 5 ngành được gắn trực tiếp ở điểm kết thúc đường biểu diễn để triệt tiêu phụ thuộc chú thích rời."
+            )
+
+        df_sector, df_vni = get_cached_sector_data()
+        if not df_sector.empty and not df_vni.empty:
+            fig_sector = build_sector_relative_strength_chart(
+                df_sector=df_sector,
+                df_vni=df_vni,
+                mode=calc_mode,
+                height=520,
+            )
+            st.plotly_chart(fig_sector, use_container_width=True)
+
+            st.markdown("#### 🎯 Ma trận Độ nhạy Vĩ mô & Hệ số Beta Thị trường (5 Nhóm Ngành)")
+            st.caption(
+                "Đo lường độ biến động và độ nhạy cảm của từng cổ phiếu trụ đối với VN-Index (Market Beta) "
+                "và Tỷ giá USD/VND (FX Beta) theo mô hình CAPM đa nhân tố kết hợp."
+            )
+
+            df_betas = get_cached_sector_betas()
+            if not df_betas.empty:
+                fig_betas = build_sector_beta_chart(df_betas, height=380)
+                st.plotly_chart(fig_betas, use_container_width=True)
+
+                display_cols = {
+                    "ticker": "Mã CP",
+                    "sector": "Ngành Đại Diện",
+                    "beta_vni": "Beta VN-Index",
+                    "corr_vni": "Tương quan VNI",
+                    "beta_usdvnd": "Beta USD/VND",
+                    "corr_usdvnd": "Tương quan FX",
+                    "ann_volatility_pct": "Biến động năm (%)",
+                }
+                summary_df = df_betas[[c for c in display_cols.keys() if c in df_betas.columns]].rename(columns=display_cols)
+                st.dataframe(summary_df, use_container_width=True, hide_index=True)
+            else:
+                st.info("Chưa thể tính toán ma trận Beta vĩ mô cho 5 ngành.")
+        else:
+            st.warning("Chưa nạp được dữ liệu 5 mã bluechips từ Gold Lakehouse.")
 
     else:
         # Che do Linked Views

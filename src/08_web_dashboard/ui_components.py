@@ -14,6 +14,8 @@ if str(P08_DIR) not in sys.path:
     sys.path.insert(0, str(P08_DIR))
 
 try:
+    if "constants" in sys.modules and getattr(sys.modules["constants"], "__file__", "") != str(P08_DIR / "constants.py"):
+        del sys.modules["constants"]
     from constants import (
         COLOR_PRIMARY,
         COLOR_SECONDARY,
@@ -34,27 +36,29 @@ try:
         MODES_CONFIG,
         QUICK_DATE_RANGES,
     )
-except ImportError:
-    from .constants import (
-        COLOR_PRIMARY,
-        COLOR_SECONDARY,
-        COLOR_ACCENT,
-        COLOR_BULLISH,
-        COLOR_BEARISH,
-        COLOR_NEUTRAL,
-        COLOR_BG,
-        COLOR_CARD_BG,
-        COLOR_CARD_BORDER,
-        COLOR_TEXT,
-        COLOR_SUBTEXT,
-        COLOR_DARK_BG,
-        COLOR_DARK_CARD,
-        COLOR_DARK_BORDER,
-        COLOR_DARK_TEXT,
-        COLOR_DARK_SUBTEXT,
-        MODES_CONFIG,
-        QUICK_DATE_RANGES,
-    )
+except Exception:
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location("p8_const_ui", P08_DIR / "constants.py")
+    _mod = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_mod)
+    COLOR_PRIMARY = _mod.COLOR_PRIMARY
+    COLOR_SECONDARY = _mod.COLOR_SECONDARY
+    COLOR_ACCENT = _mod.COLOR_ACCENT
+    COLOR_BULLISH = _mod.COLOR_BULLISH
+    COLOR_BEARISH = _mod.COLOR_BEARISH
+    COLOR_NEUTRAL = _mod.COLOR_NEUTRAL
+    COLOR_BG = _mod.COLOR_BG
+    COLOR_CARD_BG = _mod.COLOR_CARD_BG
+    COLOR_CARD_BORDER = _mod.COLOR_CARD_BORDER
+    COLOR_TEXT = _mod.COLOR_TEXT
+    COLOR_SUBTEXT = _mod.COLOR_SUBTEXT
+    COLOR_DARK_BG = _mod.COLOR_DARK_BG
+    COLOR_DARK_CARD = _mod.COLOR_DARK_CARD
+    COLOR_DARK_BORDER = _mod.COLOR_DARK_BORDER
+    COLOR_DARK_TEXT = _mod.COLOR_DARK_TEXT
+    COLOR_DARK_SUBTEXT = _mod.COLOR_DARK_SUBTEXT
+    MODES_CONFIG = _mod.MODES_CONFIG
+    QUICK_DATE_RANGES = _mod.QUICK_DATE_RANGES
 
 try:
     import streamlit as st
@@ -103,10 +107,10 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
         st.markdown(
             f"""
             <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">📊 Thị Trường Việt Nam</div>
-                <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">VN-INDEX {vn['current']:,.2f}</div>
+                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">📊 VN-Index (Chốt kỳ 31/12/2024)</div>
+                <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{vn['current']:,.2f}</div>
                 <div style="color: {vn_color}; font-size: 12px; font-weight: 600;">
-                    {vn_arrow} {vn_sign}{vn['delta_points']:.2f} pts ({vn_sign}{vn['delta_pct']:.2f}%)
+                    {vn_arrow} {vn_sign}{vn['delta_points']:.2f} pts ({vn_sign}{vn['delta_pct']:.2f}%) vs phiên trước
                 </div>
             </div>
             """,
@@ -120,10 +124,10 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
         st.markdown(
             f"""
             <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">💵 Tỷ Giá Hối Đoái</div>
-                <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">USD/VND {fx['current']:,.0f}</div>
+                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">💵 Tỷ Giá USD/VND (Chốt kỳ 2024)</div>
+                <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{fx['current']:,.0f}</div>
                 <div style="color: {fx_color}; font-size: 12px; font-weight: 600;">
-                    Biến động: {fx_sign}{fx['ytd_pct']:.2f}% (Từ đầu năm)
+                    {fx_sign}{fx['ytd_pct']:.2f}% (Lũy kế 10 năm 2015–2024)
                 </div>
             </div>
             """,
@@ -138,10 +142,10 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
         st.markdown(
             f"""
             <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">🏆 Bluechip Dẫn Dắt (30D)</div>
+                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">🏆 Bluechip Dẫn Dắt (Chốt 2024)</div>
                 <div style="font-size: 22px; font-weight: 700; color: {COLOR_PRIMARY if not dark_mode else '#38BDF8'}; margin: 4px 0;">{bc['symbol']} <span style="font-size: 13px; font-weight: 500; color: {sub_color};">({bc.get('sector', 'Ngành')})</span></div>
                 <div style="color: {bc_color}; font-size: 12px; font-weight: 600;">
-                    {bc_arrow} {bc_sign}{bc['return_30d_pct']:.2f}% (30 phiên gần nhất)
+                    {bc_arrow} {bc_sign}{bc['return_30d_pct']:.2f}% (30 phiên chốt năm)
                 </div>
             </div>
             """,

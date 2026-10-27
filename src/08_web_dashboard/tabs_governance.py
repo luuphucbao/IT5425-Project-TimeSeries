@@ -18,6 +18,8 @@ for p in [str(PROJECT_ROOT), str(P02_DIR), str(P03_DIR), str(P08_DIR)]:
         sys.path.insert(0, p)
 
 try:
+    if "constants" in sys.modules and getattr(sys.modules["constants"], "__file__", "") != str(P08_DIR / "constants.py"):
+        del sys.modules["constants"]
     from constants import (
         COLOR_PRIMARY,
         COLOR_SECONDARY,
@@ -29,18 +31,20 @@ try:
         COLOR_TEXT,
         COLOR_SUBTEXT,
     )
-except ImportError:
-    from .constants import (
-        COLOR_PRIMARY,
-        COLOR_SECONDARY,
-        COLOR_ACCENT,
-        COLOR_BULLISH,
-        COLOR_BEARISH,
-        COLOR_CARD_BG,
-        COLOR_CARD_BORDER,
-        COLOR_TEXT,
-        COLOR_SUBTEXT,
-    )
+except Exception:
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location("p8_const_gov", P08_DIR / "constants.py")
+    _mod = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_mod)
+    COLOR_PRIMARY = _mod.COLOR_PRIMARY
+    COLOR_SECONDARY = _mod.COLOR_SECONDARY
+    COLOR_ACCENT = _mod.COLOR_ACCENT
+    COLOR_BULLISH = _mod.COLOR_BULLISH
+    COLOR_BEARISH = _mod.COLOR_BEARISH
+    COLOR_CARD_BG = _mod.COLOR_CARD_BG
+    COLOR_CARD_BORDER = _mod.COLOR_CARD_BORDER
+    COLOR_TEXT = _mod.COLOR_TEXT
+    COLOR_SUBTEXT = _mod.COLOR_SUBTEXT
 
 try:
     import streamlit as st
@@ -147,6 +151,14 @@ def render_technical_governance_tabs(
         )
 
         try:
+            P03_DIR = PROJECT_ROOT / "src" / "03_stationarity"
+            for mod in ["stationarity_dashboard", "stationarity_visualization", "data_transformation"]:
+                if mod in sys.modules:
+                    del sys.modules[mod]
+            if str(P03_DIR) in sys.path:
+                sys.path.remove(str(P03_DIR))
+            sys.path.insert(0, str(P03_DIR))
+
             from stationarity_dashboard import render_stationarity_dashboard
             render_stationarity_dashboard(in_tab=True, db_path=str(backend.db_path))
         except Exception as e:

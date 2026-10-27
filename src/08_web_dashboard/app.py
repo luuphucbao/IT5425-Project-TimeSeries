@@ -10,9 +10,16 @@ from typing import Optional
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 P08_DIR = PROJECT_ROOT / "src" / "08_web_dashboard"
 
+# Always ensure P08_DIR is top priority in sys.path
 for p in [str(PROJECT_ROOT), str(P08_DIR)]:
-    if p not in sys.path:
-        sys.path.insert(0, p)
+    if p in sys.path:
+        sys.path.remove(p)
+sys.path.insert(0, str(PROJECT_ROOT))
+sys.path.insert(0, str(P08_DIR))
+
+# Clear any foreign constants from sys.modules during Streamlit hot-reloading
+if "constants" in sys.modules and getattr(sys.modules["constants"], "__file__", "") != str(P08_DIR / "constants.py"):
+    del sys.modules["constants"]
 
 try:
     import streamlit as st
@@ -33,19 +40,22 @@ try:
     from ui_components import render_executive_kpi_header, render_sidebar_controls
     from tabs_business import render_business_storytelling_tabs
     from tabs_governance import render_technical_governance_tabs
-except ImportError:
-    from .constants import (
-        COLOR_PRIMARY,
-        COLOR_SECONDARY,
-        COLOR_BG,
-        COLOR_DARK_BG,
-        COLOR_TEXT,
-        COLOR_DARK_TEXT,
-    )
-    from .data_backend import DashboardBackend
-    from .ui_components import render_executive_kpi_header, render_sidebar_controls
-    from .tabs_business import render_business_storytelling_tabs
-    from .tabs_governance import render_technical_governance_tabs
+except (ImportError, AttributeError):
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location("dashboard_constants", P08_DIR / "constants.py")
+    _mod = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(_mod)
+    sys.modules["constants"] = _mod
+    COLOR_PRIMARY = _mod.COLOR_PRIMARY
+    COLOR_SECONDARY = _mod.COLOR_SECONDARY
+    COLOR_BG = _mod.COLOR_BG
+    COLOR_DARK_BG = _mod.COLOR_DARK_BG
+    COLOR_TEXT = _mod.COLOR_TEXT
+    COLOR_DARK_TEXT = _mod.COLOR_DARK_TEXT
+    from data_backend import DashboardBackend
+    from ui_components import render_executive_kpi_header, render_sidebar_controls
+    from tabs_business import render_business_storytelling_tabs
+    from tabs_governance import render_technical_governance_tabs
 
 
 # ------------------------------------------------------------------------------
@@ -85,7 +95,7 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
                     📈 HỆ THỐNG PHÂN TÍCH VÀ DỰ BÁO KINH TẾ LƯỢNG VĨ MÔ — THỊ TRƯỜNG TÀI CHÍNH
                 </h2>
                 <span style="font-size: 13px; color: #64748B;">
-                    Đề tài Bài tập lớn Học phần IT5425: Quản trị Dữ liệu và Trực quan hóa Chuỗi Thời gian (HUST - 2024.1)
+                    Đề tài Bài tập lớn Học phần IT5425: Quản trị Dữ liệu và Trực quan hóa Chuỗi Thời gian (HUST - 2026.1)
                 </span>
             </div>
         </div>
