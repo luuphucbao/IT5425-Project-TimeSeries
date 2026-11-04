@@ -582,16 +582,26 @@ def test_tab4_renders_without_exception(synthetic_gold):
 @pytest.mark.parametrize("preset", ["hawkish_fed", "covid_lockdown", "bond_liquidity_shock", "energy_crisis"])
 def test_tab4_every_preset_renders(synthetic_gold, preset):
     at = _run_tab4(synthetic_gold)
-    at.sidebar.selectbox[0].set_value(preset).run()
+    at.selectbox[0].set_value(preset).run()
     assert not at.exception
     assert not at.error
 
 
 def test_tab4_horizon_never_exceeds_model(synthetic_gold):
-    """Mo hinh chi du bao 12 thang, nen thanh truot ky han khong duoc vuot qua."""
+    """Mo hinh chi du bao 12 thang, nen ky han khong duoc vuot qua."""
     at = _run_tab4(synthetic_gold)
-    horizon_slider = [s for s in at.sidebar.slider if "Kỳ hạn" in s.label][0]
-    assert horizon_slider.max == 12
+    horizon_slider = [s for s in at.select_slider if "Kỳ hạn" in s.label][0]
+    assert max(horizon_slider.options, key=int) == "12"
+    for value in (6, 9, 12):
+        horizon_slider.set_value(value).run()
+        assert not at.exception and not at.error
+
+
+def test_tab4_controls_stay_inside_the_tab(synthetic_gold):
+    """Thanh ben dung chung cho moi tab, nen Phan 7 khong dat dieu khien o do."""
+    at = _run_tab4(synthetic_gold)
+    assert not at.sidebar.slider and not at.sidebar.selectbox
+    assert len(at.slider) >= len(SHOCK_PARAMS_CONFIG)
 
 
 def test_preset_shocks_without_slider_are_kept():
@@ -659,5 +669,5 @@ def test_large_shock_ratio_compares_with_typical_move(fake_service):
 def test_tab4_warns_on_extreme_shock(synthetic_gold):
     at = _run_tab4(synthetic_gold)
     assert not at.warning
-    at.sidebar.selectbox[0].set_value("hawkish_fed").run()
+    at.selectbox[0].set_value("hawkish_fed").run()
     assert at.warning and "tham khảo" in at.warning[0].value

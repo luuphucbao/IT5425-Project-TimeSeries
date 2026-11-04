@@ -129,55 +129,52 @@ def render_scenario_simulator(
     )
 
     # --------------------------------------------------------------------------
-    # SIDEBAR: DIEU KHIEN THAM SO CU SOC VA CHON KICH BAN
+    # BANG DIEU KHIEN CU SOC: DAT NGAY TRONG TAB DE KEO THANH TRUOT LA THAY KET QUA
+    # (thanh ben cua Dashboard dung chung cho moi tab)
     # --------------------------------------------------------------------------
-    st.sidebar.markdown("### 🎛️ Bảng Điều Khiển Cú Sốc Vĩ Mô")
-
-    # 1. Hop chon kich ban mau
     scenario_options = {k: v["name"] for k, v in HISTORICAL_SCENARIOS.items()}
-    chosen_preset_key = st.sidebar.selectbox(
-        "Kịch bản mẫu có sẵn:",
-        options=list(scenario_options.keys()),
-        format_func=lambda k: scenario_options[k],
-        index=0,
-        help="Nạp nhanh các giả định cú sốc thực tế trong lịch sử",
-    )
-    preset_data = HISTORICAL_SCENARIOS[chosen_preset_key]
-    preset_shocks = preset_data.get("shocks", {})
+    with st.container(border=True):
+        ctrl_preset, ctrl_target, ctrl_horizon = st.columns([2, 1, 1])
+        with ctrl_preset:
+            chosen_preset_key = st.selectbox(
+                "Kịch bản mẫu:",
+                options=list(scenario_options.keys()),
+                format_func=lambda k: scenario_options[k],
+                index=0,
+                help="Nạp nhanh các giả định cú sốc thực tế trong lịch sử",
+            )
+        with ctrl_target:
+            target_var = st.selectbox(
+                "Tài sản quan sát:",
+                options=["VNINDEX", "SP500", "USDVND"],
+                format_func=lambda v: VARIABLE_LABELS.get(v, v),
+                index=0,
+            )
+        with ctrl_horizon:
+            sim_horizon = st.select_slider("Kỳ hạn mô phỏng (tháng):", options=[6, 9, 12], value=12)
 
-    st.sidebar.caption(f"ℹ️ *{preset_data['desc']}*")
-    st.sidebar.markdown("---")
+        preset_data = HISTORICAL_SCENARIOS[chosen_preset_key]
+        preset_shocks = preset_data.get("shocks", {})
+        st.caption(preset_data["desc"])
 
-    # 2. Thanh truot can thiep 5 cu soc
-    st.sidebar.markdown("##### ⚡ Can thiệp biên độ cú sốc:")
-    slider_values = {}
+        slider_values = {}
+        slider_cols = st.columns(3)
+        for i, (var, cfg) in enumerate(SHOCK_PARAMS_CONFIG.items()):
+            with slider_cols[i % 3]:
+                slider_values[var] = st.slider(
+                    label=f"{cfg['name']} ({cfg['unit'].strip()})",
+                    min_value=float(cfg["min"]),
+                    max_value=float(cfg["max"]),
+                    value=float(preset_shocks.get(var, 0.0)),
+                    step=float(cfg["step"]),
+                    help=cfg["desc"],
+                )
 
-    for var, cfg in SHOCK_PARAMS_CONFIG.items():
-        preset_val = preset_shocks.get(var, 0.0)
-        val = st.sidebar.slider(
-            label=f"{cfg['name']} ({cfg['unit']}):",
-            min_value=float(cfg["min"]),
-            max_value=float(cfg["max"]),
-            value=float(preset_val),
-            step=float(cfg["step"]),
-            help=cfg["desc"],
-        )
-        slider_values[var] = val
-
-    current_shocks = collect_shocks(preset_shocks, slider_values)
-    fixed_shocks = {var: val for var, val in preset_shocks.items() if var not in slider_values}
-    if fixed_shocks:
-        fixed_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} {val:+g}%" for var, val in fixed_shocks.items())
-        st.sidebar.caption(f"📌 Kịch bản này cố định thêm: {fixed_text}")
-
-    st.sidebar.markdown("---")
-    target_var = st.sidebar.selectbox(
-        "🎯 Tài sản đích quan sát:",
-        options=["VNINDEX", "SP500", "USDVND"],
-        format_func=lambda v: f"{v} - {VARIABLE_LABELS.get(v, v)}",
-        index=0,
-    )
-    sim_horizon = st.sidebar.slider("⏱️ Kỳ hạn mô phỏng (Tháng):", min_value=6, max_value=12, value=12, step=3)
+        current_shocks = collect_shocks(preset_shocks, slider_values)
+        fixed_shocks = {var: val for var, val in preset_shocks.items() if var not in slider_values}
+        if fixed_shocks:
+            fixed_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} {val:+g}%" for var, val in fixed_shocks.items())
+            st.caption(f"📌 Kịch bản này cố định thêm: {fixed_text}")
 
     # --------------------------------------------------------------------------
     # TAI TINH TOAN MO PHONG WHAT-IF
@@ -204,7 +201,7 @@ def render_scenario_simulator(
     peak_h = peak_row["horizon"]
 
     if not current_shocks:
-        st.info("Chọn một kịch bản mẫu hoặc kéo thanh trượt ở thanh bên để xem VN-Index phản ứng ra sao.")
+        st.info("Chọn một kịch bản mẫu hoặc kéo thanh trượt ở trên để xem thị trường phản ứng ra sao.")
 
     large_shocks = large_shock_ratios(service, current_shocks)
     if large_shocks:
