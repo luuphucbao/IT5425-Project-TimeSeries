@@ -18,6 +18,8 @@ for p in [str(PROJECT_ROOT), str(P07_DIR), str(P05_DIR)]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from config_p5 import LEVEL_RECONSTRUCTION_MODE
+
 try:
     from constants import (
         HISTORICAL_SCENARIOS,
@@ -49,9 +51,9 @@ except ImportError:
 # ------------------------------------------------------------------------------
 # 1. DONG CO TAI TINH TOAN CÚ SỐC TUC THOI (GIAI HE TAM GIAC CHOLESKY)
 # ------------------------------------------------------------------------------
-# Bien co chuoi dung la log-return: thanh truot nhap %, quy doi ln(1 + x/100).
-# Cac bien con lai (lai suat) la sai phan bac 1: nhap diem %, giu nguyen.
-PERCENT_SHOCK_VARS = {"VNINDEX", "SP500", "OIL_WTI", "DXY", "USDVND", "CPI", "INDPRO", "VN_CPI"}
+# Phan 5 quy dinh cach bien doi tung bien. Chuoi dung la log-return: thanh truot nhap %, quy doi ln(1 + x/100).
+# Con lai (lai suat) la sai phan bac 1: nhap diem %, giu nguyen.
+PERCENT_SHOCK_VARS = {var for var, mode in LEVEL_RECONSTRUCTION_MODE.items() if mode == "log_return"}
 LARGE_SHOCK_LIMIT = 3.0
 
 
@@ -70,7 +72,10 @@ def to_model_units(var: str, value: float) -> float:
 
 
 def _build_irf_cube(service: Any) -> np.ndarray:
-    """Mang Theta[h, response, impulse] tu bang fact_irf ma dich vu Phan 5 da nap."""
+    """
+    Mang Theta[h, response, impulse] tu bang fact_irf ma dich vu Phan 5 da nap.
+    Dich vu co cube tuong tu nhung la thuoc tinh rieng (_irf_cube), nen doc tu bang irf cong khai.
+    """
     position = {key: i for i, key in enumerate(service.variables)}
     n_vars = len(service.variables)
     irf = service.irf

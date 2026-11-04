@@ -755,3 +755,19 @@ def test_tab4_does_not_rebuild_heavy_parts_when_slider_moves(synthetic_gold, mon
     monkeypatch.setattr(sim_mod, "build_pyvis_network_html", fail)
     assert sim_mod.get_cached_comparator("VNINDEX", 12, 460, db_path=str(synthetic_gold)).to_json() == first_comparator.to_json()
     assert sim_mod.get_cached_network_html(0.05, True, "#FFFFFF", "#1E293B", db_path=str(synthetic_gold)) == first_html
+
+
+def test_percent_vars_follow_part5_config():
+    """Danh sach bien tinh theo % lay tu cau hinh Phan 5, lai suat giu nguyen diem %."""
+    from whatif_engine import to_model_units
+
+    assert to_model_units("VN_CPI", 1.0) == pytest.approx(np.log1p(0.01))
+    assert to_model_units("FEDFUNDS", 1.0) == 1.0
+
+
+def test_irf_cube_matches_part5_service(data_accessor):
+    """Cube tu bang irf phai trung voi cube ma dich vu Phan 5 dung cho simulate_shock."""
+    from whatif_engine import _build_irf_cube
+
+    service = data_accessor.get_var_service(frequency="MONTHLY")
+    assert np.allclose(_build_irf_cube(service), service._irf_cube)
