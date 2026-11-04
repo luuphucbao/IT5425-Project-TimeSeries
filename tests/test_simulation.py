@@ -678,3 +678,30 @@ def test_fan_chart_peak_note_points_at_a_real_horizon(fake_service):
     sim = run_whatif_simulation(service=fake_service, shocks={"FEDFUNDS": 1.0}, target_var="VNINDEX", horizon=12)
     fig = build_scenario_fan_chart(sim)
     assert fig.layout.annotations[0].x in list(fig.data[0].x)
+
+
+def test_custom_sliders_do_not_keep_preset_name():
+    """Khi demo tu keo thanh truot tren Duong co so, duong cu soc khong duoc mang ten Duong co so."""
+    from scenario_simulator import scenario_display_name
+
+    baseline = HISTORICAL_SCENARIOS["baseline"]
+    hawkish = HISTORICAL_SCENARIOS["hawkish_fed"]
+    assert scenario_display_name(baseline, {}) == baseline["name"]
+    assert scenario_display_name(hawkish, dict(hawkish["shocks"])) == hawkish["name"]
+    assert scenario_display_name(baseline, {"FEDFUNDS": 1.0}) == "Kịch bản tùy chỉnh"
+    assert scenario_display_name(hawkish, {**hawkish["shocks"], "DXY": 1.0}) == "Kịch bản tùy chỉnh"
+
+
+def test_exchange_rate_is_not_labelled_as_points(fake_service):
+    sim = run_whatif_simulation(service=fake_service, shocks={"DXY": 5.0}, target_var="USDVND", horizon=12)
+    assert "VND/USD" in build_scenario_fan_chart(sim, target_var="USDVND").layout.yaxis.title.text
+    assert "điểm" in build_scenario_fan_chart(sim, target_var="VNINDEX").layout.yaxis.title.text
+
+
+def test_return_mode_peak_note_uses_monthly_change(fake_service):
+    """O che do ty suat, ghi chu phai ghi chenh lech cua thang do, khong ghi % lech luy ke cua muc gia tri."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"FEDFUNDS": 1.0}, target_var="VNINDEX", horizon=12)
+    note = build_scenario_fan_chart(sim, mode="return").layout.annotations[0]
+    biggest = sim["delta_return"].abs().idxmax()
+    assert f"{sim['delta_return'][biggest] * 100.0:.2f} điểm %" in note.text
+    assert note.x == f"+{sim['horizon'][biggest]}T"

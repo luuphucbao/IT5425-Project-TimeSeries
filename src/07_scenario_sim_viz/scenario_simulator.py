@@ -37,6 +37,7 @@ try:
     from whatif_engine import (
         absorption_horizon,
         large_shock_ratios,
+        level_unit,
         run_whatif_simulation,
         build_scenario_fan_chart,
         build_scenario_comparator,
@@ -59,6 +60,7 @@ except ImportError:
     from .whatif_engine import (
         absorption_horizon,
         large_shock_ratios,
+        level_unit,
         run_whatif_simulation,
         build_scenario_fan_chart,
         build_scenario_comparator,
@@ -96,6 +98,13 @@ def collect_shocks(preset_shocks: Dict[str, float], slider_values: Dict[str, flo
     shocks = {var: val for var, val in slider_values.items() if abs(val) > 1e-4}
     shocks.update({var: val for var, val in preset_shocks.items() if var not in slider_values})
     return shocks
+
+
+def scenario_display_name(preset: Dict[str, Any], shocks: Dict[str, float]) -> str:
+    """Ten dung cho duong cu soc: chi giu ten kich ban mau khi nguoi dung chua chinh thanh truot."""
+    preset_shocks = preset.get("shocks", {})
+    unchanged = set(shocks) == set(preset_shocks) and all(abs(shocks[v] - preset_shocks[v]) < 1e-6 for v in shocks)
+    return preset["name"] if unchanged else "Kịch bản tùy chỉnh"
 
 
 # ------------------------------------------------------------------------------
@@ -240,8 +249,8 @@ def render_scenario_simulator(
     with kpi4:
         st.metric(
             label=f"Dự báo sau {sim_horizon} tháng",
-            value=f"{last_shock_lvl:,.0f} điểm",
-            help=f"Đường cơ sở: {last_base_lvl:,.0f} điểm.",
+            value=f"{last_shock_lvl:,.0f} {level_unit(target_var)}",
+            help=f"Đường cơ sở: {last_base_lvl:,.0f} {level_unit(target_var)}.",
         )
 
     st.markdown("<hr style='margin: 12px 0 20px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
@@ -261,17 +270,17 @@ def render_scenario_simulator(
     with tab_fan:
         display_mode = st.radio(
             "Hiển thị theo:",
-            options=["Mức điểm", "Tỷ suất sinh lời (%)"],
+            options=["Mức giá trị", "Tỷ suất sinh lời (%)"],
             index=0,
             horizontal=True,
         )
 
-        mode_code = "level" if "Mức điểm" in display_mode else "return"
+        mode_code = "level" if display_mode == "Mức giá trị" else "return"
         fig_fan = build_scenario_fan_chart(
             df_sim=df_sim,
             target_var=target_var,
             mode=mode_code,
-            scenario_name=preset_data["name"],
+            scenario_name=scenario_display_name(preset_data, current_shocks),
             height=520,
         )
         st.plotly_chart(fig_fan, use_container_width=True)

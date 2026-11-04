@@ -55,6 +55,11 @@ PERCENT_SHOCK_VARS = {"VNINDEX", "SP500", "OIL_WTI", "DXY", "USDVND", "CPI", "IN
 LARGE_SHOCK_LIMIT = 3.0
 
 
+def level_unit(var: str) -> str:
+    """Don vi cua muc gia tri: ty gia tinh theo VND/USD, cac chi so tinh theo diem."""
+    return "VND/USD" if var == "USDVND" else "điểm"
+
+
 def to_model_units(var: str, value: float) -> float:
     """Quy doi gia tri nhap tren thanh truot sang don vi chuoi dung cua mo hinh VAR."""
     if var not in PERCENT_SHOCK_VARS:
@@ -220,7 +225,7 @@ def build_scenario_fan_chart(
     y_l80 = df_sim["lower_level_80"] if is_level else df_sim["lower_80_return"] * 100.0
     y_u80 = df_sim["upper_level_80"] if is_level else df_sim["upper_80_return"] * 100.0
 
-    unit_str = "điểm" if is_level else "%"
+    unit_str = level_unit(target_var) if is_level else "%"
     var_label = VARIABLE_LABELS.get(target_var, target_var)
 
     # 1. Dai tin cay 95%
@@ -301,10 +306,13 @@ def build_scenario_fan_chart(
     )
 
     # 5. Direct Annotation o diem lech cuc dai
-    max_idx = int(np.argmax(np.abs(df_sim["delta_level_pct"])))
+    # Muc gia tri so sanh theo % lech luy ke; ty suat so sanh theo chenh lech cua chinh thang do
+    delta_series = df_sim["delta_level_pct"] if is_level else df_sim["delta_return"] * 100.0
+    peak_unit = "%" if is_level else " điểm %"
+    max_idx = int(np.argmax(np.abs(delta_series)))
     peak_row = df_sim.iloc[max_idx]
     peak_h = int(peak_row["horizon"])
-    peak_delta = peak_row["delta_level_pct"]
+    peak_delta = float(delta_series.iloc[max_idx])
     peak_y = peak_row["shocked_level"] if is_level else peak_row["shocked_return"] * 100.0
     sign = "+" if peak_delta > 0 else ""
 
@@ -312,7 +320,7 @@ def build_scenario_fan_chart(
         fig.add_annotation(
             x=f"+{peak_h}T",
             y=peak_y,
-            text=f"<b>Lệch cực đại: {sign}{peak_delta:.2f}%</b>",
+            text=f"<b>Lệch cực đại: {sign}{peak_delta:.2f}{peak_unit}</b>",
             showarrow=True,
             arrowhead=2,
             arrowsize=1,
@@ -327,11 +335,11 @@ def build_scenario_fan_chart(
         )
 
     title_text = (
-        f"<b>Mô Phỏng Kịch Bản Cú Sốc What-if trên {var_label} (Dự Báo Mức Điểm {len(df_sim)} Tháng)</b>"
+        f"<b>Mô Phỏng Kịch Bản Cú Sốc What-if trên {var_label} (Dự Báo {len(df_sim)} Tháng)</b>"
         if is_level
         else f"<b>Mô Phỏng Tác Động Cú Sốc What-if trên Tỷ Suất Sinh Lời {var_label} (%)</b>"
     )
-    y_title = f"Mức điểm ({unit_str})" if is_level else f"Biến động ({unit_str})"
+    y_title = f"Mức ({unit_str})" if is_level else f"Biến động ({unit_str})"
 
     base_layout = get_tufte_layout(title=title_text, height=height)
     fig.update_layout(**base_layout)
