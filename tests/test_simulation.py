@@ -646,3 +646,18 @@ def test_sankey_own_share_does_not_loop():
     n_sources = 2
     assert all(s < n_sources for s in data["link_sources"])
     assert all(t >= n_sources for t in data["link_targets"])
+
+
+def test_large_shock_ratio_compares_with_typical_move(fake_service):
+    from whatif_engine import large_shock_ratios
+
+    # Dao dong dien hinh cua FEDFUNDS trong dich vu gia lap la 0.20 diem %
+    assert large_shock_ratios(fake_service, {"FEDFUNDS": 1.0}) == {"FEDFUNDS": pytest.approx(5.0)}
+    assert large_shock_ratios(fake_service, {"FEDFUNDS": 0.25, "DXY": 1.0}) == {}
+
+
+def test_tab4_warns_on_extreme_shock(synthetic_gold):
+    at = _run_tab4(synthetic_gold)
+    assert not at.warning
+    at.sidebar.selectbox[0].set_value("hawkish_fed").run()
+    assert at.warning and "tham khảo" in at.warning[0].value

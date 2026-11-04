@@ -52,6 +52,7 @@ except ImportError:
 # Bien co chuoi dung la log-return: thanh truot nhap %, quy doi ln(1 + x/100).
 # Cac bien con lai (lai suat) la sai phan bac 1: nhap diem %, giu nguyen.
 PERCENT_SHOCK_VARS = {"VNINDEX", "SP500", "OIL_WTI", "DXY", "USDVND", "CPI", "INDPRO", "VN_CPI"}
+LARGE_SHOCK_LIMIT = 3.0
 
 
 def to_model_units(var: str, value: float) -> float:
@@ -91,6 +92,22 @@ def _structural_shocks(theta_0: np.ndarray, variables: List[str], shocks: Dict[s
     targets = [to_model_units(variables[i], active[variables[i]]) for i in idx]
     eps[idx] = np.linalg.solve(theta_0[np.ix_(idx, idx)], targets)
     return eps
+
+
+def large_shock_ratios(service: Any, shocks: Dict[str, float], limit: float = LARGE_SHOCK_LIMIT) -> Dict[str, float]:
+    """
+    Cac cu soc lon hon limit lan dao dong dien hinh mot ky (duong cheo Theta_0).
+    Mo hinh tuyen tinh hoc tu bien dong binh thuong, nen ket qua o cac muc nay chi de tham khao.
+    """
+    cube = _build_irf_cube(service)
+    variables = list(service.variables)
+    ratios = {}
+    for var, val in shocks.items():
+        if var in variables:
+            ratio = abs(to_model_units(var, val)) / abs(cube[0, variables.index(var), variables.index(var)])
+            if ratio > limit:
+                ratios[var] = float(ratio)
+    return ratios
 
 
 def absorption_horizon(df_sim: pd.DataFrame, tolerance: float = 0.05) -> Optional[int]:

@@ -36,6 +36,7 @@ try:
     from sankey_diagram import build_fevd_sankey_chart
     from whatif_engine import (
         absorption_horizon,
+        large_shock_ratios,
         run_whatif_simulation,
         build_scenario_fan_chart,
         build_scenario_comparator,
@@ -57,6 +58,7 @@ except ImportError:
     from .sankey_diagram import build_fevd_sankey_chart
     from .whatif_engine import (
         absorption_horizon,
+        large_shock_ratios,
         run_whatif_simulation,
         build_scenario_fan_chart,
         build_scenario_comparator,
@@ -203,6 +205,14 @@ def render_scenario_simulator(
 
     if not current_shocks:
         st.info("Chọn một kịch bản mẫu hoặc kéo thanh trượt ở thanh bên để xem VN-Index phản ứng ra sao.")
+
+    large_shocks = large_shock_ratios(service, current_shocks)
+    if large_shocks:
+        large_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} (gấp {ratio:.1f} lần)" for var, ratio in large_shocks.items())
+        st.warning(
+            f"⚠️ Cú sốc vượt xa dao động thường gặp trong một tháng: {large_text}. "
+            "Mô hình tuyến tính học từ biến động bình thường, nên kết quả ở mức này chỉ để tham khảo."
+        )
 
     absorb_h = absorption_horizon(df_sim)
     kpi1, kpi2, kpi3, kpi4 = st.columns(4)
