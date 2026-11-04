@@ -497,9 +497,10 @@ def test_whatif_zero_shock_keeps_baseline(fake_service):
 def build_synthetic_gold(db_path) -> None:
     """Tao 4 bang Phan 5 theo dung luoc do that, voi he so ngau nhien on dinh cho mo hinh thang."""
     import duckdb
+    from config_p5 import MODEL_CONFIGS
     from gold_writer import ensure_schema
 
-    variables = list(SYSTEM_VARIABLES_11)
+    variables = list(MODEL_CONFIGS["monthly_macro"]["endog"])
     rng = np.random.default_rng(7)
     n_vars = len(variables)
     theta_0 = np.tril(rng.normal(0, 0.01, (n_vars, n_vars)), -1) + np.diag(rng.uniform(0.02, 0.06, n_vars))
@@ -574,7 +575,8 @@ def test_tab4_renders_without_exception(synthetic_gold):
     at = _run_tab4(synthetic_gold)
     assert not at.exception
     assert not at.error
-    assert len(at.metric) >= 3
+    assert len(at.metric) == 4
+    assert at.info, "Chua co cu soc thi phai huong dan nguoi dung"
 
 
 @pytest.mark.parametrize("preset", ["hawkish_fed", "covid_lockdown", "bond_liquidity_shock", "energy_crisis"])
@@ -608,3 +610,25 @@ def test_tab4_reads_the_requested_database(synthetic_gold, tmp_path):
     get_cached_granger.clear()
     df = get_cached_granger(model_frequency="MONTHLY", max_p_value=0.2, db_path=str(synthetic_gold))
     assert len(df) > 40
+
+
+def test_absorption_horizon_reads_when_shock_fades(fake_service):
+    from whatif_engine import absorption_horizon
+
+    sim = run_whatif_simulation(service=fake_service, shocks={"FEDFUNDS": 1.0}, target_var="VNINDEX", horizon=12)
+    # IRF gia lap giam mot nua moi ky: 0.5^5 < 5% <= 0.5^4, ky du bao dau tien la h = 1
+    assert absorption_horizon(sim) == 6
+    empty = run_whatif_simulation(service=fake_service, shocks={}, target_var="VNINDEX", horizon=12)
+    assert absorption_horizon(empty) is None
+
+
+def test_network_html_works_offline_and_refits_in_hidden_tab(sample_granger_df):
+    html = build_pyvis_network_html(sample_granger_df, p_threshold=0.05)
+    assert "bootstrap" not in html.split("<body>")[0].lower()
+    assert "cdnjs" not in html
+    assert "ResizeObserver" in html
+
+
+def test_fan_chart_has_no_peak_note_without_shock(fake_service):
+    sim = run_whatif_simulation(service=fake_service, shocks={}, target_var="VNINDEX", horizon=12)
+    assert not build_scenario_fan_chart(sim).layout.annotations

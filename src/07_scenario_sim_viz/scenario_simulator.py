@@ -35,6 +35,7 @@ try:
     from network_graph import build_pyvis_network_html, build_networkx_graph
     from sankey_diagram import build_fevd_sankey_chart
     from whatif_engine import (
+        absorption_horizon,
         run_whatif_simulation,
         build_scenario_fan_chart,
         build_scenario_comparator,
@@ -55,6 +56,7 @@ except ImportError:
     from .network_graph import build_pyvis_network_html, build_networkx_graph
     from .sankey_diagram import build_fevd_sankey_chart
     from .whatif_engine import (
+        absorption_horizon,
         run_whatif_simulation,
         build_scenario_fan_chart,
         build_scenario_comparator,
@@ -115,7 +117,7 @@ def render_scenario_simulator(
     st.markdown(
         """
         <div style="margin-bottom: 15px;">
-            <h2 style="color: #102C57; margin-bottom: 4px;">🎮 Giả Lập Kịch Bản Chính Sách (What-if Engine) & Mạng Lưới Rủi Ro Lan Truyền</h2>
+            <h2 style="color: #102C57; margin-bottom: 4px; font-size: 24px;">🎮 Giả lập What-if & Mạng lưới rủi ro lan truyền</h2>
             <p style="color: #64748B; font-size: 14px; margin: 0;">
                 Mô phỏng phản hồi động học của thị trường chứng khoán Việt Nam trước các cú sốc vĩ mô toàn cầu & nội địa (Dựa trên hệ VAR 11 biến).
             </p>
@@ -199,36 +201,40 @@ def render_scenario_simulator(
     peak_delta = peak_row["delta_level_pct"]
     peak_h = peak_row["horizon"]
 
+    if not current_shocks:
+        st.info("Chọn một kịch bản mẫu hoặc kéo thanh trượt ở thanh bên để xem VN-Index phản ứng ra sao.")
+
+    absorb_h = absorption_horizon(df_sim)
     kpi1, kpi2, kpi3, kpi4 = st.columns(4)
     with kpi1:
         st.metric(
-            label="Kịch bản đang chọn",
-            value=preset_data["tag"],
-            delta=chosen_preset_key.replace("_", " ").title(),
-            delta_color="off",
+            label=f"Tác động sau {sim_horizon} tháng",
+            value=f"{last_delta_pct:+.2f}%" if current_shocks else "—",
+            help="Chênh lệch mức điểm so với đường cơ sở ở cuối kỳ mô phỏng.",
         )
     with kpi2:
-        sign = "+" if peak_delta > 0 else ""
         st.metric(
-            label=f"Lệch cực đại (T+{peak_h}T)",
-            value=f"{sign}{peak_delta:.2f}%",
-            delta="So với đường cơ sở",
-            delta_color="normal" if peak_delta >= 0 else "inverse",
+            label=f"Lệch mạnh nhất (tháng {int(peak_h)})" if current_shocks else "Lệch mạnh nhất",
+            value=f"{peak_delta:+.2f}%" if current_shocks else "—",
+            help="Mức lệch lớn nhất so với đường cơ sở trong kỳ mô phỏng.",
         )
     with kpi3:
+        if not current_shocks:
+            absorb_text = "—"
+        elif absorb_h is None:
+            absorb_text = f"> {sim_horizon} tháng"
+        else:
+            absorb_text = f"{absorb_h} tháng"
         st.metric(
-            label=f"Dự báo T+{sim_horizon}T (Sau sốc)",
-            value=f"{last_shock_lvl:,.1f} điểm",
-            delta=f"{last_delta_pct:+.2f}% vs cơ sở ({last_base_lvl:,.1f})",
-            delta_color="normal" if last_delta_pct >= 0 else "inverse",
+            label="Thời gian hấp thụ cú sốc",
+            value=absorb_text,
+            help="Tháng đầu tiên mà từ đó phản ứng luôn dưới 5% so với mức phản ứng mạnh nhất.",
         )
     with kpi4:
-        active_shocks_count = len(current_shocks)
         st.metric(
-            label="Số cú sốc kích hoạt",
-            value=f"{active_shocks_count} biến",
-            delta="Hệ VAR 11 biến",
-            delta_color="off",
+            label=f"Dự báo sau {sim_horizon} tháng",
+            value=f"{last_shock_lvl:,.0f} điểm",
+            help=f"Đường cơ sở: {last_base_lvl:,.0f} điểm.",
         )
 
     st.markdown("<hr style='margin: 12px 0 20px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
@@ -237,25 +243,21 @@ def render_scenario_simulator(
     # KHU VUC NOI DUNG CHINH: 3 SUBTABS CHUYEN SAU
     # --------------------------------------------------------------------------
     tab_fan, tab_network, tab_sankey = st.tabs([
-        "📈 Giả Lập What-if & Fan Chart Dự Báo",
-        "🕸️ Mạng Lưới Rủi Ro Lan Truyền (PyVis Force-Directed)",
-        "🌊 Sơ Đồ Dòng Chảy Tác Động FEVD (Sankey)",
+        "📈 What-if & Fan Chart",
+        "🕸️ Mạng lưới rủi ro",
+        "🌊 Dòng rủi ro (Sankey)",
     ])
 
     # --------------------------------------------------------------------------
     # SUBTAB 1: DYNAMIC FAN CHART & SCENARIO COMPARATOR
     # --------------------------------------------------------------------------
     with tab_fan:
-        view_col1, view_col2 = st.columns([3, 1])
-        with view_col1:
-            st.markdown(f"##### Dự báo Quỹ đạo {VARIABLE_LABELS.get(target_var, target_var)} ({target_var})")
-        with view_col2:
-            display_mode = st.radio(
-                "Không gian hiển thị:",
-                options=["Mức điểm", "Tỷ suất sinh lời (%)"],
-                index=0,
-                horizontal=True,
-            )
+        display_mode = st.radio(
+            "Hiển thị theo:",
+            options=["Mức điểm", "Tỷ suất sinh lời (%)"],
+            index=0,
+            horizontal=True,
+        )
 
         mode_code = "level" if "Mức điểm" in display_mode else "return"
         fig_fan = build_scenario_fan_chart(
@@ -268,7 +270,6 @@ def render_scenario_simulator(
         st.plotly_chart(fig_fan, use_container_width=True)
 
         st.markdown("<hr style='margin: 15px 0;'/>", unsafe_allow_html=True)
-        st.markdown("##### 🔬 Đối Chiếu Đa Kịch Bản Chính Sách Chuẩn Hóa")
         fig_comp = build_scenario_comparator(
             service=service,
             target_var=target_var,
@@ -281,7 +282,7 @@ def render_scenario_simulator(
     # SUBTAB 2: PYVIS NETWORK GRAPH (INTERACTIVE FORCE-DIRECTED)
     # --------------------------------------------------------------------------
     with tab_network:
-        st.markdown("##### Mạng Lưới Lan Truyền Rủi Ro Nhân Quả Granger (Interactive Force-Directed Graph)")
+        st.markdown("##### Mạng lưới nhân quả Granger")
         st.caption(
             "Đồ thị biểu diễn quan hệ nhân quả có hướng giữa 11 biến vĩ mô và thị trường. "
             "Độ lớn nút: Khả năng phát tán rủi ro (Out-degree) | Độ dày cạnh: Độ tin cậy thống kê F | Xanh: Cùng chiều, Đỏ: Nghịch đảo."
@@ -329,7 +330,6 @@ def render_scenario_simulator(
     # SUBTAB 3: SANKEY DIAGRAM (FEVD RISK FLOW)
     # --------------------------------------------------------------------------
     with tab_sankey:
-        st.markdown(f"##### Sơ Đồ Dòng Chảy Phân Rã Phương Sai Sai Số Dự Báo (FEVD ở kỳ hạn {sim_horizon} tháng)")
         st.caption(
             "Minh họa tỷ lệ phần trăm biến động sai số của các tài sản tài chính (Bên phải) "
             "bắt nguồn từ các cú sốc vĩ mô toàn cầu và trong nước (Bên trái)."

@@ -194,7 +194,7 @@ def build_fevd_sankey_chart(
     )
 
     base_layout = get_tufte_layout(
-        title=f"<b>Sơ đồ Dòng Chảy Lan Truyền Rủi ro FEVD (Forecast Error Variance Decomposition ở kỳ hạn {horizon} tháng)</b>",
+        title=f"<b>Dòng lan truyền rủi ro: phân rã phương sai sai số dự báo (FEVD) ở kỳ hạn {horizon} tháng</b>",
         height=height,
     )
     fig.update_layout(**base_layout)

@@ -3,6 +3,7 @@
 # Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
 # Tuan thu nguyen ly thi giac: Chuong 7 IT5425 (Graph/Network Visualization), Edward Tufte
 
+import re
 import sys
 from pathlib import Path
 from typing import Optional, Union, Dict, Any, List, Tuple
@@ -169,6 +170,20 @@ def build_networkx_graph(
 # ------------------------------------------------------------------------------
 # 2. XAY DUNG DO THI PYVIS INTERACTIVE VA SINH HTML TRONG RAM (ZERO DISK I/O)
 # ------------------------------------------------------------------------------
+# Streamlit dung do thi trong tab con dang an (khung rong 0): can lai khi tab duoc mo
+FIT_ON_RESIZE_JS = """
+<script>
+(function () {
+  network.once("stabilizationIterationsDone", function () { network.fit({ animation: false }); });
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { network.redraw(); network.fit({ animation: false }); })
+      .observe(document.getElementById("mynetwork"));
+  }
+})();
+</script>
+"""
+
+
 def build_pyvis_network_html(
     df_granger: pd.DataFrame,
     df_irf: Optional[pd.DataFrame] = None,
@@ -208,6 +223,7 @@ def build_pyvis_network_html(
         directed=True,
         bgcolor=bgcolor,
         font_color=font_color,
+        cdn_resources="in_line",
     )
 
     # Cau hinh thuat toan Force-Directed Barnes-Hut
@@ -241,6 +257,7 @@ def build_pyvis_network_html(
             "smooth": {"type": "curvedCW", "roundness": 0.15},
             "arrows": {"to": {"enabled": True, "scaleFactor": 0.75}},
             "hoverWidth": 2.0,
+            "scaling": {"min": 1, "max": 5},
         },
     }
 
@@ -277,7 +294,10 @@ def build_pyvis_network_html(
 
     # Sinh HTML truc tiep trong RAM
     html_str = net.generate_html()
-    return html_str
+    # Bo Bootstrap tu CDN (chi dung cho template mac dinh) de chay duoc offline khi bao ve
+    html_str = re.sub(r'<link[^>]+bootstrap[^>]*>\s*', "", html_str)
+    html_str = re.sub(r'<script[^>]+bootstrap[^>]*>\s*</script>\s*', "", html_str)
+    return html_str.replace("</body>", FIT_ON_RESIZE_JS + "</body>", 1)
 
 
 # ------------------------------------------------------------------------------

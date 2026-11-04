@@ -93,6 +93,18 @@ def _structural_shocks(theta_0: np.ndarray, variables: List[str], shocks: Dict[s
     return eps
 
 
+def absorption_horizon(df_sim: pd.DataFrame, tolerance: float = 0.05) -> Optional[int]:
+    """
+    Ky dau tien ma tu do tro di |phan ung| luon duoi tolerance x dinh: thoi gian thi truong hap thu cu soc.
+    Tra ve None khi khong co cu soc, hoac cu soc chua tat trong khung du bao.
+    """
+    magnitude = np.abs(df_sim["delta_return"].to_numpy())
+    if magnitude.size == 0 or magnitude.max() == 0:
+        return None
+    last = int(np.nonzero(magnitude >= tolerance * magnitude.max())[0][-1])
+    return int(df_sim["horizon"].iloc[last + 1]) if last + 1 < magnitude.size else None
+
+
 def run_whatif_simulation(
     service: Any = None,
     shocks: Optional[Dict[str, float]] = None,
@@ -279,25 +291,26 @@ def build_scenario_fan_chart(
     peak_y = peak_row["shocked_level"] if is_level else peak_row["shocked_return"] * 100.0
     sign = "+" if peak_delta > 0 else ""
 
-    fig.add_annotation(
-        x=f"+{peak_h}T",
-        y=peak_y,
-        text=f"<b>Lệch cực đại: {sign}{peak_delta:.2f}%</b>",
-        showarrow=True,
-        arrowhead=2,
-        arrowsize=1,
-        arrowwidth=1.5,
-        arrowcolor=shock_color,
-        ax=40,
-        ay=-35 if peak_delta > 0 else 35,
-        bgcolor=shock_color,
-        font=dict(color="#FFFFFF", size=11, family="system-ui, sans-serif"),
-        borderpad=4,
-        opacity=0.95,
-    )
+    if abs(peak_delta) > 1e-6:
+        fig.add_annotation(
+            x=f"+{peak_h}T",
+            y=peak_y,
+            text=f"<b>Lệch cực đại: {sign}{peak_delta:.2f}%</b>",
+            showarrow=True,
+            arrowhead=2,
+            arrowsize=1,
+            arrowwidth=1.5,
+            arrowcolor=shock_color,
+            ax=40,
+            ay=-35 if peak_delta > 0 else 35,
+            bgcolor=shock_color,
+            font=dict(color="#FFFFFF", size=11, family="system-ui, sans-serif"),
+            borderpad=4,
+            opacity=0.95,
+        )
 
     title_text = (
-        f"<b>Mô Phỏng Kịch Bản Cú Sốc What-if trên {var_label} (Dự Báo Mức Điểm 12 Tháng)</b>"
+        f"<b>Mô Phỏng Kịch Bản Cú Sốc What-if trên {var_label} (Dự Báo Mức Điểm {len(df_sim)} Tháng)</b>"
         if is_level
         else f"<b>Mô Phỏng Tác Động Cú Sốc What-if trên Tỷ Suất Sinh Lời {var_label} (%)</b>"
     )
@@ -307,7 +320,6 @@ def build_scenario_fan_chart(
     fig.update_layout(**base_layout)
     fig.update_yaxes(title=dict(text=y_title, font=dict(size=12)))
     fig.update_xaxes(title=dict(text="Kỳ hạn dự báo (Tháng)", font=dict(size=12)))
-    fig.update_layout(margin=dict(l=60, r=40, t=70, b=45))
     return fig
 
 
@@ -385,8 +397,5 @@ def build_scenario_comparator(
     fig.update_layout(**base_layout)
     fig.update_yaxes(title=dict(text="Độ lệch so với đường cơ sở (%)", font=dict(size=12)))
     fig.update_xaxes(title=dict(text="Kỳ hạn dự báo (Tháng)", font=dict(size=12)))
-    fig.update_layout(
-        margin=dict(l=60, r=40, t=75, b=45),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0, font=dict(size=10)),
-    )
+    fig.update_layout(margin=dict(l=60, r=40, t=60, b=120))
     return fig
