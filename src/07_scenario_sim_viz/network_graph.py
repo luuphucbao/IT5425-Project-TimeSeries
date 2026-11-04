@@ -349,18 +349,21 @@ def plot_static_network_graph(
     edge_colors = [d.get("color", COLOR_EDGE_NEUTRAL) for _, _, d in edges]
     edge_widths = [d.get("weight", 1.5) for _, _, d in edges]
 
+    node_order = list(G.nodes())
     nx.draw_networkx_edges(
         G, pos, edgelist=[(u, v) for u, v, _ in edges],
+        nodelist=node_order, node_size=[G.nodes[n].get("size", 20) * 45 for n in node_order],
         edge_color=edge_colors, width=edge_widths,
         arrows=True, arrowsize=16, arrowstyle="-|>",
         connectionstyle="arc3,rad=0.12", alpha=0.75, ax=ax
     )
 
-    # Ve nhan nut
-    labels = {n: f"{n}\n({G.nodes[n].get('out_degree', 0)} out)" for n in G.nodes()}
+    # Ve nhan nut ben duoi nut: ten bien dai hon duong kinh nut nen dat trong nut se bi cat chu
+    labels = {n: f"{n} ({G.nodes[n].get('out_degree', 0)} out)" for n in G.nodes()}
+    label_pos = {n: (x, y - 0.11) for n, (x, y) in pos.items()}
     nx.draw_networkx_labels(
-        G, pos, labels=labels, font_size=9, font_family="sans-serif",
-        font_weight="bold", font_color="#FFFFFF", ax=ax
+        G, label_pos, labels=labels, font_size=9, font_family="sans-serif",
+        font_weight="bold", font_color="#1E293B", ax=ax
     )
 
     ax.set_title(
@@ -368,7 +371,8 @@ def plot_static_network_graph(
         f"Độ lớn nút: Bậc phát tán (Out-degree) | Mũi tên: Chiều tác động | Xanh: Cùng chiều, Đỏ: Nghịch đảo",
         fontsize=12, fontweight="bold", pad=15, color="#1E293B"
     )
-    ax.legend(loc="upper right", frameon=True, fontsize=9)
+    ax.legend(loc="upper right", frameon=True, fontsize=9, markerscale=0.25)
+    ax.margins(0.12)
     ax.axis("off")
     plt.tight_layout()
 

@@ -303,7 +303,7 @@ def build_scenario_fan_chart(
     # 5. Direct Annotation o diem lech cuc dai
     max_idx = int(np.argmax(np.abs(df_sim["delta_level_pct"])))
     peak_row = df_sim.iloc[max_idx]
-    peak_h = peak_row["horizon"]
+    peak_h = int(peak_row["horizon"])
     peak_delta = peak_row["delta_level_pct"]
     peak_y = peak_row["shocked_level"] if is_level else peak_row["shocked_return"] * 100.0
     sign = "+" if peak_delta > 0 else ""

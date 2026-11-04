@@ -671,3 +671,10 @@ def test_tab4_warns_on_extreme_shock(synthetic_gold):
     assert not at.warning
     at.selectbox[0].set_value("hawkish_fed").run()
     assert at.warning and "tham khảo" in at.warning[0].value
+
+
+def test_fan_chart_peak_note_points_at_a_real_horizon(fake_service):
+    """Ghi chu lech cuc dai phai nam dung tren truc ky han, khong tao nhan ky han moi nhu +3.0T."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"FEDFUNDS": 1.0}, target_var="VNINDEX", horizon=12)
+    fig = build_scenario_fan_chart(sim)
+    assert fig.layout.annotations[0].x in list(fig.data[0].x)
