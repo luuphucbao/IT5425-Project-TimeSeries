@@ -718,3 +718,12 @@ def test_shocks_outside_the_model_are_skipped(fake_service):
     hawkish = HISTORICAL_SCENARIOS["hawkish_fed"]
     usable = {v: x for v, x in hawkish["shocks"].items() if v in fake_service.variables}
     assert scenario_display_name(hawkish, usable, fake_service.variables) == hawkish["name"]
+
+
+def test_large_shock_ratio_uses_full_residual_std(fake_service):
+    """Bien dung sau phai so voi do lech chuan phan du day du, khong chi phan rieng tren duong cheo."""
+    from whatif_engine import large_shock_ratios
+
+    row = fake_service.theta_0[fake_service.variables.index("USDVND")]
+    expected = np.log1p(0.5) / np.sqrt((row ** 2).sum())
+    assert large_shock_ratios(fake_service, {"USDVND": 50.0}, limit=0.0)["USDVND"] == pytest.approx(expected)

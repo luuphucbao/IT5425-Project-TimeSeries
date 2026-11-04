@@ -101,7 +101,8 @@ def _structural_shocks(theta_0: np.ndarray, variables: List[str], shocks: Dict[s
 
 def large_shock_ratios(service: Any, shocks: Dict[str, float], limit: float = LARGE_SHOCK_LIMIT) -> Dict[str, float]:
     """
-    Cac cu soc lon hon limit lan dao dong dien hinh mot ky (duong cheo Theta_0).
+    Cac cu soc lon hon limit lan do lech chuan phan du mot ky cua chinh bien do, tuc can bac hai
+    duong cheo Sigma_u = Theta_0 Theta_0'. Duong cheo Theta_0 chi la phan rieng sau khi tru bien dung truoc.
     Mo hinh tuyen tinh hoc tu bien dong binh thuong, nen ket qua o cac muc nay chi de tham khao.
     """
     cube = _build_irf_cube(service)
@@ -109,7 +110,7 @@ def large_shock_ratios(service: Any, shocks: Dict[str, float], limit: float = LA
     ratios = {}
     for var, val in shocks.items():
         if var in variables:
-            ratio = abs(to_model_units(var, val)) / abs(cube[0, variables.index(var), variables.index(var)])
+            ratio = abs(to_model_units(var, val)) / np.linalg.norm(cube[0, variables.index(var), :])
             if ratio > limit:
                 ratios[var] = float(ratio)
     return ratios

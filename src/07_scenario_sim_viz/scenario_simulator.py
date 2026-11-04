@@ -226,7 +226,7 @@ def render_scenario_simulator(
     if large_shocks:
         large_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} (gấp {ratio:.1f} lần)" for var, ratio in large_shocks.items())
         st.warning(
-            f"⚠️ Cú sốc vượt xa dao động thường gặp trong một tháng: {large_text}. "
+            f"⚠️ Cú sốc vượt xa mức bất ngờ thường gặp trong một tháng: {large_text}. "
             "Mô hình tuyến tính học từ biến động bình thường, nên kết quả ở mức này chỉ để tham khảo."
         )
 
