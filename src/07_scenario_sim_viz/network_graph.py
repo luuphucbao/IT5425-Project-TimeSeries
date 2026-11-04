@@ -87,17 +87,11 @@ def build_networkx_graph(
             color=color,
         )
 
-    # 2. Xay dung tu dien dau xung luc IRF (neu co)
+    # 2. Dau tac dong cua moi cap: tong IRF cac ky tre (h >= 1), de khop voi tac dong luy ke ma app hien thi
     irf_sign_map = {}
     if df_irf is not None and not df_irf.empty:
-        # Lay xung luc o buoc h=1 hoac h=2
-        sub_irf = df_irf[df_irf["horizon"].isin([1, 2])]
-        for _, row in sub_irf.iterrows():
-            src = str(row.get("impulse_var", ""))
-            tgt = str(row.get("response_var", ""))
-            val = float(row.get("irf_value", 0.0))
-            if (src, tgt) not in irf_sign_map:
-                irf_sign_map[(src, tgt)] = val
+        lagged = df_irf[df_irf["horizon"] >= 1]
+        irf_sign_map = lagged.groupby(["impulse_var", "response_var"])["irf_value"].sum().to_dict()
 
     # 3. Them cac canh thoa man nguong p-value (chong Hairball)
     if not df_granger.empty:

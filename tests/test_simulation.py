@@ -727,3 +727,13 @@ def test_large_shock_ratio_uses_full_residual_std(fake_service):
     row = fake_service.theta_0[fake_service.variables.index("USDVND")]
     expected = np.log1p(0.5) / np.sqrt((row ** 2).sum())
     assert large_shock_ratios(fake_service, {"USDVND": 50.0}, limit=0.0)["USDVND"] == pytest.approx(expected)
+
+
+def test_edge_sign_follows_cumulative_irf(sample_granger_df):
+    """Phan ung am o h=1 nhung tong cac ky duong thi canh phai la cung chieu."""
+    irf = pd.DataFrame({
+        "impulse_var": ["FEDFUNDS"] * 3, "response_var": ["VNINDEX"] * 3,
+        "horizon": [1, 2, 3], "irf_value": [-0.01, 0.02, 0.02],
+    })
+    G = build_networkx_graph(sample_granger_df, p_threshold=0.05, df_irf=irf)
+    assert G["FEDFUNDS"]["VNINDEX"]["color"] == COLOR_EDGE_POSITIVE
