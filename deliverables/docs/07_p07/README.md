@@ -1,61 +1,115 @@
 # 📦 Hướng Dẫn Bàn Giao & Tiêu Thụ Dữ Liệu — Mảng P07
 
-> **Chuyên đề:** Mô Phỏng Kịch Bản Cú Sốc Kinh Tế (What-if Scenario Engine) & Trực Quan Hóa Đồ Thị Mạng Lưới Rủi Ro PyVis  
+> **Chuyên đề:** Mô Phỏng Kịch Bản Cú Sốc (What-if), Mạng Lưới Rủi Ro PyVis & Sơ Đồ Sankey FEVD  
 > **Phụ trách:** Trần Quang Huy (MSSV: 20235112)  
-> **Trạng thái:** 🚀 Đang triển khai (Sprint 3)
+> **Trạng thái:** ✅ Sẵn sàng bàn giao cho Phần 8 (41/41 Unit Tests passed)
 
 ---
 
 ## 1. Danh Mục Sản Phẩm Bàn Giao (Deliverables)
-- **Engine Mô phỏng What-if (`src/07_scenario_sim_viz/`):**
-  * Công cụ tính toán lan truyền cú sốc tức thời ($< 0.1$ giây) khi người dùng kéo thanh trượt (Sliders) can thiệp lãi suất hoặc giá dầu.
-  * Tái tính toán động Fan Chart dự báo tương tác dựa trên hệ phương trình VAR từ Phần 5.
-- **Đồ thị Mạng lưới Tương tác PyVis:**
-  * File HTML tương tác mạng lưới quan hệ nhân quả Granger (Force-directed Graph).
-  * Nút (Nodes): Đại diện cho 8 chỉ số kinh tế - tài chính, kích thước tỷ lệ thuận với mức độ ảnh hưởng trung tâm (Betweenness Centrality).
-  * Cạnh (Edges): Hướng mũi tên chỉ chiều tác động nhân quả, độ dày tỷ lệ thuận với thống kê $F$, màu sắc biểu thị mức $p$-value.
-- **Biểu đồ dòng chảy Sankey:** Minh họa tỷ lệ phân rã phương sai sai số dự báo (FEVD) lan truyền từ cú sốc nguồn đến các biến chịu ảnh hưởng.
-- **Bộ kiểm thử tự động:** `tests/test_scenario_sim_viz.py`.
+
+### 1.1. Component Tab 4 của Web Dashboard
+
+`ScenarioSimulatorComponent` trong `src/07_scenario_sim_viz/scenario_simulator.py` vẽ toàn bộ Phần 7, gồm bảng điều khiển cú sốc đặt ngay trong tab, 4 thẻ KPI và 3 tab con:
+
+| Tab con | Nội dung | Nguồn dữ liệu |
+| :--- | :--- | :--- |
+| What-if & Fan Chart | Fan Chart 80%/95% theo kịch bản, đối chiếu các kịch bản | `fact_irf`, `fact_var_forecast` |
+| Mạng lưới rủi ro | Đồ thị PyVis có hướng, lọc theo p-value, bật/tắt vật lý, bảng xếp hạng nút | `fact_granger_causality`, `fact_irf` |
+| Dòng rủi ro (Sankey) | Tỷ lệ % phương sai sai số dự báo theo nguồn cú sốc | `fact_fevd` |
+
+### 1.2. Mã nguồn `src/07_scenario_sim_viz/`
+
+| Tệp | Vai trò |
+| :--- | :--- |
+| `constants.py` | Thanh trượt, kịch bản mẫu, màu và bố cục biểu đồ |
+| `data_access.py` | `ScenarioDataAccessor`: đọc 4 bảng Phần 5 từ Gold |
+| `whatif_engine.py` | Quy đổi đơn vị, tính cú sốc, thời gian hấp thụ, cảnh báo cú sốc lớn, Fan Chart, đối chiếu kịch bản |
+| `network_graph.py` | Đồ thị NetworkX, HTML PyVis chạy offline, ảnh tĩnh |
+| `sankey_diagram.py` | Dữ liệu và biểu đồ Sankey từ FEVD |
+| `scenario_simulator.py` | Component Streamlit cho Tab 4 |
+| `export_figures.py` | Xuất 5 hình PNG cho báo cáo |
+
+### 1.3. Hình đã xuất
+
+`deliverables/figures/07_scenario_sim_viz/`: `p07_granger_risk_network.png`, `p07_fevd_impact_sankey.png`, `p07_whatif_fan_chart_hawkish.png`, `p07_whatif_fan_chart_oil_shock.png`, `p07_scenario_comparison_grid.png`.
+
+### 1.4. Kết quả chính (mô hình tháng 11 biến, dữ liệu 2015–2024)
+
+| Kịch bản | Cú sốc tại kỳ đầu | VN-Index sau 12 tháng | Hấp thụ |
+| :--- | :--- | ---: | ---: |
+| Fed diều hâu | FEDFUNDS +1 điểm %, VN_RATE +1 điểm %, DXY +5%, USD/VND +3% | −25,77% | Tháng 8 |
+| Phong tỏa Covid-19 | FEDFUNDS −1,5 điểm %, VN_RATE −1 điểm %, dầu −30%, S&P 500 −20% | +15,99% | Tháng 9 |
+| Trái phiếu & tỷ giá | VN_RATE +1 điểm %, USD/VND +4%, VN-Index −15% | −17,03% | Tháng 5 |
+| Khủng hoảng năng lượng | Dầu +35%, FEDFUNDS +0,5 điểm %, CPI Mỹ +1% | −7,35% | Tháng 8 |
+
+- **Đọc thận trọng:** FEDFUNDS +1 điểm % gấp khoảng 10,4 lần dao động thường gặp trong một tháng. Mô hình tuyến tính không được thiết kế cho mức này, nên app cảnh báo khi cú sốc vượt 3 lần. Xem mục 3.3.
+- **Mạng lưới:** 19/110 cặp đạt p ≤ 0,05, 8 cặp đạt p ≤ 0,01. Tới VN-Index ở mức 5% có FEDFUNDS (F = 4,62) và CPI Mỹ (F = 4,14), đều ngược chiều.
+- **Sankey (12 tháng):** VN-Index 53,2% từ chính nó, S&P 500 20,0%, DXY 9,1%, dầu 8,2%.
 
 ---
 
 ## 2. Hướng Dẫn Tiêu Thụ Nhanh (Quick Consumption Code)
 
-Thành viên phụ trách Web Dashboard (Phần 8) nhúng mô phỏng và đồ thị mạng lưới vào Tab 6:
+### 2.1. Nhúng vào Web Dashboard (Phần 8 · Tab 4)
 
 ```python
-import streamlit as st
-import streamlit.components.v1 as components
+from scenario_simulator import ScenarioSimulatorComponent
 
-# 1. Nhúng module mô phỏng kịch bản What-if
-# from src.07_scenario_sim_viz import render_scenario_simulator
-# render_scenario_simulator()
-
-# 2. Nhúng đồ thị mạng lưới PyVis tương tác
-# with open("reports/figures/07_scenario_sim_viz/granger_network.html", "r", encoding="utf-8") as f:
-#     network_html = f.read()
-# components.html(network_html, height=600, scrolling=False)
+ScenarioSimulatorComponent(db_path=str(db_path), model_frequency="MONTHLY").render()
 ```
+
+Bảng điều khiển nằm trong tab, không dùng thanh bên chung của Dashboard. Component không gọi `st.set_page_config`.
+
+### 2.2. Tính kịch bản không cần giao diện
+
+```python
+from data_access import ScenarioDataAccessor
+from whatif_engine import run_whatif_simulation, absorption_horizon
+
+service = ScenarioDataAccessor().get_var_service(frequency="MONTHLY")
+sim = run_whatif_simulation(service, {"FEDFUNDS": 1.0, "OIL_WTI": 25.0}, target_var="VNINDEX", horizon=12)
+print(sim["delta_level_pct"].iloc[-1], absorption_horizon(sim))
+```
+
+### 2.3. Xuất lại hình và chạy test
+
+```bash
+python src/07_scenario_sim_viz/export_figures.py
+python -m pytest tests/test_simulation.py -q
+```
+
+Xuất PNG cần `kaleido` (đã có trong `requirements.txt`) và trình duyệt Chrome trên máy.
 
 ---
 
 ## 3. Quy Cách Lược Đồ & Ràng Buộc Dữ Liệu (Data Contract & Notes)
 
-### 3.1. Tiêu Thụ Dữ Liệu Từ Các Phần Trước
-* **Nhận ma trận nhân quả & FEVD (Phần 5):** Đọc các giá trị $F\text{-statistic}$, $p\text{-value}$ từ bảng `fact_granger_causality` và tỷ lệ đóng góp từ bảng `fact_fevd`.
-* **Nhận mốc sự kiện & điểm gãy cấu trúc (Phần 1 & Phần 4):** Sử dụng các mốc chu kỳ kinh tế từ `dim_events` và kết quả kiểm định Chow test (`fact_chow_test`) để thiết lập biên độ kịch bản cú sốc.
+### 3.1. Đầu vào
 
-### 3.2. Kiến Trúc Mạng Lưới Rủi Ro PyVis & Tối Ưu Tỷ Lệ Data-to-Ink
-* **Đồ thị mạng lực (Force-directed Graph):** 
-  - Nút (Nodes): 8 chỉ số kinh tế - tài chính, kích thước tỷ lệ thuận với mức độ ảnh hưởng trung tâm (*Betweenness Centrality*).
-  - Cạnh (Edges): Hướng mũi tên chỉ chiều lan truyền tác động nhân quả, độ dày tỷ lệ thuận với độ lớn thống kê $F$, màu sắc biểu thị mức ý nghĩa $p$-value.
-* **Bộ lọc tương tác động:** Cho phép người dùng tùy chỉnh ngưỡng lọc $p\text{-value} \le 0.05$ hoặc $\le 0.01$ để loại bỏ các cạnh tác động nhiễu không có ý nghĩa thống kê, đảm bảo triệt để nguyên lý Data-to-Ink của Edward Tufte.
+Đọc `fact_irf`, `fact_var_forecast`, `fact_granger_causality`, `fact_fevd` trong `data/03_gold/financial_macro.duckdb`, dùng bản dữ liệu 11 chỉ số từ Drive nhóm. Phần 7 không ghi vào Gold và không cào dữ liệu.
 
-### 3.3. Cơ Chế Tính Toán Lan Truyền Cú Sốc Tức Thời (What-if Engine)
-* Phản hồi trễ $< 0.1$ giây khi người dùng can thiệp thanh trượt (Sliders) lãi suất hoặc giá dầu bằng cách tận dụng ma trận hệ số VAR đã ước lượng sẵn, tính toán trực tiếp bước lan truyền động qua các chu kỳ tiếp theo mà không cần huấn luyện lại mô hình.
+### 3.2. Đơn vị thanh trượt
+
+| Nhóm biến | Nhập | Quy đổi |
+| :--- | :--- | :--- |
+| VNINDEX, SP500, OIL_WTI, DXY, USDVND, CPI, INDPRO, VN_CPI | % | `ln(1 + x/100)` |
+| FEDFUNDS, VN_RATE, US10Y | điểm % | giữ nguyên |
+
+### 3.3. Ràng buộc khi diễn giải
+
+- Nhiều cú sốc được tính bằng cách giải hệ tam giác Cholesky để mỗi biến giữ đúng giá trị đã chọn, không cộng đơn thuần từng cú sốc.
+- Kết quả phụ thuộc thứ tự Cholesky trong `MODEL_CONFIGS` của Phần 5.
+- Kịch bản đặt toàn bộ cú sốc vào một tháng. Một số kết quả ngược trực giác (Covid cho VN-Index cao hơn đường cơ sở; FEDFUNDS +1 đi cùng USD/VND −1,31%) là quan hệ thống kê trong mẫu, không phải dự báo.
+- Kỳ hạn mô phỏng tối đa 12 tháng, đúng với bảng IRF và dự báo.
+
+### 3.4. Bộ kiểm thử
+
+`tests/test_simulation.py`: 41 test. Một số test cần Gold bản 11 chỉ số, các test động cơ và Tab 4 dùng dữ liệu giả lập nên chạy được không cần Gold.
 
 ---
 
 ## 4. Tài Liệu Nghiên Cứu Chi Tiết (Deep-Dive References)
-- Kế hoạch BTL IT5425: Mục 3.7 (Đặc tả chuyên môn Phần 7).
-- Báo cáo chương LaTeX: `reports/chapters/07_scenario_sim_viz.tex` (được `\input` vào `BaoCao.tex`).
+- Chương báo cáo: `deliverables/chapters/07_scenario_sim_viz.tex`.
+- Kế hoạch BTL IT5425: Mục 3.7 (Đặc tả chuyên môn Phần 7) và `KeHoach_Commits_Phan7.md`.
+- Kịch bản demo: `deliverables/docs/08_p08/Kich_Ban_Demo_Dashboard.md`.
