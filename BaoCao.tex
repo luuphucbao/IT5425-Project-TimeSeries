@@ -342,14 +342,14 @@ Nhằm giúp Giảng viên hướng dẫn thuận tiện theo dõi và đánh gi
 \midrule
 \textbf{Sinh viên thực hiện:} & \textbf{Trần Quang Huy} --- MSSV: \textbf{20235112} \\
 \textbf{Phần việc đảm nhiệm:} & Phần 7: Mô phỏng kịch bản kinh tế và trực quan hóa đồ thị mạng lưới rủi ro lan truyền (Graph Visualization) \\
-\textbf{Công nghệ \& Thư viện:} & Python, PyVis (Interactive Network Graph), Plotly Graph Objects, NumPy, SciPy \\
-\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} Ma trận tương quan Granger, hàm phản ứng đẩy (IRF) và phân rã FEVD từ Phần 5. \newline \textbf{Bàn giao:} Module mô phỏng kịch bản What-if tương tác (Sliders động, reactive recalculation Fan Chart) và Đồ thị mạng lưới tương tác (Interactive Graph Visualization) cho Web Dashboard (Phần 8). \\
-\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/07\_simulation/}, kiểm thử \texttt{tests/test\_simulation.py} \\
+\textbf{Công nghệ \& Thư viện:} & Python, NumPy, Pandas, Plotly, PyVis, NetworkX, Streamlit \\
+\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} 4 bảng \texttt{fact\_irf}, \texttt{fact\_var\_forecast}, \texttt{fact\_granger\_causality}, \texttt{fact\_fevd} của Phần 5. \newline \textbf{Bàn giao:} component \texttt{ScenarioSimulatorComponent} cho Tab 4 của Dashboard (Phần 8) và 5 hình PNG cho báo cáo. \\
+\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/07\_scenario\_sim\_viz/}, kiểm thử \texttt{tests/test\_simulation.py} \\
 \textbf{Nhiệm vụ chính:} & Thiết kế công cụ giả lập chính sách What-if cho phép người dùng kéo thanh trượt kịch bản (lãi suất, giá dầu) và cập nhật đồ thị dự báo thời gian thực; xây dựng Đồ thị Mạng lưới Tương tác (Interactive Network Graph) biểu diễn rủi ro lan truyền theo Chương 7 giáo trình môn học. \\
-\textbf{Giải pháp kỹ thuật:} & Hiện thực hóa trực quan hóa dữ liệu đồ thị (Graph Visualization) bằng thư viện \textbf{PyVis} với thuật toán bố trí mạng lực đàn hồi (Force-Directed Layout: Fruchterman-Reingold), mã hóa kích thước Node theo bậc ảnh hưởng và độ dày/màu cạnh Edge theo mức độ ý nghĩa Granger; tối ưu hóa giải thuật tái tính toán phương trình động học trong bộ nhớ. \\
-\textbf{Khó khăn \& Cách xử lý:} & Đồ thị mạng lưới dễ bị biến thành "mớ bòng bong" (Hairball) khi nhiều quan hệ; giải quyết bằng cách lọc ngưỡng ý nghĩa thống kê $p < 0,01$ và tô màu phân cụm cộng đồng để làm nổi bật tâm điểm rủi ro. \\
-\textbf{Kết quả \& Bàn giao:} & Đồ thị mạng lưới rủi ro lan truyền tương tác kéo thả mượt mà; công cụ What-if Simulator phản hồi dưới 0,2 giây khi thay đổi tham số; biểu đồ so sánh đa kịch bản (Baseline vs Stress-Test). \\
-\textbf{Tình trạng:} & Hoàn thành 100\% (Đã bàn giao engine mô phỏng và module đồ thị mạng lưới cho Dashboard). \\
+\textbf{Giải pháp kỹ thuật:} & Tính phản ứng cú sốc bằng phép nhân ma trận trên IRF trực giao của Phần 5; giải hệ tam giác Cholesky để nhiều cú sốc giữ đúng giá trị đã chọn; dựng đồ thị bằng \textbf{PyVis} với bố trí lực đàn hồi (Force-Directed), mã hóa kích thước nút theo bậc phát tán, độ dày cạnh theo thống kê $F$ và màu cạnh theo dấu tổng IRF các kỳ trễ. \\
+\textbf{Khó khăn \& Cách xử lý:} & Đồ thị dễ thành ``mớ bòng bong'' khi nhiều quan hệ $\to$ lọc theo ngưỡng $p$; cộng đơn thuần nhiều cú sốc làm biến lệch khỏi giá trị đã chọn $\to$ giải hệ tam giác; cú sốc vượt xa mức bất ngờ thường gặp $\to$ cảnh báo trên giao diện. \\
+\textbf{Kết quả \& Bàn giao:} & Tab 4 gồm mô phỏng What-if, đối chiếu kịch bản, mạng lưới và Sankey; động cơ tính một lần khoảng 1,5 ms trên máy phát triển, chưa gồm thời gian Streamlit vẽ lại trang. \\
+\textbf{Tình trạng:} & Hoàn thành phần mã nguồn, hình và tài liệu; chờ tích hợp vào nhánh chính. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1978,6 +1978,14 @@ tests/test_market_viz.py::TestMarketExplorerComponent::test_component_class_inte
     \item \textit{Loại bỏ khung viền và đường lưới đậm:} Hàm \texttt{get\_tufte\_layout()} loại bỏ hoàn toàn viền trục đen đậm bao quanh đồ thị, chỉ giữ lại một trục mờ nhạt. Đường lưới tọa độ hạ độ đậm xuống $\alpha = 0,15$.
     \item \textit{Gán nhãn trực tiếp (Direct Labeling):} Thay vì sử dụng bảng chú thích góc xa, giá đóng cửa mới nhất được vẽ trực tiếp tại điểm cuối của cây nến cuối cùng. Trên ma trận Heatmap, con số tương quan được in trực tiếp trên từng ô với màu chữ tự động đảo ngược theo độ sáng nền để đạt chuẩn tương phản WCAG 2.1.
 \end{enumerate}
+
+% ===========================================================================
+% CHUONG 7: CHI TIET CHUYEN MON PHAN 7: MO PHONG KICH BAN WHAT-IF & GRAPH VISUALIZATION
+% ===========================================================================
+
+\setcounter{chapter}{6}
+\input{deliverables/chapters/07_scenario_sim_viz.tex}
+
 
 % ===========================================================================
 % TAI LIEU THAM KHAO

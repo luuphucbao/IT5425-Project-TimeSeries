@@ -82,7 +82,7 @@ Sau khi hoàn thành phần việc, mỗi thành viên viết tài liệu bàn g
 | **Phần 4** | Phân rã Robust STL, Chow Test & Small Multiples | Nguyễn Minh Tuấn | ✅ 100% | [deliverables/docs/04_p04/README.md](deliverables/docs/04_p04/README.md) |
 | **Phần 5** | Mô hình VAR Đa chiều, Fan Chart & FEVD | Đỗ Hồng Đức | ✅ 100% | [deliverables/docs/05_p05/README.md](deliverables/docs/05_p05/README.md) |
 | **Phần 6** | Phân tích Thị giác Tương tác (EDA) & Giám sát Thị trường | Lưu Phúc Bảo (Lead) | ✅ 100% | [deliverables/docs/06_p06/README.md](deliverables/docs/06_p06/README.md) |
-| **Phần 7** | Mô phỏng Kịch bản What-if & Mạng lưới PyVis | Trần Quang Huy | 🚀 Sprint 3 | [deliverables/docs/07_p07/README.md](deliverables/docs/07_p07/README.md) |
+| **Phần 7** | Mô phỏng Kịch bản What-if & Mạng lưới PyVis | Trần Quang Huy | ✅ 100% | [deliverables/docs/07_p07/README.md](deliverables/docs/07_p07/README.md) |
 | **Phần 8** | Web Dashboard Streamlit Tập trung & Storytelling | Nguyễn Hữu Dũng | 🚀 Sprint 4 | [deliverables/docs/08_p08/README.md](deliverables/docs/08_p08/README.md) |
 
 ---

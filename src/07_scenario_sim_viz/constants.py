@@ -65,7 +65,7 @@ SANKEY_COLORS = {
 SHOCK_PARAMS_CONFIG: Dict[str, Dict[str, Any]] = {
     "FEDFUNDS": {
         "name": "Lãi suất điều hành Fed (FEDFUNDS)",
-        "unit": " điểm % (+bps)",
+        "unit": " điểm %",
         "min": -1.50,
         "max": 2.50,
         "step": 0.25,
@@ -75,7 +75,7 @@ SHOCK_PARAMS_CONFIG: Dict[str, Dict[str, Any]] = {
     },
     "VN_RATE": {
         "name": "Lãi suất tái cấp vốn NHNN (VN_RATE)",
-        "unit": " điểm % (+bps)",
+        "unit": " điểm %",
         "min": -1.00,
         "max": 2.50,
         "step": 0.25,
@@ -239,15 +239,15 @@ def get_tufte_layout(title: str = "", height: int = 500) -> Dict[str, Any]:
         "paper_bgcolor": COLOR_BG,
         "plot_bgcolor": COLOR_BG,
         "font": {"family": "system-ui, sans-serif", "color": COLOR_TEXT, "size": 12},
-        "margin": dict(l=55, r=35, t=65, b=45),
+        "margin": dict(l=55, r=35, t=60, b=100),
         "height": height,
         "hovermode": "x unified",
         "legend": {
             "orientation": "h",
-            "yanchor": "bottom",
-            "y": 1.02,
-            "xanchor": "right",
-            "x": 0.98,
+            "yanchor": "top",
+            "y": -0.14,
+            "xanchor": "left",
+            "x": 0.0,
             "font": {"size": 11},
         },
         "xaxis": {

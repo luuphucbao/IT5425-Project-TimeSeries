@@ -35,6 +35,9 @@ try:
     from network_graph import build_pyvis_network_html, build_networkx_graph
     from sankey_diagram import build_fevd_sankey_chart
     from whatif_engine import (
+        absorption_horizon,
+        large_shock_ratios,
+        level_unit,
         run_whatif_simulation,
         build_scenario_fan_chart,
         build_scenario_comparator,
@@ -55,6 +58,9 @@ except ImportError:
     from .network_graph import build_pyvis_network_html, build_networkx_graph
     from .sankey_diagram import build_fevd_sankey_chart
     from .whatif_engine import (
+        absorption_horizon,
+        large_shock_ratios,
+        level_unit,
         run_whatif_simulation,
         build_scenario_fan_chart,
         build_scenario_comparator,
@@ -70,21 +76,79 @@ def get_cached_accessor(db_path: Optional[str] = None) -> ScenarioDataAccessor:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_cached_granger(model_frequency: str = "MONTHLY", max_p_value: float = 0.05) -> pd.DataFrame:
-    accessor = get_cached_accessor()
+def get_cached_granger(model_frequency: str = "MONTHLY", max_p_value: float = 0.05, db_path: Optional[str] = None) -> pd.DataFrame:
+    accessor = get_cached_accessor(db_path)
     return accessor.load_granger_causality(model_frequency=model_frequency, max_p_value=max_p_value)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_cached_fevd(model_frequency: str = "MONTHLY", horizon: int = 12) -> pd.DataFrame:
-    accessor = get_cached_accessor()
+def get_cached_fevd(model_frequency: str = "MONTHLY", horizon: int = 12, db_path: Optional[str] = None) -> pd.DataFrame:
+    accessor = get_cached_accessor(db_path)
     return accessor.load_fevd_matrix(model_frequency=model_frequency, horizon=horizon)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_cached_irf(model_frequency: str = "MONTHLY") -> pd.DataFrame:
-    accessor = get_cached_accessor()
+def get_cached_irf(model_frequency: str = "MONTHLY", db_path: Optional[str] = None) -> pd.DataFrame:
+    accessor = get_cached_accessor(db_path)
     return accessor.load_irf_curves(model_frequency=model_frequency)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_cached_comparator(
+    target_var: str,
+    horizon: int,
+    height: int,
+    model_frequency: str = "MONTHLY",
+    db_path: Optional[str] = None,
+) -> Any:
+    """Bieu do doi chieu khong phu thuoc thanh truot, nen khong dung lai moi lan keo."""
+    service = get_cached_accessor(db_path).get_var_service(model_key=model_frequency)
+    return build_scenario_comparator(service=service, target_var=target_var, horizon=horizon, height=height)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_cached_network_html(
+    p_threshold: float,
+    physics: bool,
+    bgcolor: str,
+    font_color: str,
+    height: str = "580px",
+    model_frequency: str = "MONTHLY",
+    db_path: Optional[str] = None,
+) -> str:
+    """HTML mang luoi co nhung thu vien (khoang 700 KB) va chi doi theo cac tuy chon cua tab con nay."""
+    return build_pyvis_network_html(
+        df_granger=get_cached_granger(model_frequency=model_frequency, max_p_value=p_threshold, db_path=db_path),
+        df_irf=get_cached_irf(model_frequency=model_frequency, db_path=db_path),
+        p_threshold=p_threshold,
+        height=height,
+        bgcolor=bgcolor,
+        font_color=font_color,
+        physics=physics,
+    )
+
+
+def collect_shocks(
+    preset_shocks: Dict[str, float],
+    slider_values: Dict[str, float],
+    available: Optional[List[str]] = None,
+) -> Dict[str, float]:
+    """
+    Gop gia tri thanh truot voi cac cu soc cua kich ban mau khong co thanh truot rieng (vd SP500).
+    available la danh sach bien cua mo hinh dang dung: cu soc ngoai danh sach duoc bo qua.
+    """
+    shocks = {var: val for var, val in slider_values.items() if abs(val) > 1e-4}
+    shocks.update({var: val for var, val in preset_shocks.items() if var not in slider_values})
+    if available is not None:
+        shocks = {var: val for var, val in shocks.items() if var in available}
+    return shocks
+
+
+def scenario_display_name(preset: Dict[str, Any], shocks: Dict[str, float], available: Optional[List[str]] = None) -> str:
+    """Ten dung cho duong cu soc: chi giu ten kich ban mau khi nguoi dung chua chinh thanh truot."""
+    preset_shocks = collect_shocks(preset.get("shocks", {}), {}, available)
+    unchanged = set(shocks) == set(preset_shocks) and all(abs(shocks[v] - preset_shocks[v]) < 1e-6 for v in shocks)
+    return preset["name"] if unchanged else "Kịch bản tùy chỉnh"
 
 
 # ------------------------------------------------------------------------------
@@ -108,60 +172,63 @@ def render_scenario_simulator(
     st.markdown(
         """
         <div style="margin-bottom: 15px;">
-            <h2 style="color: #102C57; margin-bottom: 4px;">🎮 Giả Lập Kịch Bản Chính Sách (What-if Engine) & Mạng Lưới Rủi Ro Lan Truyền</h2>
+            <h2 style="color: #102C57; margin-bottom: 4px; font-size: 24px;">🎮 Giả lập What-if & Mạng lưới rủi ro lan truyền</h2>
             <p style="color: #64748B; font-size: 14px; margin: 0;">
-                Mô phỏng phản hồi động học của thị trường chứng khoán Việt Nam trước các cú sốc vĩ mô toàn cầu & nội địa (Dựa trên hệ VAR 11 biến).
+                Mô phỏng phản hồi động học của thị trường chứng khoán Việt Nam trước các cú sốc vĩ mô toàn cầu & nội địa (Dựa trên hệ VAR __N_VARS__ biến).
             </p>
         </div>
-        """,
+        """.replace("__N_VARS__", str(len(service.variables))),
         unsafe_allow_html=True,
     )
 
     # --------------------------------------------------------------------------
-    # SIDEBAR: DIEU KHIEN THAM SO CU SOC VA CHON KICH BAN
+    # BANG DIEU KHIEN CU SOC: DAT NGAY TRONG TAB DE KEO THANH TRUOT LA THAY KET QUA
+    # (thanh ben cua Dashboard dung chung cho moi tab)
     # --------------------------------------------------------------------------
-    st.sidebar.markdown("### 🎛️ Bảng Điều Khiển Cú Sốc Vĩ Mô")
-
-    # 1. Hop chon kich ban mau
     scenario_options = {k: v["name"] for k, v in HISTORICAL_SCENARIOS.items()}
-    chosen_preset_key = st.sidebar.selectbox(
-        "Kịch bản mẫu có sẵn:",
-        options=list(scenario_options.keys()),
-        format_func=lambda k: scenario_options[k],
-        index=0,
-        help="Nạp nhanh các giả định cú sốc thực tế trong lịch sử",
-    )
-    preset_data = HISTORICAL_SCENARIOS[chosen_preset_key]
-    preset_shocks = preset_data.get("shocks", {})
+    with st.container(border=True):
+        ctrl_preset, ctrl_target, ctrl_horizon = st.columns([2, 1, 1])
+        with ctrl_preset:
+            chosen_preset_key = st.selectbox(
+                "Kịch bản mẫu:",
+                options=list(scenario_options.keys()),
+                format_func=lambda k: scenario_options[k],
+                index=0,
+                help="Nạp nhanh các giả định cú sốc thực tế trong lịch sử",
+            )
+        with ctrl_target:
+            target_var = st.selectbox(
+                "Tài sản quan sát:",
+                options=[v for v in ["VNINDEX", "SP500", "USDVND"] if v in service.variables],
+                format_func=lambda v: VARIABLE_LABELS.get(v, v),
+                index=0,
+            )
+        with ctrl_horizon:
+            sim_horizon = st.select_slider("Kỳ hạn mô phỏng (tháng):", options=[6, 9, 12], value=12)
 
-    st.sidebar.caption(f"ℹ️ *{preset_data['desc']}*")
-    st.sidebar.markdown("---")
+        preset_data = HISTORICAL_SCENARIOS[chosen_preset_key]
+        preset_shocks = preset_data.get("shocks", {})
+        st.caption(preset_data["desc"])
 
-    # 2. Thanh truot can thiep 5 cu soc
-    st.sidebar.markdown("##### ⚡ Can thiệp biên độ cú sốc:")
-    current_shocks = {}
+        slider_values = {}
+        slider_cols = st.columns(3)
+        slider_params = {var: cfg for var, cfg in SHOCK_PARAMS_CONFIG.items() if var in service.variables}
+        for i, (var, cfg) in enumerate(slider_params.items()):
+            with slider_cols[i % 3]:
+                slider_values[var] = st.slider(
+                    label=f"{cfg['name']} ({cfg['unit'].strip()})",
+                    min_value=float(cfg["min"]),
+                    max_value=float(cfg["max"]),
+                    value=float(preset_shocks.get(var, 0.0)),
+                    step=float(cfg["step"]),
+                    help=cfg["desc"],
+                )
 
-    for var, cfg in SHOCK_PARAMS_CONFIG.items():
-        preset_val = preset_shocks.get(var, 0.0)
-        val = st.sidebar.slider(
-            label=f"{cfg['name']} ({cfg['unit']}):",
-            min_value=float(cfg["min"]),
-            max_value=float(cfg["max"]),
-            value=float(preset_val),
-            step=float(cfg["step"]),
-            help=cfg["desc"],
-        )
-        if abs(val) > 1e-4:
-            current_shocks[var] = val
-
-    st.sidebar.markdown("---")
-    target_var = st.sidebar.selectbox(
-        "🎯 Tài sản đích quan sát:",
-        options=["VNINDEX", "SP500", "USDVND"],
-        format_func=lambda v: f"{v} - {VARIABLE_LABELS.get(v, v)}",
-        index=0,
-    )
-    sim_horizon = st.sidebar.slider("⏱️ Kỳ hạn mô phỏng (Tháng):", min_value=6, max_value=24, value=12, step=3)
+        current_shocks = collect_shocks(preset_shocks, slider_values, available=service.variables)
+        fixed_shocks = {var: val for var, val in current_shocks.items() if var not in slider_values}
+        if fixed_shocks:
+            fixed_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} {val:+g}%" for var, val in fixed_shocks.items())
+            st.caption(f"📌 Kịch bản này cố định thêm: {fixed_text}")
 
     # --------------------------------------------------------------------------
     # TAI TINH TOAN MO PHONG WHAT-IF
@@ -187,36 +254,48 @@ def render_scenario_simulator(
     peak_delta = peak_row["delta_level_pct"]
     peak_h = peak_row["horizon"]
 
+    if not current_shocks:
+        st.info("Chọn một kịch bản mẫu hoặc kéo thanh trượt ở trên để xem thị trường phản ứng ra sao.")
+
+    large_shocks = large_shock_ratios(service, current_shocks)
+    if large_shocks:
+        large_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} (gấp {ratio:.1f} lần)" for var, ratio in large_shocks.items())
+        st.warning(
+            f"⚠️ Cú sốc vượt xa mức bất ngờ thường gặp trong một tháng: {large_text}. "
+            "Mô hình tuyến tính học từ biến động bình thường, nên kết quả ở mức này chỉ để tham khảo."
+        )
+
+    absorb_h = absorption_horizon(df_sim)
     kpi1, kpi2, kpi3, kpi4 = st.columns(4)
     with kpi1:
         st.metric(
-            label="Kịch bản đang chọn",
-            value=preset_data["tag"],
-            delta=chosen_preset_key.replace("_", " ").title(),
-            delta_color="off",
+            label=f"Tác động sau {sim_horizon} tháng",
+            value=f"{last_delta_pct:+.2f}%" if current_shocks else "—",
+            help="Chênh lệch mức điểm so với đường cơ sở ở cuối kỳ mô phỏng.",
         )
     with kpi2:
-        sign = "+" if peak_delta > 0 else ""
         st.metric(
-            label=f"Lệch cực đại (T+{peak_h}T)",
-            value=f"{sign}{peak_delta:.2f}%",
-            delta="So với đường cơ sở",
-            delta_color="normal" if peak_delta >= 0 else "inverse",
+            label=f"Lệch mạnh nhất (tháng {int(peak_h)})" if current_shocks else "Lệch mạnh nhất",
+            value=f"{peak_delta:+.2f}%" if current_shocks else "—",
+            help="Mức lệch lớn nhất so với đường cơ sở trong kỳ mô phỏng.",
         )
     with kpi3:
+        if not current_shocks:
+            absorb_text = "—"
+        elif absorb_h is None:
+            absorb_text = f"> {sim_horizon} tháng"
+        else:
+            absorb_text = f"{absorb_h} tháng"
         st.metric(
-            label=f"Dự báo T+{sim_horizon}T (Sau sốc)",
-            value=f"{last_shock_lvl:,.1f} điểm",
-            delta=f"{last_delta_pct:+.2f}% vs cơ sở ({last_base_lvl:,.1f})",
-            delta_color="normal" if last_delta_pct >= 0 else "inverse",
+            label="Thời gian hấp thụ cú sốc",
+            value=absorb_text,
+            help="Tháng đầu tiên mà từ đó phản ứng luôn dưới 5% so với mức phản ứng mạnh nhất.",
         )
     with kpi4:
-        active_shocks_count = len(current_shocks)
         st.metric(
-            label="Số cú sốc kích hoạt",
-            value=f"{active_shocks_count} biến",
-            delta="Hệ VAR 11 biến",
-            delta_color="off",
+            label=f"Dự báo sau {sim_horizon} tháng",
+            value=f"{last_shock_lvl:,.0f} {level_unit(target_var)}",
+            help=f"Đường cơ sở: {last_base_lvl:,.0f} {level_unit(target_var)}.",
         )
 
     st.markdown("<hr style='margin: 12px 0 20px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
@@ -225,43 +304,39 @@ def render_scenario_simulator(
     # KHU VUC NOI DUNG CHINH: 3 SUBTABS CHUYEN SAU
     # --------------------------------------------------------------------------
     tab_fan, tab_network, tab_sankey = st.tabs([
-        "📈 Giả Lập What-if & Fan Chart Dự Báo",
-        "🕸️ Mạng Lưới Rủi Ro Lan Truyền (PyVis Force-Directed)",
-        "🌊 Sơ Đồ Dòng Chảy Tác Động FEVD (Sankey)",
+        "📈 What-if & Fan Chart",
+        "🕸️ Mạng lưới rủi ro",
+        "🌊 Dòng rủi ro (Sankey)",
     ])
 
     # --------------------------------------------------------------------------
     # SUBTAB 1: DYNAMIC FAN CHART & SCENARIO COMPARATOR
     # --------------------------------------------------------------------------
     with tab_fan:
-        view_col1, view_col2 = st.columns([3, 1])
-        with view_col1:
-            st.markdown(f"##### Dự báo Quỹ đạo {VARIABLE_LABELS.get(target_var, target_var)} ({target_var})")
-        with view_col2:
-            display_mode = st.radio(
-                "Không gian hiển thị:",
-                options=["Mức điểm (Base 100)", "Tỷ suất sinh lời (%)"],
-                index=0,
-                horizontal=True,
-            )
+        display_mode = st.radio(
+            "Hiển thị theo:",
+            options=["Mức giá trị", "Tỷ suất sinh lời (%)"],
+            index=0,
+            horizontal=True,
+        )
 
-        mode_code = "level" if "Mức điểm" in display_mode else "return"
+        mode_code = "level" if display_mode == "Mức giá trị" else "return"
         fig_fan = build_scenario_fan_chart(
             df_sim=df_sim,
             target_var=target_var,
             mode=mode_code,
-            scenario_name=preset_data["name"],
+            scenario_name=scenario_display_name(preset_data, current_shocks, service.variables),
             height=520,
         )
         st.plotly_chart(fig_fan, use_container_width=True)
 
         st.markdown("<hr style='margin: 15px 0;'/>", unsafe_allow_html=True)
-        st.markdown("##### 🔬 Đối Chiếu Đa Kịch Bản Chính Sách Chuẩn Hóa")
-        fig_comp = build_scenario_comparator(
-            service=service,
+        fig_comp = get_cached_comparator(
             target_var=target_var,
             horizon=sim_horizon,
             height=460,
+            model_frequency=model_frequency,
+            db_path=db_path,
         )
         st.plotly_chart(fig_comp, use_container_width=True)
 
@@ -269,7 +344,7 @@ def render_scenario_simulator(
     # SUBTAB 2: PYVIS NETWORK GRAPH (INTERACTIVE FORCE-DIRECTED)
     # --------------------------------------------------------------------------
     with tab_network:
-        st.markdown("##### Mạng Lưới Lan Truyền Rủi Ro Nhân Quả Granger (Interactive Force-Directed Graph)")
+        st.markdown("##### Mạng lưới nhân quả Granger")
         st.caption(
             "Đồ thị biểu diễn quan hệ nhân quả có hướng giữa 11 biến vĩ mô và thị trường. "
             "Độ lớn nút: Khả năng phát tán rủi ro (Out-degree) | Độ dày cạnh: Độ tin cậy thống kê F | Xanh: Cùng chiều, Đỏ: Nghịch đảo."
@@ -291,18 +366,17 @@ def render_scenario_simulator(
         bg_c = "#0E1117" if theme_dark else "#FFFFFF"
         font_c = "#FAFAFA" if theme_dark else "#1E293B"
 
-        df_granger_all = get_cached_granger(model_frequency=model_frequency, max_p_value=p_filter)
-        df_irf_all = get_cached_irf(model_frequency=model_frequency)
+        df_granger_all = get_cached_granger(model_frequency=model_frequency, max_p_value=p_filter, db_path=db_path)
+        df_irf_all = get_cached_irf(model_frequency=model_frequency, db_path=db_path)
 
         # Sinh HTML truc tiep trong RAM
-        pyvis_html = build_pyvis_network_html(
-            df_granger=df_granger_all,
-            df_irf=df_irf_all,
+        pyvis_html = get_cached_network_html(
             p_threshold=p_filter,
-            height="580px",
+            physics=physics_on,
             bgcolor=bg_c,
             font_color=font_c,
-            physics=physics_on,
+            model_frequency=model_frequency,
+            db_path=db_path,
         )
         components.html(pyvis_html, height=600, scrolling=False)
 
@@ -317,7 +391,6 @@ def render_scenario_simulator(
     # SUBTAB 3: SANKEY DIAGRAM (FEVD RISK FLOW)
     # --------------------------------------------------------------------------
     with tab_sankey:
-        st.markdown(f"##### Sơ Đồ Dòng Chảy Phân Rã Phương Sai Sai Số Dự Báo (FEVD ở kỳ hạn {sim_horizon} tháng)")
         st.caption(
             "Minh họa tỷ lệ phần trăm biến động sai số của các tài sản tài chính (Bên phải) "
             "bắt nguồn từ các cú sốc vĩ mô toàn cầu và trong nước (Bên trái)."
@@ -333,7 +406,7 @@ def render_scenario_simulator(
                 default=["VNINDEX", "SP500", "USDVND"],
             )
 
-        df_fevd_all = get_cached_fevd(model_frequency=model_frequency, horizon=sim_horizon)
+        df_fevd_all = get_cached_fevd(model_frequency=model_frequency, horizon=sim_horizon, db_path=db_path)
         fig_sankey = build_fevd_sankey_chart(
             df_fevd=df_fevd_all,
             horizon=sim_horizon,

@@ -18,6 +18,8 @@ for p in [str(PROJECT_ROOT), str(P07_DIR), str(P05_DIR)]:
     if p not in sys.path:
         sys.path.insert(0, p)
 
+from config_p5 import LEVEL_RECONSTRUCTION_MODE
+
 try:
     from constants import (
         HISTORICAL_SCENARIOS,
@@ -47,8 +49,90 @@ except ImportError:
 
 
 # ------------------------------------------------------------------------------
-# 1. DONG CO TAI TINH TOAN CÚ SỐC TUC THOI (SUPERPOSITION OF ORTHOGONAL SHOCKS)
+# 1. DONG CO TAI TINH TOAN CÚ SỐC TUC THOI (GIAI HE TAM GIAC CHOLESKY)
 # ------------------------------------------------------------------------------
+# Phan 5 quy dinh cach bien doi tung bien. Chuoi dung la log-return: thanh truot nhap %, quy doi ln(1 + x/100).
+# Con lai (lai suat) la sai phan bac 1: nhap diem %, giu nguyen.
+PERCENT_SHOCK_VARS = {var for var, mode in LEVEL_RECONSTRUCTION_MODE.items() if mode == "log_return"}
+LARGE_SHOCK_LIMIT = 3.0
+
+
+def level_unit(var: str) -> str:
+    """Don vi cua muc gia tri: ty gia tinh theo VND/USD, cac chi so tinh theo diem."""
+    return "VND/USD" if var == "USDVND" else "điểm"
+
+
+def to_model_units(var: str, value: float) -> float:
+    """Quy doi gia tri nhap tren thanh truot sang don vi chuoi dung cua mo hinh VAR."""
+    if var not in PERCENT_SHOCK_VARS:
+        return float(value)
+    if value <= -100.0:
+        raise ValueError(f"Cu soc {var} = {value}% khong hop le: gia khong the giam tu 100% tro len")
+    return float(np.log1p(value / 100.0))
+
+
+def _build_irf_cube(service: Any) -> np.ndarray:
+    """
+    Mang Theta[h, response, impulse] tu bang fact_irf ma dich vu Phan 5 da nap.
+    Dich vu co cube tuong tu nhung la thuoc tinh rieng (_irf_cube), nen doc tu bang irf cong khai.
+    """
+    position = {key: i for i, key in enumerate(service.variables)}
+    n_vars = len(service.variables)
+    irf = service.irf
+    cube = np.zeros((int(irf["horizon"].max()) + 1, n_vars, n_vars))
+    cube[irf["horizon"].to_numpy(), irf["response_key"].map(position).to_numpy(),
+         irf["impulse_key"].map(position).to_numpy()] = irf["irf_value"].to_numpy()
+    return cube
+
+
+def _structural_shocks(theta_0: np.ndarray, variables: List[str], shocks: Dict[str, float]) -> np.ndarray:
+    """
+    Tim cu soc truc giao eps sao cho moi bien duoc chon nhan dung gia tri da nhap o ky dau.
+    Cong don thuan tung cu soc se lam bien dung sau lech khoi gia tri nguoi dung chon,
+    vi no con nhan them phan lan truyen tu bien dung truoc, nen phai giai Theta_0[S, S] * eps_S = d_S.
+    """
+    eps = np.zeros(len(variables))
+    active = {var: val for var, val in shocks.items() if abs(val) >= 1e-6}
+    unknown = [var for var in active if var not in variables]
+    if unknown:
+        raise ValueError(f"Cu soc {unknown} khong co trong mo hinh VAR: {variables}")
+    if not active:
+        return eps
+    idx = [i for i, var in enumerate(variables) if var in active]
+    targets = [to_model_units(variables[i], active[variables[i]]) for i in idx]
+    eps[idx] = np.linalg.solve(theta_0[np.ix_(idx, idx)], targets)
+    return eps
+
+
+def large_shock_ratios(service: Any, shocks: Dict[str, float], limit: float = LARGE_SHOCK_LIMIT) -> Dict[str, float]:
+    """
+    Cac cu soc lon hon limit lan do lech chuan phan du mot ky cua chinh bien do, tuc can bac hai
+    duong cheo Sigma_u = Theta_0 Theta_0'. Duong cheo Theta_0 chi la phan rieng sau khi tru bien dung truoc.
+    Mo hinh tuyen tinh hoc tu bien dong binh thuong, nen ket qua o cac muc nay chi de tham khao.
+    """
+    cube = _build_irf_cube(service)
+    variables = list(service.variables)
+    ratios = {}
+    for var, val in shocks.items():
+        if var in variables:
+            ratio = abs(to_model_units(var, val)) / np.linalg.norm(cube[0, variables.index(var), :])
+            if ratio > limit:
+                ratios[var] = float(ratio)
+    return ratios
+
+
+def absorption_horizon(df_sim: pd.DataFrame, tolerance: float = 0.05) -> Optional[int]:
+    """
+    Ky dau tien ma tu do tro di |phan ung| luon duoi tolerance x dinh: thoi gian thi truong hap thu cu soc.
+    Tra ve None khi khong co cu soc, hoac cu soc chua tat trong khung du bao.
+    """
+    magnitude = np.abs(df_sim["delta_return"].to_numpy())
+    if magnitude.size == 0 or magnitude.max() == 0:
+        return None
+    last = int(np.nonzero(magnitude >= tolerance * magnitude.max())[0][-1])
+    return int(df_sim["horizon"].iloc[last + 1]) if last + 1 < magnitude.size else None
+
+
 def run_whatif_simulation(
     service: Any = None,
     shocks: Optional[Dict[str, float]] = None,
@@ -57,10 +141,9 @@ def run_whatif_simulation(
     **kwargs,
 ) -> pd.DataFrame:
     """
-    Tai tinh toan quy dao du bao va xung luc sau cu soc trong RAM (< 50ms)
-    dua tren nguyen ly xep chong tuyen tinh cua ma tran VMA truc giao hoa Cholesky:
-    Delta Y_{t+h}^{total} = sum_j Psi_h * e_j * (delta_j / P_jj)
-    voi bien ty suat sinh loi ap dung chuyen doi phi tuyen ln(1 + delta_pct).
+    Tai tinh toan quy dao du bao sau cu soc trong RAM dua tren IRF truc giao Cholesky:
+    Delta Y_{t+h} = Theta_h * eps. Cu soc xay ra o ky du bao dau tien, nen ky du bao h
+    nhan phan ung IRF tai h - 1.
     """
     if service is None and "var_service" in kwargs:
         service = kwargs["var_service"]
@@ -76,38 +159,11 @@ def run_whatif_simulation(
     df_fc = df_fc.sort_values("horizon").head(horizon).copy()
     n_h = len(df_fc)
 
-    # Mang tich luy xung luc dong thoi tu tat ca cac cu soc
-    total_resp = np.zeros(n_h)
-    total_cum_resp = np.zeros(n_h)
-
-    # Xu ly tung cu soc trong shock_dict
-    for var, val in shocks.items():
-        if abs(val) < 1e-6:
-            continue
-        # Chuyen doi don vi: Bien gia / loi suat nhan % thi quy ve ty le va dung 'percent'
-        is_percent_var = var in ["OIL_WTI", "USDVND", "SP500", "DXY", "VNINDEX"]
-        if is_percent_var:
-            delta_val = float(val) / 100.0 if abs(val) > 1.0 else float(val)
-            input_unit = "percent"
-        else:
-            delta_val = float(val)
-            input_unit = "stationary"
-
-        try:
-            sim = service.simulate_shock(
-                shock_variable=var,
-                delta_shock=delta_val,
-                horizon=n_h,
-                input_unit=input_unit,
-            )
-            v_sim = sim[sim["indicator_key"] == target_var].sort_values("horizon")
-            # Lay cac buoc h = 1 .. n_h
-            v_h = v_sim[v_sim["horizon"] >= 1].iloc[:n_h]
-            if len(v_h) == n_h:
-                total_resp += v_h["response"].values
-                total_cum_resp += v_h["cumulative_response"].values
-        except Exception:
-            continue
+    cube = _build_irf_cube(service)
+    eps = _structural_shocks(cube[0], list(service.variables), shocks)
+    responses = cube[: n_h] @ eps
+    total_resp = responses[:, list(service.variables).index(target_var)]
+    total_cum_resp = np.cumsum(total_resp)
 
     # Duong co so (Baseline)
     base_ret = df_fc["point_forecast"].values if "point_forecast" in df_fc.columns else df_fc["forecast_return"].values
@@ -175,7 +231,7 @@ def build_scenario_fan_chart(
     y_l80 = df_sim["lower_level_80"] if is_level else df_sim["lower_80_return"] * 100.0
     y_u80 = df_sim["upper_level_80"] if is_level else df_sim["upper_80_return"] * 100.0
 
-    unit_str = "điểm" if is_level else "%"
+    unit_str = level_unit(target_var) if is_level else "%"
     var_label = VARIABLE_LABELS.get(target_var, target_var)
 
     # 1. Dai tin cay 95%
@@ -256,42 +312,45 @@ def build_scenario_fan_chart(
     )
 
     # 5. Direct Annotation o diem lech cuc dai
-    max_idx = int(np.argmax(np.abs(df_sim["delta_level_pct"])))
+    # Muc gia tri so sanh theo % lech luy ke; ty suat so sanh theo chenh lech cua chinh thang do
+    delta_series = df_sim["delta_level_pct"] if is_level else df_sim["delta_return"] * 100.0
+    peak_unit = "%" if is_level else " điểm %"
+    max_idx = int(np.argmax(np.abs(delta_series)))
     peak_row = df_sim.iloc[max_idx]
-    peak_h = peak_row["horizon"]
-    peak_delta = peak_row["delta_level_pct"]
+    peak_h = int(peak_row["horizon"])
+    peak_delta = float(delta_series.iloc[max_idx])
     peak_y = peak_row["shocked_level"] if is_level else peak_row["shocked_return"] * 100.0
     sign = "+" if peak_delta > 0 else ""
 
-    fig.add_annotation(
-        x=f"+{peak_h}T",
-        y=peak_y,
-        text=f"<b>Lệch cực đại: {sign}{peak_delta:.2f}%</b>",
-        showarrow=True,
-        arrowhead=2,
-        arrowsize=1,
-        arrowwidth=1.5,
-        arrowcolor=shock_color,
-        ax=40,
-        ay=-35 if peak_delta > 0 else 35,
-        bgcolor=shock_color,
-        font=dict(color="#FFFFFF", size=11, family="system-ui, sans-serif"),
-        borderpad=4,
-        opacity=0.95,
-    )
+    if abs(peak_delta) > 1e-6:
+        fig.add_annotation(
+            x=f"+{peak_h}T",
+            y=peak_y,
+            text=f"<b>Lệch cực đại: {sign}{peak_delta:.2f}{peak_unit}</b>",
+            showarrow=True,
+            arrowhead=2,
+            arrowsize=1,
+            arrowwidth=1.5,
+            arrowcolor=shock_color,
+            ax=40,
+            ay=-35 if peak_delta > 0 else 35,
+            bgcolor=shock_color,
+            font=dict(color="#FFFFFF", size=11, family="system-ui, sans-serif"),
+            borderpad=4,
+            opacity=0.95,
+        )
 
     title_text = (
-        f"<b>Mô Phỏng Kịch Bản Cú Sốc What-if trên {var_label} (Dự Báo Mức Điểm 12 Tháng)</b>"
+        f"<b>Mô Phỏng Kịch Bản Cú Sốc What-if trên {var_label} (Dự Báo {len(df_sim)} Tháng)</b>"
         if is_level
         else f"<b>Mô Phỏng Tác Động Cú Sốc What-if trên Tỷ Suất Sinh Lời {var_label} (%)</b>"
     )
-    y_title = f"Mức điểm ({unit_str})" if is_level else f"Biến động ({unit_str})"
+    y_title = f"Mức ({unit_str})" if is_level else f"Biến động ({unit_str})"
 
     base_layout = get_tufte_layout(title=title_text, height=height)
     fig.update_layout(**base_layout)
     fig.update_yaxes(title=dict(text=y_title, font=dict(size=12)))
     fig.update_xaxes(title=dict(text="Kỳ hạn dự báo (Tháng)", font=dict(size=12)))
-    fig.update_layout(margin=dict(l=60, r=40, t=70, b=45))
     return fig
 
 
@@ -314,15 +373,14 @@ def build_scenario_comparator(
     fig = go.Figure()
 
     preset_keys = ["baseline", "hawkish_fed", "covid_lockdown", "bond_liquidity_shock", "energy_crisis"]
-    horizons = list(range(1, horizon + 1))
-    x_axis = [f"+{h}T" for h in horizons]
 
     for key in preset_keys:
         preset = HISTORICAL_SCENARIOS.get(key)
         if not preset:
             continue
 
-        shocks = preset.get("shocks", {})
+        # Moi mo hinh chi co mot phan bien (mo hinh ngay khong co FEDFUNDS): bo qua cu soc ngoai mo hinh
+        shocks = {var: val for var, val in preset.get("shocks", {}).items() if var in service.variables}
         color = preset.get("color", "#64748B")
         name = preset.get("name", key)
 
@@ -334,6 +392,7 @@ def build_scenario_comparator(
         )
 
         y_vals = df_sim["delta_level_pct"]
+        x_axis = [f"+{h}T" for h in df_sim["horizon"]]
         is_base = (key == "baseline")
 
         fig.add_trace(
@@ -370,8 +429,5 @@ def build_scenario_comparator(
     fig.update_layout(**base_layout)
     fig.update_yaxes(title=dict(text="Độ lệch so với đường cơ sở (%)", font=dict(size=12)))
     fig.update_xaxes(title=dict(text="Kỳ hạn dự báo (Tháng)", font=dict(size=12)))
-    fig.update_layout(
-        margin=dict(l=60, r=40, t=75, b=45),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1.0, font=dict(size=10)),
-    )
+    fig.update_layout(margin=dict(l=60, r=40, t=60, b=120))
     return fig

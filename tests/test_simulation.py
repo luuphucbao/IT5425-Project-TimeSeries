@@ -394,3 +394,382 @@ def test_exported_figures_exist_and_valid():
         assert fpath.exists(), f"Thieu tep bieu do xuat ban: {fname}"
         file_size_kb = fpath.stat().st_size / 1024.0
         assert file_size_kb > 50.0, f"Tep {fname} co kich thuoc qua nho ({file_size_kb:.1f} KB <= 50 KB)!"
+
+
+# ==============================================================================
+# KIEM THU DONG CO WHAT-IF BANG DICH VU GIA LAP (KHONG CAN CSDL GOLD)
+# ==============================================================================
+class FakeVARService:
+    """Dich vu gia lap co IRF tam giac duoi, de doi chieu ket qua voi phep tinh tay."""
+
+    variables = ["FEDFUNDS", "CPI", "DXY", "USDVND", "VNINDEX"]
+    theta_0 = np.array([
+        [0.20, 0.00, 0.00, 0.00, 0.00],
+        [0.01, 0.02, 0.00, 0.00, 0.00],
+        [0.03, 0.00, 0.10, 0.00, 0.00],
+        [0.02, 0.00, 0.40, 0.05, 0.00],
+        [-0.03, -0.02, -0.08, -0.04, 0.06],
+    ])
+    max_horizon = 12
+
+    def __init__(self):
+        rows = []
+        for h in range(self.max_horizon + 1):
+            theta = self.theta_0 * 0.5 ** h
+            for i, response in enumerate(self.variables):
+                for j, impulse in enumerate(self.variables):
+                    rows.append({"horizon": h, "response_key": response, "impulse_key": impulse,
+                                 "irf_value": theta[i, j]})
+        self.irf = pd.DataFrame(rows)
+
+    def get_forecast_table(self, indicator_key=None):
+        horizons = np.arange(1, 13)
+        level = np.full(12, 1000.0)
+        ret = np.zeros(12)
+        return pd.DataFrame({
+            "horizon": horizons, "point_forecast": ret, "forecast_level": level,
+            "lower_80": ret - 0.02, "upper_80": ret + 0.02, "lower_95": ret - 0.04, "upper_95": ret + 0.04,
+            "lower_level_80": level * 0.98, "upper_level_80": level * 1.02,
+            "lower_level_95": level * 0.96, "upper_level_95": level * 1.04,
+        })
+
+
+@pytest.fixture
+def fake_service():
+    return FakeVARService()
+
+
+@pytest.mark.parametrize("pct", [0.5, 1.0, -1.0, 1.5, 10.0])
+def test_whatif_percent_shock_uses_log_return_at_every_size(fake_service, pct):
+    """Cu soc % nho (0.5%, 1%, -1%) phai quy doi giong cu soc lon: ln(1 + x/100)."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"USDVND": pct}, target_var="USDVND", horizon=12)
+    assert sim["delta_return"].iloc[0] == pytest.approx(np.log1p(pct / 100.0))
+
+
+def test_whatif_response_grows_with_shock_size(fake_service):
+    """Cu soc lon hon phai tao tac dong lon hon, ke ca quanh moc 1%."""
+    effects = [
+        abs(run_whatif_simulation(service=fake_service, shocks={"DXY": pct}, target_var="VNINDEX",
+                                  horizon=12)["delta_level_pct"].iloc[-1])
+        for pct in (0.5, 1.0, 1.5, 2.0, 10.0)
+    ]
+    assert effects == sorted(effects)
+
+
+def test_whatif_cpi_shock_is_percent(fake_service):
+    """CPI la chuoi log-return, nen CPI +1.0 nghia la +1%, khong phai log-return bang 1."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"CPI": 1.0}, target_var="CPI", horizon=12)
+    assert sim["delta_return"].iloc[0] == pytest.approx(np.log1p(0.01))
+
+
+def test_whatif_multiple_shocks_hold_chosen_values(fake_service):
+    """Keo nhieu thanh truot cung luc thi moi bien van nhan dung gia tri da chon o ky dau."""
+    shocks = {"FEDFUNDS": 1.0, "DXY": 5.0, "USDVND": 3.0}
+    expected = {"FEDFUNDS": 1.0, "DXY": np.log1p(0.05), "USDVND": np.log1p(0.03)}
+    for var, value in expected.items():
+        sim = run_whatif_simulation(service=fake_service, shocks=shocks, target_var=var, horizon=12)
+        assert sim["delta_return"].iloc[0] == pytest.approx(value)
+
+
+def test_whatif_return_and_level_paths_agree(fake_service):
+    """Duong loi suat va duong muc diem phai cung bat dau tu ky xay ra cu soc."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"FEDFUNDS": 1.0}, target_var="VNINDEX", horizon=12)
+    expected = np.expm1(np.cumsum(sim["delta_return"].to_numpy())) * 100.0
+    assert sim["delta_level_pct"].to_numpy() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("shocks", [{"KHONG_CO": 1.0}, {"DXY": -100.0}])
+def test_whatif_invalid_shock_raises_instead_of_being_ignored(fake_service, shocks):
+    """Cu soc khong hop le phai bao loi, khong duoc am tham bo qua roi tra ve ket qua sai."""
+    with pytest.raises(ValueError):
+        run_whatif_simulation(service=fake_service, shocks=shocks, target_var="VNINDEX", horizon=12)
+
+
+def test_whatif_zero_shock_keeps_baseline(fake_service):
+    sim = run_whatif_simulation(service=fake_service, shocks={}, target_var="VNINDEX", horizon=12)
+    assert (sim["delta_level_pct"] == 0).all()
+    assert (sim["shocked_level"] == sim["baseline_level"]).all()
+
+
+# ==============================================================================
+# KIEM THU COMPONENT TAB 4 TREN CSDL GOLD GIA LAP (SO LIEU NGAU NHIEN, KHONG DUNG CHO BAO CAO)
+# ==============================================================================
+def build_synthetic_gold(db_path) -> None:
+    """Tao 4 bang Phan 5 theo dung luoc do that, voi he so ngau nhien on dinh cho mo hinh thang."""
+    import duckdb
+    from config_p5 import MODEL_CONFIGS
+    from gold_writer import ensure_schema
+
+    variables = list(MODEL_CONFIGS["monthly_macro"]["endog"])
+    rng = np.random.default_rng(7)
+    n_vars = len(variables)
+    theta_0 = np.tril(rng.normal(0, 0.01, (n_vars, n_vars)), -1) + np.diag(rng.uniform(0.02, 0.06, n_vars))
+    decay = np.tril(rng.normal(0, 0.15, (n_vars, n_vars))) + np.eye(n_vars) * 0.4
+
+    irf_rows, forecast_rows, granger_rows, fevd_rows = [], [], [], []
+    theta = theta_0
+    for h in range(13):
+        for i, response in enumerate(variables):
+            for j, impulse in enumerate(variables):
+                irf_rows.append(("MONTHLY", "monthly_macro", impulse, response, h, theta[i, j], None, None))
+        theta = decay @ theta
+    for name in variables:
+        level = 1000.0
+        for h in range(1, 13):
+            ret = float(rng.normal(0.003, 0.002))
+            level *= np.exp(ret)
+            band = 0.02 * np.sqrt(h)
+            forecast_rows.append((
+                "MONTHLY", "monthly_macro", name, "2023-12-31", h, ret, ret,
+                ret - band * 0.5, ret + band * 0.5, ret - band, ret + band, ret - band * 1.5, ret + band * 1.5,
+                1000.0, level,
+                level * np.exp(-band * 0.5), level * np.exp(band * 0.5), level * np.exp(-band), level * np.exp(band),
+                level * np.exp(-band * 1.5), level * np.exp(band * 1.5),
+            ))
+    for i, cause in enumerate(variables):
+        for j, effect in enumerate(variables):
+            if i != j:
+                p_value = float(rng.uniform(0.0, 0.2))
+                granger_rows.append(("MONTHLY", "monthly_macro", cause, effect, 3, 3, float(rng.uniform(1, 9)),
+                                     p_value, 3, 100, p_value < 0.05))
+    for h in range(1, 13):
+        for target in variables:
+            shares = rng.dirichlet(np.ones(n_vars))
+            for shock, share in zip(variables, shares):
+                fevd_rows.append(("MONTHLY", "monthly_macro", target, target, shock, h, float(share)))
+
+    con = duckdb.connect(str(db_path))
+    try:
+        ensure_schema(con)
+        con.executemany("INSERT INTO fact_irf VALUES (?,?,?,?,?,?,?,?)", irf_rows)
+        con.executemany(f"INSERT INTO fact_var_forecast VALUES ({','.join('?' * 21)})", forecast_rows)
+        con.executemany(f"INSERT INTO fact_granger_causality VALUES ({','.join('?' * 11)})", granger_rows)
+        con.executemany("INSERT INTO fact_fevd VALUES (?,?,?,?,?,?,?)", fevd_rows)
+    finally:
+        con.close()
+
+
+@pytest.fixture(scope="module")
+def synthetic_gold(tmp_path_factory):
+    db_path = tmp_path_factory.mktemp("gold") / "synthetic.duckdb"
+    build_synthetic_gold(db_path)
+    return db_path
+
+
+def _tab4_script(db_path) -> str:
+    src = str(VIZ_07_DIR)
+    return (
+        "import sys\n"
+        f"sys.path.insert(0, {src!r})\n"
+        "from scenario_simulator import render_scenario_simulator\n"
+        f"render_scenario_simulator(db_path={str(db_path)!r}, model_frequency='MONTHLY')\n"
+    )
+
+
+def _run_tab4(db_path):
+    from streamlit.testing.v1 import AppTest
+    return AppTest.from_string(_tab4_script(db_path), default_timeout=60).run()
+
+
+def test_tab4_renders_without_exception(synthetic_gold):
+    at = _run_tab4(synthetic_gold)
+    assert not at.exception
+    assert not at.error
+    assert len(at.metric) == 4
+    assert at.info, "Chua co cu soc thi phai huong dan nguoi dung"
+
+
+@pytest.mark.parametrize("preset", ["hawkish_fed", "covid_lockdown", "bond_liquidity_shock", "energy_crisis"])
+def test_tab4_every_preset_renders(synthetic_gold, preset):
+    at = _run_tab4(synthetic_gold)
+    at.selectbox[0].set_value(preset).run()
+    assert not at.exception
+    assert not at.error
+
+
+def test_tab4_horizon_never_exceeds_model(synthetic_gold):
+    """Mo hinh chi du bao 12 thang, nen ky han khong duoc vuot qua."""
+    at = _run_tab4(synthetic_gold)
+    horizon_slider = [s for s in at.select_slider if "Kỳ hạn" in s.label][0]
+    assert max(horizon_slider.options, key=int) == "12"
+    for value in (6, 9, 12):
+        horizon_slider.set_value(value).run()
+        assert not at.exception and not at.error
+
+
+def test_tab4_controls_stay_inside_the_tab(synthetic_gold):
+    """Thanh ben dung chung cho moi tab, nen Phan 7 khong dat dieu khien o do."""
+    at = _run_tab4(synthetic_gold)
+    assert not at.sidebar.slider and not at.sidebar.selectbox
+    assert len(at.slider) >= len(SHOCK_PARAMS_CONFIG)
+
+
+def test_preset_shocks_without_slider_are_kept():
+    """Kich ban Covid co SP500 -20 du khong co thanh truot SP500, nen khong duoc bi mat."""
+    from scenario_simulator import collect_shocks
+
+    preset = HISTORICAL_SCENARIOS["covid_lockdown"]["shocks"]
+    sliders = {var: preset.get(var, 0.0) for var in SHOCK_PARAMS_CONFIG}
+    assert collect_shocks(preset, sliders) == preset
+
+
+def test_tab4_reads_the_requested_database(synthetic_gold, tmp_path):
+    """Moi bang phai doc tu db_path duoc truyen vao, khong am tham doc CSDL mac dinh."""
+    from scenario_simulator import get_cached_granger
+
+    get_cached_granger.clear()
+    df = get_cached_granger(model_frequency="MONTHLY", max_p_value=0.2, db_path=str(synthetic_gold))
+    assert len(df) > 40
+
+
+def test_absorption_horizon_reads_when_shock_fades(fake_service):
+    from whatif_engine import absorption_horizon
+
+    sim = run_whatif_simulation(service=fake_service, shocks={"FEDFUNDS": 1.0}, target_var="VNINDEX", horizon=12)
+    # IRF gia lap giam mot nua moi ky: 0.5^5 < 5% <= 0.5^4, ky du bao dau tien la h = 1
+    assert absorption_horizon(sim) == 6
+    empty = run_whatif_simulation(service=fake_service, shocks={}, target_var="VNINDEX", horizon=12)
+    assert absorption_horizon(empty) is None
+
+
+def test_network_html_works_offline_and_refits_in_hidden_tab(sample_granger_df):
+    html = build_pyvis_network_html(sample_granger_df, p_threshold=0.05)
+    assert "bootstrap" not in html.split("<body>")[0].lower()
+    assert "cdnjs" not in html
+    assert "ResizeObserver" in html
+
+
+def test_fan_chart_has_no_peak_note_without_shock(fake_service):
+    sim = run_whatif_simulation(service=fake_service, shocks={}, target_var="VNINDEX", horizon=12)
+    assert not build_scenario_fan_chart(sim).layout.annotations
+
+
+def test_sankey_own_share_does_not_loop():
+    """Bien vua la nguon vua la dich phai co 2 nut rieng, de phan cua chinh no khong thanh vong lap."""
+    df = pd.DataFrame([
+        {"horizon": 12, "target": "VNINDEX", "source": "VNINDEX", "variance_share": 0.6},
+        {"horizon": 12, "target": "VNINDEX", "source": "SP500", "variance_share": 0.4},
+        {"horizon": 12, "target": "SP500", "source": "SP500", "variance_share": 1.0},
+    ])
+    data = prepare_sankey_data(df, horizon=12, target_vars=["VNINDEX", "SP500"], min_share=0.01)
+    assert len(data["node_labels"]) == 4
+    n_sources = 2
+    assert all(s < n_sources for s in data["link_sources"])
+    assert all(t >= n_sources for t in data["link_targets"])
+
+
+def test_large_shock_ratio_compares_with_typical_move(fake_service):
+    from whatif_engine import large_shock_ratios
+
+    # Dao dong dien hinh cua FEDFUNDS trong dich vu gia lap la 0.20 diem %
+    assert large_shock_ratios(fake_service, {"FEDFUNDS": 1.0}) == {"FEDFUNDS": pytest.approx(5.0)}
+    assert large_shock_ratios(fake_service, {"FEDFUNDS": 0.25, "DXY": 1.0}) == {}
+
+
+def test_tab4_warns_on_extreme_shock(synthetic_gold):
+    at = _run_tab4(synthetic_gold)
+    assert not at.warning
+    at.selectbox[0].set_value("hawkish_fed").run()
+    assert at.warning and "tham khảo" in at.warning[0].value
+
+
+def test_fan_chart_peak_note_points_at_a_real_horizon(fake_service):
+    """Ghi chu lech cuc dai phai nam dung tren truc ky han, khong tao nhan ky han moi nhu +3.0T."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"FEDFUNDS": 1.0}, target_var="VNINDEX", horizon=12)
+    fig = build_scenario_fan_chart(sim)
+    assert fig.layout.annotations[0].x in list(fig.data[0].x)
+
+
+def test_custom_sliders_do_not_keep_preset_name():
+    """Khi demo tu keo thanh truot tren Duong co so, duong cu soc khong duoc mang ten Duong co so."""
+    from scenario_simulator import scenario_display_name
+
+    baseline = HISTORICAL_SCENARIOS["baseline"]
+    hawkish = HISTORICAL_SCENARIOS["hawkish_fed"]
+    assert scenario_display_name(baseline, {}) == baseline["name"]
+    assert scenario_display_name(hawkish, dict(hawkish["shocks"])) == hawkish["name"]
+    assert scenario_display_name(baseline, {"FEDFUNDS": 1.0}) == "Kịch bản tùy chỉnh"
+    assert scenario_display_name(hawkish, {**hawkish["shocks"], "DXY": 1.0}) == "Kịch bản tùy chỉnh"
+
+
+def test_exchange_rate_is_not_labelled_as_points(fake_service):
+    sim = run_whatif_simulation(service=fake_service, shocks={"DXY": 5.0}, target_var="USDVND", horizon=12)
+    assert "VND/USD" in build_scenario_fan_chart(sim, target_var="USDVND").layout.yaxis.title.text
+    assert "điểm" in build_scenario_fan_chart(sim, target_var="VNINDEX").layout.yaxis.title.text
+
+
+def test_return_mode_peak_note_uses_monthly_change(fake_service):
+    """O che do ty suat, ghi chu phai ghi chenh lech cua thang do, khong ghi % lech luy ke cua muc gia tri."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"FEDFUNDS": 1.0}, target_var="VNINDEX", horizon=12)
+    note = build_scenario_fan_chart(sim, mode="return").layout.annotations[0]
+    biggest = sim["delta_return"].abs().idxmax()
+    assert f"{sim['delta_return'][biggest] * 100.0:.2f} điểm %" in note.text
+    assert note.x == f"+{sim['horizon'][biggest]}T"
+
+
+def test_shocks_outside_the_model_are_skipped(fake_service):
+    """Mo hinh ngay khong co FEDFUNDS: thanh truot va kich ban mau khong duoc lam sap ca tab."""
+    from scenario_simulator import collect_shocks, scenario_display_name
+
+    assert collect_shocks({"FEDFUNDS": 1.0, "SP500": -20.0}, {"FEDFUNDS": 1.0, "DXY": 5.0}, available=["DXY"]) == {"DXY": 5.0}
+    # Dich vu gia lap khong co dau, SP500... nen cac kich ban mau deu co cu soc ngoai mo hinh
+    fig = build_scenario_comparator(service=fake_service, target_var="VNINDEX", horizon=12)
+    assert len(fig.data) == 5
+    hawkish = HISTORICAL_SCENARIOS["hawkish_fed"]
+    usable = {v: x for v, x in hawkish["shocks"].items() if v in fake_service.variables}
+    assert scenario_display_name(hawkish, usable, fake_service.variables) == hawkish["name"]
+
+
+def test_large_shock_ratio_uses_full_residual_std(fake_service):
+    """Bien dung sau phai so voi do lech chuan phan du day du, khong chi phan rieng tren duong cheo."""
+    from whatif_engine import large_shock_ratios
+
+    row = fake_service.theta_0[fake_service.variables.index("USDVND")]
+    expected = np.log1p(0.5) / np.sqrt((row ** 2).sum())
+    assert large_shock_ratios(fake_service, {"USDVND": 50.0}, limit=0.0)["USDVND"] == pytest.approx(expected)
+
+
+def test_edge_sign_follows_cumulative_irf(sample_granger_df):
+    """Phan ung am o h=1 nhung tong cac ky duong thi canh phai la cung chieu."""
+    irf = pd.DataFrame({
+        "impulse_var": ["FEDFUNDS"] * 3, "response_var": ["VNINDEX"] * 3,
+        "horizon": [1, 2, 3], "irf_value": [-0.01, 0.02, 0.02],
+    })
+    G = build_networkx_graph(sample_granger_df, p_threshold=0.05, df_irf=irf)
+    assert G["FEDFUNDS"]["VNINDEX"]["color"] == COLOR_EDGE_POSITIVE
+
+
+def test_tab4_does_not_rebuild_heavy_parts_when_slider_moves(synthetic_gold, monkeypatch):
+    """Keo thanh truot khong duoc dung lai bieu do doi chieu va HTML mang luoi."""
+    import scenario_simulator as sim_mod
+
+    sim_mod.get_cached_comparator.clear()
+    sim_mod.get_cached_network_html.clear()
+    first_comparator = sim_mod.get_cached_comparator("VNINDEX", 12, 460, db_path=str(synthetic_gold))
+    first_html = sim_mod.get_cached_network_html(0.05, True, "#FFFFFF", "#1E293B", db_path=str(synthetic_gold))
+
+    def fail(*args, **kwargs):
+        raise AssertionError("Khong duoc dung lai khi tham so khong doi")
+
+    monkeypatch.setattr(sim_mod, "build_scenario_comparator", fail)
+    monkeypatch.setattr(sim_mod, "build_pyvis_network_html", fail)
+    cached_comparator = sim_mod.get_cached_comparator("VNINDEX", 12, 460, db_path=str(synthetic_gold))
+    assert cached_comparator.to_dict()["data"] == first_comparator.to_dict()["data"]
+    assert cached_comparator.layout.legend.y == first_comparator.layout.legend.y
+    assert sim_mod.get_cached_network_html(0.05, True, "#FFFFFF", "#1E293B", db_path=str(synthetic_gold)) == first_html
+
+
+def test_percent_vars_follow_part5_config():
+    """Danh sach bien tinh theo % lay tu cau hinh Phan 5, lai suat giu nguyen diem %."""
+    from whatif_engine import to_model_units
+
+    assert to_model_units("VN_CPI", 1.0) == pytest.approx(np.log1p(0.01))
+    assert to_model_units("FEDFUNDS", 1.0) == 1.0
+
+
+def test_irf_cube_matches_part5_service(data_accessor):
+    """Cube tu bang irf phai trung voi cube ma dich vu Phan 5 dung cho simulate_shock."""
+    from whatif_engine import _build_irf_cube
+
+    service = data_accessor.get_var_service(frequency="MONTHLY")
+    assert np.allclose(_build_irf_cube(service), service._irf_cube)

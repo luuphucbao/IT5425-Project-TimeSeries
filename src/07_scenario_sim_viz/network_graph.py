@@ -3,6 +3,7 @@
 # Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
 # Tuan thu nguyen ly thi giac: Chuong 7 IT5425 (Graph/Network Visualization), Edward Tufte
 
+import re
 import sys
 from pathlib import Path
 from typing import Optional, Union, Dict, Any, List, Tuple
@@ -86,17 +87,11 @@ def build_networkx_graph(
             color=color,
         )
 
-    # 2. Xay dung tu dien dau xung luc IRF (neu co)
+    # 2. Dau tac dong cua moi cap: tong IRF cac ky tre (h >= 1), de khop voi tac dong luy ke ma app hien thi
     irf_sign_map = {}
     if df_irf is not None and not df_irf.empty:
-        # Lay xung luc o buoc h=1 hoac h=2
-        sub_irf = df_irf[df_irf["horizon"].isin([1, 2])]
-        for _, row in sub_irf.iterrows():
-            src = str(row.get("impulse_var", ""))
-            tgt = str(row.get("response_var", ""))
-            val = float(row.get("irf_value", 0.0))
-            if (src, tgt) not in irf_sign_map:
-                irf_sign_map[(src, tgt)] = val
+        lagged = df_irf[df_irf["horizon"] >= 1]
+        irf_sign_map = lagged.groupby(["impulse_var", "response_var"])["irf_value"].sum().to_dict()
 
     # 3. Them cac canh thoa man nguong p-value (chong Hairball)
     if not df_granger.empty:
@@ -169,6 +164,20 @@ def build_networkx_graph(
 # ------------------------------------------------------------------------------
 # 2. XAY DUNG DO THI PYVIS INTERACTIVE VA SINH HTML TRONG RAM (ZERO DISK I/O)
 # ------------------------------------------------------------------------------
+# Streamlit dung do thi trong tab con dang an (khung rong 0): can lai khi tab duoc mo
+FIT_ON_RESIZE_JS = """
+<script>
+(function () {
+  network.once("stabilizationIterationsDone", function () { network.fit({ animation: false }); });
+  if (window.ResizeObserver) {
+    new ResizeObserver(function () { network.redraw(); network.fit({ animation: false }); })
+      .observe(document.getElementById("mynetwork"));
+  }
+})();
+</script>
+"""
+
+
 def build_pyvis_network_html(
     df_granger: pd.DataFrame,
     df_irf: Optional[pd.DataFrame] = None,
@@ -208,6 +217,7 @@ def build_pyvis_network_html(
         directed=True,
         bgcolor=bgcolor,
         font_color=font_color,
+        cdn_resources="in_line",
     )
 
     # Cau hinh thuat toan Force-Directed Barnes-Hut
@@ -241,6 +251,7 @@ def build_pyvis_network_html(
             "smooth": {"type": "curvedCW", "roundness": 0.15},
             "arrows": {"to": {"enabled": True, "scaleFactor": 0.75}},
             "hoverWidth": 2.0,
+            "scaling": {"min": 1, "max": 5},
         },
     }
 
@@ -277,7 +288,10 @@ def build_pyvis_network_html(
 
     # Sinh HTML truc tiep trong RAM
     html_str = net.generate_html()
-    return html_str
+    # Bo Bootstrap tu CDN (chi dung cho template mac dinh) de chay duoc offline khi bao ve
+    html_str = re.sub(r'<link[^>]+bootstrap[^>]*>\s*', "", html_str)
+    html_str = re.sub(r'<script[^>]+bootstrap[^>]*>\s*</script>\s*', "", html_str)
+    return html_str.replace("</body>", FIT_ON_RESIZE_JS + "</body>", 1)
 
 
 # ------------------------------------------------------------------------------
@@ -304,8 +318,8 @@ def plot_static_network_graph(
     fig.patch.set_facecolor("#FFFFFF")
     ax.set_facecolor("#FFFFFF")
 
-    # Su dung vi tri Circular hoac Spring layout
-    pos = nx.spring_layout(G, seed=42, k=1.4, iterations=100)
+    # Anh tinh cho bao cao dung bo cuc vong tron de cac nut va nhan khong de len nhau
+    pos = nx.circular_layout(G)
 
     # Tach nut theo phan cum
     macro_nodes = [n for n, d in G.nodes(data=True) if d.get("category") == "Macro"]
@@ -329,18 +343,21 @@ def plot_static_network_graph(
     edge_colors = [d.get("color", COLOR_EDGE_NEUTRAL) for _, _, d in edges]
     edge_widths = [d.get("weight", 1.5) for _, _, d in edges]
 
+    node_order = list(G.nodes())
     nx.draw_networkx_edges(
         G, pos, edgelist=[(u, v) for u, v, _ in edges],
+        nodelist=node_order, node_size=[G.nodes[n].get("size", 20) * 45 for n in node_order],
         edge_color=edge_colors, width=edge_widths,
         arrows=True, arrowsize=16, arrowstyle="-|>",
         connectionstyle="arc3,rad=0.12", alpha=0.75, ax=ax
     )
 
-    # Ve nhan nut
+    # Ve nhan ben ngoai vong tron: ten bien dai hon duong kinh nut nen dat trong nut se bi cat chu
     labels = {n: f"{n}\n({G.nodes[n].get('out_degree', 0)} out)" for n in G.nodes()}
+    label_pos = {n: (x * 1.2, y * 1.2) for n, (x, y) in pos.items()}
     nx.draw_networkx_labels(
-        G, pos, labels=labels, font_size=9, font_family="sans-serif",
-        font_weight="bold", font_color="#FFFFFF", ax=ax
+        G, label_pos, labels=labels, font_size=9, font_family="sans-serif",
+        font_weight="bold", font_color="#1E293B", ax=ax
     )
 
     ax.set_title(
@@ -348,7 +365,8 @@ def plot_static_network_graph(
         f"Độ lớn nút: Bậc phát tán (Out-degree) | Mũi tên: Chiều tác động | Xanh: Cùng chiều, Đỏ: Nghịch đảo",
         fontsize=12, fontweight="bold", pad=15, color="#1E293B"
     )
-    ax.legend(loc="upper right", frameon=True, fontsize=9)
+    ax.legend(loc="upper right", frameon=True, fontsize=9, markerscale=0.25)
+    ax.margins(0.18)
     ax.axis("off")
     plt.tight_layout()
 
