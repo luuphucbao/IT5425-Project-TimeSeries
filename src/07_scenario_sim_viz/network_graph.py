@@ -324,8 +324,8 @@ def plot_static_network_graph(
     fig.patch.set_facecolor("#FFFFFF")
     ax.set_facecolor("#FFFFFF")
 
-    # Su dung vi tri Circular hoac Spring layout
-    pos = nx.spring_layout(G, seed=42, k=1.4, iterations=100)
+    # Anh tinh cho bao cao dung bo cuc vong tron de cac nut va nhan khong de len nhau
+    pos = nx.circular_layout(G)
 
     # Tach nut theo phan cum
     macro_nodes = [n for n, d in G.nodes(data=True) if d.get("category") == "Macro"]
@@ -358,9 +358,9 @@ def plot_static_network_graph(
         connectionstyle="arc3,rad=0.12", alpha=0.75, ax=ax
     )
 
-    # Ve nhan nut ben duoi nut: ten bien dai hon duong kinh nut nen dat trong nut se bi cat chu
-    labels = {n: f"{n} ({G.nodes[n].get('out_degree', 0)} out)" for n in G.nodes()}
-    label_pos = {n: (x, y - 0.11) for n, (x, y) in pos.items()}
+    # Ve nhan ben ngoai vong tron: ten bien dai hon duong kinh nut nen dat trong nut se bi cat chu
+    labels = {n: f"{n}\n({G.nodes[n].get('out_degree', 0)} out)" for n in G.nodes()}
+    label_pos = {n: (x * 1.2, y * 1.2) for n, (x, y) in pos.items()}
     nx.draw_networkx_labels(
         G, label_pos, labels=labels, font_size=9, font_family="sans-serif",
         font_weight="bold", font_color="#1E293B", ax=ax
@@ -372,7 +372,7 @@ def plot_static_network_graph(
         fontsize=12, fontweight="bold", pad=15, color="#1E293B"
     )
     ax.legend(loc="upper right", frameon=True, fontsize=9, markerscale=0.25)
-    ax.margins(0.12)
+    ax.margins(0.18)
     ax.axis("off")
     plt.tight_layout()
 
