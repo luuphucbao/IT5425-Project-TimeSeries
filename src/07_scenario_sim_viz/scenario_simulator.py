@@ -93,16 +93,25 @@ def get_cached_irf(model_frequency: str = "MONTHLY", db_path: Optional[str] = No
     return accessor.load_irf_curves(model_frequency=model_frequency)
 
 
-def collect_shocks(preset_shocks: Dict[str, float], slider_values: Dict[str, float]) -> Dict[str, float]:
-    """Gop gia tri thanh truot voi cac cu soc cua kich ban mau khong co thanh truot rieng (vd SP500)."""
+def collect_shocks(
+    preset_shocks: Dict[str, float],
+    slider_values: Dict[str, float],
+    available: Optional[List[str]] = None,
+) -> Dict[str, float]:
+    """
+    Gop gia tri thanh truot voi cac cu soc cua kich ban mau khong co thanh truot rieng (vd SP500).
+    available la danh sach bien cua mo hinh dang dung: cu soc ngoai danh sach duoc bo qua.
+    """
     shocks = {var: val for var, val in slider_values.items() if abs(val) > 1e-4}
     shocks.update({var: val for var, val in preset_shocks.items() if var not in slider_values})
+    if available is not None:
+        shocks = {var: val for var, val in shocks.items() if var in available}
     return shocks
 
 
-def scenario_display_name(preset: Dict[str, Any], shocks: Dict[str, float]) -> str:
+def scenario_display_name(preset: Dict[str, Any], shocks: Dict[str, float], available: Optional[List[str]] = None) -> str:
     """Ten dung cho duong cu soc: chi giu ten kich ban mau khi nguoi dung chua chinh thanh truot."""
-    preset_shocks = preset.get("shocks", {})
+    preset_shocks = collect_shocks(preset.get("shocks", {}), {}, available)
     unchanged = set(shocks) == set(preset_shocks) and all(abs(shocks[v] - preset_shocks[v]) < 1e-6 for v in shocks)
     return preset["name"] if unchanged else "Kịch bản tùy chỉnh"
 
@@ -130,10 +139,10 @@ def render_scenario_simulator(
         <div style="margin-bottom: 15px;">
             <h2 style="color: #102C57; margin-bottom: 4px; font-size: 24px;">🎮 Giả lập What-if & Mạng lưới rủi ro lan truyền</h2>
             <p style="color: #64748B; font-size: 14px; margin: 0;">
-                Mô phỏng phản hồi động học của thị trường chứng khoán Việt Nam trước các cú sốc vĩ mô toàn cầu & nội địa (Dựa trên hệ VAR 11 biến).
+                Mô phỏng phản hồi động học của thị trường chứng khoán Việt Nam trước các cú sốc vĩ mô toàn cầu & nội địa (Dựa trên hệ VAR __N_VARS__ biến).
             </p>
         </div>
-        """,
+        """.replace("__N_VARS__", str(len(service.variables))),
         unsafe_allow_html=True,
     )
 
@@ -155,7 +164,7 @@ def render_scenario_simulator(
         with ctrl_target:
             target_var = st.selectbox(
                 "Tài sản quan sát:",
-                options=["VNINDEX", "SP500", "USDVND"],
+                options=[v for v in ["VNINDEX", "SP500", "USDVND"] if v in service.variables],
                 format_func=lambda v: VARIABLE_LABELS.get(v, v),
                 index=0,
             )
@@ -168,7 +177,8 @@ def render_scenario_simulator(
 
         slider_values = {}
         slider_cols = st.columns(3)
-        for i, (var, cfg) in enumerate(SHOCK_PARAMS_CONFIG.items()):
+        slider_params = {var: cfg for var, cfg in SHOCK_PARAMS_CONFIG.items() if var in service.variables}
+        for i, (var, cfg) in enumerate(slider_params.items()):
             with slider_cols[i % 3]:
                 slider_values[var] = st.slider(
                     label=f"{cfg['name']} ({cfg['unit'].strip()})",
@@ -179,8 +189,8 @@ def render_scenario_simulator(
                     help=cfg["desc"],
                 )
 
-        current_shocks = collect_shocks(preset_shocks, slider_values)
-        fixed_shocks = {var: val for var, val in preset_shocks.items() if var not in slider_values}
+        current_shocks = collect_shocks(preset_shocks, slider_values, available=service.variables)
+        fixed_shocks = {var: val for var, val in current_shocks.items() if var not in slider_values}
         if fixed_shocks:
             fixed_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} {val:+g}%" for var, val in fixed_shocks.items())
             st.caption(f"📌 Kịch bản này cố định thêm: {fixed_text}")
@@ -280,7 +290,7 @@ def render_scenario_simulator(
             df_sim=df_sim,
             target_var=target_var,
             mode=mode_code,
-            scenario_name=scenario_display_name(preset_data, current_shocks),
+            scenario_name=scenario_display_name(preset_data, current_shocks, service.variables),
             height=520,
         )
         st.plotly_chart(fig_fan, use_container_width=True)

@@ -705,3 +705,16 @@ def test_return_mode_peak_note_uses_monthly_change(fake_service):
     biggest = sim["delta_return"].abs().idxmax()
     assert f"{sim['delta_return'][biggest] * 100.0:.2f} điểm %" in note.text
     assert note.x == f"+{sim['horizon'][biggest]}T"
+
+
+def test_shocks_outside_the_model_are_skipped(fake_service):
+    """Mo hinh ngay khong co FEDFUNDS: thanh truot va kich ban mau khong duoc lam sap ca tab."""
+    from scenario_simulator import collect_shocks, scenario_display_name
+
+    assert collect_shocks({"FEDFUNDS": 1.0, "SP500": -20.0}, {"FEDFUNDS": 1.0, "DXY": 5.0}, available=["DXY"]) == {"DXY": 5.0}
+    # Dich vu gia lap khong co dau, SP500... nen cac kich ban mau deu co cu soc ngoai mo hinh
+    fig = build_scenario_comparator(service=fake_service, target_var="VNINDEX", horizon=12)
+    assert len(fig.data) == 5
+    hawkish = HISTORICAL_SCENARIOS["hawkish_fed"]
+    usable = {v: x for v, x in hawkish["shocks"].items() if v in fake_service.variables}
+    assert scenario_display_name(hawkish, usable, fake_service.variables) == hawkish["name"]

@@ -373,7 +373,8 @@ def build_scenario_comparator(
         if not preset:
             continue
 
-        shocks = preset.get("shocks", {})
+        # Moi mo hinh chi co mot phan bien (mo hinh ngay khong co FEDFUNDS): bo qua cu soc ngoai mo hinh
+        shocks = {var: val for var, val in preset.get("shocks", {}).items() if var in service.variables}
         color = preset.get("color", "#64748B")
         name = preset.get("name", key)
 
