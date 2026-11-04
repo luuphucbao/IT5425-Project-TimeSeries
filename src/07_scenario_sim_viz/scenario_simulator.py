@@ -70,21 +70,28 @@ def get_cached_accessor(db_path: Optional[str] = None) -> ScenarioDataAccessor:
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_cached_granger(model_frequency: str = "MONTHLY", max_p_value: float = 0.05) -> pd.DataFrame:
-    accessor = get_cached_accessor()
+def get_cached_granger(model_frequency: str = "MONTHLY", max_p_value: float = 0.05, db_path: Optional[str] = None) -> pd.DataFrame:
+    accessor = get_cached_accessor(db_path)
     return accessor.load_granger_causality(model_frequency=model_frequency, max_p_value=max_p_value)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_cached_fevd(model_frequency: str = "MONTHLY", horizon: int = 12) -> pd.DataFrame:
-    accessor = get_cached_accessor()
+def get_cached_fevd(model_frequency: str = "MONTHLY", horizon: int = 12, db_path: Optional[str] = None) -> pd.DataFrame:
+    accessor = get_cached_accessor(db_path)
     return accessor.load_fevd_matrix(model_frequency=model_frequency, horizon=horizon)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_cached_irf(model_frequency: str = "MONTHLY") -> pd.DataFrame:
-    accessor = get_cached_accessor()
+def get_cached_irf(model_frequency: str = "MONTHLY", db_path: Optional[str] = None) -> pd.DataFrame:
+    accessor = get_cached_accessor(db_path)
     return accessor.load_irf_curves(model_frequency=model_frequency)
+
+
+def collect_shocks(preset_shocks: Dict[str, float], slider_values: Dict[str, float]) -> Dict[str, float]:
+    """Gop gia tri thanh truot voi cac cu soc cua kich ban mau khong co thanh truot rieng (vd SP500)."""
+    shocks = {var: val for var, val in slider_values.items() if abs(val) > 1e-4}
+    shocks.update({var: val for var, val in preset_shocks.items() if var not in slider_values})
+    return shocks
 
 
 # ------------------------------------------------------------------------------
@@ -139,7 +146,7 @@ def render_scenario_simulator(
 
     # 2. Thanh truot can thiep 5 cu soc
     st.sidebar.markdown("##### ⚡ Can thiệp biên độ cú sốc:")
-    current_shocks = {}
+    slider_values = {}
 
     for var, cfg in SHOCK_PARAMS_CONFIG.items():
         preset_val = preset_shocks.get(var, 0.0)
@@ -151,8 +158,13 @@ def render_scenario_simulator(
             step=float(cfg["step"]),
             help=cfg["desc"],
         )
-        if abs(val) > 1e-4:
-            current_shocks[var] = val
+        slider_values[var] = val
+
+    current_shocks = collect_shocks(preset_shocks, slider_values)
+    fixed_shocks = {var: val for var, val in preset_shocks.items() if var not in slider_values}
+    if fixed_shocks:
+        fixed_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} {val:+g}%" for var, val in fixed_shocks.items())
+        st.sidebar.caption(f"📌 Kịch bản này cố định thêm: {fixed_text}")
 
     st.sidebar.markdown("---")
     target_var = st.sidebar.selectbox(
@@ -161,7 +173,7 @@ def render_scenario_simulator(
         format_func=lambda v: f"{v} - {VARIABLE_LABELS.get(v, v)}",
         index=0,
     )
-    sim_horizon = st.sidebar.slider("⏱️ Kỳ hạn mô phỏng (Tháng):", min_value=6, max_value=24, value=12, step=3)
+    sim_horizon = st.sidebar.slider("⏱️ Kỳ hạn mô phỏng (Tháng):", min_value=6, max_value=12, value=12, step=3)
 
     # --------------------------------------------------------------------------
     # TAI TINH TOAN MO PHONG WHAT-IF
@@ -240,7 +252,7 @@ def render_scenario_simulator(
         with view_col2:
             display_mode = st.radio(
                 "Không gian hiển thị:",
-                options=["Mức điểm (Base 100)", "Tỷ suất sinh lời (%)"],
+                options=["Mức điểm", "Tỷ suất sinh lời (%)"],
                 index=0,
                 horizontal=True,
             )
@@ -291,8 +303,8 @@ def render_scenario_simulator(
         bg_c = "#0E1117" if theme_dark else "#FFFFFF"
         font_c = "#FAFAFA" if theme_dark else "#1E293B"
 
-        df_granger_all = get_cached_granger(model_frequency=model_frequency, max_p_value=p_filter)
-        df_irf_all = get_cached_irf(model_frequency=model_frequency)
+        df_granger_all = get_cached_granger(model_frequency=model_frequency, max_p_value=p_filter, db_path=db_path)
+        df_irf_all = get_cached_irf(model_frequency=model_frequency, db_path=db_path)
 
         # Sinh HTML truc tiep trong RAM
         pyvis_html = build_pyvis_network_html(
@@ -333,7 +345,7 @@ def render_scenario_simulator(
                 default=["VNINDEX", "SP500", "USDVND"],
             )
 
-        df_fevd_all = get_cached_fevd(model_frequency=model_frequency, horizon=sim_horizon)
+        df_fevd_all = get_cached_fevd(model_frequency=model_frequency, horizon=sim_horizon, db_path=db_path)
         fig_sankey = build_fevd_sankey_chart(
             df_fevd=df_fevd_all,
             horizon=sim_horizon,

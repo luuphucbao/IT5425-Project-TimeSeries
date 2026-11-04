@@ -489,3 +489,122 @@ def test_whatif_zero_shock_keeps_baseline(fake_service):
     sim = run_whatif_simulation(service=fake_service, shocks={}, target_var="VNINDEX", horizon=12)
     assert (sim["delta_level_pct"] == 0).all()
     assert (sim["shocked_level"] == sim["baseline_level"]).all()
+
+
+# ==============================================================================
+# KIEM THU COMPONENT TAB 4 TREN CSDL GOLD GIA LAP (SO LIEU NGAU NHIEN, KHONG DUNG CHO BAO CAO)
+# ==============================================================================
+def build_synthetic_gold(db_path) -> None:
+    """Tao 4 bang Phan 5 theo dung luoc do that, voi he so ngau nhien on dinh cho mo hinh thang."""
+    import duckdb
+    from gold_writer import ensure_schema
+
+    variables = list(SYSTEM_VARIABLES_11)
+    rng = np.random.default_rng(7)
+    n_vars = len(variables)
+    theta_0 = np.tril(rng.normal(0, 0.01, (n_vars, n_vars)), -1) + np.diag(rng.uniform(0.02, 0.06, n_vars))
+    decay = np.tril(rng.normal(0, 0.15, (n_vars, n_vars))) + np.eye(n_vars) * 0.4
+
+    irf_rows, forecast_rows, granger_rows, fevd_rows = [], [], [], []
+    theta = theta_0
+    for h in range(13):
+        for i, response in enumerate(variables):
+            for j, impulse in enumerate(variables):
+                irf_rows.append(("MONTHLY", "monthly_macro", impulse, response, h, theta[i, j], None, None))
+        theta = decay @ theta
+    for name in variables:
+        level = 1000.0
+        for h in range(1, 13):
+            ret = float(rng.normal(0.003, 0.002))
+            level *= np.exp(ret)
+            band = 0.02 * np.sqrt(h)
+            forecast_rows.append((
+                "MONTHLY", "monthly_macro", name, "2023-12-31", h, ret, ret,
+                ret - band * 0.5, ret + band * 0.5, ret - band, ret + band, ret - band * 1.5, ret + band * 1.5,
+                1000.0, level,
+                level * np.exp(-band * 0.5), level * np.exp(band * 0.5), level * np.exp(-band), level * np.exp(band),
+                level * np.exp(-band * 1.5), level * np.exp(band * 1.5),
+            ))
+    for i, cause in enumerate(variables):
+        for j, effect in enumerate(variables):
+            if i != j:
+                p_value = float(rng.uniform(0.0, 0.2))
+                granger_rows.append(("MONTHLY", "monthly_macro", cause, effect, 3, 3, float(rng.uniform(1, 9)),
+                                     p_value, 3, 100, p_value < 0.05))
+    for h in range(1, 13):
+        for target in variables:
+            shares = rng.dirichlet(np.ones(n_vars))
+            for shock, share in zip(variables, shares):
+                fevd_rows.append(("MONTHLY", "monthly_macro", target, target, shock, h, float(share)))
+
+    con = duckdb.connect(str(db_path))
+    try:
+        ensure_schema(con)
+        con.executemany("INSERT INTO fact_irf VALUES (?,?,?,?,?,?,?,?)", irf_rows)
+        con.executemany(f"INSERT INTO fact_var_forecast VALUES ({','.join('?' * 21)})", forecast_rows)
+        con.executemany(f"INSERT INTO fact_granger_causality VALUES ({','.join('?' * 11)})", granger_rows)
+        con.executemany("INSERT INTO fact_fevd VALUES (?,?,?,?,?,?,?)", fevd_rows)
+    finally:
+        con.close()
+
+
+@pytest.fixture(scope="module")
+def synthetic_gold(tmp_path_factory):
+    db_path = tmp_path_factory.mktemp("gold") / "synthetic.duckdb"
+    build_synthetic_gold(db_path)
+    return db_path
+
+
+def _tab4_script(db_path) -> str:
+    src = str(VIZ_07_DIR)
+    return (
+        "import sys\n"
+        f"sys.path.insert(0, {src!r})\n"
+        "from scenario_simulator import render_scenario_simulator\n"
+        f"render_scenario_simulator(db_path={str(db_path)!r}, model_frequency='MONTHLY')\n"
+    )
+
+
+def _run_tab4(db_path):
+    from streamlit.testing.v1 import AppTest
+    return AppTest.from_string(_tab4_script(db_path), default_timeout=60).run()
+
+
+def test_tab4_renders_without_exception(synthetic_gold):
+    at = _run_tab4(synthetic_gold)
+    assert not at.exception
+    assert not at.error
+    assert len(at.metric) >= 3
+
+
+@pytest.mark.parametrize("preset", ["hawkish_fed", "covid_lockdown", "bond_liquidity_shock", "energy_crisis"])
+def test_tab4_every_preset_renders(synthetic_gold, preset):
+    at = _run_tab4(synthetic_gold)
+    at.sidebar.selectbox[0].set_value(preset).run()
+    assert not at.exception
+    assert not at.error
+
+
+def test_tab4_horizon_never_exceeds_model(synthetic_gold):
+    """Mo hinh chi du bao 12 thang, nen thanh truot ky han khong duoc vuot qua."""
+    at = _run_tab4(synthetic_gold)
+    horizon_slider = [s for s in at.sidebar.slider if "Kỳ hạn" in s.label][0]
+    assert horizon_slider.max == 12
+
+
+def test_preset_shocks_without_slider_are_kept():
+    """Kich ban Covid co SP500 -20 du khong co thanh truot SP500, nen khong duoc bi mat."""
+    from scenario_simulator import collect_shocks
+
+    preset = HISTORICAL_SCENARIOS["covid_lockdown"]["shocks"]
+    sliders = {var: preset.get(var, 0.0) for var in SHOCK_PARAMS_CONFIG}
+    assert collect_shocks(preset, sliders) == preset
+
+
+def test_tab4_reads_the_requested_database(synthetic_gold, tmp_path):
+    """Moi bang phai doc tu db_path duoc truyen vao, khong am tham doc CSDL mac dinh."""
+    from scenario_simulator import get_cached_granger
+
+    get_cached_granger.clear()
+    df = get_cached_granger(model_frequency="MONTHLY", max_p_value=0.2, db_path=str(synthetic_gold))
+    assert len(df) > 40

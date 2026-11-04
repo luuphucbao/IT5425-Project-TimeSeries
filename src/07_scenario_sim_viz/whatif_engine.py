@@ -67,9 +67,10 @@ def _build_irf_cube(service: Any) -> np.ndarray:
     """Mang Theta[h, response, impulse] tu bang fact_irf ma dich vu Phan 5 da nap."""
     position = {key: i for i, key in enumerate(service.variables)}
     n_vars = len(service.variables)
-    cube = np.zeros((int(service.irf["horizon"].max()) + 1, n_vars, n_vars))
-    for row in service.irf.itertuples(index=False):
-        cube[row.horizon, position[row.response_key], position[row.impulse_key]] = row.irf_value
+    irf = service.irf
+    cube = np.zeros((int(irf["horizon"].max()) + 1, n_vars, n_vars))
+    cube[irf["horizon"].to_numpy(), irf["response_key"].map(position).to_numpy(),
+         irf["impulse_key"].map(position).to_numpy()] = irf["irf_value"].to_numpy()
     return cube
 
 
