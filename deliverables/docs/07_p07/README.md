@@ -2,7 +2,7 @@
 
 > **Chuyên đề:** Mô Phỏng Kịch Bản Cú Sốc (What-if), Mạng Lưới Rủi Ro PyVis & Sơ Đồ Sankey FEVD  
 > **Phụ trách:** Trần Quang Huy (MSSV: 20235112)  
-> **Trạng thái:** ✅ Sẵn sàng bàn giao cho Phần 8 (41/41 Unit Tests passed)
+> **Trạng thái:** ✅ Sẵn sàng bàn giao cho Phần 8 (50/50 Unit Tests passed)
 
 ---
 
@@ -43,7 +43,7 @@
 | Trái phiếu & tỷ giá | VN_RATE +1 điểm %, USD/VND +4%, VN-Index −15% | −17,03% | Tháng 5 |
 | Khủng hoảng năng lượng | Dầu +35%, FEDFUNDS +0,5 điểm %, CPI Mỹ +1% | −7,35% | Tháng 8 |
 
-- **Đọc thận trọng:** FEDFUNDS +1 điểm % gấp khoảng 10,4 lần dao động thường gặp trong một tháng. Mô hình tuyến tính không được thiết kế cho mức này, nên app cảnh báo khi cú sốc vượt 3 lần. Xem mục 3.3.
+- **Đọc thận trọng:** FEDFUNDS +1 điểm % gấp khoảng 10,4 lần mức bất ngờ thường gặp trong một tháng (độ lệch chuẩn phần dư của mô hình). Mô hình tuyến tính không được thiết kế cho mức này, nên app cảnh báo khi cú sốc vượt 3 lần. Xem mục 3.3.
 - **Mạng lưới:** 19/110 cặp đạt p ≤ 0,05, 8 cặp đạt p ≤ 0,01. Tới VN-Index ở mức 5% có FEDFUNDS (F = 4,62) và CPI Mỹ (F = 4,14), đều ngược chiều.
 - **Sankey (12 tháng):** VN-Index 53,2% từ chính nó, S&P 500 20,0%, DXY 9,1%, dầu 8,2%.
 
@@ -59,7 +59,7 @@ from scenario_simulator import ScenarioSimulatorComponent
 ScenarioSimulatorComponent(db_path=str(db_path), model_frequency="MONTHLY").render()
 ```
 
-Bảng điều khiển nằm trong tab, không dùng thanh bên chung của Dashboard. Component không gọi `st.set_page_config`.
+Bảng điều khiển nằm trong tab, không dùng thanh bên chung của Dashboard. Component không gọi `st.set_page_config`. Biểu đồ đối chiếu và HTML mạng lưới được cache vì không phụ thuộc thanh trượt. Component thiết kế cho `MONTHLY`; với mô hình khác, cú sốc ngoài mô hình được bỏ qua nhưng nhãn kỳ vẫn tính theo tháng.
 
 ### 2.2. Tính kịch bản không cần giao diện
 
@@ -102,10 +102,11 @@ Xuất PNG cần `kaleido` (đã có trong `requirements.txt`) và trình duyệ
 - Kết quả phụ thuộc thứ tự Cholesky trong `MODEL_CONFIGS` của Phần 5.
 - Kịch bản đặt toàn bộ cú sốc vào một tháng. Một số kết quả ngược trực giác (Covid cho VN-Index cao hơn đường cơ sở; FEDFUNDS +1 đi cùng USD/VND −1,31%) là quan hệ thống kê trong mẫu, không phải dự báo.
 - Kỳ hạn mô phỏng tối đa 12 tháng, đúng với bảng IRF và dự báo.
+- Màu cạnh mạng lưới lấy theo dấu tổng IRF các kỳ trễ (h ≥ 1).
 
 ### 3.4. Bộ kiểm thử
 
-`tests/test_simulation.py`: 41 test. Một số test cần Gold bản 11 chỉ số, các test động cơ và Tab 4 dùng dữ liệu giả lập nên chạy được không cần Gold.
+`tests/test_simulation.py`: 50 test. 6 test cần Gold bản 11 chỉ số, các test động cơ và Tab 4 dùng dữ liệu giả lập nên chạy được không cần Gold.
 
 ---
 

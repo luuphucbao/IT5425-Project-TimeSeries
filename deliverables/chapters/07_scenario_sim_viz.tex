@@ -59,7 +59,7 @@ Mô hình làm việc trên chuỗi dừng nên giá trị trên thanh trượt 
 Cú sốc xác định chỉ dịch chuyển dải tin cậy mà không làm đổi độ rộng của dải trên thang log-return.
 
 \subsection{Trực quan hóa dữ liệu đồ thị}
-Quan hệ Granger được mô hình hóa thành đồ thị có hướng $\mathcal{G} = (\mathcal{V}, \mathcal{E})$: mỗi đỉnh là một biến, cạnh $X \to Y$ tồn tại khi $X$ Granger-gây ra $Y$ với $p$ không vượt ngưỡng đã chọn. Đồ thị tương tác dùng bố trí lực đàn hồi (Force-Directed) của thư viện vis-network. Kích thước đỉnh mã hóa bậc phát tán (Out-degree), độ dày cạnh mã hóa thống kê $F$. Granger chỉ cho biết có quan hệ hay không, nên màu cạnh lấy từ dấu của IRF: xanh là cùng chiều, đỏ là ngược chiều. Bộ lọc $p$-value giúp tránh hiện tượng ``mớ bòng bong'' (Hairball).
+Quan hệ Granger được mô hình hóa thành đồ thị có hướng $\mathcal{G} = (\mathcal{V}, \mathcal{E})$: mỗi đỉnh là một biến, cạnh $X \to Y$ tồn tại khi $X$ Granger-gây ra $Y$ với $p$ không vượt ngưỡng đã chọn. Đồ thị tương tác dùng bố trí lực đàn hồi (Force-Directed) của thư viện vis-network. Kích thước đỉnh mã hóa bậc phát tán (Out-degree), độ dày cạnh mã hóa thống kê $F$. Granger chỉ cho biết có quan hệ hay không, nên màu cạnh lấy từ dấu của tổng IRF các kỳ trễ ($h \ge 1$): xanh là cùng chiều, đỏ là ngược chiều. Bộ lọc $p$-value giúp tránh hiện tượng ``mớ bòng bong'' (Hairball).
 
 \subsection{Sơ đồ Sankey từ phân rã phương sai}
 Với biến đích $i$ tại bước $h$, FEVD cho tỷ lệ $\omega_{ij}(h)$ phương sai sai số dự báo do cú sốc của biến $j$ gây ra. Mỗi dải băng có độ rộng $100\,\omega_{ij}(h)$\%. Nguồn và đích được tách thành hai nút riêng, để phần tự giải thích của một biến không tạo thành vòng lặp trên sơ đồ.
@@ -107,7 +107,7 @@ Khủng hoảng năng lượng & Dầu +35\%, FEDFUNDS +0,5 điểm \%, CPI Mỹ
 
 Khi tách riêng từng cú sốc: FEDFUNDS +1 điểm \% làm VN-Index thấp hơn $13{,}45$\% sau 12 tháng; VN\_RATE +1 điểm \% là $-4{,}39$\%; CPI Mỹ +1\% là $-1{,}94$\%; DXY +1\% là $-1{,}43$\%; USD/VND +1\% là $-0{,}71$\%; dầu +25\% là $+2{,}60$\%. Kết hợp FEDFUNDS +1 điểm \% và dầu +25\% cho $-12{,}71$\%.
 
-\paragraph{Cần đọc các con số này thận trọng.} Kích thước cú sốc trong các kịch bản lớn hơn nhiều so với dao động thường gặp trong một tháng. Ví dụ FEDFUNDS +1 điểm \% gấp khoảng 10,4 lần, VN\_RATE +1 điểm \% gấp 7,9 lần. Mô hình tuyến tính được ước lượng từ biến động bình thường nên không được thiết kế cho mức này, và ứng dụng hiện cảnh báo khi cú sốc vượt 3 lần. Một số kết quả cũng ngược trực giác: kịch bản Covid cho VN-Index cao hơn đường cơ sở vì cú sốc giảm lãi suất rất lớn lấn át cú sốc S\&P 500, và FEDFUNDS +1 điểm \% đi cùng USD/VND thấp hơn $1{,}31$\%. Đây là các quan hệ thống kê trong mẫu, không phải dự báo về một sự kiện cụ thể.
+\paragraph{Cần đọc các con số này thận trọng.} Kích thước cú sốc trong các kịch bản lớn hơn nhiều so với mức bất ngờ thường gặp trong một tháng, tức độ lệch chuẩn phần dư $\sqrt{(\boldsymbol{\Sigma}_u)_{jj}}$ của mô hình. Ví dụ FEDFUNDS +1 điểm \% gấp khoảng 10,4 lần, VN\_RATE +1 điểm \% gấp 7,2 lần. Mô hình tuyến tính được ước lượng từ biến động bình thường nên không được thiết kế cho mức này, và ứng dụng hiện cảnh báo khi cú sốc vượt 3 lần. Một số kết quả cũng ngược trực giác: kịch bản Covid cho VN-Index cao hơn đường cơ sở vì cú sốc giảm lãi suất rất lớn lấn át cú sốc S\&P 500, và FEDFUNDS +1 điểm \% đi cùng USD/VND thấp hơn $1{,}31$\%. Đây là các quan hệ thống kê trong mẫu, không phải dự báo về một sự kiện cụ thể.
 
 \subsection{Mạng lưới lan truyền rủi ro}
 Trong 110 cặp quan hệ của mô hình tháng, có 19 cặp đạt $p \le 0{,}05$ và 8 cặp đạt $p \le 0{,}01$. Hai biến có quan hệ dẫn dắt có ý nghĩa tới VN-Index ở mức 5\% là FEDFUNDS ($F = 4{,}62$, $p = 0{,}032$) và CPI Mỹ ($F = 4{,}14$, $p = 0{,}042$), đều ngược chiều. Bậc phát tán cao nhất là 3, thuộc về dầu WTI, FEDFUNDS và VN\_RATE. Quan hệ mạnh nhất toàn mạng là dầu WTI $\to$ INDPRO ($F = 30{,}55$).
@@ -137,7 +137,7 @@ Trong 110 cặp quan hệ của mô hình tháng, có 19 cặp đạt $p \le 0{,
 \midrule
 \texttt{constants.py} & Thanh trượt, kịch bản mẫu, màu và bố cục biểu đồ \\
 \texttt{data\_access.py} & Đọc 4 bảng Phần 5 từ DuckDB Gold \\
-\texttt{whatif\_engine.py} & Quy đổi đơn vị, tính cú sốc, thời gian hấp thụ, Fan Chart, đối chiếu kịch bản \\
+\texttt{whatif\_engine.py} & Quy đổi đơn vị, tính cú sốc, thời gian hấp thụ, cảnh báo cú sốc lớn, Fan Chart, đối chiếu kịch bản \\
 \texttt{network\_graph.py} & Đồ thị NetworkX, HTML PyVis, ảnh tĩnh \\
 \texttt{sankey\_diagram.py} & Dữ liệu và biểu đồ Sankey từ FEVD \\
 \texttt{scenario\_simulator.py} & Component Streamlit cho Tab 4 \\
@@ -146,7 +146,7 @@ Trong 110 cặp quan hệ của mô hình tháng, có 19 cặp đạt $p \le 0{,
 \end{tabularx}
 \end{table}
 
-Bộ kiểm thử \texttt{tests/test\_simulation.py} gồm 41 test. Phần động cơ dùng dịch vụ giả lập để đối chiếu với phép tính tay, phần giao diện chạy trên CSDL Gold giả lập qua \texttt{AppTest}, và 5 test chạy trên dữ liệu Gold thật. Trên máy phát triển, một lần tính \texttt{run\_whatif\_simulation} với hai cú sốc mất trung vị khoảng 1,5 ms (300 lần đo). Con số này chỉ tính phần động cơ, chưa gồm thời gian Streamlit chạy lại trang và vẽ biểu đồ.
+Bộ kiểm thử \texttt{tests/test\_simulation.py} gồm 50 test. Phần động cơ dùng dịch vụ giả lập để đối chiếu với phép tính tay, phần giao diện chạy trên CSDL Gold giả lập qua \texttt{AppTest}, và 6 test chạy trên dữ liệu Gold thật. Trên máy phát triển, một lần tính \texttt{run\_whatif\_simulation} với hai cú sốc mất trung vị khoảng 1,5 ms (300 lần đo). Con số này chỉ tính phần động cơ, chưa gồm thời gian Streamlit chạy lại trang và vẽ biểu đồ. Biểu đồ đối chiếu và HTML mạng lưới không phụ thuộc thanh trượt nên được lưu đệm bằng \texttt{st.cache\_data}.
 
 \section{Hạn chế}
 \begin{itemize}
@@ -164,7 +164,7 @@ Bảng \texttt{fact\_irf} đã lưu sẵn $\boldsymbol{\Theta}_h$. Mô hình tuy
 Nếu cộng từng cú sốc, biến đứng trước trong thứ tự Cholesky còn lan sang biến đứng sau ngay kỳ đầu, nên biến đứng sau không còn đúng giá trị đã chọn. Giải $\boldsymbol{\Theta}_0[S,S]\boldsymbol{\varepsilon}_S = \mathbf{d}_S$ đảm bảo mỗi biến nhận đúng con số trên thanh trượt.
 
 \paragraph{Câu 3: Vì sao kịch bản Fed diều hâu cho $-25{,}77$\%? Con số này có đáng tin không?}
-Về chiều, kết quả phù hợp với cơ chế lãi suất Mỹ tăng và đồng USD mạnh gây áp lực lên chứng khoán Việt Nam. Về độ lớn thì cần thận trọng: cú sốc FEDFUNDS gấp khoảng 10,4 lần dao động thường gặp trong một tháng, vượt xa vùng dữ liệu của mô hình tuyến tính, nên ứng dụng hiển thị cảnh báo và con số chỉ để tham khảo.
+Về chiều, kết quả phù hợp với cơ chế lãi suất Mỹ tăng và đồng USD mạnh gây áp lực lên chứng khoán Việt Nam. Về độ lớn thì cần thận trọng: cú sốc FEDFUNDS gấp khoảng 10,4 lần độ lệch chuẩn phần dư một tháng, vượt xa vùng dữ liệu của mô hình tuyến tính, nên ứng dụng hiển thị cảnh báo và con số chỉ để tham khảo.
 
 \paragraph{Câu 4: S\&P 500 không có cạnh tới VN-Index trên mạng lưới, sao Sankey lại cho 20\%?}
 Granger chỉ kiểm tra giá trị quá khứ của S\&P 500 có giúp dự báo VN-Index hay không. FEVD còn tính phần biến động cùng kỳ theo thứ tự Cholesky, trong đó S\&P 500 đứng trước VN-Index. Hai công cụ trả lời hai câu hỏi khác nhau.
