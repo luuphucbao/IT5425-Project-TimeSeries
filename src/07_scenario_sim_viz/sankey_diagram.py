@@ -87,12 +87,14 @@ def prepare_sankey_data(
     targets = sorted(list(sub_fevd["target"].unique()))
 
     # Danh sach nut: Nguon (Ben trai) tiep theo la Dich (Ben phai)
-    all_nodes = sources + targets
-    node_to_idx = {name: i for i, name in enumerate(all_nodes)}
+    # Nut dich tach rieng voi nut nguon: mot bien vua la nguon vua la dich (VNINDEX) khong tao vong lap
+    source_to_idx = {name: i for i, name in enumerate(sources)}
+    target_to_idx = {name: len(sources) + i for i, name in enumerate(targets)}
 
     # Mau sac va Nhan hien thi cho tung nut
-    node_labels = [f"<b>{VARIABLE_LABELS.get(n, n)}</b> ({n})" for n in all_nodes]
-    node_colors = [SANKEY_COLORS.get(n, "#64748B") for n in all_nodes]
+    node_labels = [f"<b>{VARIABLE_LABELS.get(n, n)}</b> ({n})" for n in sources]
+    node_labels += [f"<b>Biến động {VARIABLE_LABELS.get(n, n)}</b>" for n in targets]
+    node_colors = [SANKEY_COLORS.get(n, "#64748B") for n in sources + targets]
 
     link_sources = []
     link_targets = []
@@ -105,8 +107,8 @@ def prepare_sankey_data(
         tgt = str(row["target"])
         val_pct = float(row["variance_share"]) * 100.0  # Quy doi ra phan tram
 
-        link_sources.append(node_to_idx[src])
-        link_targets.append(node_to_idx[tgt])
+        link_sources.append(source_to_idx[src])
+        link_targets.append(target_to_idx[tgt])
         link_values.append(round(val_pct, 2))
 
         # Mau dải bang: lay mau nguon va lam trong suot (opacity ~ 0.35)

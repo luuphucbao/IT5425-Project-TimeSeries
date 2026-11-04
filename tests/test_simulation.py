@@ -632,3 +632,17 @@ def test_network_html_works_offline_and_refits_in_hidden_tab(sample_granger_df):
 def test_fan_chart_has_no_peak_note_without_shock(fake_service):
     sim = run_whatif_simulation(service=fake_service, shocks={}, target_var="VNINDEX", horizon=12)
     assert not build_scenario_fan_chart(sim).layout.annotations
+
+
+def test_sankey_own_share_does_not_loop():
+    """Bien vua la nguon vua la dich phai co 2 nut rieng, de phan cua chinh no khong thanh vong lap."""
+    df = pd.DataFrame([
+        {"horizon": 12, "target": "VNINDEX", "source": "VNINDEX", "variance_share": 0.6},
+        {"horizon": 12, "target": "VNINDEX", "source": "SP500", "variance_share": 0.4},
+        {"horizon": 12, "target": "SP500", "source": "SP500", "variance_share": 1.0},
+    ])
+    data = prepare_sankey_data(df, horizon=12, target_vars=["VNINDEX", "SP500"], min_share=0.01)
+    assert len(data["node_labels"]) == 4
+    n_sources = 2
+    assert all(s < n_sources for s in data["link_sources"])
+    assert all(t >= n_sources for t in data["link_targets"])
