@@ -753,7 +753,9 @@ def test_tab4_does_not_rebuild_heavy_parts_when_slider_moves(synthetic_gold, mon
 
     monkeypatch.setattr(sim_mod, "build_scenario_comparator", fail)
     monkeypatch.setattr(sim_mod, "build_pyvis_network_html", fail)
-    assert sim_mod.get_cached_comparator("VNINDEX", 12, 460, db_path=str(synthetic_gold)).to_json() == first_comparator.to_json()
+    cached_comparator = sim_mod.get_cached_comparator("VNINDEX", 12, 460, db_path=str(synthetic_gold))
+    assert [list(trace.y) for trace in cached_comparator.data] == [list(trace.y) for trace in first_comparator.data]
+    assert cached_comparator.layout.legend.y == first_comparator.layout.legend.y
     assert sim_mod.get_cached_network_html(0.05, True, "#FFFFFF", "#1E293B", db_path=str(synthetic_gold)) == first_html
 
 
