@@ -93,6 +93,41 @@ def get_cached_irf(model_frequency: str = "MONTHLY", db_path: Optional[str] = No
     return accessor.load_irf_curves(model_frequency=model_frequency)
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_cached_comparator(
+    target_var: str,
+    horizon: int,
+    height: int,
+    model_frequency: str = "MONTHLY",
+    db_path: Optional[str] = None,
+) -> Any:
+    """Bieu do doi chieu khong phu thuoc thanh truot, nen khong dung lai moi lan keo."""
+    service = get_cached_accessor(db_path).get_var_service(model_key=model_frequency)
+    return build_scenario_comparator(service=service, target_var=target_var, horizon=horizon, height=height)
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_cached_network_html(
+    p_threshold: float,
+    physics: bool,
+    bgcolor: str,
+    font_color: str,
+    height: str = "580px",
+    model_frequency: str = "MONTHLY",
+    db_path: Optional[str] = None,
+) -> str:
+    """HTML mang luoi co nhung thu vien (khoang 700 KB) va chi doi theo cac tuy chon cua tab con nay."""
+    return build_pyvis_network_html(
+        df_granger=get_cached_granger(model_frequency=model_frequency, max_p_value=p_threshold, db_path=db_path),
+        df_irf=get_cached_irf(model_frequency=model_frequency, db_path=db_path),
+        p_threshold=p_threshold,
+        height=height,
+        bgcolor=bgcolor,
+        font_color=font_color,
+        physics=physics,
+    )
+
+
 def collect_shocks(
     preset_shocks: Dict[str, float],
     slider_values: Dict[str, float],
@@ -296,11 +331,12 @@ def render_scenario_simulator(
         st.plotly_chart(fig_fan, use_container_width=True)
 
         st.markdown("<hr style='margin: 15px 0;'/>", unsafe_allow_html=True)
-        fig_comp = build_scenario_comparator(
-            service=service,
+        fig_comp = get_cached_comparator(
             target_var=target_var,
             horizon=sim_horizon,
             height=460,
+            model_frequency=model_frequency,
+            db_path=db_path,
         )
         st.plotly_chart(fig_comp, use_container_width=True)
 
@@ -334,14 +370,13 @@ def render_scenario_simulator(
         df_irf_all = get_cached_irf(model_frequency=model_frequency, db_path=db_path)
 
         # Sinh HTML truc tiep trong RAM
-        pyvis_html = build_pyvis_network_html(
-            df_granger=df_granger_all,
-            df_irf=df_irf_all,
+        pyvis_html = get_cached_network_html(
             p_threshold=p_filter,
-            height="580px",
+            physics=physics_on,
             bgcolor=bg_c,
             font_color=font_c,
-            physics=physics_on,
+            model_frequency=model_frequency,
+            db_path=db_path,
         )
         components.html(pyvis_html, height=600, scrolling=False)
 

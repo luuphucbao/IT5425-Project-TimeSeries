@@ -737,3 +737,21 @@ def test_edge_sign_follows_cumulative_irf(sample_granger_df):
     })
     G = build_networkx_graph(sample_granger_df, p_threshold=0.05, df_irf=irf)
     assert G["FEDFUNDS"]["VNINDEX"]["color"] == COLOR_EDGE_POSITIVE
+
+
+def test_tab4_does_not_rebuild_heavy_parts_when_slider_moves(synthetic_gold, monkeypatch):
+    """Keo thanh truot khong duoc dung lai bieu do doi chieu va HTML mang luoi."""
+    import scenario_simulator as sim_mod
+
+    sim_mod.get_cached_comparator.clear()
+    sim_mod.get_cached_network_html.clear()
+    first_comparator = sim_mod.get_cached_comparator("VNINDEX", 12, 460, db_path=str(synthetic_gold))
+    first_html = sim_mod.get_cached_network_html(0.05, True, "#FFFFFF", "#1E293B", db_path=str(synthetic_gold))
+
+    def fail(*args, **kwargs):
+        raise AssertionError("Khong duoc dung lai khi tham so khong doi")
+
+    monkeypatch.setattr(sim_mod, "build_scenario_comparator", fail)
+    monkeypatch.setattr(sim_mod, "build_pyvis_network_html", fail)
+    assert sim_mod.get_cached_comparator("VNINDEX", 12, 460, db_path=str(synthetic_gold)).to_json() == first_comparator.to_json()
+    assert sim_mod.get_cached_network_html(0.05, True, "#FFFFFF", "#1E293B", db_path=str(synthetic_gold)) == first_html
