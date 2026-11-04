@@ -47,8 +47,51 @@ except ImportError:
 
 
 # ------------------------------------------------------------------------------
-# 1. DONG CO TAI TINH TOAN CÚ SỐC TUC THOI (SUPERPOSITION OF ORTHOGONAL SHOCKS)
+# 1. DONG CO TAI TINH TOAN CÚ SỐC TUC THOI (GIAI HE TAM GIAC CHOLESKY)
 # ------------------------------------------------------------------------------
+# Bien co chuoi dung la log-return: thanh truot nhap %, quy doi ln(1 + x/100).
+# Cac bien con lai (lai suat) la sai phan bac 1: nhap diem %, giu nguyen.
+PERCENT_SHOCK_VARS = {"VNINDEX", "SP500", "OIL_WTI", "DXY", "USDVND", "CPI", "INDPRO", "VN_CPI"}
+
+
+def to_model_units(var: str, value: float) -> float:
+    """Quy doi gia tri nhap tren thanh truot sang don vi chuoi dung cua mo hinh VAR."""
+    if var not in PERCENT_SHOCK_VARS:
+        return float(value)
+    if value <= -100.0:
+        raise ValueError(f"Cu soc {var} = {value}% khong hop le: gia khong the giam tu 100% tro len")
+    return float(np.log1p(value / 100.0))
+
+
+def _build_irf_cube(service: Any) -> np.ndarray:
+    """Mang Theta[h, response, impulse] tu bang fact_irf ma dich vu Phan 5 da nap."""
+    position = {key: i for i, key in enumerate(service.variables)}
+    n_vars = len(service.variables)
+    cube = np.zeros((int(service.irf["horizon"].max()) + 1, n_vars, n_vars))
+    for row in service.irf.itertuples(index=False):
+        cube[row.horizon, position[row.response_key], position[row.impulse_key]] = row.irf_value
+    return cube
+
+
+def _structural_shocks(theta_0: np.ndarray, variables: List[str], shocks: Dict[str, float]) -> np.ndarray:
+    """
+    Tim cu soc truc giao eps sao cho moi bien duoc chon nhan dung gia tri da nhap o ky dau.
+    Cong don thuan tung cu soc se lam bien dung sau lech khoi gia tri nguoi dung chon,
+    vi no con nhan them phan lan truyen tu bien dung truoc, nen phai giai Theta_0[S, S] * eps_S = d_S.
+    """
+    eps = np.zeros(len(variables))
+    active = {var: val for var, val in shocks.items() if abs(val) >= 1e-6}
+    unknown = [var for var in active if var not in variables]
+    if unknown:
+        raise ValueError(f"Cu soc {unknown} khong co trong mo hinh VAR: {variables}")
+    if not active:
+        return eps
+    idx = [i for i, var in enumerate(variables) if var in active]
+    targets = [to_model_units(variables[i], active[variables[i]]) for i in idx]
+    eps[idx] = np.linalg.solve(theta_0[np.ix_(idx, idx)], targets)
+    return eps
+
+
 def run_whatif_simulation(
     service: Any = None,
     shocks: Optional[Dict[str, float]] = None,
@@ -57,10 +100,9 @@ def run_whatif_simulation(
     **kwargs,
 ) -> pd.DataFrame:
     """
-    Tai tinh toan quy dao du bao va xung luc sau cu soc trong RAM (< 50ms)
-    dua tren nguyen ly xep chong tuyen tinh cua ma tran VMA truc giao hoa Cholesky:
-    Delta Y_{t+h}^{total} = sum_j Psi_h * e_j * (delta_j / P_jj)
-    voi bien ty suat sinh loi ap dung chuyen doi phi tuyen ln(1 + delta_pct).
+    Tai tinh toan quy dao du bao sau cu soc trong RAM dua tren IRF truc giao Cholesky:
+    Delta Y_{t+h} = Theta_h * eps. Cu soc xay ra o ky du bao dau tien, nen ky du bao h
+    nhan phan ung IRF tai h - 1.
     """
     if service is None and "var_service" in kwargs:
         service = kwargs["var_service"]
@@ -76,38 +118,11 @@ def run_whatif_simulation(
     df_fc = df_fc.sort_values("horizon").head(horizon).copy()
     n_h = len(df_fc)
 
-    # Mang tich luy xung luc dong thoi tu tat ca cac cu soc
-    total_resp = np.zeros(n_h)
-    total_cum_resp = np.zeros(n_h)
-
-    # Xu ly tung cu soc trong shock_dict
-    for var, val in shocks.items():
-        if abs(val) < 1e-6:
-            continue
-        # Chuyen doi don vi: Bien gia / loi suat nhan % thi quy ve ty le va dung 'percent'
-        is_percent_var = var in ["OIL_WTI", "USDVND", "SP500", "DXY", "VNINDEX"]
-        if is_percent_var:
-            delta_val = float(val) / 100.0 if abs(val) > 1.0 else float(val)
-            input_unit = "percent"
-        else:
-            delta_val = float(val)
-            input_unit = "stationary"
-
-        try:
-            sim = service.simulate_shock(
-                shock_variable=var,
-                delta_shock=delta_val,
-                horizon=n_h,
-                input_unit=input_unit,
-            )
-            v_sim = sim[sim["indicator_key"] == target_var].sort_values("horizon")
-            # Lay cac buoc h = 1 .. n_h
-            v_h = v_sim[v_sim["horizon"] >= 1].iloc[:n_h]
-            if len(v_h) == n_h:
-                total_resp += v_h["response"].values
-                total_cum_resp += v_h["cumulative_response"].values
-        except Exception:
-            continue
+    cube = _build_irf_cube(service)
+    eps = _structural_shocks(cube[0], list(service.variables), shocks)
+    responses = cube[: n_h] @ eps
+    total_resp = responses[:, list(service.variables).index(target_var)]
+    total_cum_resp = np.cumsum(total_resp)
 
     # Duong co so (Baseline)
     base_ret = df_fc["point_forecast"].values if "point_forecast" in df_fc.columns else df_fc["forecast_return"].values
@@ -314,8 +329,6 @@ def build_scenario_comparator(
     fig = go.Figure()
 
     preset_keys = ["baseline", "hawkish_fed", "covid_lockdown", "bond_liquidity_shock", "energy_crisis"]
-    horizons = list(range(1, horizon + 1))
-    x_axis = [f"+{h}T" for h in horizons]
 
     for key in preset_keys:
         preset = HISTORICAL_SCENARIOS.get(key)
@@ -334,6 +347,7 @@ def build_scenario_comparator(
         )
 
         y_vals = df_sim["delta_level_pct"]
+        x_axis = [f"+{h}T" for h in df_sim["horizon"]]
         is_base = (key == "baseline")
 
         fig.add_trace(

@@ -394,3 +394,98 @@ def test_exported_figures_exist_and_valid():
         assert fpath.exists(), f"Thieu tep bieu do xuat ban: {fname}"
         file_size_kb = fpath.stat().st_size / 1024.0
         assert file_size_kb > 50.0, f"Tep {fname} co kich thuoc qua nho ({file_size_kb:.1f} KB <= 50 KB)!"
+
+
+# ==============================================================================
+# KIEM THU DONG CO WHAT-IF BANG DICH VU GIA LAP (KHONG CAN CSDL GOLD)
+# ==============================================================================
+class FakeVARService:
+    """Dich vu gia lap co IRF tam giac duoi, de doi chieu ket qua voi phep tinh tay."""
+
+    variables = ["FEDFUNDS", "CPI", "DXY", "USDVND", "VNINDEX"]
+    theta_0 = np.array([
+        [0.20, 0.00, 0.00, 0.00, 0.00],
+        [0.01, 0.02, 0.00, 0.00, 0.00],
+        [0.03, 0.00, 0.10, 0.00, 0.00],
+        [0.02, 0.00, 0.40, 0.05, 0.00],
+        [-0.03, -0.02, -0.08, -0.04, 0.06],
+    ])
+    max_horizon = 12
+
+    def __init__(self):
+        rows = []
+        for h in range(self.max_horizon + 1):
+            theta = self.theta_0 * 0.5 ** h
+            for i, response in enumerate(self.variables):
+                for j, impulse in enumerate(self.variables):
+                    rows.append({"horizon": h, "response_key": response, "impulse_key": impulse,
+                                 "irf_value": theta[i, j]})
+        self.irf = pd.DataFrame(rows)
+
+    def get_forecast_table(self, indicator_key=None):
+        horizons = np.arange(1, 13)
+        level = np.full(12, 1000.0)
+        ret = np.zeros(12)
+        return pd.DataFrame({
+            "horizon": horizons, "point_forecast": ret, "forecast_level": level,
+            "lower_80": ret - 0.02, "upper_80": ret + 0.02, "lower_95": ret - 0.04, "upper_95": ret + 0.04,
+            "lower_level_80": level * 0.98, "upper_level_80": level * 1.02,
+            "lower_level_95": level * 0.96, "upper_level_95": level * 1.04,
+        })
+
+
+@pytest.fixture
+def fake_service():
+    return FakeVARService()
+
+
+@pytest.mark.parametrize("pct", [0.5, 1.0, -1.0, 1.5, 10.0])
+def test_whatif_percent_shock_uses_log_return_at_every_size(fake_service, pct):
+    """Cu soc % nho (0.5%, 1%, -1%) phai quy doi giong cu soc lon: ln(1 + x/100)."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"USDVND": pct}, target_var="USDVND", horizon=12)
+    assert sim["delta_return"].iloc[0] == pytest.approx(np.log1p(pct / 100.0))
+
+
+def test_whatif_response_grows_with_shock_size(fake_service):
+    """Cu soc lon hon phai tao tac dong lon hon, ke ca quanh moc 1%."""
+    effects = [
+        abs(run_whatif_simulation(service=fake_service, shocks={"DXY": pct}, target_var="VNINDEX",
+                                  horizon=12)["delta_level_pct"].iloc[-1])
+        for pct in (0.5, 1.0, 1.5, 2.0, 10.0)
+    ]
+    assert effects == sorted(effects)
+
+
+def test_whatif_cpi_shock_is_percent(fake_service):
+    """CPI la chuoi log-return, nen CPI +1.0 nghia la +1%, khong phai log-return bang 1."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"CPI": 1.0}, target_var="CPI", horizon=12)
+    assert sim["delta_return"].iloc[0] == pytest.approx(np.log1p(0.01))
+
+
+def test_whatif_multiple_shocks_hold_chosen_values(fake_service):
+    """Keo nhieu thanh truot cung luc thi moi bien van nhan dung gia tri da chon o ky dau."""
+    shocks = {"FEDFUNDS": 1.0, "DXY": 5.0, "USDVND": 3.0}
+    expected = {"FEDFUNDS": 1.0, "DXY": np.log1p(0.05), "USDVND": np.log1p(0.03)}
+    for var, value in expected.items():
+        sim = run_whatif_simulation(service=fake_service, shocks=shocks, target_var=var, horizon=12)
+        assert sim["delta_return"].iloc[0] == pytest.approx(value)
+
+
+def test_whatif_return_and_level_paths_agree(fake_service):
+    """Duong loi suat va duong muc diem phai cung bat dau tu ky xay ra cu soc."""
+    sim = run_whatif_simulation(service=fake_service, shocks={"FEDFUNDS": 1.0}, target_var="VNINDEX", horizon=12)
+    expected = np.expm1(np.cumsum(sim["delta_return"].to_numpy())) * 100.0
+    assert sim["delta_level_pct"].to_numpy() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("shocks", [{"KHONG_CO": 1.0}, {"DXY": -100.0}])
+def test_whatif_invalid_shock_raises_instead_of_being_ignored(fake_service, shocks):
+    """Cu soc khong hop le phai bao loi, khong duoc am tham bo qua roi tra ve ket qua sai."""
+    with pytest.raises(ValueError):
+        run_whatif_simulation(service=fake_service, shocks=shocks, target_var="VNINDEX", horizon=12)
+
+
+def test_whatif_zero_shock_keeps_baseline(fake_service):
+    sim = run_whatif_simulation(service=fake_service, shocks={}, target_var="VNINDEX", horizon=12)
+    assert (sim["delta_level_pct"] == 0).all()
+    assert (sim["shocked_level"] == sim["baseline_level"]).all()
