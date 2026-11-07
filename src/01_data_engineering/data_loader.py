@@ -89,6 +89,33 @@ class DataLoader:
             df = pd.read_parquet(silver_file)
             df["date"] = pd.to_datetime(df["date"])
 
+            # Kiem tra xem DuckDB hien tai (vi du Speed Layer Live) co cac ngay moi hon Silver khong
+            try:
+                max_s = df["date"].max()
+                sql_more = """
+                SELECT
+                    d.full_date AS date,
+                    f.raw_value AS close,
+                    f.log_value,
+                    f.daily_return,
+                    f.log_return,
+                    f.volume
+                FROM fact_timeseries f
+                JOIN dim_date d ON f.date_key = d.date_key
+                WHERE f.indicator_key = ? AND d.full_date > ?
+                ORDER BY d.full_date ASC;
+                """
+                df_extra = self.query(sql_more, [key, max_s.date()])
+                if not df_extra.empty:
+                    df_extra["date"] = pd.to_datetime(df_extra["date"])
+                    if "open" not in df_extra.columns:
+                        df_extra["open"] = df_extra["close"]
+                        df_extra["high"] = df_extra["close"]
+                        df_extra["low"] = df_extra["close"]
+                    df = pd.concat([df, df_extra], ignore_index=True)
+            except Exception:
+                pass
+
             if start:
                 df = df[df["date"] >= pd.to_datetime(start)]
             if end:

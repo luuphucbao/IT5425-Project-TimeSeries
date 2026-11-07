@@ -84,6 +84,57 @@ def render_technical_governance_tabs(
             unsafe_allow_html=True,
         )
 
+        # ----------------------------------------------------------------------
+        # QUAN TRI VONG DOI LAMBDA (WATERMARK, DRIFT DETECTION & RETRAINING)
+        # ----------------------------------------------------------------------
+        st.markdown("##### 🔄 Quản Trị Vòng Đời Kiến Trúc Lambda (Watermark & Drift Monitor)")
+        lambda_status = backend.get_lambda_status_summary()
+        b_wm = lambda_status.get("batch_watermark", "2024-12-30")
+        s_wm = lambda_status.get("speed_watermark", "2024-12-31")
+        pending_sessions = lambda_status.get("pending_delta_sessions", 0)
+        total_delta = lambda_status.get("total_delta_records", 0)
+
+        lw1, lw2, lw3, lw4 = st.columns(4)
+        with lw1:
+            st.metric("Batch Watermark", b_wm, "Mô hình VAR hiện tại")
+        with lw2:
+            st.metric("Speed Watermark", s_wm, f"+{pending_sessions} phiên mới" if pending_sessions > 0 else "Đồng bộ")
+        with lw3:
+            st.metric("Phiên chờ Retrain", f"{pending_sessions} phiên", f"{total_delta} bản ghi delta")
+        with lw4:
+            drift_alerts = backend.compute_speed_layer_drift()
+            n_alerts = len(drift_alerts)
+            st.metric("Cảnh báo Model Drift", f"{n_alerts} cảnh báo", "Ngưỡng 2.5σ" if n_alerts > 0 else "Ổn định", delta_color="inverse" if n_alerts > 0 else "normal")
+
+        # Hien thi canh bao trôi dạt (Drift) neu co
+        if drift_alerts:
+            for alert in drift_alerts:
+                sev_icon = "🔴" if alert["severity"] == "CRITICAL" else "⚠️"
+                st.warning(
+                    f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} "
+                    f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})* — **Khuyến nghị:** {alert['recommendation']}"
+                )
+
+        col_retrain_btn, col_retrain_info = st.columns([1, 2])
+        with col_retrain_btn:
+            if st.button("⚙️ Kích hoạt Tái Huấn Luyện Batch (Retrain VAR)", use_container_width=True, help="Tái ước lượng mô hình VAR trên toàn bộ chuỗi mở rộng và hợp nhất Speed Layer vào Gold"):
+                with st.spinner("Đang chạy chu trình Batch Retraining (VAR, IRF, FEVD)..."):
+                    try:
+                        P05_DIR = PROJECT_ROOT / "src" / "05_multidim_var"
+                        if str(P05_DIR) not in sys.path:
+                            sys.path.insert(0, str(P05_DIR))
+                        from run_pipeline import run_model
+                        res_retrain = run_model("daily_market", write=True, figures=False, db_path=backend.db_path)
+                        st.toast("✓ Đã tái huấn luyện mô hình VAR thành công trên toàn bộ chuỗi mở rộng!", icon="✅")
+                        st.cache_data.clear()
+                        st.rerun()
+                    except Exception as e:
+                        st.error(f"Lỗi khi thực thi Batch Retraining: {e}")
+        with col_retrain_info:
+            st.caption("💡 *Khi bấm Re-train, hệ thống thực hiện Periodic Batch Processing: nạp dữ liệu delta từ Speed Layer vào mẫu huấn luyện, ước lượng lại ma trận $\\Phi$, cập nhật dải quạt Fan Chart và xóa bộ đệm.*")
+
+        st.markdown("---")
+
         health_summary = backend.get_data_health_summary()
         raw_report = health_summary.get("raw_report", {})
         summary = raw_report.get("summary", {})

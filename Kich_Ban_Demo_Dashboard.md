@@ -285,14 +285,27 @@ Interactive Plotly Figure re-rendered seamlessly.
 | **10:00** | Tab 5 (Governance)| Long | Trỏ vào thẻ Dầu âm & Bảng kiểm toán Pandera | Cắt sàn kỹ thuật +0.01 USD, cờ `outlier_flag = True`, 0 Null. |
 | **11:15** | Tab 6 (Governance)| Dương | Xem bảng đối chiếu ADF vs KPSS | Phân biệt Trend-Stationary, sai phân bậc 1 đưa chuỗi về dừng chặt. |
 | **13:00** | Toàn bộ UI | Dũng / Cả nhóm | Giải thích lý do bài trừ Pie chart & 3D chart | Claus Wilke & Edward Tufte Data-to-Ink ratio, Lie Factor xấp xỉ 1.0. |
+| **13:30** | Sidebar / Tab 5 | Dũng / Bảo | Chuyển sang **🔴 Lambda Live (2025–2026)**, bấm Kéo delta & Replay | Kiến trúc Lambda: Speed Layer nhảy nến 1.5s, Drift FPT, Batch Retrain VAR. |
 
 ---
 
 ## 💡 CÁC MẸO PHẢN XẠ VẤN ĐÁP KHI BỊ GIẢNG VIÊN VẶN VẸO BẤT NGỜ
 
-1. **Nếu Thầy hỏi: *"Nếu dữ liệu có bảng ghi bị mất mạng vài ngày thì sao?"***  
+1. **Nếu Thầy hỏi: *"Chứng khoán là phải real-time, tại sao mô hình kinh tế lượng (VAR, STL, Chow) lại không cho chạy real-time từng giây?"***  
+   ➔ **Đáp:** *"Thưa Thầy, làm như vậy là vi phạm bản chất kinh tế lượng và kỹ thuật dữ liệu:  
+   - Thứ nhất, dữ liệu vĩ mô (CPI, INDPRO) công bố định kỳ theo THÁNG, không tồn tại ở cấp độ giây/phút để chạy VAR đồng cấp.  
+   - Thứ hai, phân rã Robust STL bị lỗi mút (end-point bias) làm bẻ cong đường xu thế mỗi khi có nến mới, còn Chow test không đủ bậc tự do (Degrees of Freedom) cho quan sát tức thời.  
+   - Vì vậy, hệ thống bắt buộc phải áp dụng **Kiến trúc Lambda (Lambda Architecture)**: Tách bạch **Batch Layer (2015–2024)** để ước lượng ma trận cân bằng dài hạn, và **Speed Layer** để nạp vi sai giá thực tế và mô phỏng luồng phát lại."*
+
+2. **Nếu Thầy hỏi: *"Thế nếu năm 2026 FPT sập mạnh thì Batch Layer 2015–2024 có vô dụng không?"***  
+   ➔ **Đáp:** *"Thưa Thầy, hoàn toàn không ạ!  
+   - Tại **Speed Layer**, biểu đồ nến Tab 1 và KPI Header lập tức phản ánh cú sập của FPT theo thời gian thực để người dùng nắm bắt thị trường.  
+   - Tại **Serving Layer**, cú sập này được coi là **cú sốc ngoại mẫu (Out-of-sample Shock)** đưa vào ma trận VAR tại Tab 4 (What-if) để đo lường mức độ sát thương lan truyền sang toàn thị trường trong < 35ms.  
+   - Đồng thời, tại **Tab 5 (Governance)**, hệ thống phát hiện Model Drift vượt ngưỡng 2.5-sigma và cung cấp nút **Batch Retraining** để tái huấn luyện mô hình khi cấu trúc thị trường biến đổi."*
+
+3. **Nếu Thầy hỏi: *"Nếu dữ liệu có bảng ghi bị mất mạng vài ngày thì sao?"***  
    ➔ **Đáp:** "Tại tầng Silver, hệ thống bù đắp bằng forward-fill và gắn cờ kiểm toán `is_imputed = True` để mô hình VAR phía sau có thể quyết định dùng trọng số tin cậy hay loại trừ."
-2. **Nếu Thầy hỏi: *"Sao không dùng Docker hay Kubernetes cho phức tạp?"***  
+4. **Nếu Thầy hỏi: *"Sao không dùng Docker hay Kubernetes cho phức tạp?"***  
    ➔ **Đáp:** "Dự án phục vụ phân tích máy tính cục bộ cho chuyên gia phân tích (Analyst-in-the-loop). Việc nhúng DuckDB trực tiếp in-process giúp loại bỏ hoàn toàn chi phí bảo trì mạng, đạt băng thông truyền dữ liệu Arrow IPC Zero-copy tối đa mà giải pháp Client-Server cồng kềnh không đạt được."
-3. **Nếu Thầy hỏi: *"Tại sao mô hình VAR lại chọn độ trễ p = 2 thay vì p = 5 hay p = 10?"***  
+5. **Nếu Thầy hỏi: *"Tại sao mô hình VAR lại chọn độ trễ p = 2 thay vì p = 5 hay p = 10?"***  
    ➔ **Đáp:** "Chúng em dựa trên tiêu chuẩn thông tin tối ưu Akaike Information Criterion (AIC) và Bayesian Information Criterion (BIC). Bậc trễ p = 2 đạt giá trị BIC nhỏ nhất, đảm bảo tính kinh tế (Parsimonious model) mà không gây bùng nổ số lượng tham số cần ước lượng."

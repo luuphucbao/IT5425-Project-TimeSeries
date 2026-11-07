@@ -35,6 +35,9 @@ try:
         COLOR_DARK_SUBTEXT,
         MODES_CONFIG,
         QUICK_DATE_RANGES,
+        TIMELINE_SNAPSHOT,
+        TIMELINE_LIVE,
+        TIMELINE_MODES,
     )
 except Exception:
     import importlib.util
@@ -59,6 +62,9 @@ except Exception:
     COLOR_DARK_SUBTEXT = _mod.COLOR_DARK_SUBTEXT
     MODES_CONFIG = _mod.MODES_CONFIG
     QUICK_DATE_RANGES = _mod.QUICK_DATE_RANGES
+    TIMELINE_SNAPSHOT = getattr(_mod, "TIMELINE_SNAPSHOT", "snapshot_2024")
+    TIMELINE_LIVE = getattr(_mod, "TIMELINE_LIVE", "lambda_live")
+    TIMELINE_MODES = getattr(_mod, "TIMELINE_MODES", {})
 
 try:
     import streamlit as st
@@ -78,9 +84,9 @@ def format_delta_badge(val: float, unit: str = "%", is_rate: bool = False) -> st
 def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = False) -> None:
     """
     Render 4 the KPI Metric Cards theo chuan phan cap thi giac cao nhat cua Stephen Few.
-    - Card 1: Chi so VN-Index & Chenh lech phien 1-day.
-    - Card 2: Ty gia USD/VND & Muc bien dong tu dau nam (YTD).
-    - Card 3: Top co phieu Bluechip dan dat & Loi suat 30 phien.
+    - Card 1: Chi so VN-Index & Chenh lech phien 1-day (dong thoi gian thuc / chot ky).
+    - Card 2: Ty gia USD/VND & Muc bien dong YTD.
+    - Card 3: Top co phieu Bluechip dan dat (hoac canh bao cu soc FPT).
     - Card 4: Trang thai Ho Du lieu Lakehouse (100% Pandera Passed).
     """
     if not HAS_STREAMLIT:
@@ -93,9 +99,22 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
 
     vn = kpi_data.get("vnindex", {"current": 1266.78, "delta_points": -5.24, "delta_pct": -0.41})
     fx = kpi_data.get("usdvnd", {"current": 25445.0, "ytd_pct": 19.04})
-    bc = kpi_data.get("top_bluechip", {"symbol": "FPT", "sector": "Công nghệ", "current_price": 115143.0, "return_30d_pct": 16.58})
+    bc = kpi_data.get("top_bluechip", {"symbol": "FPT", "sector": "Technology", "current_price": 115143.0, "return_30d_pct": 16.58})
+    drawdown = kpi_data.get("top_drawdown", {})
     health_pct = kpi_data.get("data_health_pass_pct", 100.0)
     health_status = kpi_data.get("data_health_status", "100% Pandera Passed")
+
+    wm_date = str(kpi_data.get("watermark_date", "2024-12-31"))[:10]
+    is_live = wm_date > "2024-12-31"
+
+    if is_live:
+        date_badge_vn = f'<span style="color: #DC2626; font-weight: 700;">● LIVE {wm_date}</span>'
+        date_badge_fx = f'<span style="color: #0284C7; font-weight: 600;">{wm_date}</span>'
+        date_badge_bc = f'<span style="color: #059669; font-weight: 600;">{wm_date}</span>'
+    else:
+        date_badge_vn = f'Chốt kỳ {wm_date}'
+        date_badge_fx = f'Chốt kỳ {wm_date[:4]}'
+        date_badge_bc = f'Chốt kỳ {wm_date[:4]}'
 
     c1, c2, c3, c4 = st.columns(4)
 
@@ -107,7 +126,7 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
         st.markdown(
             f"""
             <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">📊 VN-Index (Chốt kỳ 31/12/2024)</div>
+                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">📊 VN-Index ({date_badge_vn})</div>
                 <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{vn['current']:,.2f}</div>
                 <div style="color: {vn_color}; font-size: 12px; font-weight: 600;">
                     {vn_arrow} {vn_sign}{vn['delta_points']:.2f} pts ({vn_sign}{vn['delta_pct']:.2f}%) vs phiên trước
@@ -124,10 +143,10 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
         st.markdown(
             f"""
             <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">💵 Tỷ Giá USD/VND (Chốt kỳ 2024)</div>
+                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">💵 Tỷ Giá USD/VND ({date_badge_fx})</div>
                 <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{fx['current']:,.0f}</div>
                 <div style="color: {fx_color}; font-size: 12px; font-weight: 600;">
-                    {fx_sign}{fx['ytd_pct']:.2f}% (Lũy kế 10 năm 2015–2024)
+                    {fx_sign}{fx['ytd_pct']:.2f}% (Biến động tích lũy)
                 </div>
             </div>
             """,
@@ -136,21 +155,37 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
 
     # 3. Top Bluechip Card
     with c3:
-        bc_color = COLOR_BULLISH if bc["return_30d_pct"] >= 0 else COLOR_BEARISH
-        bc_sign = "+" if bc["return_30d_pct"] > 0 else ""
-        bc_arrow = "▲" if bc["return_30d_pct"] >= 0 else "▼"
-        st.markdown(
-            f"""
-            <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">🏆 Bluechip Dẫn Dắt (Chốt 2024)</div>
-                <div style="font-size: 22px; font-weight: 700; color: {COLOR_PRIMARY if not dark_mode else '#38BDF8'}; margin: 4px 0;">{bc['symbol']} <span style="font-size: 13px; font-weight: 500; color: {sub_color};">({bc.get('sector', 'Ngành')})</span></div>
-                <div style="color: {bc_color}; font-size: 12px; font-weight: 600;">
-                    {bc_arrow} {bc_sign}{bc['return_30d_pct']:.2f}% (30 phiên chốt năm)
+        # Neu co co phieu giam sau dot bien (drawdown < -15%), hien thi canh bao cu soc
+        dd_ret = drawdown.get("return_30d_pct", 0.0) if drawdown else 0.0
+        if dd_ret < -15.0 and is_live:
+            st.markdown(
+                f"""
+                <div style="background-color: {card_bg}; border: 1px solid #DC2626; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(220,38,38,0.1);">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #DC2626; font-weight: 700;">⚠️ Cảnh Báo Cú Sốc Bluechip</div>
+                    <div style="font-size: 22px; font-weight: 700; color: #DC2626; margin: 4px 0;">{drawdown['symbol']} <span style="font-size: 13px; font-weight: 500; color: {sub_color};">({drawdown.get('sector', 'Ngành')})</span></div>
+                    <div style="color: #DC2626; font-size: 12px; font-weight: 600;">
+                        ▼ {dd_ret:.2f}% (30 phiên — Outlier Shock)
+                    </div>
                 </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+                """,
+                unsafe_allow_html=True,
+            )
+        else:
+            bc_color = COLOR_BULLISH if bc["return_30d_pct"] >= 0 else COLOR_BEARISH
+            bc_sign = "+" if bc["return_30d_pct"] > 0 else ""
+            bc_arrow = "▲" if bc["return_30d_pct"] >= 0 else "▼"
+            st.markdown(
+                f"""
+                <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">🏆 Bluechip Dẫn Dắt ({date_badge_bc})</div>
+                    <div style="font-size: 22px; font-weight: 700; color: {COLOR_PRIMARY if not dark_mode else '#38BDF8'}; margin: 4px 0;">{bc['symbol']} <span style="font-size: 13px; font-weight: 500; color: {sub_color};">({bc.get('sector', 'Ngành')})</span></div>
+                    <div style="color: {bc_color}; font-size: 12px; font-weight: 600;">
+                        {bc_arrow} {bc_sign}{bc['return_30d_pct']:.2f}% (30 phiên gần nhất)
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
     # 4. Data Health Card
     with c4:
@@ -172,9 +207,11 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
 
 def render_sidebar_controls(
     date_bounds: Tuple[pd.Timestamp, pd.Timestamp],
+    backend: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
     Render thanh Sidebar dieu huong thong minh:
+    - Bo chon Tang Thoi Gian Lambda (Timeline Mode): Batch Baseline 2024 vs Speed Layer Live.
     - Bo chuyen doi Che do Khung nhin (Dual-Mode UX): Storytelling vs Governance.
     - Bo loc Khoang thoi gian Nhanh (1M, 6M, 1Y, 5Y, 10Y).
     - Bo chon ngay tuy bien.
@@ -184,6 +221,7 @@ def render_sidebar_controls(
     controls: Dict[str, Any] = {}
     if not HAS_STREAMLIT:
         return {
+            "timeline_mode": TIMELINE_SNAPSHOT,
             "mode": "business",
             "dark_mode": False,
             "start_date": date_bounds[0],
@@ -206,7 +244,33 @@ def render_sidebar_controls(
 
         st.markdown("---")
 
-        # 1. Chế độ khung nhìn (Dual-Mode UX)
+        # 1. Chọn Tầng Thời Gian Lambda (Timeline Mode)
+        st.markdown("##### ⏱️ Tầng Dữ Liệu Lambda (Timeline Mode)")
+        timeline_keys = list(TIMELINE_MODES.keys())
+        current_tl = st.session_state.get("timeline_mode", TIMELINE_SNAPSHOT)
+        tl_index = timeline_keys.index(current_tl) if current_tl in timeline_keys else 0
+
+        selected_tl_label = st.radio(
+            "Chọn tầng xử lý dữ liệu:",
+            options=[TIMELINE_MODES[k]["label"] for k in timeline_keys],
+            index=tl_index,
+            help="Tách biệt dữ liệu chuẩn 2015-2024 (Batch) và dữ liệu luồng 2025-2026 (Speed Layer).",
+        )
+        selected_timeline = TIMELINE_LIVE if "Live" in selected_tl_label else TIMELINE_SNAPSHOT
+        controls["timeline_mode"] = selected_timeline
+        st.session_state["timeline_mode"] = selected_timeline
+
+        # Neu o che do Live va co backend, hien thi bo dieu khien Speed Layer
+        if selected_timeline == TIMELINE_LIVE and backend is not None:
+            try:
+                from live_stream_engine import render_speed_layer_controls
+                render_speed_layer_controls(backend)
+            except Exception as e:
+                st.caption(f"Lỗi load Speed Layer: {e}")
+
+        st.markdown("---")
+
+        # 2. Chế độ khung nhìn (Dual-Mode UX)
         st.markdown("##### 🧭 Chế Độ Khung Nhìn (Dual-Mode UX)")
         mode_options = [
             MODES_CONFIG["business"]["label"],
@@ -223,7 +287,7 @@ def render_sidebar_controls(
 
         st.markdown("---")
 
-        # 2. Bộ lọc thời gian nhanh
+        # 3. Bộ lọc thời gian nhanh
         st.markdown("##### 📅 Khoảng Thời Gian Khảo Sát")
         quick_keys = list(QUICK_DATE_RANGES.keys())
         quick_choice = st.radio(
@@ -257,7 +321,7 @@ def render_sidebar_controls(
 
         st.markdown("---")
 
-        # 3. Tùy biến giao diện (Theme switcher)
+        # 4. Tùy biến giao diện (Theme switcher)
         st.markdown("##### 🎨 Tùy Biến Giao Diện")
         dark_mode = st.toggle("🌙 Nền tối (Dark Mode)", value=False)
         controls["dark_mode"] = dark_mode

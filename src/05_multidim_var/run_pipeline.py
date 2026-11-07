@@ -40,7 +40,19 @@ FAN_HISTORY_POINTS = 36
 
 def run_model(model_key: str, write: bool = True, figures: bool = True, db_path=None) -> dict:
     """Chạy toàn bộ pipeline cho 1 cấu hình mô hình"""
-    model_input = build_model_input(model_key)
+    loader = None
+    if db_path is not None:
+        try:
+            from data_loader import DataLoader
+            loader = DataLoader(db_path=db_path)
+        except Exception:
+            loader = None
+
+    try:
+        model_input = build_model_input(model_key, loader=loader)
+    finally:
+        if loader is not None:
+            loader.close()
     config = model_input["config"]
     horizon = config["horizon"]
     lock_bic = config.get("lock_bic_lag", False)

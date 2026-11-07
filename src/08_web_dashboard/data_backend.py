@@ -3,6 +3,7 @@
 # Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
 
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Dict, Any, List, Optional, Tuple, Union
@@ -35,12 +36,37 @@ class DashboardBackend:
     - @st.cache_resource: Duy tri mot ket noi DuckDB in-memory duy nhat giua cac phien lam viec.
     - @st.cache_data: Luu tru cac ket qua truy van tinh toan nang xuong bo dem RAM.
     - Pushdown Computation: Day toan bo phep tinh tong hop xuong engine SQL vector hoa cua DuckDB.
+    - Dual-Timeline Isolation: Tach biet tệp bat bien 2015-2024 (Batch) voi tệp sao chep thoi gian thuc (Live DB).
     """
 
-    def __init__(self, db_path: Optional[Union[str, Path]] = None):
-        if db_path is None:
-            db_path = DATA_DIR / "financial_macro.duckdb"
-        self.db_path = Path(db_path)
+    BASELINE_DB_PATH = DATA_DIR / "financial_macro.duckdb"
+    LIVE_DB_PATH = DATA_DIR / "financial_macro_live.duckdb"
+
+    @classmethod
+    def ensure_live_db_clone(cls) -> Path:
+        """Dam bao ban sao CSDL cho Speed Layer luon ton tai ma khong anh huong den CSDL goc."""
+        if not cls.LIVE_DB_PATH.exists() and cls.BASELINE_DB_PATH.exists():
+            shutil.copy2(str(cls.BASELINE_DB_PATH), str(cls.LIVE_DB_PATH))
+            print(f"[DUAL-DB] Da khoi tao ban sao live database: {cls.LIVE_DB_PATH.name}")
+        return cls.LIVE_DB_PATH
+
+    @classmethod
+    def reset_live_db_to_baseline(cls) -> Path:
+        """Khoi phuc CSDL live ve nguyen trang mốc 2015-2024."""
+        if cls.BASELINE_DB_PATH.exists():
+            shutil.copy2(str(cls.BASELINE_DB_PATH), str(cls.LIVE_DB_PATH))
+            print(f"[DUAL-DB] Da khoi phuc Live DB ve Baseline 2015-2024.")
+        return cls.LIVE_DB_PATH
+
+    def __init__(self, db_path: Optional[Union[str, Path]] = None, live_mode: bool = False):
+        self.live_mode = live_mode
+        if db_path is not None:
+            self.db_path = Path(db_path)
+        elif live_mode:
+            self.db_path = self.ensure_live_db_clone()
+        else:
+            self.db_path = self.BASELINE_DB_PATH
+
         self.report_path = DOCS_DIR / "data_health_report.json"
 
     def get_connection(self) -> duckdb.DuckDBPyConnection:
@@ -66,6 +92,144 @@ class DashboardBackend:
         finally:
             con.close()
 
+    def get_lambda_status_summary(self) -> Dict[str, Any]:
+        """Truy van moc Watermark va so ban ghi vi sai giua Batch Layer va Speed Layer."""
+        con = self.get_connection()
+        try:
+            bw_res = con.execute("SELECT COALESCE(MAX(origin_date), DATE '2024-12-30') FROM fact_var_forecast").fetchone()
+            batch_wm = str(bw_res[0]) if bw_res and bw_res[0] is not None else "2024-12-30"
+
+            sw_res = con.execute("""
+                SELECT COALESCE(MAX(d.full_date), DATE '2024-12-31') 
+                FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+                WHERE f.indicator_key = 'VNINDEX'
+            """).fetchone()
+            speed_wm = str(sw_res[0]) if sw_res and sw_res[0] is not None else "2024-12-31"
+
+            delta_cnt = con.execute("""
+                SELECT COUNT(DISTINCT d.full_date)
+                FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+                WHERE f.indicator_key = 'VNINDEX' AND d.full_date > ?
+            """, [batch_wm]).fetchone()[0]
+
+            total_delta_records = con.execute("""
+                SELECT COUNT(*)
+                FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+                WHERE d.full_date > ?
+            """, [batch_wm]).fetchone()[0]
+
+            return {
+                "batch_watermark": batch_wm,
+                "speed_watermark": speed_wm,
+                "pending_delta_sessions": int(delta_cnt),
+                "total_delta_records": int(total_delta_records),
+                "is_live": self.live_mode or (self.db_path.name == "financial_macro_live.duckdb"),
+                "db_path": str(self.db_path),
+            }
+        finally:
+            con.close()
+
+    def compute_speed_layer_drift(self) -> List[Dict[str, Any]]:
+        """Phat hien su lech pha / cu soc lon vuot nguong 2.5 sigma tai Speed Layer."""
+        con = self.get_connection()
+        alerts = []
+        try:
+            sql_bc = """
+            WITH ranked_bc AS (
+                SELECT ticker, close, ROW_NUMBER() OVER (PARTITION BY ticker ORDER BY date_key DESC) as rn
+                FROM fact_vn_bluechips
+            ),
+            ret_30 AS (
+                SELECT t1.ticker, t1.close AS latest_close, t30.close AS past_close,
+                       ((t1.close - t30.close) / NULLIF(t30.close, 0.0) * 100.0) AS ret_30d_pct
+                FROM (SELECT * FROM ranked_bc WHERE rn = 1) t1
+                LEFT JOIN (SELECT * FROM ranked_bc WHERE rn = 30) t30 ON t1.ticker = t30.ticker
+            ),
+            max_90 AS (
+                SELECT ticker, MAX(close) AS max_close_90d
+                FROM ranked_bc
+                WHERE rn <= 90
+                GROUP BY ticker
+            )
+            SELECT r.*, m.max_close_90d,
+                   ((r.latest_close - m.max_close_90d) / NULLIF(m.max_close_90d, 0.0) * 100.0) AS drawdown_90d_pct
+            FROM ret_30 r
+            JOIN max_90 m ON r.ticker = m.ticker
+            """
+            df_bc = con.execute(sql_bc).df()
+            for _, row in df_bc.iterrows():
+                t = str(row["ticker"])
+                ret = float(row["ret_30d_pct"]) if pd.notnull(row["ret_30d_pct"]) else 0.0
+                dd = float(row["drawdown_90d_pct"]) if pd.notnull(row["drawdown_90d_pct"]) else 0.0
+                if ret < -10.0 or dd < -15.0:
+                    effective_drop = min(ret, dd)
+                    alerts.append({
+                        "symbol": t,
+                        "type": "BLUECHIP_DRAWDOWN",
+                        "severity": "CRITICAL" if effective_drop < -20.0 else "WARNING",
+                        "return_30d_pct": ret,
+                        "drawdown_90d_pct": dd,
+                        "latest_price": float(row["latest_close"]),
+                        "message": f"Cổ phiếu {t} sụt giảm mạnh {effective_drop:.1f}% (Drawdown/Shock).",
+                        "recommendation": "Đẩy cú sốc vào Tab 4 (What-if Engine) hoặc kích hoạt Batch Retrain tại Tab 5.",
+                    })
+                elif ret > 20.0:
+                    alerts.append({
+                        "symbol": t,
+                        "type": "BLUECHIP_SURGE",
+                        "severity": "INFO",
+                        "return_30d_pct": ret,
+                        "drawdown_90d_pct": dd,
+                        "latest_price": float(row["latest_close"]),
+                        "message": f"Cổ phiếu {t} tăng trưởng mạnh +{ret:.1f}% qua 30 phiên.",
+                        "recommendation": "Theo dõi áp lực chốt lời.",
+                    })
+
+            # Kiem tra VNINDEX & USDVND
+            sql_ind = """
+            WITH ranked_ind AS (
+                SELECT indicator_key, raw_value, ROW_NUMBER() OVER (PARTITION BY indicator_key ORDER BY date_key DESC) as rn
+                FROM fact_timeseries
+                WHERE indicator_key IN ('VNINDEX', 'USDVND')
+            ),
+            ret_ind AS (
+                SELECT t1.indicator_key, t1.raw_value AS latest_val, t30.raw_value AS past_val,
+                       ((t1.raw_value - t30.raw_value) / NULLIF(t30.raw_value, 0.0) * 100.0) AS ret_30d_pct
+                FROM (SELECT * FROM ranked_ind WHERE rn = 1) t1
+                JOIN (SELECT * FROM ranked_ind WHERE rn = 30) t30 ON t1.indicator_key = t30.indicator_key
+            )
+            SELECT * FROM ret_ind
+            """
+            df_ind = con.execute(sql_ind).df()
+            for _, row in df_ind.iterrows():
+                ind = str(row["indicator_key"])
+                ret = float(row["ret_30d_pct"])
+                if ind == "VNINDEX" and abs(ret) > 6.0:
+                    alerts.append({
+                        "symbol": ind,
+                        "type": "MARKET_VOLATILITY",
+                        "severity": "WARNING",
+                        "return_30d_pct": ret,
+                        "latest_price": float(row["latest_val"]),
+                        "message": f"Chỉ số {ind} biến động {ret:+.1f}% qua 30 phiên.",
+                        "recommendation": "Kiểm tra mức độ tác động lan truyền sang danh mục ngành.",
+                    })
+                elif ind == "USDVND" and ret > 1.5:
+                    alerts.append({
+                        "symbol": ind,
+                        "type": "FX_PRESSURE",
+                        "severity": "WARNING",
+                        "return_30d_pct": ret,
+                        "latest_price": float(row["latest_val"]),
+                        "message": f"Tỷ giá {ind} chịu áp lực tăng +{ret:.2f}% trong 30 phiên.",
+                        "recommendation": "Theo dõi động thái điều hành thanh khoản NHNN.",
+                    })
+        except Exception:
+            pass
+        finally:
+            con.close()
+        return alerts
+
     def get_executive_kpis(self) -> Dict[str, Any]:
         """
         Pushdown SQL tinh toan 4 chi so KPI then chot phuc vu Header Stephen Few:
@@ -78,19 +242,22 @@ class DashboardBackend:
         kpi_result: Dict[str, Any] = {}
 
         try:
-            # 1. VN-Index latest value & 1-day delta
+            # 1. VN-Index latest value & 1-day delta & latest date
             query_vn = """
                 WITH ranked AS (
                     SELECT 
-                        date_key, 
-                        raw_value, 
-                        log_return,
-                        ROW_NUMBER() OVER (ORDER BY date_key DESC) as rn
-                    FROM fact_timeseries
-                    WHERE indicator_key = 'VNINDEX' AND raw_value IS NOT NULL
+                        f.date_key,
+                        d.full_date,
+                        f.raw_value, 
+                        f.log_return,
+                        ROW_NUMBER() OVER (ORDER BY f.date_key DESC) as rn
+                    FROM fact_timeseries f
+                    JOIN dim_date d ON f.date_key = d.date_key
+                    WHERE f.indicator_key = 'VNINDEX' AND f.raw_value IS NOT NULL
                 )
                 SELECT 
                     r1.raw_value AS current_val,
+                    r1.full_date AS latest_date,
                     r2.raw_value AS prev_val,
                     (r1.raw_value - r2.raw_value) AS delta_points,
                     ((r1.raw_value - r2.raw_value) / NULLIF(r2.raw_value, 0.0) * 100.0) AS delta_pct
@@ -100,12 +267,14 @@ class DashboardBackend:
             df_vn = con.execute(query_vn).df()
             if not df_vn.empty:
                 row = df_vn.iloc[0]
+                kpi_result["watermark_date"] = str(row["latest_date"])
                 kpi_result["vnindex"] = {
                     "current": float(row["current_val"]),
                     "delta_points": float(row["delta_points"]) if pd.notna(row["delta_points"]) else 0.0,
                     "delta_pct": float(row["delta_pct"]) if pd.notna(row["delta_pct"]) else 0.0,
                 }
             else:
+                kpi_result["watermark_date"] = "2024-12-31"
                 kpi_result["vnindex"] = {"current": 1250.0, "delta_points": 5.2, "delta_pct": 0.42}
 
             # 2. USD/VND latest value & YTD change
@@ -173,6 +342,42 @@ class DashboardBackend:
                 }
             else:
                 kpi_result["top_bluechip"] = {"symbol": "FPT", "sector": "Công nghệ", "current_price": 135000.0, "return_30d_pct": 8.5}
+
+            # 3B. Top Drawdown Bluechip (Worst 30-day return)
+            query_drawdown = """
+                WITH recent_bc AS (
+                    SELECT 
+                        ticker AS symbol,
+                        sector_name,
+                        date_key,
+                        close,
+                        ROW_NUMBER() OVER (PARTITION BY ticker ORDER BY date_key DESC) as rn
+                    FROM fact_vn_bluechips
+                ),
+                returns_30d AS (
+                    SELECT 
+                        t0.symbol,
+                        t0.sector_name,
+                        t0.close AS current_price,
+                        t30.close AS price_30d_ago,
+                        ((t0.close - t30.close) / NULLIF(t30.close, 0.0) * 100.0) AS return_30d_pct
+                    FROM (SELECT * FROM recent_bc WHERE rn = 1) t0
+                    JOIN (SELECT * FROM recent_bc WHERE rn = 30) t30 ON t0.symbol = t30.symbol
+                )
+                SELECT symbol, sector_name, current_price, return_30d_pct
+                FROM returns_30d
+                ORDER BY return_30d_pct ASC
+                LIMIT 1
+            """
+            df_dd = con.execute(query_drawdown).df()
+            if not df_dd.empty:
+                row_dd = df_dd.iloc[0]
+                kpi_result["top_drawdown"] = {
+                    "symbol": str(row_dd["symbol"]),
+                    "sector": str(row_dd["sector_name"]),
+                    "current_price": float(row_dd["current_price"]),
+                    "return_30d_pct": float(row_dd["return_30d_pct"]),
+                }
 
             # 4. Data Health & Pandera verification summary
             health_report = self.get_data_health_summary()

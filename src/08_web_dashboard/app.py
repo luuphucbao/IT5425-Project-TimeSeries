@@ -63,9 +63,9 @@ except (ImportError, AttributeError):
 # ------------------------------------------------------------------------------
 if HAS_STREAMLIT:
     @st.cache_resource(show_spinner=False)
-    def get_cached_backend(db_path_str: Optional[str] = None) -> DashboardBackend:
+    def get_cached_backend(db_path_str: Optional[str] = None, live_mode: bool = False) -> DashboardBackend:
         """Khoi tao va cache doi tuong DashboardBackend xuyen suot session."""
-        return DashboardBackend(db_path=db_path_str)
+        return DashboardBackend(db_path=db_path_str, live_mode=live_mode)
 
 
 # ------------------------------------------------------------------------------
@@ -77,12 +77,16 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
         print("[INFO] Streamlit chua duoc cai dat hoac dang chay o che do CLI.")
         return
 
+    # Kiem tra che do timeline Lambda
+    current_tl = st.session_state.get("timeline_mode", "snapshot_2024")
+    is_live = (current_tl == "lambda_live")
+
     # Khoi tao backend
-    backend = get_cached_backend(db_path)
+    backend = get_cached_backend(db_path, live_mode=is_live)
     date_bounds = backend.get_dataset_date_bounds()
 
-    # 1. Sidebar Controls (Dual-Mode UX, Quick range, Theme)
-    controls = render_sidebar_controls(date_bounds)
+    # 1. Sidebar Controls (Dual-Mode UX, Quick range, Theme, Lambda Speed Layer)
+    controls = render_sidebar_controls(date_bounds, backend=backend)
     mode = controls.get("mode", "business")
     dark_mode = controls.get("dark_mode", False)
 

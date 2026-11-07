@@ -68,6 +68,28 @@ MODES_CONFIG: Dict[str, Dict[str, Any]] = {
 }
 
 # ==============================================================================
+# 2B. CAU HINH KIEN TRUC LAMBDA (TIMELINE MODES: BATCH VS SPEED LIVE)
+# ==============================================================================
+
+TIMELINE_SNAPSHOT = "snapshot_2024"
+TIMELINE_LIVE = "lambda_live"
+
+TIMELINE_MODES: Dict[str, Dict[str, Any]] = {
+    TIMELINE_SNAPSHOT: {
+        "key": TIMELINE_SNAPSHOT,
+        "label": "📌 Chốt kỳ Báo cáo (Batch 2015–2024)",
+        "badge": "Batch Baseline",
+        "description": "Dữ liệu chuẩn 10 năm đóng băng (2015–2024) phục vụ đối chiếu 100% với Báo cáo LaTeX.",
+    },
+    TIMELINE_LIVE: {
+        "key": TIMELINE_LIVE,
+        "label": "🔴 Luồng Thời Gian Thực (Lambda Live 2025–2026)",
+        "badge": "Speed Layer Live",
+        "description": "Kéo tăng dần dữ liệu thực tế và mô phỏng phát lại luồng giao dịch nến nhảy thời gian thực.",
+    },
+}
+
+# ==============================================================================
 # 3. KHOANG THOI GIAN LOC NHANH (QUICK DATE RANGES)
 # ==============================================================================
 

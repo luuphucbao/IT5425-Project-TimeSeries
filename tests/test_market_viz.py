@@ -16,9 +16,19 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 VIZ_DIR = PROJECT_ROOT / "src" / "06_market_viz"
 DE_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
 
-for path_dir in [str(VIZ_DIR), str(DE_DIR), str(PROJECT_ROOT)]:
+if str(VIZ_DIR) in sys.path:
+    sys.path.remove(str(VIZ_DIR))
+sys.path.insert(0, str(VIZ_DIR))
+
+for path_dir in [str(DE_DIR), str(PROJECT_ROOT)]:
     if path_dir not in sys.path:
         sys.path.insert(0, path_dir)
+
+for mod_name in ["constants", "sector_performance", "candlestick_regimes", "multi_asset_correlation", "market_microstructure"]:
+    if mod_name in sys.modules:
+        mod_file = getattr(sys.modules[mod_name], "__file__", "")
+        if "06_market_viz" not in str(mod_file):
+            del sys.modules[mod_name]
 
 try:
     from constants import (

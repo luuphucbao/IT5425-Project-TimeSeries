@@ -15,9 +15,19 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 P07_DIR = PROJECT_ROOT / "src" / "07_scenario_sim_viz"
 P05_DIR = PROJECT_ROOT / "src" / "05_multidim_var"
 
-for p in [str(PROJECT_ROOT), str(P07_DIR), str(P05_DIR)]:
+if str(P07_DIR) in sys.path:
+    sys.path.remove(str(P07_DIR))
+sys.path.insert(0, str(P07_DIR))
+
+for p in [str(PROJECT_ROOT), str(P05_DIR)]:
     if p not in sys.path:
         sys.path.insert(0, p)
+
+for mod_name in ["constants", "data_access", "network_graph", "sankey_diagram", "whatif_engine"]:
+    if mod_name in sys.modules:
+        mod_file = getattr(sys.modules[mod_name], "__file__", "")
+        if "07_scenario_sim_viz" not in str(mod_file):
+            del sys.modules[mod_name]
 
 try:
     from constants import (
@@ -154,6 +164,47 @@ def scenario_display_name(preset: Dict[str, Any], shocks: Dict[str, float], avai
 # ------------------------------------------------------------------------------
 # 2. HAM RENDER GIAO DIEN CHINH CUA PHAN 7
 # ------------------------------------------------------------------------------
+def get_recent_speed_shocks(db_path=None) -> Dict[str, float]:
+    """Truy van bien dong thuc te 30 phien gan nhat tu Speed Layer DuckDB lam cu soc What-if."""
+    import duckdb
+    if db_path is None:
+        db_path = PROJECT_ROOT / "data" / "03_gold" / "financial_macro.duckdb"
+        live_path = PROJECT_ROOT / "data" / "03_gold" / "financial_macro_live.duckdb"
+        if live_path.exists():
+            db_path = live_path
+
+    con = duckdb.connect(str(db_path), read_only=True)
+    shocks = {}
+    try:
+        sql = """
+        WITH ranked AS (
+            SELECT indicator_key, raw_value, ROW_NUMBER() OVER (PARTITION BY indicator_key ORDER BY date_key DESC) as rn
+            FROM fact_timeseries
+            WHERE indicator_key IN ('USDVND', 'OIL_WTI', 'SP500', 'FEDFUNDS', 'VN_RATE')
+        ),
+        changes AS (
+            SELECT t1.indicator_key, t1.raw_value AS curr_val, t30.raw_value AS past_val,
+                   ((t1.raw_value - t30.raw_value) / NULLIF(t30.raw_value, 0.0) * 100.0) AS change_pct,
+                   (t1.raw_value - t30.raw_value) AS change_diff
+            FROM (SELECT * FROM ranked WHERE rn = 1) t1
+            JOIN (SELECT * FROM ranked WHERE rn = 30) t30 ON t1.indicator_key = t30.indicator_key
+        )
+        SELECT * FROM changes;
+        """
+        df = con.execute(sql).df()
+        for _, r in df.iterrows():
+            k = r["indicator_key"]
+            if k in ["FEDFUNDS", "VN_RATE"]:
+                shocks[k] = round(float(r["change_diff"]), 2)
+            else:
+                shocks[k] = round(float(r["change_pct"]), 2)
+    except Exception:
+        pass
+    finally:
+        con.close()
+    return shocks
+
+
 def render_scenario_simulator(
     db_path: Optional[str] = None,
     model_frequency: str = "MONTHLY",
@@ -187,6 +238,19 @@ def render_scenario_simulator(
     # --------------------------------------------------------------------------
     scenario_options = {k: v["name"] for k, v in HISTORICAL_SCENARIOS.items()}
     with st.container(border=True):
+        # Nut nap cu soc truc tiep tu Speed Layer
+        col_btn1, col_btn2 = st.columns([1, 3])
+        live_shocks = st.session_state.get("live_injected_shocks", None)
+        with col_btn1:
+            if st.button("⚡ Nạp Cú Sốc Thực Tế (Speed Layer)", help="Đọc biến động thực tế 30 phiên mới nhất từ Speed Layer nạp thẳng vào thanh trượt What-if"):
+                shk = get_recent_speed_shocks(db_path)
+                st.session_state["live_injected_shocks"] = shk
+                st.rerun()
+        with col_btn2:
+            if live_shocks:
+                shock_str = ", ".join(f"{VARIABLE_LABELS.get(k, k)}: {v:+g}%" for k, v in live_shocks.items())
+                st.success(f"📡 Đã nạp cú sốc thực tế Speed Layer: {shock_str}")
+
         ctrl_preset, ctrl_target, ctrl_horizon = st.columns([2, 1, 1])
         with ctrl_preset:
             chosen_preset_key = st.selectbox(
@@ -207,19 +271,24 @@ def render_scenario_simulator(
             sim_horizon = st.select_slider("Kỳ hạn mô phỏng (tháng):", options=[6, 9, 12], value=12)
 
         preset_data = HISTORICAL_SCENARIOS[chosen_preset_key]
-        preset_shocks = preset_data.get("shocks", {})
+        preset_shocks = preset_data.get("shocks", {}).copy()
+        if live_shocks:
+            preset_shocks.update(live_shocks)
+
         st.caption(preset_data["desc"])
 
         slider_values = {}
         slider_cols = st.columns(3)
         slider_params = {var: cfg for var, cfg in SHOCK_PARAMS_CONFIG.items() if var in service.variables}
         for i, (var, cfg) in enumerate(slider_params.items()):
+            init_val = float(preset_shocks.get(var, 0.0))
+            init_val = max(float(cfg["min"]), min(float(cfg["max"]), init_val))
             with slider_cols[i % 3]:
                 slider_values[var] = st.slider(
                     label=f"{cfg['name']} ({cfg['unit'].strip()})",
                     min_value=float(cfg["min"]),
                     max_value=float(cfg["max"]),
-                    value=float(preset_shocks.get(var, 0.0)),
+                    value=init_val,
                     step=float(cfg["step"]),
                     help=cfg["desc"],
                 )
