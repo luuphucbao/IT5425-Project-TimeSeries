@@ -1,6 +1,6 @@
 # market_explorer.py - Dong goi Component Market Explorer san sang tich hop Dashboard
 # Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
+# Nhom 8 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
 # Tuan thu nghiem ngat nguyen ly thi giac: Stephen Few, Claus Wilke, Edward Tufte
 
 import sys
@@ -43,6 +43,10 @@ try:
         COLOR_GRID,
         COLOR_BULLISH,
         COLOR_BEARISH,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         get_available_assets,
         get_asset_metadata,
         get_tufte_layout,
@@ -95,6 +99,10 @@ except (ImportError, ValueError):
         COLOR_GRID,
         COLOR_BULLISH,
         COLOR_BEARISH,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         get_available_assets,
         get_asset_metadata,
         get_tufte_layout,
@@ -135,36 +143,61 @@ except (ImportError, ValueError):
 
 
 # ------------------------------------------------------------------------------
-# 2. HAM CACHING DU LIEU TOI UU HOA PERFORMANCE TREN STREAMLIT
+# 2. HAM CACHING DU LIEU DONG THEO CSDL (SUPPORT LIVE DUCKDB P01)
 # ------------------------------------------------------------------------------
 @st.cache_data(show_spinner=False)
-def get_cached_candlestick_data(asset: str, timeframe: str = "D") -> pd.DataFrame:
-    """Tai va cache du lieu OHLCV kem chi bao ky thuat."""
-    return load_candlestick_data(indicator_key=asset, timeframe=timeframe, compute_ta=True)
+def get_cached_candlestick_data(asset: str, timeframe: str = "D", db_path_str: Optional[str] = None) -> pd.DataFrame:
+    """Tai va cache du lieu OHLCV kem chi bao ky thuat tu CSDL chi dinh."""
+    loader = DataLoader(db_path=db_path_str) if DataLoader else None
+    try:
+        return load_candlestick_data(indicator_key=asset, timeframe=timeframe, compute_ta=True, loader=loader)
+    finally:
+        if loader and hasattr(loader, "close"):
+            loader.close()
 
 
 @st.cache_data(show_spinner=False)
-def get_cached_aligned_returns() -> pd.DataFrame:
-    """Tai va cache ma tran log_return da can chinh."""
-    return load_aligned_returns()
+def get_cached_aligned_returns(db_path_str: Optional[str] = None) -> pd.DataFrame:
+    """Tai va cache ma tran log_return da can chinh tu CSDL chi dinh."""
+    loader = DataLoader(db_path=db_path_str) if DataLoader else None
+    try:
+        return load_aligned_returns(loader=loader)
+    finally:
+        if loader and hasattr(loader, "close"):
+            loader.close()
 
 
 @st.cache_data(show_spinner=False)
-def get_cached_macro_events() -> pd.DataFrame:
-    """Tai va cache danh muc su kien vi mo tu DuckDB."""
-    return load_macro_events()
+def get_cached_macro_events(db_path_str: Optional[str] = None) -> pd.DataFrame:
+    """Tai va cache danh muc su kien vi mo tu DuckDB chi dinh."""
+    loader = DataLoader(db_path=db_path_str) if DataLoader else None
+    try:
+        return load_macro_events(loader=loader)
+    finally:
+        if loader and hasattr(loader, "close"):
+            loader.close()
 
 
 @st.cache_data(show_spinner=False)
-def get_cached_sector_data() -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Tai va cache du lieu suc manh 5 nganh tru cot va VN-Index."""
-    return load_sector_data()
+def get_cached_sector_data(db_path_str: Optional[str] = None) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Tai va cache du lieu suc manh 5 nganh tru cot va VN-Index tu DuckDB."""
+    loader = DataLoader(db_path=db_path_str) if DataLoader else None
+    try:
+        return load_sector_data(loader=loader)
+    finally:
+        if loader and hasattr(loader, "close"):
+            loader.close()
 
 
 @st.cache_data(show_spinner=False)
-def get_cached_sector_betas() -> pd.DataFrame:
+def get_cached_sector_betas(db_path_str: Optional[str] = None) -> pd.DataFrame:
     """Tinh toan va cache he so Beta va do nhay vi mo cho 5 co phieu nganh."""
-    return compute_sector_macro_betas()
+    loader = DataLoader(db_path=db_path_str) if DataLoader else None
+    try:
+        return compute_sector_macro_betas(loader=loader)
+    finally:
+        if loader and hasattr(loader, "close"):
+            loader.close()
 
 
 # ------------------------------------------------------------------------------
@@ -172,7 +205,7 @@ def get_cached_sector_betas() -> pd.DataFrame:
 # ------------------------------------------------------------------------------
 def compute_summary_kpis(df: pd.DataFrame) -> Dict[str, Any]:
     """
-    Tinh toan 4 chi so KPI co ban hien thi tren hang tren cung cua Dashboard (Stephen Few):
+    Tinh toan 4 chi so KPI co ban (Stephen Few) phuc vu che do standalone:
     1. Gia dong cua moi nhat (kem ngay giao dich).
     2. Thay doi trong ngay (Delta Price & % Return).
     3. Tang truong qua 1 nam (1-Year YoY Return).
@@ -225,152 +258,186 @@ def compute_summary_kpis(df: pd.DataFrame) -> Dict[str, Any]:
 
 
 # ------------------------------------------------------------------------------
-# 4. GIAO DIEN UI CHINH: MARKET EXPLORER (DAP UNG TRUOC TAB 1 CHO DASHBOARD)
+# 4. GIAO DIEN UI CHINH: MARKET EXPLORER (DAP UNG TAB 1 DASHBOARD & STANDALONE)
 # ------------------------------------------------------------------------------
-def render_market_explorer(in_tab: bool = True):
+def render_market_explorer(
+    in_tab: bool = True,
+    db_path: Optional[Union[str, Path]] = None,
+    date_range: Optional[Tuple[pd.Timestamp, pd.Timestamp]] = None,
+    dark_mode: bool = False,
+) -> None:
     """
-    Ham render toan bo giao dien Tab 1: Market Explorer (Kham pha & Giam sat Thi truong).
-    San sang de Thanh vien 7 nhung truc tiep vao ung dung chinh src/08_web_dashboard/.
+    Render giao dien Tab 1: Market Explorer.
+    - in_tab=True: Tu dong tat cac widget st.sidebar va 4 the KPI trung lap,
+      tich hop Thanh dieu khien noi tuyen (In-Tab Control Bar) va lien ket Live DuckDB.
+    - in_tab=False: Chay standalone voi Sidebar doc lap.
+    """
+    db_path_str = str(db_path) if db_path is not None else None
 
-    Phan cap thi giac Stephen Few:
-    - Sidebar: Bo loc dieu huong (Tai san, Khung thoi gian, Chi bao, Cua so Rolling).
-    - Top Cards: 4 the KPI tong hop.
-    - Central Stage: Bieu do nen Candlestick + Volume + Event Annotations.
-    - Deep-dive Area: 2 cot song song (Correlation Heatmap & Violin/Ridge Distribution).
-    """
     # 1. Quet danh muc tai san dong tu Lakehouse
     available_assets = get_available_assets()
     if not available_assets:
         available_assets = DEFAULT_ASSETS
 
-    # 2. Thanh dieu huong ben (Sidebar)
-    st.sidebar.markdown("### ⚙️ Bộ lọc & Điều hướng (Market Monitor)")
+    # 2. Dieu khien (In-Tab vs Sidebar)
+    timeframe_map = {"Ngày (D)": "D", "Tuần (W)": "W", "Tháng (M)": "M"}
 
-    # Chon tai san
-    default_asset_idx = available_assets.index("VNINDEX") if "VNINDEX" in available_assets else 0
-    selected_asset = st.sidebar.selectbox(
-        "📊 Chọn tài sản theo dõi:",
-        options=available_assets,
-        index=default_asset_idx,
-        help="Danh mục tài sản được đồng bộ tự động từ bảng dim_indicator trong Lakehouse DuckDB",
-    )
+    if in_tab:
+        # Bố trí In-Tab Control Bar gọn trong 1 hàng (tránh xung đột Sidebar chung P08)
+        ctrl_col1, ctrl_col2, ctrl_col3, ctrl_col4 = st.columns([1.5, 1.2, 1.8, 1.2])
+
+        with ctrl_col1:
+            default_asset_idx = available_assets.index("VNINDEX") if "VNINDEX" in available_assets else 0
+            selected_asset = st.selectbox(
+                "📊 Chọn tài sản khảo sát:",
+                options=available_assets,
+                index=default_asset_idx,
+                key="tab1_asset_selector",
+                help="Danh mục tài sản nạp động từ CSDL DuckDB (VNINDEX, USDVND, VCB, FPT, HPG...)",
+            )
+
+        with ctrl_col2:
+            selected_tf_label = st.selectbox(
+                "⏱️ Khung thời gian:",
+                options=list(timeframe_map.keys()),
+                index=0,
+                key="tab1_tf_selector",
+            )
+            timeframe_code = timeframe_map[selected_tf_label]
+
+        with ctrl_col3:
+            st.markdown("<p style='font-size:12px; margin-bottom:4px; font-weight:600;'>📈 Lớp phủ kỹ thuật:</p>", unsafe_allow_html=True)
+            chk_col1, chk_col2, chk_col3 = st.columns(3)
+            with chk_col1:
+                show_sma = st.checkbox("SMA", value=True, key="tab1_chk_sma", help="SMA 20 & SMA 50")
+            with chk_col2:
+                show_bollinger = st.checkbox("Bollinger", value=True, key="tab1_chk_bb", help="Dải Bollinger Bands (20, 2σ)")
+            with chk_col3:
+                show_events = st.checkbox("Sự kiện", value=True, key="tab1_chk_events", help="Cột mốc biến cố vĩ mô")
+            show_slider = False
+
+        with ctrl_col4:
+            rolling_window = st.selectbox(
+                "🔄 Cửa sổ tương quan (W):",
+                options=[30, 60, 90, 180],
+                index=1,
+                key="tab1_window_selector",
+                help="Số phiên giao dịch trượt để tính toán hệ số tương quan chéo Pearson",
+            )
+    else:
+        # Che do Standalone
+        st.sidebar.markdown("### ⚙️ Bộ lọc & Điều hướng (Market Monitor)")
+        default_asset_idx = available_assets.index("VNINDEX") if "VNINDEX" in available_assets else 0
+        selected_asset = st.sidebar.selectbox("📊 Chọn tài sản theo dõi:", options=available_assets, index=default_asset_idx)
+        selected_tf_label = st.sidebar.radio("⏱️ Khung thời gian nến:", options=list(timeframe_map.keys()), index=0, horizontal=True)
+        timeframe_code = timeframe_map[selected_tf_label]
+        show_sma = st.sidebar.checkbox("Hiển thị SMA 20 & SMA 50", value=True)
+        show_bollinger = st.sidebar.checkbox("Hiển thị dải Bollinger Bands (20, 2σ)", value=True)
+        show_events = st.sidebar.checkbox("Chú thích Biến cố Vĩ mô (dim_events)", value=True)
+        show_slider = st.sidebar.checkbox("Thanh trượt thời gian (Range Slider)", value=False)
+        rolling_window = st.sidebar.select_slider("Độ rộng cửa sổ lăn (Rolling Window W):", options=[30, 60, 90, 180], value=60)
 
     meta = get_asset_metadata(selected_asset)
     asset_name = meta.get("name", selected_asset)
     unit = meta.get("unit", "Điểm")
 
-    # Chon khung thoi gian
-    timeframe_map = {"Ngày (Daily)": "D", "Tuần (Weekly)": "W", "Tháng (Monthly)": "M"}
-    selected_tf_label = st.sidebar.radio(
-        "⏱️ Khung thời gian nến:",
-        options=list(timeframe_map.keys()),
-        index=0,
-        horizontal=True,
-    )
-    timeframe_code = timeframe_map[selected_tf_label]
+    # 3. Nạp dữ liệu động từ DuckDB (kết nối Speed Layer Live 2025–2026 nếu có)
+    df_ohlcv = get_cached_candlestick_data(selected_asset, timeframe=timeframe_code, db_path_str=db_path_str)
+    events_df = get_cached_macro_events(db_path_str=db_path_str)
+    returns_df = get_cached_aligned_returns(db_path_str=db_path_str)
+    df_sector, df_vni = get_cached_sector_data(db_path_str=db_path_str)
+    df_betas = get_cached_sector_betas(db_path_str=db_path_str)
 
-    # Tuy chon chi bao ky thuat
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("##### 📈 Chỉ báo Kỹ thuật & Sự kiện:")
-    show_sma = st.sidebar.checkbox("Hiển thị SMA 20 & SMA 50", value=True)
-    show_bollinger = st.sidebar.checkbox("Hiển thị dải Bollinger Bands (20, 2σ)", value=True)
-    show_events = st.sidebar.checkbox("Chú thích Biến cố Vĩ mô (dim_events)", value=True)
-    show_slider = st.sidebar.checkbox("Thanh trượt thời gian (Range Slider)", value=True)
+    # 4. Lọc theo date_range toàn cục (từ Sidebar chung Dashboard)
+    if date_range is not None and len(date_range) == 2:
+        start_dt = pd.to_datetime(date_range[0])
+        end_dt = pd.to_datetime(date_range[1])
 
-    # Tuy chon tuong quan
-    st.sidebar.markdown("---")
-    st.sidebar.markdown("##### 🔄 Cấu hình Ma trận Tương quan:")
-    rolling_window = st.sidebar.select_slider(
-        "Độ rộng cửa sổ lăn (Rolling Window W):",
-        options=[30, 60, 90, 180],
-        value=60,
-        help="Số phiên giao dịch trượt để tính toán hệ số tương quan chéo Pearson",
-    )
+        if not df_ohlcv.empty and "date" in df_ohlcv.columns:
+            df_ohlcv = df_ohlcv[(df_ohlcv["date"] >= start_dt) & (df_ohlcv["date"] <= end_dt)].reset_index(drop=True)
+        if not returns_df.empty and "date" in returns_df.columns:
+            returns_df = returns_df[(returns_df["date"] >= start_dt) & (returns_df["date"] <= end_dt)].reset_index(drop=True)
+        if not df_sector.empty and "date" in df_sector.columns:
+            df_sector = df_sector[(df_sector["date"] >= start_dt) & (df_sector["date"] <= end_dt)].reset_index(drop=True)
+        if not df_vni.empty and "date" in df_vni.columns:
+            df_vni = df_vni[(df_vni["date"] >= start_dt) & (df_vni["date"] <= end_dt)].reset_index(drop=True)
 
-    # --------------------------------------------------------------------------
-    # 3. NAP DU LIEU
-    # --------------------------------------------------------------------------
-    df_ohlcv = get_cached_candlestick_data(selected_asset, timeframe=timeframe_code)
-    events_df = get_cached_macro_events()
-    returns_df = get_cached_aligned_returns()
-
-    # --------------------------------------------------------------------------
-    # 4. HANG TREN: 4 THE KPI TOM TAT (STEPHEN FEW SUMMARY CARDS)
-    # --------------------------------------------------------------------------
     kpis = compute_summary_kpis(df_ohlcv)
 
-    col1, col2, col3, col4 = st.columns(4)
-
-    with col1:
-        st.metric(
-            label=f"Giá mới nhất ({unit})",
-            value=f"{kpis['latest_price']:,.2f}",
-            delta=f"Cập nhật: {kpis['latest_date']}",
-            delta_color="off",
-        )
-
-    with col2:
-        diff_sign = "+" if kpis["daily_diff"] >= 0 else ""
-        st.metric(
-            label="Biến động trong phiên",
-            value=f"{diff_sign}{kpis['daily_diff']:,.2f}",
-            delta=f"{kpis['daily_pct']:+.2f}%",
-        )
-
-    with col3:
-        yoy_sign = "+" if kpis["yoy_pct"] >= 0 else ""
-        st.metric(
-            label="Tăng trưởng 1 năm (YoY)",
-            value=f"{yoy_sign}{kpis['yoy_pct']:.2f}%",
-            delta="So cùng kỳ năm trước",
-            delta_color="normal" if kpis["yoy_pct"] >= 0 else "inverse",
-        )
-
-    with col4:
-        st.metric(
-            label="Biến động lịch sử 30 phiên",
-            value=f"{kpis['vol_30']:.2f}%",
-            delta="Annualized Volatility",
-            delta_color="off",
-        )
-
-    st.markdown("<hr style='margin: 10px 0 20px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
+    # Nếu chạy standalone, hiển thị hàng 4 thẻ KPI
+    if not in_tab:
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            st.metric(label=f"Giá mới nhất ({unit})", value=f"{kpis['latest_price']:,.2f}", delta=f"Cập nhật: {kpis['latest_date']}", delta_color="off")
+        with col2:
+            diff_sign = "+" if kpis["daily_diff"] >= 0 else ""
+            st.metric(label="Biến động trong phiên", value=f"{diff_sign}{kpis['daily_diff']:,.2f}", delta=f"{kpis['daily_pct']:+.2f}%")
+        with col3:
+            yoy_sign = "+" if kpis["yoy_pct"] >= 0 else ""
+            st.metric(label="Tăng trưởng 1 năm (YoY)", value=f"{yoy_sign}{kpis['yoy_pct']:.2f}%", delta="So cùng kỳ", delta_color="normal" if kpis["yoy_pct"] >= 0 else "inverse")
+        with col4:
+            st.metric(label="Biến động lịch sử 30 phiên", value=f"{kpis['vol_30']:.2f}%", delta="Annualized Volatility", delta_color="off")
+        st.markdown("<hr style='margin: 10px 0 15px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
 
     # --------------------------------------------------------------------------
-    # 5. KHU VUC TRUNG TAM: BIEU DO NEN CANDLESTICK + VOLUME + EVENT ANNOTATIONS
+    # 5. KHU VUC TRUNG TAM: 3 SUB-TABS TRUC QUAN MACH KINH DOANH
     # --------------------------------------------------------------------------
-    view_mode = st.radio(
-        "Chế độ hiển thị chính:",
-        options=[
-            "Nến Kỹ thuật & Khối lượng (OHLCV)",
-            "Phân Hóa Sức Mạnh & Beta 5 Ngành (Bluechips)",
-            "Lọc Liên kết Sự kiện (Linked Views / Brush-and-Link)",
-        ],
-        horizontal=True,
-    )
+    main_tab1, main_tab2, main_tab3 = st.tabs([
+        "🕯️ Diễn Biến Giá & Nến Kỹ Thuật OHLCV",
+        "🏆 Phân Hóa Sức Mạnh & Độ Nhạy Beta 5 Ngành",
+        "🔍 Phóng To Cửa Sổ Biến Cố Vĩ Mô - Linked Views",
+    ])
 
-    if view_mode == "Nến Kỹ thuật & Khối lượng (OHLCV)":
-        fig_candle = plot_candlestick(
-            df=df_ohlcv,
-            indicator_key=selected_asset,
-            timeframe=timeframe_code,
-            show_sma=show_sma,
-            show_bollinger=show_bollinger,
-            show_volume=True,
-            show_slider=show_slider,
-            show_rangeselector=True,
-            show_direct_label=True,
-            height=600,
-        )
+    # --------------------------------------------------------------------------
+    # SUB-TAB 1: NEN OHLCV & CHI BAO
+    # --------------------------------------------------------------------------
+    with main_tab1:
+        if not df_ohlcv.empty:
+            fig_candle = plot_candlestick(
+                df=df_ohlcv,
+                indicator_key=selected_asset,
+                timeframe=timeframe_code,
+                show_sma=show_sma,
+                show_bollinger=show_bollinger,
+                show_volume=True,
+                show_slider=show_slider,
+                show_rangeselector=True,
+                show_direct_label=True,
+                height=560,
+                dark_mode=dark_mode,
+            )
 
-        # Nhung su kien vi mo neu duoc bat
-        if show_events and not events_df.empty:
-            fig_candle = add_event_annotations_to_figure(fig_candle, events=events_df, row=1, col=1)
+            # Chú thích sự kiện vĩ mô nếu được bật
+            if show_events and not events_df.empty:
+                fig_candle = add_event_annotations_to_figure(fig_candle, events=events_df, row=1, col=1)
 
-        st.plotly_chart(fig_candle, use_container_width=True)
+            st.plotly_chart(fig_candle, use_container_width=True)
 
-    elif view_mode == "Phân Hóa Sức Mạnh & Beta 5 Ngành (Bluechips)":
-        # Che do Phan hoa 5 Co phieu Bluechips Tru cot (VCB, FPT, HPG, VIC, MWG)
+            # Story Callout: Tự động phân tích xu hướng kỹ thuật
+            if len(df_ohlcv) >= 50 and "sma_20" in df_ohlcv.columns and "sma_50" in df_ohlcv.columns:
+                last_row = df_ohlcv.iloc[-1]
+                s20 = last_row["sma_20"]
+                s50 = last_row["sma_50"]
+                c = last_row["close"]
+                trend_state = "Tăng giá trung hạn (SMA 20 > SMA 50)" if s20 >= s50 else "Điều chỉnh / Tích lũy (SMA 20 < SMA 50)"
+                pos_state = "nằm trên cả 2 đường MA" if c > max(s20, s50) else ("nằm dưới 2 đường MA" if c < min(s20, s50) else "dao động giằng co giữa 2 đường MA")
+                trend_detail = f"{trend_state}, thị giá hiện tại ({c:,.2f}) {pos_state}."
+            else:
+                trend_detail = "Đang tích lũy theo chu kỳ dữ liệu."
+
+            st.info(
+                f"💡 **Nhận định Diễn biến Kỹ thuật ({asset_name}):** "
+                f"Phiên gần nhất đóng cửa tại **{kpis['latest_price']:,.2f} {unit}** ({kpis['daily_pct']:+.2f}%), "
+                f"biến động lịch sử 30 phiên đạt **{kpis['vol_30']:.2f}%** (Annualized Volatility). "
+                f"Trạng thái kỹ thuật: **{trend_detail}**"
+            )
+        else:
+            st.warning(f"Không có dữ liệu nến OHLCV cho {selected_asset} trong khoảng thời gian đã chọn.")
+
+    # --------------------------------------------------------------------------
+    # SUB-TAB 2: PHAN HOA 5 NGANH & MA TRAN BETA
+    # --------------------------------------------------------------------------
+    with main_tab2:
         sub_col1, sub_col2 = st.columns([2, 1])
         with sub_col1:
             calc_mode_label = st.radio(
@@ -380,21 +447,22 @@ def render_market_explorer(in_tab: bool = True):
                     "Lợi suất vượt trội lũy kế vs VN-Index (Excess Return %)",
                 ],
                 horizontal=True,
+                key="tab1_calc_mode",
             )
             calc_mode = "rebased_100" if "Base-100" in calc_mode_label else "excess_cum_pct"
 
         with sub_col2:
             st.caption(
-                "ℹ️ **Direct Labeling (Edward Tufte):** Nhãn tên 5 ngành được gắn trực tiếp ở điểm kết thúc đường biểu diễn để triệt tiêu phụ thuộc chú thích rời."
+                "ℹ️ **Direct Labeling (Edward Tufte):** Nhãn tên 5 ngành được gắn trực tiếp ở điểm kết thúc đường biểu diễn kèm thuật toán chống đè chữ."
             )
 
-        df_sector, df_vni = get_cached_sector_data()
         if not df_sector.empty and not df_vni.empty:
             fig_sector = build_sector_relative_strength_chart(
                 df_sector=df_sector,
                 df_vni=df_vni,
                 mode=calc_mode,
-                height=520,
+                height=500,
+                dark_mode=dark_mode,
             )
             st.plotly_chart(fig_sector, use_container_width=True)
 
@@ -404,9 +472,8 @@ def render_market_explorer(in_tab: bool = True):
                 "và Tỷ giá USD/VND (FX Beta) theo mô hình CAPM đa nhân tố kết hợp."
             )
 
-            df_betas = get_cached_sector_betas()
             if not df_betas.empty:
-                fig_betas = build_sector_beta_chart(df_betas, height=380)
+                fig_betas = build_sector_beta_chart(df_betas, height=380, dark_mode=dark_mode)
                 st.plotly_chart(fig_betas, use_container_width=True)
 
                 display_cols = {
@@ -422,35 +489,77 @@ def render_market_explorer(in_tab: bool = True):
                 st.dataframe(summary_df, use_container_width=True, hide_index=True)
             else:
                 st.info("Chưa thể tính toán ma trận Beta vĩ mô cho 5 ngành.")
-        else:
-            st.warning("Chưa nạp được dữ liệu 5 mã bluechips từ Gold Lakehouse.")
 
-    else:
-        # Che do Linked Views
-        col_evt_select, col_win_select = st.columns([3, 1])
-        with col_evt_select:
-            event_options = {row["event_key"]: f"{row['event_date'].strftime('%d/%m/%Y')} - {row['event_name']} ({row['impact_level']})" for _, row in events_df.iterrows()}
-            chosen_evt_key = st.selectbox(
-                "Chọn sự kiện vĩ mô cần phóng to cửa sổ:",
-                options=list(event_options.keys()),
-                format_func=lambda k: event_options.get(k, k),
+            st.info(
+                "💡 **Kết luận Phân hóa Ngành & Độ nhạy Vĩ mô (Domain Takeaway):**\n"
+                "- **Dẫn dắt tăng trưởng:** Ngành Công nghệ (FPT) duy trì hiệu suất vượt trội lũy kế so với toàn thị trường nhờ tăng trưởng lợi nhuận cốt lõi bền vững.\n"
+                "- **Trụ đỡ thị trường:** Ngành Ngân hàng (VCB) có hệ số tương quan và Market Beta cao nhất (~0.8 – 1.0), giữ vai trò điều tiết chỉ số VN-Index.\n"
+                "- **Độ nhạy Chu kỳ Vĩ mô:** Ngành Thép (HPG) có Beta biến động mạnh theo chu kỳ giá hàng hóa thế giới; trong khi Tỷ giá USD/VND (FX Beta) tác động trái chiều giữa nhóm doanh nghiệp có nợ vay ngoại tệ và nhóm xuất khẩu."
             )
-        with col_win_select:
-            window_days = st.slider("Cửa sổ tác động (± ngày):", min_value=5, max_value=30, value=14, step=1)
-
-        fig_linked = plot_linked_event_view(
-            df=df_ohlcv,
-            event_key=chosen_evt_key,
-            window_days=window_days,
-            indicator_key=selected_asset,
-            height=680,
-        )
-        st.plotly_chart(fig_linked, use_container_width=True)
+        else:
+            st.warning("Chưa nạp được dữ liệu 5 mã bluechips từ DuckDB Lakehouse.")
 
     # --------------------------------------------------------------------------
-    # 6. KHU VUC CHUYEN SAU: BO CUC 2 COT SONG SONG (STEPHEN FEW DUAL LAYOUT)
+    # SUB-TAB 3: LINKED VIEWS (BRUSH-AND-LINK)
     # --------------------------------------------------------------------------
-    st.markdown("<hr style='margin: 15px 0 20px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
+    with main_tab3:
+        if not events_df.empty:
+            col_evt_select, col_win_select = st.columns([3, 1])
+            with col_evt_select:
+                event_options = {
+                    row["event_key"]: f"{row['event_date'].strftime('%d/%m/%Y')} - {row['event_name']} ({row['impact_level']})"
+                    for _, row in events_df.iterrows()
+                }
+                chosen_evt_key = st.selectbox(
+                    "Chọn sự kiện vĩ mô cần phóng to cửa sổ:",
+                    options=list(event_options.keys()),
+                    format_func=lambda k: event_options.get(k, k),
+                    key="tab1_chosen_evt",
+                )
+            with col_win_select:
+                window_days = st.slider("Cửa sổ tác động (± ngày):", min_value=5, max_value=30, value=14, step=1, key="tab1_evt_win")
+
+            # Xac dinh thong tin su kien da chon
+            sel_matches = events_df[events_df["event_key"] == chosen_evt_key]
+            sel_event = sel_matches.iloc[0] if not sel_matches.empty else events_df.iloc[0]
+            sel_date = sel_event["event_date"]
+
+            # Hien thi 4 the Metric dinh luong truoc khi ve bieu do
+            if not df_ohlcv.empty:
+                metrics = calculate_event_window_metrics(df_ohlcv, sel_date, window_days=window_days)
+                m_col1, m_col2, m_col3, m_col4 = st.columns(4)
+                with m_col1:
+                    st.metric("Lợi suất Cửa sổ Sự kiện", f"{metrics['cumulative_return']:+.2%}", delta=f"±{window_days} ngày")
+                with m_col2:
+                    st.metric("Lợi suất Sau Cú sốc", f"{metrics['post_shock_return']:+.2%}", delta=f"+{window_days} ngày sau T")
+                with m_col3:
+                    st.metric("Sụt giảm Tối đa (Max DD)", f"{metrics['max_drawdown']:.2%}", delta="Rủi ro cú sốc", delta_color="inverse")
+                with m_col4:
+                    st.metric("Đột biến Khối lượng (Vol Surge)", f"{metrics['volume_surge']:.2f}x", delta="So bình quân 20 phiên")
+
+            fig_linked = plot_linked_event_view(
+                df=df_ohlcv,
+                event_key=chosen_evt_key,
+                window_days=window_days,
+                indicator_key=selected_asset,
+                height=660,
+                dark_mode=dark_mode,
+            )
+            st.plotly_chart(fig_linked, use_container_width=True)
+
+            st.info(
+                f"💡 **Phân tích Tác động Biến cố ({sel_event.get('event_name', '')}):** "
+                f"Thị trường phản ứng với mức sụt giảm tối đa (Max Drawdown) là **{metrics['max_drawdown']:.2%}**, "
+                f"thanh khoản giao dịch đột biến gấp **{metrics['volume_surge']:.2f} lần** mức bình thường. "
+                f"Sau cú sốc, mức phục hồi đạt **{metrics['post_shock_return']:+.2%}**, minh chứng cho hiệu ứng hấp thụ thông tin và tái cân bằng thị trường."
+            )
+        else:
+            st.warning("Không có dữ liệu sự kiện vĩ mô.")
+
+    # --------------------------------------------------------------------------
+    # 6. KHU VUC CHUYEN SAU: BO CUC 2 COT SONG SONG KEM CAU NOI STORYTELLING
+    # --------------------------------------------------------------------------
+    st.markdown("<hr style='margin: 20px 0 20px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
     st.markdown("### 🔬 Phân tích Chuyên sâu: Tương quan Đa tài sản & Phân phối Rủi ro Đuôi")
 
     deep_col1, deep_col2 = st.columns([1, 1])
@@ -471,6 +580,7 @@ def render_market_explorer(in_tab: bool = True):
                     target_date=actual_dt,
                     window=rolling_window,
                     height=460,
+                    dark_mode=dark_mode,
                 )
                 st.plotly_chart(fig_heatmap, use_container_width=True)
             else:
@@ -478,22 +588,28 @@ def render_market_explorer(in_tab: bool = True):
 
         with corr_subtab2:
             if not returns_df.empty:
-                # Chon cap tai san de theo doi
                 available_cols = [c for c in returns_df.columns if c != "date"]
                 col_p1, col_p2 = st.columns(2)
                 with col_p1:
-                    p1 = st.selectbox("Tài sản 1:", available_cols, index=0, key="corr_p1")
+                    p1 = st.selectbox("Tài sản 1:", available_cols, index=0, key="tab1_corr_p1")
                 with col_p2:
                     p2_idx = 1 if len(available_cols) > 1 else 0
-                    p2 = st.selectbox("Tài sản 2:", available_cols, index=p2_idx, key="corr_p2")
+                    p2 = st.selectbox("Tài sản 2:", available_cols, index=p2_idx, key="tab1_corr_p2")
 
                 fig_pair = plot_rolling_correlation_series(
                     returns_df=returns_df,
                     pairs=[(p1, p2)],
                     window=rolling_window,
                     height=460,
+                    dark_mode=dark_mode,
                 )
                 st.plotly_chart(fig_pair, use_container_width=True)
+
+        st.caption(
+            "💡 **Cầu nối Phương pháp luận:** Hệ số tương quan chéo giữa VN-Index, Tỷ giá USD/VND, Dầu WTI "
+            "và Lợi suất TPCP Mỹ biến thiên mạnh mẽ qua các thời kỳ (thay vì cố định) $\\rightarrow$ "
+            "*Chứng minh giả định tương quan bất biến bị vi phạm, bắt buộc phải triển khai Mô hình Vector Tự hồi quy Đa biến (VAR/VARX) ở Tab 3.*"
+        )
 
     # ------------------------------
     # COT 2: DISTRIBUTION & TAIL RISK
@@ -506,26 +622,33 @@ def render_market_explorer(in_tab: bool = True):
         ])
 
         with dist_subtab1:
-            fig_violin = plot_distribution_violin(
-                df=df_ohlcv,
-                asset=selected_asset,
-                group_by="regime",
-                height=460,
-            )
-            st.plotly_chart(fig_violin, use_container_width=True)
+            if not df_ohlcv.empty:
+                fig_violin = plot_distribution_violin(
+                    df=df_ohlcv,
+                    asset=selected_asset,
+                    group_by="regime",
+                    height=460,
+                    dark_mode=dark_mode,
+                )
+                st.plotly_chart(fig_violin, use_container_width=True)
+            else:
+                st.info("Không có dữ liệu để vẽ Violin Plot.")
 
         with dist_subtab2:
-            fig_ridge = plot_ridgeline_distribution(
-                df=df_ohlcv,
-                asset=selected_asset,
-                start_year=2015,
-                end_year=2024,
-                height=460,
-            )
-            st.plotly_chart(fig_ridge, use_container_width=True)
+            if not df_ohlcv.empty:
+                fig_ridge = plot_ridgeline_distribution(
+                    df=df_ohlcv,
+                    asset=selected_asset,
+                    start_year=2015,
+                    end_year=None,
+                    height=460,
+                    dark_mode=dark_mode,
+                )
+                st.plotly_chart(fig_ridge, use_container_width=True)
+            else:
+                st.info("Không có dữ liệu để vẽ Ridge Plot.")
 
         with dist_subtab3:
-            # Bang thong ke cac chi so bac cao theo chu ky
             if "log_return" in df_ohlcv.columns:
                 ret_series = df_ohlcv["log_return"].dropna()
                 stats_overall = compute_distribution_statistics(ret_series, name=f"{asset_name} (Toàn bộ)")
@@ -533,17 +656,21 @@ def render_market_explorer(in_tab: bool = True):
                 st.markdown(f"##### Thống kê Lợi suất: {asset_name}")
                 col_s1, col_s2 = st.columns(2)
                 with col_s1:
-                    st.write(f"• **Số phiên:** {stats_overall['count']:,}")
-                    st.write(f"• **Trung bình ngày:** {stats_overall['mean']:.4f} ({stats_overall['mean']:.2%})")
-                    st.write(f"• **Độ lệch chuẩn (Std):** {stats_overall['std']:.4f} ({stats_overall['std']:.2%})")
-                    st.write(f"• **Trung vị (Median):** {stats_overall['median']:.4f}")
+                    st.write(f"• **Số phiên:** {stats_overall.get('count', 0):,}")
+                    st.write(f"• **Trung bình ngày:** {stats_overall.get('mean', 0.0):.4f} ({stats_overall.get('mean', 0.0):.2%})")
+                    st.write(f"• **Độ lệch chuẩn (Std):** {stats_overall.get('std', 0.0):.4f} ({stats_overall.get('std', 0.0):.2%})")
+                    st.write(f"• **Trung vị (Median):** {stats_overall.get('median', 0.0):.4f}")
                 with col_s2:
-                    st.write(f"• **Độ xiên (Skewness):** `{stats_overall['skewness']:.2f}` (Lệch âm)")
-                    st.write(f"• **Độ nhọn (Kurtosis):** `{stats_overall['kurtosis']:.2f}` (Đuôi dày)")
-                    st.write(f"• **VaR 95% (1 phiên):** `{stats_overall['var_95']:.2%}`")
-                    st.write(f"• **CVaR 95% (Expected Shortfall):** `{stats_overall['cvar_95']:.2%}`")
+                    st.write(f"• **Độ xiên (Skewness):** `{stats_overall.get('skewness', 0.0):.2f}` (Lệch âm)")
+                    st.write(f"• **Độ nhọn (Kurtosis):** `{stats_overall.get('kurtosis', 0.0):.2f}` (Đuôi dày)")
+                    st.write(f"• **VaR 95% (1 phiên):** `{stats_overall.get('var_95', 0.0):.2%}`")
+                    st.write(f"• **CVaR 95% (Expected Shortfall):** `{stats_overall.get('cvar_95', 0.0):.2%}`")
 
-                st.caption("ℹ️ *Độ nhọn > 0 minh chứng cho hiện tượng đuôi dày (Fat-tailed / Leptokurtic), rủi ro sụt giảm bất đối xứng không thể phát hiện qua biểu đồ trung bình truyền thống.*")
+        st.caption(
+            "💡 **Cầu nối Phương pháp luận:** Phân phối lợi suất thực tế có độ lệch âm (Skewness < 0) "
+            "và hiện tượng đuôi dày (Excess Kurtosis > 0) thay đổi đột ngột giữa các chu kỳ $\\rightarrow$ "
+            "*Minh chứng bắt buộc phải thực hiện Phân rã Mùa vụ STL & Kiểm định Điểm gãy Cấu trúc Chow Test ở Tab 2 và Kiểm định Tính dừng ADF/KPSS ở Tab 6.*"
+        )
 
 
 # ------------------------------------------------------------------------------
@@ -558,9 +685,9 @@ class MarketExplorerComponent:
     def __init__(self, default_asset: str = "VNINDEX"):
         self.default_asset = default_asset
 
-    def render(self):
+    def render(self, db_path: Optional[Union[str, Path]] = None, date_range: Optional[Tuple[pd.Timestamp, pd.Timestamp]] = None, dark_mode: bool = False):
         """Render giao dien len trang Streamlit."""
-        render_market_explorer(in_tab=True)
+        render_market_explorer(in_tab=True, db_path=db_path, date_range=date_range, dark_mode=dark_mode)
 
 
 # ------------------------------------------------------------------------------
@@ -585,14 +712,11 @@ def main():
 
 
 if __name__ == "__main__":
-    # Neu chay bang 'streamlit run', Streamlit se tu dong thuc thi file nay
-    # Neu chay bang 'python market_explorer.py', se in huong dan
     import os
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    # Kiem tra xem co dang chay ben trong runtime cua Streamlit khong
     try:
         from streamlit.runtime.scriptrunner import get_script_run_ctx
         is_streamlit = get_script_run_ctx() is not None
@@ -603,7 +727,7 @@ if __name__ == "__main__":
         main()
     else:
         print("=" * 75)
-        print("KIEM TRA MODULE MARKET EXPLORER (COMMIT 6 - PHAN 6)")
+        print("KIEM TRA MODULE MARKET EXPLORER (COMMIT 5 - PHAN 6)")
         print("=" * 75)
         print("\n[OK] Module market_explorer.py da duoc dong goi hoan chinh!")
         print("   -> Tuan thu phan cap thi giac Stephen Few.")
