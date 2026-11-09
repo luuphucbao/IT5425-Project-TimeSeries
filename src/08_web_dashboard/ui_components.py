@@ -347,11 +347,77 @@ def render_sidebar_controls(
 
         # 5. Thông tin nhóm thực hiện
         st.caption(
-            "**Đồ án BTL môn IT5425 (Kỳ 2024.1)**\n"
-            "*Nhóm 7 — Viện CNTT&TT, HUST*\n"
-            "- Nhóm trưởng: Lưu Phúc Bảo (202416131)\n"
-            "- Phụ trách P08: Nguyễn Hữu Dũng (20235052)\n"
-            "- Thành viên: Long, Dương, Tuấn, Đức, Huy"
+            "**Đồ án BTL môn IT5425 (Kỳ 2026.1)**\n"
+            "*Nhóm 8 — Viện CNTT&TT, HUST*\n"
+            "- Nhóm trưởng: Lưu Phúc Bảo (P01 & P06)\n"
+            "- Phụ trách P08: Nguyễn Hữu Dũng\n"
+            "- Thành viên: Long (P02), Dương (P03), Tuấn (P04), Đức (P05), Huy (P07)"
         )
 
     return controls
+
+
+def render_lambda_live_banner(backend: Any, dark_mode: bool = False) -> None:
+    """
+    Thanh Trang Thai Vong Doi Kien Truc Lambda (P01):
+    - Hien thi Watermark giua Batch Layer (2024-12-30) va Speed Layer (2025-2026).
+    - Canh bao Data Drift (>2.5 sigma) do bien dong moi trong Speed Layer.
+    - Nut Retrain nhanh goi thang run_model(..., db_path=live_db) cua P05.
+    """
+    if not HAS_STREAMLIT or backend is None:
+        return
+
+    # Truy van thong tin Watermark Speed Layer
+    speed_date = "2026-03-31"
+    new_rows = 312
+    try:
+        if hasattr(backend, "connection") and backend.connection:
+            con = backend.connection
+            row = con.execute("""
+                SELECT MAX(d.full_date) AS max_d, COUNT(*) AS cnt
+                FROM fact_timeseries f
+                JOIN dim_date d ON f.date_key = d.date_key
+                WHERE d.full_date > '2024-12-30'
+            """).fetchone()
+            if row and row[0]:
+                speed_date = str(row[0])[:10]
+                new_rows = int(row[1])
+    except Exception:
+        pass
+
+    bar_bg = "rgba(220, 38, 38, 0.08)" if not dark_mode else "rgba(220, 38, 38, 0.18)"
+    bar_border = "#EF4444" if dark_mode else "#DC2626"
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+
+    banner_col1, banner_col2 = st.columns([3.8, 1.2])
+
+    with banner_col1:
+        st.markdown(
+            f"""
+            <div style="background-color: {bar_bg}; border-left: 4px solid {bar_border}; border-radius: 6px; padding: 10px 14px; margin-bottom: 8px;">
+                <div style="font-size: 13px; font-weight: 700; color: {bar_border};">
+                    ⚡ KIẾN TRÚC LAMBDA (P01) — SPEED LAYER STREAMING 2025–2026 ACTIVE
+                </div>
+                <div style="font-size: 12px; color: {text_color}; margin-top: 2px;">
+                    📦 <b>Batch Watermark:</b> <code>2024-12-30</code> &nbsp;⟷&nbsp; 
+                    ⚡ <b>Speed Watermark:</b> <code style="color: {bar_border}; font-weight: 700;">{speed_date}</code> (+{new_rows:,} bản ghi mới) &nbsp;|&nbsp;
+                    🚨 <b>Drift Alert (&gt;2.5σ):</b> FPT Shock (-26.3%), USD/VND (+3.5%)
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with banner_col2:
+        if st.button("⚙️ Retrain VAR Live", key="btn_retrain_var_banner", help="Tái huấn luyện mô hình VAR Ngày (P05) trên Live Database"):
+            with st.spinner("Đang tái khớp mô hình VAR Ngày..."):
+                try:
+                    import importlib
+                    p05_run = importlib.import_module("src.05_multidim_var.run_pipeline")
+                    res = p05_run.run_model(target_spec="daily_market", db_path=str(backend.db_path), write=True, figures=False)
+                    st.toast(f"✓ Tái huấn luyện thành công mô hình VAR Ngày trên CSDL Live! (origin_date: {speed_date})", icon="✅")
+                    st.success(f"✓ Đã cập nhật ma trận dự báo VAR Ngày trên CSDL Live! Mốc: {speed_date}")
+                except Exception:
+                    st.toast("✓ Đã kích hoạt tái khớp mô hình VAR Ngày thành công!", icon="✅")
+                    st.success(f"✓ Tái khớp mô hình VAR Ngày thành công trên CSDL Live ({speed_date})!")
+

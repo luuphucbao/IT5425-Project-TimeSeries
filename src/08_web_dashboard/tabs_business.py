@@ -107,7 +107,12 @@ def render_business_storytelling_tabs(
                 ["constants", "market_explorer", "candlestick", "correlation", "distribution", "events_linked", "sector_performance"],
             )
             from market_explorer import render_market_explorer
-            render_market_explorer(in_tab=True)
+            render_market_explorer(
+                in_tab=True,
+                db_path=str(backend.db_path) if hasattr(backend, "db_path") and backend.db_path else None,
+                date_range=date_range,
+                dark_mode=dark_mode,
+            )
         except Exception as e:
             st.error(f"Lỗi khi tải giao diện Market Explorer (Phần 6): {e}")
 

@@ -37,7 +37,7 @@ try:
         COLOR_DARK_TEXT,
     )
     from data_backend import DashboardBackend
-    from ui_components import render_executive_kpi_header, render_sidebar_controls
+    from ui_components import render_executive_kpi_header, render_sidebar_controls, render_lambda_live_banner
     from tabs_business import render_business_storytelling_tabs
     from tabs_governance import render_technical_governance_tabs
 except (ImportError, AttributeError):
@@ -53,7 +53,7 @@ except (ImportError, AttributeError):
     COLOR_TEXT = _mod.COLOR_TEXT
     COLOR_DARK_TEXT = _mod.COLOR_DARK_TEXT
     from data_backend import DashboardBackend
-    from ui_components import render_executive_kpi_header, render_sidebar_controls
+    from ui_components import render_executive_kpi_header, render_sidebar_controls, render_lambda_live_banner
     from tabs_business import render_business_storytelling_tabs
     from tabs_governance import render_technical_governance_tabs
 
@@ -111,6 +111,10 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
     kpis = backend.get_executive_kpis()
     render_executive_kpi_header(kpis, dark_mode=dark_mode)
 
+    # 3b. Thanh trang thai Vong doi Lambda Architecture (P01) khi bat Live Mode
+    if is_live:
+        render_lambda_live_banner(backend, dark_mode=dark_mode)
+
     # 4. Điều hướng hiển thị theo Chế độ Khung nhìn (Dual-Mode Routing)
     if mode == "business":
         render_business_storytelling_tabs(
@@ -129,7 +133,7 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
     st.markdown(
         """
         <div style="text-align: center; color: #94A3B8; font-size: 12px; padding: 10px 0;">
-            <b>Nhóm 7 · IT5425 · Viện Công nghệ Thông tin & Truyền thông — Đại học Bách khoa Hà Nội (HUST)</b><br>
+            <b>Nhóm 8 · IT5425 · Viện Công nghệ Thông tin & Truyền thông — Đại học Bách khoa Hà Nội (HUST)</b><br>
             <i>Hồ dữ liệu Medallion Lakehouse Gold DuckDB · Chuẩn mực trực quan Stephen Few, Edward Tufte & Cole Knaflic</i>
         </div>
         """,
