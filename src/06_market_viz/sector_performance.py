@@ -46,6 +46,10 @@ try:
         COLOR_TEXT,
         COLOR_SUBTEXT,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         COOLWARM_DIVERGING_SCALE,
         QUALITATIVE_PALETTE,
         BLUECHIP_ASSETS,
@@ -62,6 +66,10 @@ except (ImportError, ValueError):
         COLOR_TEXT,
         COLOR_SUBTEXT,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         COOLWARM_DIVERGING_SCALE,
         QUALITATIVE_PALETTE,
         BLUECHIP_ASSETS,
@@ -266,16 +274,47 @@ def compute_sector_macro_betas(
 # ------------------------------------------------------------------------------
 # 4. TRUC QUAN HOA BIEU DO SUC MANH TUONG DOI NGANH (DIRECT LABELING)
 # ------------------------------------------------------------------------------
+def _resolve_label_positions(items: List[Dict[str, Any]], min_gap: float) -> Dict[str, float]:
+    """
+    Chong va cham nhan doc (Vertical Collision Avoidance) cho Direct Labeling.
+    Nhan danh sach cac item kem 'key' va 'y', tra ve dict {key: resolved_y}.
+    Dam bao moi cap nhan lien ke cach nhau it nhat min_gap theo truc Y.
+    """
+    if not items:
+        return {}
+    if len(items) == 1:
+        return {items[0]["key"]: float(items[0]["y"])}
+
+    # Sap xep theo Y tang dan
+    sorted_items = sorted(items, key=lambda x: float(x["y"]))
+    resolved_y = [float(x["y"]) for x in sorted_items]
+
+    # Lan truyen day len de dam bao khoang cach toi thieu
+    for i in range(1, len(resolved_y)):
+        if resolved_y[i] - resolved_y[i - 1] < min_gap:
+            resolved_y[i] = resolved_y[i - 1] + min_gap
+
+    # Can bang lai trong tam (Center adjustment) de khong bi lech qua cao
+    orig_center = (float(sorted_items[0]["y"]) + float(sorted_items[-1]["y"])) / 2.0
+    new_center = (resolved_y[0] + resolved_y[-1]) / 2.0
+    shift = orig_center - new_center
+    resolved_y = [y + shift for y in resolved_y]
+
+    return {sorted_items[i]["key"]: resolved_y[i] for i in range(len(sorted_items))}
+
+
 def build_sector_relative_strength_chart(
     df_sector: pd.DataFrame,
     df_vni: pd.DataFrame,
     mode: str = "rebased_100",
     height: int = 580,
+    dark_mode: bool = False,
 ) -> go.Figure:
     """
     Ve bieu do So sanh Suc manh Tuong doi 5 Nganh tru cot Viet Nam.
     Tuan thu nguyen ly Edward Tufte:
     - Loai bo hop vien va chu thich thua, ghi nhan truc tiep o cuoi duong (Direct Labeling).
+    - Tich hop thuat toan chong de nhan doc _resolve_label_positions.
     - Ho tro 2 che do: 'rebased_100' (Chuan hoa goc 100) va 'excess_cum_pct' (Loi suat vuot troi vs VNI).
     """
     if df_sector.empty:
@@ -286,6 +325,7 @@ def build_sector_relative_strength_chart(
     fig = go.Figure()
 
     is_excess_mode = (mode.lower() == "excess_cum_pct")
+    label_candidates: List[Dict[str, Any]] = []
 
     # 1. Duong co so (Baseline): Trong mode rebased la duong VN-Index, trong excess la duong 0.0%
     if is_excess_mode:
@@ -296,33 +336,31 @@ def build_sector_relative_strength_chart(
                 x=[min_date, max_date],
                 y=[0.0, 0.0],
                 mode="lines",
-                line=dict(color="#64748B", width=1.5, dash="dash"),
+                line=dict(color="#94A3B8" if dark_mode else "#64748B", width=1.5, dash="dash"),
                 name="Mốc VN-Index (0.0% Excess)",
                 hoverinfo="skip",
             )
         )
     elif not df_vni.empty:
+        vni_color = "#94A3B8" if dark_mode else SECTOR_COLORS["VNINDEX"]
         fig.add_trace(
             go.Scatter(
                 x=df_vni["date"],
                 y=df_vni["rebased_100"],
                 mode="lines",
-                line=dict(color=SECTOR_COLORS["VNINDEX"], width=2.5, dash="dash"),
+                line=dict(color=vni_color, width=2.5, dash="dash"),
                 name="<b>VN-Index (Thị trường chung)</b>",
                 hovertemplate="<b>VN-Index:</b> %{y:.1f} điểm<extra></extra>",
             )
         )
-        # Direct Label cho VN-Index
         last_vni = df_vni.iloc[-1]
-        fig.add_annotation(
-            x=last_vni["date"],
-            y=last_vni["rebased_100"],
-            text=f" <b>VN-Index</b>: {last_vni['rebased_100']:.1f}",
-            showarrow=False,
-            xanchor="left",
-            yanchor="middle",
-            font=dict(color=SECTOR_COLORS["VNINDEX"], size=11, family="system-ui, sans-serif"),
-        )
+        label_candidates.append({
+            "key": "VNINDEX",
+            "date": last_vni["date"],
+            "y": float(last_vni["rebased_100"]),
+            "text": f"<b>VN-Index</b>: {last_vni['rebased_100']:.1f}",
+            "color": vni_color,
+        })
 
     # 2. Ve cac duong co phieu nganh
     tickers = df_sector["ticker"].unique()
@@ -348,23 +386,45 @@ def build_sector_relative_strength_chart(
             )
         )
 
-        # Direct Labeling o diem cuoi cua tung duong
+        # Gom ung vien de giai quyet va cham nhan
         last_row = sub.iloc[-1]
-        last_y = last_row["excess_cum_pct"] if is_excess_mode else last_row["rebased_100"]
+        last_y = float(last_row["excess_cum_pct"] if is_excess_mode else last_row["rebased_100"])
         sign_str = "+" if last_y > 0 and is_excess_mode else ""
-        label_text = f" <b>{ticker}</b> ({sector_name}): {sign_str}{last_y:.1f}"
+        label_candidates.append({
+            "key": ticker,
+            "date": last_row["date"],
+            "y": last_y,
+            "text": f"<b>{ticker}</b> ({sector_name}): {sign_str}{last_y:.1f}",
+            "color": color,
+        })
 
-        fig.add_annotation(
-            x=last_row["date"],
-            y=last_y,
-            text=label_text,
-            showarrow=False,
-            xanchor="left",
-            yanchor="middle",
-            font=dict(color=color, size=11, family="system-ui, sans-serif"),
-        )
+    # 3. Giai quyet va cham nhan doc (Vertical Collision Resolution)
+    if label_candidates:
+        all_y = [c["y"] for c in label_candidates]
+        y_span = max(all_y) - min(all_y) if len(all_y) > 1 else 10.0
+        min_gap = max(0.045 * y_span, 1.8 if is_excess_mode else 3.8)
+        resolved_dict = _resolve_label_positions(label_candidates, min_gap=min_gap)
 
-    # 3. Layout Tufte
+        for cand in label_candidates:
+            tgt_y = resolved_dict.get(cand["key"], cand["y"])
+            need_arrow = abs(tgt_y - cand["y"]) > 0.4
+            fig.add_annotation(
+                x=cand["date"],
+                y=tgt_y,
+                text=f" {cand['text']}",
+                showarrow=need_arrow,
+                arrowhead=1,
+                arrowsize=0.8,
+                arrowwidth=0.8,
+                arrowcolor=cand["color"],
+                ax=12 if need_arrow else 0,
+                ay=0,
+                xanchor="left",
+                yanchor="middle",
+                font=dict(color=cand["color"], size=11, family="system-ui, sans-serif"),
+            )
+
+    # 4. Layout Tufte
     title_text = (
         "<b>Lợi suất Vượt trội Tích lũy 5 Ngành Trụ cột so với VN-Index (Excess Cumulative Return %)</b>"
         if is_excess_mode
@@ -372,60 +432,80 @@ def build_sector_relative_strength_chart(
     )
     y_axis_title = "Lợi suất Vượt trội so với VN-Index (%)" if is_excess_mode else "Chỉ số Sức mạnh Tương đối (Base = 100)"
 
-    base_layout = get_tufte_layout(title=title_text, height=height)
+    base_layout = get_tufte_layout(title=title_text, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+    grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
+    line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
+
     fig.update_layout(
-        margin=dict(l=60, r=160, t=60, b=40),  # De khoang trong ben phai cho Direct Labeling
-        showlegend=True,
-        legend=dict(
-            orientation="h",
-            yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1.0,
-            font=dict(size=11),
-        ),
+        margin=dict(l=60, r=185, t=65, b=40),  # Du rong de chua nhan Direct Labeling khong bi cat
+        showlegend=False,  # Direct Labeling da thay the hoan toan Legend
     )
-    fig.update_yaxes(title=dict(text=y_axis_title, font=dict(size=12)))
+    fig.update_yaxes(
+        title=dict(text=y_axis_title, font=dict(size=12, color=text_color)),
+        showgrid=True,
+        gridcolor=grid_color,
+        zeroline=False,
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
+    )
+    fig.update_xaxes(
+        showgrid=True,
+        gridcolor=grid_color,
+        zeroline=False,
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
+    )
     return fig
 
 
 # ------------------------------------------------------------------------------
 # 5. TRUC QUAN HOA MA TRAN BETA & DO NHAY VI MO
 # ------------------------------------------------------------------------------
-def build_sector_beta_chart(df_betas: pd.DataFrame, height: int = 500) -> go.Figure:
+def build_sector_beta_chart(
+    df_betas: pd.DataFrame,
+    height: int = 500,
+    dark_mode: bool = False,
+) -> go.Figure:
     """
     Ve bieu do 2 panel ket hop:
     - Panel 1 (Trai - 52%): Heatmap do nhay cam va he so tuong quan vi mo cua 5 nganh.
     - Panel 2 (Phai - 48%): Grouped Bar Chart so sanh truc dien Market Beta (beta_vni)
       va FX Beta (beta_usdvnd) cua tung nganh.
+    - Tich hop shared_yaxes=True de chong tran chu truc Y vao Heatmap.
     """
     if df_betas.empty:
         fig = go.Figure()
         fig.update_layout(title="Không có dữ liệu Beta ngành.")
         return fig
 
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+    grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
+    line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
+
     fig = make_subplots(
         rows=1,
         cols=2,
         column_widths=[0.52, 0.48],
+        shared_yaxes=True,
         subplot_titles=[
-            "<b>Ma trận Tương quan Vĩ mô & Độ nhạy Ngành</b>",
-            "<b>Độ nhạy Market Beta (VN-Index) & FX Beta (USD/VND)</b>",
+            "<b>1. Ma trận Tương quan Vĩ mô 5 Ngành</b>",
+            "<b>2. Độ nhạy Market Beta (VNI) & FX Beta (USD/VND)</b>",
         ],
-        horizontal_spacing=0.14,
+        horizontal_spacing=0.06,
     )
 
-    # Label hang: Ticker + Ten nganh
+    # Label hang: Ticker + Ten nganh (Chi hien thi 1 lan ben trai nho shared_yaxes=True)
     y_labels = [f"{r['ticker']} - {r['sector']}" for _, r in df_betas.iterrows()]
 
-    # 1. Heatmap ma tran tuong quan vi mo (Panel 1)
-    heat_cols = ["beta_vni", "corr_vni", "beta_usdvnd", "corr_usdvnd", "corr_oil", "corr_sp500"]
-    heat_col_names = ["Market β", "Corr VNI", "FX β", "Corr FX", "Corr Dầu", "Corr S&P500"]
+    # 1. Heatmap ma tran he so tuong quan vi mo [-1, +1]
+    heat_cols = ["corr_vni", "corr_usdvnd", "corr_oil", "corr_us10y", "corr_sp500"]
+    heat_col_names = ["Corr VNI", "Corr FX", "Corr Dầu", "Corr US10Y", "Corr S&P500"]
     z_matrix = df_betas[heat_cols].values
 
     # Tao text ma tran dinh dang so
-    text_matrix = [[f"{val:.2f}" for val in row] for row in z_matrix]
+    text_matrix = [[f"{val:+.2f}" for val in row] for row in z_matrix]
 
     fig.add_trace(
         go.Heatmap(
@@ -434,21 +514,26 @@ def build_sector_beta_chart(df_betas: pd.DataFrame, height: int = 500) -> go.Fig
             y=y_labels,
             text=text_matrix,
             texttemplate="%{text}",
-            textfont=dict(size=11, family="system-ui, sans-serif"),
+            textfont=dict(size=11, family="system-ui, sans-serif", color=text_color),
             colorscale=COOLWARM_DIVERGING_SCALE,
+            zmin=-0.6,
+            zmax=0.6,
             zmid=0.0,
             showscale=False,
             hoverongaps=False,
-            hovertemplate="<b>%{y}</b><br>Chỉ số: %{x}<br>Giá trị: %{z:.3f}<extra></extra>",
+            hovertemplate="<b>%{y}</b><br>Chỉ số: %{x}<br>Hệ số tương quan: %{z:+.3f}<extra></extra>",
         ),
         row=1,
         col=1,
     )
 
-    # 2. Grouped Horizontal Bar Chart (Panel 2)
+    # 2. Grouped Horizontal Bar Chart (Panel 2): Bieu dien Beta rieng biet
     tickers_list = df_betas["ticker"].tolist()
     beta_vni_vals = df_betas["beta_vni"].tolist()
     beta_fx_vals = df_betas["beta_usdvnd"].tolist()
+
+    bar_vni_color = "#38BDF8" if dark_mode else "#102C57"
+    bar_fx_color = "#2DD4BF" if dark_mode else "#0D9488"
 
     fig.add_trace(
         go.Bar(
@@ -456,9 +541,10 @@ def build_sector_beta_chart(df_betas: pd.DataFrame, height: int = 500) -> go.Fig
             x=beta_vni_vals,
             orientation="h",
             name="Market Beta (β VNI)",
-            marker=dict(color="#102C57"),
+            marker=dict(color=bar_vni_color),
             text=[f"{v:.2f}" for v in beta_vni_vals],
             textposition="auto",
+            textfont=dict(color="#FFFFFF", size=10),
             hovertemplate="<b>%{y}</b><br>Market Beta: %{x:.2f}<extra></extra>",
         ),
         row=1,
@@ -471,9 +557,10 @@ def build_sector_beta_chart(df_betas: pd.DataFrame, height: int = 500) -> go.Fig
             x=beta_fx_vals,
             orientation="h",
             name="FX Sensitivity (β USD/VND)",
-            marker=dict(color="#0D9488"),
+            marker=dict(color=bar_fx_color),
             text=[f"{v:.2f}" for v in beta_fx_vals],
             textposition="auto",
+            textfont=dict(color="#FFFFFF", size=10),
             hovertemplate="<b>%{y}</b><br>FX Beta: %{x:.2f}<extra></extra>",
         ),
         row=1,
@@ -484,10 +571,11 @@ def build_sector_beta_chart(df_betas: pd.DataFrame, height: int = 500) -> go.Fig
     fig.add_vline(
         x=1.0,
         line_dash="dot",
-        line_color="#DC2626",
+        line_color="#EF4444" if dark_mode else "#DC2626",
         line_width=1.5,
-        annotation_text="β = 1.0 (Thị trường)",
+        annotation_text="β = 1.0",
         annotation_position="top",
+        annotation_font=dict(size=10, color="#EF4444" if dark_mode else "#DC2626"),
         row=1,
         col=2,
     )
@@ -495,6 +583,7 @@ def build_sector_beta_chart(df_betas: pd.DataFrame, height: int = 500) -> go.Fig
     base_layout = get_tufte_layout(
         title="<b>Phân tích Độ nhạy Ngành (Sector Sensitivity) đối với Biến động Thị trường & Tỷ giá USD/VND</b>",
         height=height,
+        dark_mode=dark_mode,
     )
     fig.update_layout(**base_layout)
     fig.update_layout(
@@ -505,9 +594,39 @@ def build_sector_beta_chart(df_betas: pd.DataFrame, height: int = 500) -> go.Fig
             y=1.05,
             xanchor="right",
             x=1.0,
-            font=dict(size=11),
+            font=dict(size=11, color=text_color),
+            bgcolor="rgba(14, 17, 23, 0.75)" if dark_mode else "rgba(255, 255, 255, 0.75)",
         ),
-        margin=dict(l=140, r=40, t=70, b=40),
+        margin=dict(l=140, r=40, t=75, b=40),
     )
-    fig.update_xaxes(title=dict(text="Giá trị Hệ số Beta", font=dict(size=11)), row=1, col=2)
+
+    # Cap nhat tieu de con
+    for annot in fig["layout"]["annotations"]:
+        if "1. Ma trận" in annot["text"] or "2. Độ nhạy" in annot["text"]:
+            annot["font"] = dict(size=12, color=text_color, family="system-ui, sans-serif")
+
+    fig.update_xaxes(
+        showgrid=True,
+        gridcolor=grid_color,
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
+        row=1,
+        col=1,
+    )
+    fig.update_xaxes(
+        title=dict(text="Giá trị Hệ số Beta", font=dict(size=11, color=text_color)),
+        showgrid=True,
+        gridcolor=grid_color,
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
+        row=1,
+        col=2,
+    )
+    fig.update_yaxes(
+        showgrid=False,
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
+        row=1,
+        col=1,
+    )
     return fig
