@@ -51,6 +51,10 @@ try:
         COLOR_TEXT,
         COLOR_SUBTEXT,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         ASSET_METADATA,
         BLUECHIP_ASSETS,
         PSYCHOLOGICAL_LEVELS,
@@ -73,6 +77,10 @@ except (ImportError, ValueError):
         COLOR_TEXT,
         COLOR_SUBTEXT,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         ASSET_METADATA,
         BLUECHIP_ASSETS,
         PSYCHOLOGICAL_LEVELS,
@@ -317,11 +325,12 @@ def plot_candlestick(
     show_sma: bool = True,
     show_bollinger: bool = True,
     show_volume: bool = True,
-    show_slider: bool = True,
+    show_slider: bool = False,
     show_rangeselector: bool = True,
     show_direct_label: bool = True,
     exclude_weekends: Optional[bool] = None,
     height: int = 700,
+    dark_mode: bool = False,
 ) -> go.Figure:
     """
     Tao bieu do nen tuong tac 2 tang chia se truc X (Shared X-axis) bang Plotly Graph Objects.
@@ -504,15 +513,15 @@ def plot_candlestick(
                 showarrow=True,
                 arrowhead=2,
                 arrowsize=1,
-                arrowwidth=1.5,
+                arrowwidth=1.2,
                 arrowcolor=badge_color,
-                ax=55,
+                ax=12,
                 ay=0,
                 xanchor="left",
                 yanchor="middle",
-                font=dict(size=11, color="#FFFFFF", family="system-ui, sans-serif"),
+                font=dict(size=10, color="#FFFFFF", family="system-ui, sans-serif"),
                 bgcolor=badge_color,
-                bordercolor="rgba(0, 0, 0, 0.15)",
+                bordercolor="rgba(0, 0, 0, 0.2)",
                 borderwidth=1,
                 borderpad=4,
                 opacity=0.95,
@@ -554,7 +563,7 @@ def plot_candlestick(
             f"<span style='font-size:12px; color:{COLOR_SUBTEXT};'>| Khung: {tf_label} | Đơn vị: {unit}</span>"
         )
 
-    base_layout = get_tufte_layout(title=title, height=height)
+    base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
 
     # Nut chon nhanh thoi gian (Range Selector Buttons)
@@ -566,7 +575,7 @@ def plot_candlestick(
         dict(step="all", label="ALL"),
     ]
 
-    # Duong nguong tam ly (Psychological Levels)
+    # Duong nguong tam ly (Psychological Levels) - Dat o top left de khong che khuat the gia o mep phai
     if key_upper in PSYCHOLOGICAL_LEVELS and len(plot_df) > 0:
         min_p = float(plot_df["low"].min()) if "low" in plot_df.columns else float(plot_df["close"].min())
         max_p = float(plot_df["high"].max()) if "high" in plot_df.columns else float(plot_df["close"].max())
@@ -575,54 +584,64 @@ def plot_candlestick(
                 fig.add_hline(
                     y=lvl,
                     line_dash="dot",
-                    line_color="rgba(100, 116, 139, 0.45)",
+                    line_color="rgba(148, 163, 184, 0.55)" if dark_mode else "rgba(100, 116, 139, 0.45)",
                     line_width=1,
-                    annotation_text=f"Nguong {lvl:,.0f}",
-                    annotation_position="bottom right",
+                    annotation_text=f"Ngưỡng {lvl:,.0f}",
+                    annotation_position="top left",
+                    annotation_font=dict(size=10, color=COLOR_DARK_SUBTEXT if dark_mode else COLOR_SUBTEXT),
                     row=1,
                     col=1,
                 )
 
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+    grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
+    line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
+
     # Cau hinh truc Y tang 1 (Gia)
     fig.update_yaxes(
-        title=dict(text=f"Giá ({unit})", font=dict(size=12, color=COLOR_TEXT)),
+        title=dict(text=f"Giá ({unit})", font=dict(size=12, color=text_color)),
         showgrid=True,
-        gridcolor=COLOR_GRID,
+        gridcolor=grid_color,
         gridwidth=1,
         zeroline=False,
-        linecolor="rgba(0,0,0,0.15)",
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
         row=1,
         col=1,
     )
 
     # Cau hinh truc X tang 1
     if show_rangeselector:
+        bg_rs = "rgba(30, 41, 59, 0.85)" if dark_mode else "rgba(241, 245, 249, 0.85)"
+        active_rs = "#475569" if dark_mode else "#CBD5E1"
         fig.update_xaxes(
             rangeselector=dict(
                 buttons=rangeselector_buttons,
-                bgcolor="rgba(241, 245, 249, 0.85)",
-                activecolor="#CBD5E1",
-                font=dict(size=10, color=COLOR_TEXT, family="system-ui, sans-serif"),
+                bgcolor=bg_rs,
+                activecolor=active_rs,
+                font=dict(size=10, color=text_color, family="system-ui, sans-serif"),
                 x=0.0,
-                y=1.03,
+                y=1.02,
                 xanchor="left",
                 yanchor="bottom",
             ),
             showgrid=True,
-            gridcolor=COLOR_GRID,
+            gridcolor=grid_color,
             gridwidth=1,
             zeroline=False,
-            linecolor="rgba(0,0,0,0.15)",
+            linecolor=line_border,
+            tickfont=dict(color=text_color),
             row=1,
             col=1,
         )
     else:
         fig.update_xaxes(
             showgrid=True,
-            gridcolor=COLOR_GRID,
+            gridcolor=grid_color,
             gridwidth=1,
             zeroline=False,
-            linecolor="rgba(0,0,0,0.15)",
+            linecolor=line_border,
+            tickfont=dict(color=text_color),
             row=1,
             col=1,
         )
@@ -630,21 +649,23 @@ def plot_candlestick(
     # Cau hinh tang 2 (neu co Volume)
     if show_volume:
         fig.update_yaxes(
-            title=dict(text="Khối lượng", font=dict(size=11, color=COLOR_TEXT)),
+            title=dict(text="Khối lượng", font=dict(size=11, color=text_color)),
             showgrid=True,
-            gridcolor=COLOR_GRID,
+            gridcolor=grid_color,
             gridwidth=1,
             zeroline=False,
-            linecolor="rgba(0,0,0,0.15)",
+            linecolor=line_border,
+            tickfont=dict(color=text_color),
             row=2,
             col=1,
         )
         fig.update_xaxes(
             showgrid=True,
-            gridcolor=COLOR_GRID,
+            gridcolor=grid_color,
             gridwidth=1,
             zeroline=False,
-            linecolor="rgba(0,0,0,0.15)",
+            linecolor=line_border,
+            tickfont=dict(color=text_color),
             row=2,
             col=1,
         )
@@ -667,7 +688,7 @@ def plot_candlestick(
     if exclude_weekends:
         fig.update_xaxes(rangebreaks=[dict(bounds=["sat", "mon"])])
 
-    # Toi uu hoa vi tri chu thich (Legend)
+    # Toi uu hoa vi tri chu thich (Legend) va margin chong de chu
     fig.update_layout(
         legend=dict(
             orientation="h",
@@ -675,10 +696,10 @@ def plot_candlestick(
             y=1.02,
             xanchor="right",
             x=1.0,
-            font=dict(size=11),
-            bgcolor="rgba(255, 255, 255, 0.75)",
+            font=dict(size=11, color=text_color),
+            bgcolor="rgba(14, 17, 23, 0.75)" if dark_mode else "rgba(255, 255, 255, 0.75)",
         ),
-        margin=dict(l=60, r=40, t=60, b=40),
+        margin=dict(l=60, r=105, t=92, b=40),
     )
 
     return fig

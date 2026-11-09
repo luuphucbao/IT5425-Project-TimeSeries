@@ -51,6 +51,10 @@ try:
         COLOR_GRID,
         COLOR_PRIMARY,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         get_tufte_layout,
         get_asset_metadata,
         get_available_assets,
@@ -69,6 +73,10 @@ except (ImportError, ValueError):
         COLOR_GRID,
         COLOR_PRIMARY,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         get_tufte_layout,
         get_asset_metadata,
         get_available_assets,
@@ -377,11 +385,13 @@ def add_event_annotations_to_figure(
     events_df["event_date"] = pd.to_datetime(events_df["event_date"])
     events_df = events_df.sort_values("event_date").reset_index(drop=True)
 
+    last_annotated_date = None
+    annot_idx = 0
     for idx, row_data in events_df.iterrows():
         dt = row_data["event_date"]
         title = row_data.get("event_name", row_data.get("title", "Event"))
         color = row_data.get("color", "#DC2626")
-        level = row_data.get("impact_level", row_data.get("level", "High"))
+        level = str(row_data.get("impact_level", row_data.get("level", "High")))
 
         # 1. Duong thang dung dut net xuyen suot bieu do
         grid_kwargs = {"row": row, "col": col} if getattr(fig, "_grid_ref", None) is not None else {}
@@ -389,35 +399,41 @@ def add_event_annotations_to_figure(
             x=dt,
             line_dash="dash",
             line_color=color,
-            line_width=1.5,
-            opacity=0.75,
+            line_width=1.2,
+            opacity=0.6,
             **grid_kwargs,
         )
 
-        # 2. The ghi chu so le chong de chu (Staggered offset)
-        offset_y = -25 - ((idx % 3) * 22)
+        # 2. Loc chong de chu tren khung dai: Uu tien Critical/Severe hoac cach >= 150 ngay
+        is_major = level.lower() in ("critical", "severe")
+        is_spaced = (last_annotated_date is None) or ((dt - last_annotated_date).days >= 150)
 
-        fig.add_annotation(
-            x=dt,
-            y=1.0,
-            yref="paper",
-            text=f"<b>{title}</b>",
-            showarrow=True,
-            arrowhead=2,
-            arrowsize=1,
-            arrowwidth=1.2,
-            arrowcolor=color,
-            ax=0,
-            ay=offset_y,
-            font=dict(size=10, color="#FFFFFF", family="system-ui, sans-serif"),
-            bgcolor=color,
-            bordercolor="rgba(0, 0, 0, 0.15)",
-            borderwidth=1,
-            borderpad=3,
-            opacity=0.92,
-            hovertext=f"<b>{title}</b><br>Ngày: {dt.strftime('%d/%m/%Y')}<br>Mức độ: {level}",
-            **grid_kwargs,
-        )
+        if is_major or is_spaced:
+            offset_y = -22 - ((annot_idx % 4) * 24)
+            annot_idx += 1
+            last_annotated_date = dt
+
+            fig.add_annotation(
+                x=dt,
+                y=1.0,
+                yref="paper",
+                text=f"<b>{title}</b>",
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=0.9,
+                arrowwidth=1.0,
+                arrowcolor=color,
+                ax=0,
+                ay=offset_y,
+                font=dict(size=9, color="#FFFFFF", family="system-ui, sans-serif"),
+                bgcolor=color,
+                bordercolor="rgba(0, 0, 0, 0.2)",
+                borderwidth=1,
+                borderpad=3,
+                opacity=0.92,
+                hovertext=f"<b>{title}</b><br>Ngày: {dt.strftime('%d/%m/%Y')}<br>Mức độ: {level}",
+                **grid_kwargs,
+            )
 
     return fig
 
@@ -431,6 +447,7 @@ def plot_linked_event_view(
     window_days: int = 14,
     indicator_key: str = "VNINDEX",
     height: int = 750,
+    dark_mode: bool = False,
 ) -> go.Figure:
     """
     Xay dung bieu do lien ket Linked Views (Brush-and-Link) chuan Stephen Few & Claus Wilke:
@@ -543,36 +560,40 @@ def plot_linked_event_view(
         e_dt = evt["event_date"]
         e_title = evt["event_name"]
         e_color = evt["color"]
+        is_selected = (evt["event_key"] == sel_event["event_key"])
 
         fig.add_vline(
             x=e_dt,
-            line_dash="dash",
-            line_color=e_color,
-            line_width=1.2,
-            opacity=0.7,
+            line_dash="solid" if is_selected else "dash",
+            line_color=sel_color if is_selected else e_color,
+            line_width=2.0 if is_selected else 1.0,
+            opacity=0.9 if is_selected else 0.45,
             row=1,
             col=1,
         )
 
-        offset_y = -22 - ((idx % 3) * 18)
-        fig.add_annotation(
-            x=e_dt,
-            y=1.0,
-            yref="paper",
-            text=f"<b>{e_title}</b>",
-            showarrow=True,
-            arrowhead=2,
-            arrowsize=0.8,
-            arrowcolor=e_color,
-            ax=0,
-            ay=offset_y,
-            font=dict(size=9, color="#FFFFFF", family="system-ui, sans-serif"),
-            bgcolor=e_color,
-            borderpad=2,
-            opacity=0.9,
-            row=1,
-            col=1,
-        )
+        # Chi ve hop chu chu thich cho dung su kien duoc chon de tranh de chu tren Master View
+        if is_selected:
+            fig.add_annotation(
+                x=e_dt,
+                y=1.0,
+                yref="paper",
+                text=f"<b>★ {e_title}</b>",
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=1.0,
+                arrowcolor=sel_color,
+                ax=0,
+                ay=-28,
+                font=dict(size=10, color="#FFFFFF", family="system-ui, sans-serif"),
+                bgcolor=sel_color,
+                bordercolor="rgba(0,0,0,0.2)",
+                borderwidth=1,
+                borderpad=4,
+                opacity=0.95,
+                row=1,
+                col=1,
+            )
 
     # --------------------------------------------------------------------------
     # TANG 2: CHI TIET DETAIL (ZOOM VIEW) TRONG CUA SO SU KIEN
@@ -607,7 +628,7 @@ def plot_linked_event_view(
             col=1,
         )
 
-        # KPI Callout Badge nhung tren Tang 2
+        # KPI Callout Badge nhung tren goc phai tren cua Tang 2 (tranh de len cay nen)
         cum_ret = metrics["cumulative_return"]
         sign = "+" if cum_ret >= 0 else ""
         badge_text = (
@@ -618,20 +639,20 @@ def plot_linked_event_view(
         badge_bg = COLOR_BEARISH if cum_ret < 0 else COLOR_BULLISH
 
         fig.add_annotation(
-            xref="x2",
-            yref="y2",
-            x=detail_df["date"].iloc[0],
-            y=detail_df["close"].max(),
+            xref="x2 domain",
+            yref="y2 domain",
+            x=0.98,
+            y=0.96,
             text=badge_text,
             showarrow=False,
-            xanchor="left",
+            xanchor="right",
             yanchor="top",
             font=dict(size=10, color="#FFFFFF", family="system-ui, sans-serif"),
             bgcolor=badge_bg,
-            bordercolor="rgba(0,0,0,0.2)",
+            bordercolor="rgba(0,0,0,0.25)",
             borderwidth=1,
-            borderpad=5,
-            opacity=0.92,
+            borderpad=6,
+            opacity=0.95,
             row=2,
             col=1,
         )
@@ -641,57 +662,70 @@ def plot_linked_event_view(
     # --------------------------------------------------------------------------
     title = (
         f"<b>Trực quan hóa Lọc Liên kết (Linked Views / Brush-and-Link)</b><br>"
-        f"<span style='font-size:12px; color:{COLOR_SUBTEXT};'>"
+        f"<span style='font-size:12px; color:{COLOR_DARK_SUBTEXT if dark_mode else COLOR_SUBTEXT};'>"
         f"Đồng bộ Toàn cảnh 10 năm với Cửa sổ Tác động Sự kiện: {sel_name} (±{window_days} ngày)"
         f"</span>"
     )
 
-    base_layout = get_tufte_layout(title=title, height=height)
+    base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
+
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+    grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
+    line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
 
     # X-axis tang 1
     fig.update_xaxes(
         showgrid=True,
-        gridcolor=COLOR_GRID,
+        gridcolor=grid_color,
         gridwidth=1,
         zeroline=False,
-        linecolor="rgba(0,0,0,0.15)",
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
         row=1,
         col=1,
     )
     fig.update_yaxes(
-        title=dict(text="<b>Giá đóng cửa</b>", font=dict(size=11, color=COLOR_TEXT)),
+        title=dict(text="<b>Giá đóng cửa</b>", font=dict(size=11, color=text_color)),
         showgrid=True,
-        gridcolor=COLOR_GRID,
+        gridcolor=grid_color,
         gridwidth=1,
         zeroline=False,
-        linecolor="rgba(0,0,0,0.15)",
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
         row=1,
         col=1,
     )
 
     # X-axis tang 2
     fig.update_xaxes(
-        title=dict(text="<b>Thời gian Cửa sổ Sự kiện</b>", font=dict(size=11, color=COLOR_TEXT)),
+        title=dict(text="<b>Thời gian Cửa sổ Sự kiện</b>", font=dict(size=11, color=text_color)),
         showgrid=True,
-        gridcolor=COLOR_GRID,
+        gridcolor=grid_color,
         gridwidth=1,
         zeroline=False,
-        linecolor="rgba(0,0,0,0.15)",
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
         rangeslider=dict(visible=False),
         row=2,
         col=1,
     )
     fig.update_yaxes(
-        title=dict(text="<b>Giá chi tiết</b>", font=dict(size=11, color=COLOR_TEXT)),
+        title=dict(text="<b>Giá chi tiết</b>", font=dict(size=11, color=text_color)),
         showgrid=True,
-        gridcolor=COLOR_GRID,
+        gridcolor=grid_color,
         gridwidth=1,
         zeroline=False,
-        linecolor="rgba(0,0,0,0.15)",
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
         row=2,
         col=1,
     )
+
+    # Cap nhat mau chu cho cac subplot titles
+    for annot in fig["layout"]["annotations"]:
+        if "1. Toàn cảnh" in annot["text"] or "2. Phóng to" in annot["text"]:
+            annot["font"] = dict(size=13, color=text_color, family="system-ui, sans-serif")
 
     fig.update_layout(
         showlegend=False,
