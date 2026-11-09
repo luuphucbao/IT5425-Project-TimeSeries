@@ -43,6 +43,10 @@ try:
         COLOR_SUBTEXT,
         COLOR_GRID,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         DEFAULT_ASSETS,
         get_tufte_layout,
         get_asset_metadata,
@@ -56,6 +60,10 @@ except (ImportError, ValueError):
         COLOR_SUBTEXT,
         COLOR_GRID,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         DEFAULT_ASSETS,
         get_tufte_layout,
         get_asset_metadata,
@@ -327,6 +335,7 @@ def plot_correlation_heatmap(
     title: Optional[str] = None,
     use_display_names: bool = True,
     height: int = 550,
+    dark_mode: bool = False,
 ) -> go.Figure:
     """
     Xay dung ma tran tuong quan cheo tuong tac bang Plotly Heatmap.
@@ -337,50 +346,37 @@ def plot_correlation_heatmap(
       * Trang nga (0.0): Khong tuong quan / doc lap tuyen tinh.
       * Do tham (+1.0): Tuong quan thuan chat.
     - Hien thi truc tiep so lieu tuong quan 2 chu so thap phan tren tung o (Direct Number Labeling).
-    - Can chinh do tuong phan chu de de doc tren ca vung mau toi va sang.
-
-    Parameters
-    ----------
-    corr_matrix : pd.DataFrame
-        Ma tran tuong quan (N x N).
-    target_date : str or pd.Timestamp, optional
-        Ngay danh gia tuong quan (hien thi tren tieu de).
-    window : int
-        Cua so truot dang su dung (30, 60, 90, 180 phien).
-    title : str, optional
-        Tieu de bieu do.
-    use_display_names : bool
-        Chuyen doi ticker sang ten hien thi than thien (vi du: 'VN-Index', 'S&P 500').
-    height : int
-        Chieu cao bieu do (pixels).
-
-    Returns
-    -------
-    plotly.graph_objects.Figure
-        Figure Plotly tuong tac.
+    - Toi uu do rong nhan truc va colorbar gon gang cho man hinh 2 cot.
     """
     if corr_matrix.empty:
         raise ValueError("corr_matrix khong chua du lieu.")
 
     cols = list(corr_matrix.columns)
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
 
-    # Chuyen doi nhan truc sang ten de doc neu duoc yeu cau
+    # Chuyen doi nhan truc sang ten ngan gon de ma tran vuong vuc trong cot hep
+    SHORT_NAMES = {
+        "VNINDEX": "VN-Index",
+        "SP500": "S&P 500",
+        "OIL_WTI": "Dầu WTI",
+        "US10Y": "US 10Y",
+        "DXY": "DXY",
+        "USDVND": "USD/VND",
+        "VCB": "VCB",
+        "FPT": "FPT",
+        "HPG": "HPG",
+        "VIC": "VIC",
+        "MWG": "MWG",
+    }
     if use_display_names:
-        display_labels = [get_asset_metadata(k).get("name", k) for k in cols]
+        display_labels = [SHORT_NAMES.get(k.upper().strip(), get_asset_metadata(k).get("name", k)) for k in cols]
     else:
         display_labels = cols
 
     z_vals = corr_matrix.values
 
     # Dinh dang so lieu 2 chu so thap phan cho tung o
-    text_matrix = [[f"{val:.2f}" if not np.isnan(val) else "" for val in row] for row in z_vals]
-
-    # Xac dinh mau chu (text font color) tuong phan voi mau nen tung o
-    # Gia tri tuyet doi |r| >= 0.6 se dung mau trang, con lai dung mau toi COLOR_TEXT
-    font_color_matrix = [
-        ["#FFFFFF" if abs(val) >= 0.55 else COLOR_TEXT for val in row]
-        for row in z_vals
-    ]
+    text_matrix = [[f"{val:+.2f}" if not np.isnan(val) else "" for val in row] for row in z_vals]
 
     # Tao trace Heatmap
     heatmap_trace = go.Heatmap(
@@ -392,29 +388,23 @@ def plot_correlation_heatmap(
         zmax=1.0,
         text=text_matrix,
         texttemplate="%{text}",
-        textfont=dict(size=13, family="system-ui, sans-serif"),
+        textfont=dict(size=12, family="system-ui, sans-serif"),
         hovertemplate=(
             "<b>Tài sản 1:</b> %{x}<br>"
             "<b>Tài sản 2:</b> %{y}<br>"
-            "<b>Hệ số tương quan (r):</b> %{z:.3f}<extra></extra>"
+            "<b>Hệ số tương quan (r):</b> %{z:+.3f}<extra></extra>"
         ),
         colorbar=dict(
             title=dict(
-                text="<b>Hệ số tương quan (r)</b>",
+                text="<b>r</b>",
                 side="right",
-                font=dict(size=12, color=COLOR_TEXT, family="system-ui, sans-serif"),
+                font=dict(size=11, color=text_color, family="system-ui, sans-serif"),
             ),
             tickvals=[-1.0, -0.5, 0.0, 0.5, 1.0],
-            ticktext=[
-                "-1.0 (Nghịch mạnh)",
-                "-0.5 (Nghịch vừa)",
-                "0.0 (Không tương quan)",
-                "+0.5 (Thuận vừa)",
-                "+1.0 (Thuận mạnh)",
-            ],
-            tickfont=dict(size=10, color=COLOR_TEXT),
-            len=0.9,
-            thickness=16,
+            ticktext=["-1.0", "-0.5", "0.0", "+0.5", "+1.0"],
+            tickfont=dict(size=10, color=text_color),
+            len=0.88,
+            thickness=14,
             outlinewidth=0,
         ),
     )
@@ -430,25 +420,25 @@ def plot_correlation_heatmap(
     if title is None:
         title = (
             f"<b>Ma trận Tương quan Động ({window} phiên)</b>"
-            + (f" <span style='font-size:12px; color:{COLOR_SUBTEXT};'>| Ngày: {date_str}</span>" if date_str else "")
-            + f"<br><span style='font-size:11px; color:{COLOR_SUBTEXT};'>Bảng màu phân kỳ Coolwarm (Wilke) | Tương quan log-return hàng ngày</span>"
+            + (f" <span style='font-size:12px; color:{COLOR_DARK_SUBTEXT if dark_mode else COLOR_SUBTEXT};'>| Ngày: {date_str}</span>" if date_str else "")
+            + f"<br><span style='font-size:11px; color:{COLOR_DARK_SUBTEXT if dark_mode else COLOR_SUBTEXT};'>Bảng màu phân kỳ Coolwarm (Wilke) | Tương quan log-return hàng ngày</span>"
         )
 
-    base_layout = get_tufte_layout(title=title, height=height)
+    base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
 
     fig.update_layout(
         xaxis=dict(
-            tickfont=dict(size=12, color=COLOR_TEXT, family="system-ui, sans-serif"),
+            tickfont=dict(size=11, color=text_color, family="system-ui, sans-serif"),
             showgrid=False,
             side="bottom",
         ),
         yaxis=dict(
-            tickfont=dict(size=12, color=COLOR_TEXT, family="system-ui, sans-serif"),
+            tickfont=dict(size=11, color=text_color, family="system-ui, sans-serif"),
             showgrid=False,
             autorange="reversed",  # De duong cheo chinh di tu goc tren-trai xuong duoi-phai
         ),
-        margin=dict(l=60, r=40, t=70, b=50),
+        margin=dict(l=60, r=40, t=75, b=50),
     )
 
     return fig
@@ -465,46 +455,19 @@ def plot_rolling_correlation_series(
     ),
     window: int = 60,
     title: Optional[str] = None,
-    show_slider: bool = True,
+    show_slider: bool = False,
     show_thresholds: bool = True,
     show_direct_label: bool = True,
     height: int = 550,
+    dark_mode: bool = False,
 ) -> go.Figure:
     """
-    Xay dung do thi duong theo doi bien dong tuong quan cap qua 10 nam (2015 - 2024).
+    Xay dung do thi duong theo doi bien dong tuong quan cap qua 10 nam (2015 - 2024+).
 
     Dac diem thiet ke theo Stephen Few & Edward Tufte:
-    - Dai nguong chan doan +-0.5 (Shaded Threshold Bands):
-      * Vung r > +0.5: To mau nhe phan anh vung tuong quan thuan manh (dong pha cao).
-      * Vung r < -0.5: To mau nhe phan anh vung tuong quan nghich manh (phan ky, phong ve rui ro).
-      * Duong phan cach trung tinh 0.0 (net dut xam).
-    - Bang mau dinh tinh (Qualitative Palette) toi da khong qua 5 mau tuong phan tot.
-    - Direct Labeling: Gan nhan gia tri tuong quan moi nhat o cuoi moi duong.
-    - Thanh Range Slider va cac nut chon nhanh thoi gian (1Y, 3Y, 5Y, ALL).
-
-    Parameters
-    ----------
-    returns_df : pd.DataFrame
-        DataFrame chua cot 'date' va cac cot log_return.
-    pairs : Tuple[str, str] or List[Tuple[str, str]]
-        Danh sach cac cap tai san can theo doi tuong quan (mac dinh: VNINDEX vs SP500, VNINDEX vs US10Y).
-    window : int
-        Do rong cua so truot (W = 30, 60, 90, 180 phien).
-    title : str, optional
-        Tieu de bieu do.
-    show_slider : bool
-        Hien thi thanh truot Range Slider o day do thi.
-    show_thresholds : bool
-        Hien thi dai nguong chan doan +-0.5 va duong 0.0.
-    show_direct_label : bool
-        Gan the nhan gia tri tuong quan phien moi nhat tai mep phai.
-    height : int
-        Chieu cao bieu do (pixels).
-
-    Returns
-    -------
-    plotly.graph_objects.Figure
-        Figure Plotly tuong tac.
+    - Dai nguong chan doan +-0.5 (Shaded Threshold Bands).
+    - Direct Labeling: Gan the nhan gia tri tuong quan moi nhat o cuoi moi duong, chong de chu.
+    - Ho tro dark_mode dong bo voi Streamlit Dashboard.
     """
     if isinstance(pairs, tuple) and len(pairs) == 2 and isinstance(pairs[0], str):
         pairs_list = [pairs]
@@ -512,6 +475,9 @@ def plot_rolling_correlation_series(
         pairs_list = list(pairs)
 
     fig = go.Figure()
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+    grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
+    line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
 
     # Bang mau cho cac duong tuong quan cap
     palette = QUALITATIVE_PALETTE
@@ -522,40 +488,40 @@ def plot_rolling_correlation_series(
         fig.add_hrect(
             y0=0.5,
             y1=1.0,
-            fillcolor="rgba(211, 47, 47, 0.05)",
+            fillcolor="rgba(239, 68, 68, 0.08)" if dark_mode else "rgba(211, 47, 47, 0.05)",
             line_width=0,
             annotation_text="Vùng tương quan thuận mạnh (r > 0.5)",
             annotation_position="top left",
-            annotation_font=dict(size=10, color="rgba(211, 47, 47, 0.75)", family="system-ui, sans-serif"),
+            annotation_font=dict(size=10, color="rgba(248, 113, 113, 0.85)" if dark_mode else "rgba(211, 47, 47, 0.75)", family="system-ui, sans-serif"),
         )
         # Vung tuong quan nghich manh (-1.0 den -0.5)
         fig.add_hrect(
             y0=-1.0,
             y1=-0.5,
-            fillcolor="rgba(26, 54, 93, 0.05)",
+            fillcolor="rgba(56, 189, 248, 0.08)" if dark_mode else "rgba(26, 54, 93, 0.05)",
             line_width=0,
             annotation_text="Vùng tương quan nghịch mạnh (r < -0.5)",
             annotation_position="bottom left",
-            annotation_font=dict(size=10, color="rgba(26, 54, 93, 0.75)", family="system-ui, sans-serif"),
+            annotation_font=dict(size=10, color="rgba(56, 189, 248, 0.85)" if dark_mode else "rgba(26, 54, 93, 0.75)", family="system-ui, sans-serif"),
         )
         # Duong trung tinh r = 0.0
         fig.add_hline(
             y=0.0,
             line_dash="dash",
-            line_color="rgba(0, 0, 0, 0.25)",
+            line_color="rgba(255, 255, 255, 0.3)" if dark_mode else "rgba(0, 0, 0, 0.25)",
             line_width=1,
         )
         # Duong nguong +0.5 va -0.5
         fig.add_hline(
             y=0.5,
             line_dash="dot",
-            line_color="rgba(211, 47, 47, 0.45)",
+            line_color="rgba(239, 68, 68, 0.45)",
             line_width=1,
         )
         fig.add_hline(
             y=-0.5,
             line_dash="dot",
-            line_color="rgba(26, 54, 93, 0.45)",
+            line_color="rgba(56, 189, 248, 0.45)",
             line_width=1,
         )
 
@@ -583,7 +549,7 @@ def plot_rolling_correlation_series(
                 hovertemplate=(
                     f"<b>{pair_name}</b><br>"
                     "Ngày: %{x|%Y-%m-%d}<br>"
-                    "Hệ số r: <b>%{y:.3f}</b><extra></extra>"
+                    "Hệ số r: <b>%{y:+.3f}</b><extra></extra>"
                 ),
             )
         )
@@ -593,6 +559,7 @@ def plot_rolling_correlation_series(
             last_date = s_clean.index[-1]
             last_val = float(s_clean.iloc[-1])
             sign = "+" if last_val >= 0 else ""
+            offset_y = -14 + ((idx % 3) * 16)
 
             fig.add_annotation(
                 x=last_date,
@@ -600,31 +567,31 @@ def plot_rolling_correlation_series(
                 text=f"<b>{sign}{last_val:.2f}</b>",
                 showarrow=True,
                 arrowhead=2,
-                arrowsize=1,
-                arrowwidth=1.5,
+                arrowsize=0.8,
+                arrowwidth=1.0,
                 arrowcolor=color,
-                ax=40 + (idx * 15),  # Tranh de de nhan len nhau neu 2 cap cung gia tri
-                ay=0,
+                ax=14,
+                ay=offset_y,
                 xanchor="left",
                 yanchor="middle",
                 font=dict(size=10, color="#FFFFFF", family="system-ui, sans-serif"),
                 bgcolor=color,
-                bordercolor="rgba(0, 0, 0, 0.15)",
+                bordercolor="rgba(0, 0, 0, 0.2)",
                 borderwidth=1,
                 borderpad=3,
-                opacity=0.92,
+                opacity=0.95,
             )
 
     # 3. Tieu de va bo cuc Layout
     if title is None:
         title = (
-            f"<b>Tương quan Lăn Động ({window} phiên) qua 10 năm (2015 – 2024)</b><br>"
-            f"<span style='font-size:12px; color:{COLOR_SUBTEXT};'>"
+            f"<b>Tương quan Lăn Động ({window} phiên)</b><br>"
+            f"<span style='font-size:12px; color:{COLOR_DARK_SUBTEXT if dark_mode else COLOR_SUBTEXT};'>"
             f"Dải ngưỡng chẩn đoán: ±0.5 (Tương quan mạnh) | Quan sát xu hướng hội tụ / phân kỳ"
             f"</span>"
         )
 
-    base_layout = get_tufte_layout(title=title, height=height)
+    base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
 
     # Nut chon nhanh thoi gian (Range Selector Buttons)
@@ -632,38 +599,43 @@ def plot_rolling_correlation_series(
         dict(count=1, label="1Y", step="year", stepmode="backward"),
         dict(count=3, label="3Y", step="year", stepmode="backward"),
         dict(count=5, label="5Y", step="year", stepmode="backward"),
-        dict(step="all", label="10Y (ALL)"),
+        dict(step="all", label="ALL"),
     ]
+
+    bg_rs = "rgba(30, 41, 59, 0.85)" if dark_mode else "rgba(241, 245, 249, 0.85)"
+    active_rs = "#475569" if dark_mode else "#CBD5E1"
 
     fig.update_xaxes(
         showgrid=True,
-        gridcolor=COLOR_GRID,
+        gridcolor=grid_color,
         gridwidth=1,
         zeroline=False,
-        linecolor="rgba(0,0,0,0.15)",
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
         rangeslider=dict(visible=show_slider, thickness=0.06),
         rangeselector=dict(
             buttons=rangeselector_buttons,
-            bgcolor="rgba(241, 245, 249, 0.85)",
-            activecolor="#CBD5E1",
-            font=dict(size=10, color=COLOR_TEXT, family="system-ui, sans-serif"),
+            bgcolor=bg_rs,
+            activecolor=active_rs,
+            font=dict(size=10, color=text_color, family="system-ui, sans-serif"),
             x=0.0,
-            y=1.03,
+            y=1.02,
             xanchor="left",
             yanchor="bottom",
         ),
     )
 
     fig.update_yaxes(
-        title=dict(text="<b>Hệ số tương quan (r)</b>", font=dict(size=12, color=COLOR_TEXT)),
+        title=dict(text="<b>Hệ số tương quan (r)</b>", font=dict(size=11, color=text_color)),
         showgrid=True,
-        gridcolor=COLOR_GRID,
+        gridcolor=grid_color,
         gridwidth=1,
         zeroline=False,
         range=[-1.08, 1.08],
         tickvals=[-1.0, -0.5, 0.0, 0.5, 1.0],
         ticktext=["-1.0", "-0.5", "0.0", "+0.5", "+1.0"],
-        linecolor="rgba(0,0,0,0.15)",
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
     )
 
     fig.update_layout(
@@ -673,11 +645,13 @@ def plot_rolling_correlation_series(
             y=1.02,
             xanchor="right",
             x=1.0,
-            font=dict(size=11),
-            bgcolor="rgba(255, 255, 255, 0.75)",
+            font=dict(size=11, color=text_color),
+            bgcolor="rgba(14, 17, 23, 0.75)" if dark_mode else "rgba(255, 255, 255, 0.75)",
         ),
-        margin=dict(l=60, r=60, t=65, b=45),
+        margin=dict(l=60, r=85, t=85, b=45),
     )
+
+    return fig
 
     return fig
 

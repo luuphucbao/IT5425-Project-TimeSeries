@@ -45,6 +45,10 @@ try:
         COLOR_GRID,
         COLOR_PRIMARY,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         DEFAULT_ASSETS,
         get_tufte_layout,
         get_asset_metadata,
@@ -59,6 +63,10 @@ except (ImportError, ValueError):
         COLOR_GRID,
         COLOR_PRIMARY,
         COLOR_BG,
+        COLOR_DARK_TEXT,
+        COLOR_DARK_SUBTEXT,
+        COLOR_DARK_GRID,
+        COLOR_DARK_BG,
         DEFAULT_ASSETS,
         get_tufte_layout,
         get_asset_metadata,
@@ -280,6 +288,7 @@ def plot_distribution_violin(
     show_box: bool = True,
     show_points: Union[str, bool] = "outliers",
     height: int = 550,
+    dark_mode: bool = False,
 ) -> go.Figure:
     """
     Xay dung bieu do Violin Plot tich hop Boxplot nhung ben trong (Embedded Boxplot).
@@ -350,13 +359,13 @@ def plot_distribution_violin(
                 continue
 
             color = r.get("color", COLOR_PRIMARY)
-            regime_label = r["name"]
+            regime_label = r.get("short_name", r["name"])
 
             # Tinh toan thong ke de nhung vao hover
-            stats = compute_distribution_statistics(s_ret, name=regime_label)
+            stats = compute_distribution_statistics(s_ret, name=r["name"])
 
             hover_text = (
-                f"<b>{regime_label}</b><br>"
+                f"<b>{r['name']}</b><br>"
                 f"Số phiên: {stats['count']}<br>"
                 f"Trung bình: {stats['mean']:.4f} ({stats['mean']:.2%})<br>"
                 f"Trung vị: {stats['median']:.4f}<br>"
@@ -378,7 +387,7 @@ def plot_distribution_violin(
                     fillcolor=f"rgba({hex_to_rgb(color)}, 0.22)",
                     marker=dict(size=4, opacity=0.75, color=color),
                     box_fillcolor=color,
-                    box_line_color=COLOR_TEXT,
+                    box_line_color=COLOR_DARK_TEXT if dark_mode else COLOR_TEXT,
                     box_line_width=1.2,
                     meanline_color="#FFFFFF",
                     meanline_width=2.0,
@@ -389,7 +398,7 @@ def plot_distribution_violin(
         if title is None:
             title = (
                 f"<b>Phân phối Lợi suất {asset_name} theo Chu kỳ Kinh tế (Violin + Boxplot)</b><br>"
-                f"<span style='font-size:12px; color:{COLOR_SUBTEXT};'>"
+                f"<span style='font-size:12px; color:{COLOR_DARK_SUBTEXT if dark_mode else COLOR_SUBTEXT};'>"
                 f"Phản ánh độ biến động, độ xiên (Skewness) và hiện tượng đuôi dày (Fat tails)"
                 f"</span>"
             )
@@ -460,34 +469,41 @@ def plot_distribution_violin(
             )
 
     # Thiet lap layout Tufte
-    base_layout = get_tufte_layout(title=title, height=height)
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+    grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
+    line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
+
+    base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
 
     # Duong tham chieu r = 0.0
     fig.add_hline(
         y=0.0,
         line_dash="dash",
-        line_color="rgba(0,0,0,0.3)",
+        line_color="rgba(255,255,255,0.3)" if dark_mode else "rgba(0,0,0,0.3)",
         line_width=1,
     )
 
     fig.update_yaxes(
-        title=dict(text="<b>Lợi suất log hàng ngày (Daily Log Return)</b>", font=dict(size=12, color=COLOR_TEXT)),
+        title=dict(text="<b>Lợi suất log hàng ngày (Daily Log Return)</b>", font=dict(size=12, color=text_color)),
         tickformat=".1%",
         showgrid=True,
-        gridcolor=COLOR_GRID,
+        gridcolor=grid_color,
         gridwidth=1,
         zeroline=False,
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
     )
 
     fig.update_xaxes(
         showgrid=False,
-        tickfont=dict(size=11, color=COLOR_TEXT),
+        tickfont=dict(size=10, color=text_color),
+        tickangle=0,
     )
 
     fig.update_layout(
         showlegend=False,
-        margin=dict(l=60, r=40, t=65, b=45),
+        margin=dict(l=60, r=40, t=70, b=55),
     )
 
     return fig
@@ -500,52 +516,30 @@ def plot_ridgeline_distribution(
     df: pd.DataFrame,
     asset: str = "VNINDEX",
     start_year: int = 2015,
-    end_year: int = 2024,
+    end_year: Optional[int] = None,
     title: Optional[str] = None,
     overlap: float = 0.85,
     height: int = 650,
+    dark_mode: bool = False,
 ) -> go.Figure:
     """
     Xay dung bieu do Ridge Plot (Ridgeline / Joyplot) bieu dien phan bo mat do KDE
-    cua loi suat tai san xep tang qua tung nam tu 2015 den 2024.
-
-    Dac diem thiet ke theo Claus Wilke (Fundamentals of Data Visualization):
-    - Xep chong mat do xac suat qua 10 nam giup quan sat ro su bien chuyen cua che do bien dong:
-      * Nam 2015-2019: Che do binh thuong (Normal regime), mat do cao va hep.
-      * Nam 2020: Dai dich Covid-19, phan phoi bung rong voi 2 duoi cuc day (Extreme fat tails).
-      * Nam 2022: Che do that chat lai suat, lech am ro net voi nhieu phien sụt giam manh.
-      * Nam 2024: Chu ky hoi phuc, phan phoi tro ve trang thai on dinh hon.
-    - Mau sac cua tung tang duoc ma hoa dong bo theo chu ky kinh te (ECONOMIC_REGIMES).
-
-    Parameters
-    ----------
-    df : pd.DataFrame
-        DataFrame chua cot 'date' va 'log_return'.
-    asset : str
-        Ma tai san can truc quan hoa.
-    start_year : int
-        Nam bat dau (mac dinh 2015).
-    end_year : int
-        Nam ket thuc (mac dinh 2024).
-    title : str, optional
-        Tieu de bieu do.
-    overlap : float
-        Muc do chong lan giua cac tang mat do (0.5 den 1.2; mac dinh 0.85).
-    height : int
-        Chieu cao bieu do (pixels).
-
-    Returns
-    -------
-    plotly.graph_objects.Figure
-        Figure Plotly tuong tac.
+    cua loi suat tai san xep tang qua tung nam (ho tro tu dong mo rong sang 2025-2026).
     """
     work_df = df.copy()
     work_df["date"] = pd.to_datetime(work_df["date"])
     work_df["year"] = work_df["date"].dt.year
 
+    if end_year is None:
+        end_year = int(work_df["year"].max()) if not work_df.empty else 2024
+
     key_upper = asset.upper().strip()
     meta = get_asset_metadata(key_upper)
     asset_name = meta.get("name", key_upper)
+
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+    grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
+    line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
 
     ret_col = "log_return" if "log_return" in work_df.columns else f"{key_upper}_log_return"
     if ret_col not in work_df.columns:
@@ -630,7 +624,7 @@ def plot_ridgeline_distribution(
                 x=[x_eval[0], x_eval[-1]],
                 y=[baseline, baseline],
                 mode="lines",
-                line=dict(color="rgba(0,0,0,0.15)", width=1),
+                line=dict(color=line_border, width=1),
                 showlegend=False,
                 hoverinfo="skip",
             )
@@ -640,19 +634,19 @@ def plot_ridgeline_distribution(
     fig.add_vline(
         x=0.0,
         line_dash="dash",
-        line_color="rgba(0, 0, 0, 0.35)",
+        line_color="rgba(255, 255, 255, 0.4)" if dark_mode else "rgba(0, 0, 0, 0.35)",
         line_width=1.2,
     )
 
     if title is None:
         title = (
-            f"<b>Phân bố Mật độ Lợi suất Hàng năm (Ridge Plot) - {asset_name} (2015 – 2024)</b><br>"
-            f"<span style='font-size:12px; color:{COLOR_SUBTEXT};'>"
-            f"Màu sắc theo Chu kỳ: Xám (Bình thường) | Đỏ (Covid-19) | Vàng (Thắt chặt) | Xanh (Phục hồi)"
+            f"<b>Phân bố Mật độ Lợi suất Hàng năm (Ridge Plot) - {asset_name} ({start_year} – {end_year})</b><br>"
+            f"<span style='font-size:12px; color:{COLOR_DARK_SUBTEXT if dark_mode else COLOR_SUBTEXT};'>"
+            f"Màu sắc theo Chu kỳ: Xám (Bình thường) | Đỏ (Covid-19) | Vàng (Thắt chặt) | Xanh (Phục hồi 2024–2026)"
             f"</span>"
         )
 
-    base_layout = get_tufte_layout(title=title, height=height)
+    base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
 
     # Thiet lap truc Y hien thi danh sach cac nam
@@ -661,25 +655,29 @@ def plot_ridgeline_distribution(
         ticktext=[f"<b>{y}</b>" for y in years],
         showgrid=False,
         zeroline=False,
-        linecolor="rgba(0,0,0,0.15)",
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
         range=[-0.2, (len(years) - 1) * step + (step * overlap * 1.15)],
     )
 
     # Thiet lap truc X hien thi ty le phan tram loi suat
     fig.update_xaxes(
-        title=dict(text="<b>Lợi suất log hàng ngày (Daily Log Return)</b>", font=dict(size=12, color=COLOR_TEXT)),
+        title=dict(text="<b>Lợi suất log hàng ngày (Daily Log Return)</b>", font=dict(size=12, color=text_color)),
         tickformat=".1%",
         showgrid=True,
-        gridcolor=COLOR_GRID,
+        gridcolor=grid_color,
         gridwidth=1,
         zeroline=False,
-        linecolor="rgba(0,0,0,0.15)",
+        linecolor=line_border,
+        tickfont=dict(color=text_color),
     )
 
     fig.update_layout(
         showlegend=False,
-        margin=dict(l=60, r=40, t=70, b=50),
+        margin=dict(l=60, r=40, t=75, b=50),
     )
+
+    return fig
 
     return fig
 
