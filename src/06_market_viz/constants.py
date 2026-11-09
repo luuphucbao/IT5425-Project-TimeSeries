@@ -359,6 +359,7 @@ ECONOMIC_REGIMES: List[Dict[str, Any]] = [
     {
         "id": "pre_covid",
         "name": "Binh thuong moi (Pre-Covid)",
+        "short_name": "2015–2019<br>Bình thường mới",
         "start": "2015-01-01",
         "end": "2019-12-31",
         "color": "#64748B",
@@ -367,6 +368,7 @@ ECONOMIC_REGIMES: List[Dict[str, Any]] = [
     {
         "id": "covid_shock",
         "name": "Dai dich Covid-19 & Bom tien",
+        "short_name": "2020–2021<br>Covid-19 & Bơm tiền",
         "start": "2020-01-01",
         "end": "2021-12-31",
         "color": "#EF4444",
@@ -375,6 +377,7 @@ ECONOMIC_REGIMES: List[Dict[str, Any]] = [
     {
         "id": "tightening",
         "name": "Lam phat & That chat Tien te",
+        "short_name": "2022–2023<br>Thắt chặt lãi suất",
         "start": "2022-01-01",
         "end": "2023-12-31",
         "color": "#F59E0B",
@@ -383,10 +386,11 @@ ECONOMIC_REGIMES: List[Dict[str, Any]] = [
     {
         "id": "recovery",
         "name": "Phuc hoi & Chu ky moi",
+        "short_name": "2024–2026<br>Phục hồi & Phân hóa",
         "start": "2024-01-01",
-        "end": "2024-12-31",
+        "end": "2026-12-31",
         "color": "#10B981",
-        "desc": "Kinh te dan phuc hoi, lai suat tao dinh va chu ky on dinh tro lai.",
+        "desc": "Kinh te dan phuc hoi, lai suat tao dinh va chu ky on dinh tro lai (mo rong Lambda Live 2025–2026).",
     },
 ]
 
@@ -428,25 +432,31 @@ KEY_HISTORICAL_EVENTS: List[Dict[str, Any]] = [
 # 4. HAM TRUONG DU TRUC QUAN HOA (TUAN THU TUFTE & WILKE)
 # ==============================================================================
 
-def get_tufte_layout(title: str = "", height: int = 500) -> Dict[str, Any]:
+def get_tufte_layout(title: str = "", height: int = 500, dark_mode: bool = False) -> Dict[str, Any]:
     """
     Tra ve template layout cho Plotly tuan thu nghiem ngat nguyen ly Edward Tufte:
     - Bo vien hop va khung thua (maximize data-to-ink ratio).
     - Duong luoi net nhat chong gay nhieu thi giac.
     - Typography hien dai, de doc tren ca man hinh lon va bao cao in an.
+    - Ho tro dark_mode dong nhat voi toan bo giao dien Dashboard.
     """
+    bg_color = COLOR_DARK_BG if dark_mode else COLOR_BG
+    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+    grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
+    line_color = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
+
     return {
         "title": {
             "text": f"<b>{title}</b>",
-            "font": {"size": 16, "color": COLOR_TEXT, "family": "system-ui, sans-serif"},
+            "font": {"size": 16, "color": text_color, "family": "system-ui, sans-serif"},
             "x": 0.02,
             "xanchor": "left",
             "y": 0.96,
         },
-        "template": "plotly_white",
-        "paper_bgcolor": COLOR_BG,
-        "plot_bgcolor": COLOR_BG,
-        "font": {"family": "system-ui, sans-serif", "color": COLOR_TEXT, "size": 12},
+        "template": "plotly_dark" if dark_mode else "plotly_white",
+        "paper_bgcolor": bg_color,
+        "plot_bgcolor": bg_color,
+        "font": {"family": "system-ui, sans-serif", "color": text_color, "size": 12},
         "margin": dict(l=50, r=30, t=50, b=40),
         "height": height,
         "hovermode": "x unified",
@@ -456,20 +466,22 @@ def get_tufte_layout(title: str = "", height: int = 500) -> Dict[str, Any]:
             "y": 1.02,
             "xanchor": "right",
             "x": 0.98,
-            "font": {"size": 11},
+            "font": {"size": 11, "color": text_color},
         },
         "xaxis": {
             "showgrid": True,
-            "gridcolor": COLOR_GRID,
+            "gridcolor": grid_color,
             "gridwidth": 1,
             "zeroline": False,
-            "linecolor": "rgba(0,0,0,0.15)",
+            "linecolor": line_color,
+            "tickfont": {"color": text_color},
         },
         "yaxis": {
             "showgrid": True,
-            "gridcolor": COLOR_GRID,
+            "gridcolor": grid_color,
             "gridwidth": 1,
             "zeroline": False,
-            "linecolor": "rgba(0,0,0,0.15)",
+            "linecolor": line_color,
+            "tickfont": {"color": text_color},
         },
     }

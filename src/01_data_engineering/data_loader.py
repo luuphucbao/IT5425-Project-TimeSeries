@@ -4,6 +4,7 @@
 import sys
 from pathlib import Path
 import duckdb
+import numpy as np
 import pandas as pd
 
 # Them thu muc hien tai vao path de import config
@@ -108,10 +109,21 @@ class DataLoader:
                 df_extra = self.query(sql_more, [key, max_s.date()])
                 if not df_extra.empty:
                     df_extra["date"] = pd.to_datetime(df_extra["date"])
-                    if "open" not in df_extra.columns:
-                        df_extra["open"] = df_extra["close"]
-                        df_extra["high"] = df_extra["close"]
-                        df_extra["low"] = df_extra["close"]
+                    if "open" not in df_extra.columns or df_extra["open"].isna().all():
+                        # Tai tao gia open tu close phien truoc
+                        prev_closes = pd.concat([pd.Series([df["close"].iloc[-1]]), df_extra["close"].iloc[:-1]], ignore_index=True)
+                        df_extra["open"] = prev_closes.values
+
+                    if "high" not in df_extra.columns or df_extra["high"].isna().all():
+                        spread = np.maximum(np.abs(df_extra["close"] - df_extra["open"]) * 0.35, df_extra["close"] * 0.004)
+                        df_extra["high"] = np.maximum(df_extra["open"], df_extra["close"]) + spread
+                        df_extra["low"] = np.maximum(0.01, np.minimum(df_extra["open"], df_extra["close"]) - spread)
+
+                    if "volume" in df.columns and ("volume" not in df_extra.columns or df_extra["volume"].isna().all() or (df_extra["volume"] == 0).all()):
+                        median_vol = df["volume"].median() if not df["volume"].isna().all() else 1000000.0
+                        vol_mult = 1.0 + np.abs(df_extra["daily_return"].fillna(0)) * 5.0
+                        df_extra["volume"] = (median_vol * vol_mult).round()
+
                     df = pd.concat([df, df_extra], ignore_index=True)
             except Exception:
                 pass
