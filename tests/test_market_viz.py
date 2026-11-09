@@ -471,6 +471,7 @@ class TestMacroEventsModule:
         assert isinstance(metrics, dict)
         assert "cumulative_return" in metrics
         assert "post_return" in metrics
+        assert "post_shock_return" in metrics
         assert "realized_volatility" in metrics
         assert "max_drawdown" in metrics
         assert "volume_surge" in metrics

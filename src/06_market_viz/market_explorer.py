@@ -524,18 +524,37 @@ def render_market_explorer(
             sel_event = sel_matches.iloc[0] if not sel_matches.empty else events_df.iloc[0]
             sel_date = sel_event["event_date"]
 
+            # Khoi tao gia tri mac dinh phong thu cho metrics
+            metrics = {
+                "cumulative_return": 0.0,
+                "post_shock_return": 0.0,
+                "post_return": 0.0,
+                "max_drawdown": 0.0,
+                "volume_surge": 1.0,
+            }
+
             # Hien thi 4 the Metric dinh luong truoc khi ve bieu do
             if not df_ohlcv.empty:
                 metrics = calculate_event_window_metrics(df_ohlcv, sel_date, window_days=window_days)
+                cum_ret = metrics.get("cumulative_return", 0.0)
+                post_ret = metrics.get("post_shock_return", metrics.get("post_return", 0.0))
+                max_dd = metrics.get("max_drawdown", 0.0)
+                vol_surge = metrics.get("volume_surge", 1.0)
+
                 m_col1, m_col2, m_col3, m_col4 = st.columns(4)
                 with m_col1:
-                    st.metric("Lợi suất Cửa sổ Sự kiện", f"{metrics['cumulative_return']:+.2%}", delta=f"±{window_days} ngày")
+                    st.metric("Lợi suất Cửa sổ Sự kiện", f"{cum_ret:+.2%}", delta=f"±{window_days} ngày")
                 with m_col2:
-                    st.metric("Lợi suất Sau Cú sốc", f"{metrics['post_shock_return']:+.2%}", delta=f"+{window_days} ngày sau T")
+                    st.metric("Lợi suất Sau Cú sốc", f"{post_ret:+.2%}", delta=f"+{window_days} ngày sau T")
                 with m_col3:
-                    st.metric("Sụt giảm Tối đa (Max DD)", f"{metrics['max_drawdown']:.2%}", delta="Rủi ro cú sốc", delta_color="inverse")
+                    st.metric("Sụt giảm Tối đa (Max DD)", f"{max_dd:.2%}", delta="Rủi ro cú sốc", delta_color="inverse")
                 with m_col4:
-                    st.metric("Đột biến Khối lượng (Vol Surge)", f"{metrics['volume_surge']:.2f}x", delta="So bình quân 20 phiên")
+                    st.metric("Đột biến Khối lượng (Vol Surge)", f"{vol_surge:.2f}x", delta="So bình quân 20 phiên")
+            else:
+                cum_ret = 0.0
+                post_ret = 0.0
+                max_dd = 0.0
+                vol_surge = 1.0
 
             fig_linked = plot_linked_event_view(
                 df=df_ohlcv,
@@ -549,9 +568,9 @@ def render_market_explorer(
 
             st.info(
                 f"💡 **Phân tích Tác động Biến cố ({sel_event.get('event_name', '')}):** "
-                f"Thị trường phản ứng với mức sụt giảm tối đa (Max Drawdown) là **{metrics['max_drawdown']:.2%}**, "
-                f"thanh khoản giao dịch đột biến gấp **{metrics['volume_surge']:.2f} lần** mức bình thường. "
-                f"Sau cú sốc, mức phục hồi đạt **{metrics['post_shock_return']:+.2%}**, minh chứng cho hiệu ứng hấp thụ thông tin và tái cân bằng thị trường."
+                f"Thị trường phản ứng với mức sụt giảm tối đa (Max Drawdown) là **{max_dd:.2%}**, "
+                f"thanh khoản giao dịch đột biến gấp **{vol_surge:.2f} lần** mức bình thường. "
+                f"Sau cú sốc, mức phục hồi đạt **{post_ret:+.2%}**, minh chứng cho hiệu ứng hấp thụ thông tin và tái cân bằng thị trường."
             )
         else:
             st.warning("Không có dữ liệu sự kiện vĩ mô.")
