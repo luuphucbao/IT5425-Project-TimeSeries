@@ -122,7 +122,7 @@ SHOCK_PARAMS_CONFIG: Dict[str, Dict[str, Any]] = {
 HISTORICAL_SCENARIOS: Dict[str, Dict[str, Any]] = {
     "baseline": {
         "id": "baseline",
-        "name": "⚖️ Đường Cơ Sở (Baseline / Policy Neutral)",
+        "name": "Đường Cơ Sở (Baseline / Policy Neutral)",
         "tag": "Trung tính",
         "color": "#64748B",
         "desc": "Quỹ đạo dự báo tự nhiên của hệ VAR/VARX khi không có thêm cú sốc chính sách bất thường.",
@@ -130,7 +130,7 @@ HISTORICAL_SCENARIOS: Dict[str, Dict[str, Any]] = {
     },
     "hawkish_fed": {
         "id": "hawkish_fed",
-        "name": "🦅 Kịch bản Fed Diều Hâu Quyết Liệt (Hawkish Fed 2022)",
+        "name": "Kịch bản Fed Diều Hâu Quyết Liệt (Hawkish Fed 2022)",
         "tag": "Thắt chặt",
         "color": "#DC2626",
         "desc": "Fed tăng lãi suất dồn dập (+100 bps), chỉ số DXY tăng mạnh (+5%), tỷ giá USD/VND tăng (+3%), NHNN tăng lãi suất điều hành (+100 bps).",
@@ -145,7 +145,7 @@ HISTORICAL_SCENARIOS: Dict[str, Dict[str, Any]] = {
     },
     "covid_lockdown": {
         "id": "covid_lockdown",
-        "name": "🦠 Kịch bản Cú Sốc Phong Tỏa Covid-19 (03/2020)",
+        "name": "Kịch bản Cú Sốc Phong Tỏa Covid-19 (03/2020)",
         "tag": "Khủng hoảng",
         "color": "#7C3AED",
         "desc": "Dứt gãy chuỗi cung ứng, giá dầu WTI sụt giảm sâu (-30%), thị trường hoảng loạn nhưng các NHTW nới lỏng khẩn cấp (-150 bps).",
@@ -160,7 +160,7 @@ HISTORICAL_SCENARIOS: Dict[str, Dict[str, Any]] = {
     },
     "bond_liquidity_shock": {
         "id": "bond_liquidity_shock",
-        "name": "⚡ Cú Sốc Trái Phiếu & Tỷ Giá Nội Địa (10/2022)",
+        "name": "Cú Sốc Trái Phiếu & Tỷ Giá Nội Địa (10/2022)",
         "tag": "Thanh khoản",
         "color": "#D97706",
         "desc": "Thanh khoản hệ thống căng thẳng sau sự cố SCB/Vạn Thịnh Phát, tỷ giá USD/VND căng thẳng (+4%), NHNN nâng lãi suất (+100 bps), VN-Index giảm mạnh (-15%).",
@@ -174,7 +174,7 @@ HISTORICAL_SCENARIOS: Dict[str, Dict[str, Any]] = {
     },
     "energy_crisis": {
         "id": "energy_crisis",
-        "name": "🛢️ Cú Sốc Khủng Hoảng Năng Lượng & Giá Dầu",
+        "name": "Cú Sốc Khủng Hoảng Năng Lượng & Giá Dầu",
         "tag": "Chi phí đẩy",
         "color": "#EA580C",
         "desc": "Căng thẳng địa chính trị đẩy giá dầu thế giới tăng vọt (+35%), tạo áp lực lạm phát buộc Fed tăng lãi suất thêm (+50 bps).",

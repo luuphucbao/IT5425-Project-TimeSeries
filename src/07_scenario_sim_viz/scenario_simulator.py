@@ -223,7 +223,7 @@ def render_scenario_simulator(
     st.markdown(
         """
         <div style="margin-bottom: 15px;">
-            <h2 style="color: #102C57; margin-bottom: 4px; font-size: 24px;">🎮 Giả lập What-if & Mạng lưới rủi ro lan truyền</h2>
+            <h2 style="color: #102C57; margin-bottom: 4px; font-size: 24px;">Giả lập What-if & Mạng lưới rủi ro lan truyền</h2>
             <p style="color: #64748B; font-size: 14px; margin: 0;">
                 Mô phỏng phản hồi động học của thị trường chứng khoán Việt Nam trước các cú sốc vĩ mô toàn cầu & nội địa (Dựa trên hệ VAR __N_VARS__ biến).
             </p>
@@ -242,14 +242,14 @@ def render_scenario_simulator(
         col_btn1, col_btn2 = st.columns([1, 3])
         live_shocks = st.session_state.get("live_injected_shocks", None)
         with col_btn1:
-            if st.button("⚡ Nạp Cú Sốc Thực Tế (Speed Layer)", help="Đọc biến động thực tế 30 phiên mới nhất từ Speed Layer nạp thẳng vào thanh trượt What-if"):
+            if st.button("Nạp Cú Sốc Thực Tế (Speed Layer)", help="Đọc biến động thực tế 30 phiên mới nhất từ Speed Layer nạp thẳng vào thanh trượt What-if"):
                 shk = get_recent_speed_shocks(db_path)
                 st.session_state["live_injected_shocks"] = shk
                 st.rerun()
         with col_btn2:
             if live_shocks:
                 shock_str = ", ".join(f"{VARIABLE_LABELS.get(k, k)}: {v:+g}%" for k, v in live_shocks.items())
-                st.success(f"📡 Đã nạp cú sốc thực tế Speed Layer: {shock_str}")
+                st.success(f"Đã nạp cú sốc thực tế Speed Layer: {shock_str}")
 
         ctrl_preset, ctrl_target, ctrl_horizon = st.columns([2, 1, 1])
         with ctrl_preset:
@@ -297,7 +297,7 @@ def render_scenario_simulator(
         fixed_shocks = {var: val for var, val in current_shocks.items() if var not in slider_values}
         if fixed_shocks:
             fixed_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} {val:+g}%" for var, val in fixed_shocks.items())
-            st.caption(f"📌 Kịch bản này cố định thêm: {fixed_text}")
+            st.caption(f"Kịch bản này cố định thêm: {fixed_text}")
 
     # --------------------------------------------------------------------------
     # TAI TINH TOAN MO PHONG WHAT-IF
@@ -330,7 +330,7 @@ def render_scenario_simulator(
     if large_shocks:
         large_text = ", ".join(f"{VARIABLE_LABELS.get(var, var)} (gấp {ratio:.1f} lần)" for var, ratio in large_shocks.items())
         st.warning(
-            f"⚠️ Cú sốc vượt xa mức bất ngờ thường gặp trong một tháng: {large_text}. "
+            f"Cú sốc vượt xa mức bất ngờ thường gặp trong một tháng: {large_text}. "
             "Mô hình tuyến tính học từ biến động bình thường, nên kết quả ở mức này chỉ để tham khảo."
         )
 
@@ -373,9 +373,9 @@ def render_scenario_simulator(
     # KHU VUC NOI DUNG CHINH: 3 SUBTABS CHUYEN SAU
     # --------------------------------------------------------------------------
     tab_fan, tab_network, tab_sankey = st.tabs([
-        "📈 What-if & Fan Chart",
-        "🕸️ Mạng lưới rủi ro",
-        "🌊 Dòng rủi ro (Sankey)",
+        "What-if & Fan Chart",
+        "Mạng lưới rủi ro",
+        "Dòng rủi ro (Sankey)",
     ])
 
     # --------------------------------------------------------------------------
@@ -453,7 +453,7 @@ def render_scenario_simulator(
         G = build_networkx_graph(df_granger_all, p_threshold=p_filter, df_irf=df_irf_all)
         out_degs = sorted([(n, G.nodes[n]["out_degree"], G.nodes[n]["in_degree"], G.nodes[n]["betweenness"]) for n in G.nodes()], key=lambda x: x[1], reverse=True)
         df_centrality = pd.DataFrame(out_degs, columns=["Biến số", "Phát tán (Out-degree)", "Hấp thụ (In-degree)", "Độ trung gian (Betweenness)"])
-        with st.expander("📊 Xem bảng xếp hạng Bậc Trung tâm & Phát tán Rủi ro của các Biến số"):
+        with st.expander("Xem bảng xếp hạng Bậc Trung tâm & Phát tán Rủi ro của các Biến số"):
             st.dataframe(df_centrality, use_container_width=True)
 
     # --------------------------------------------------------------------------

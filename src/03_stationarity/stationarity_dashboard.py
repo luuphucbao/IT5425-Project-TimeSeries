@@ -39,6 +39,11 @@ def _stretch_kwargs(component) -> dict[str, object]:
     return {"use_container_width": True}
 
 
+@st.cache_data(show_spinner=False)
+def _cached_load_dashboard_data(db_path_str: str | None):
+    return load_dashboard_data(db_path=db_path_str)
+
+
 def render_stationarity_dashboard(
     in_tab: bool = True,
     *,
@@ -53,7 +58,8 @@ def render_stationarity_dashboard(
         "ADF/KPSS trên cùng mẫu kiểm định."
     )
     try:
-        data = load_dashboard_data(db_path=db_path)
+        db_path_str = str(db_path) if db_path else None
+        data = _cached_load_dashboard_data(db_path_str)
     except (FileNotFoundError, RuntimeError) as exc:
         st.error(str(exc))
         return
@@ -228,7 +234,6 @@ class StationarityDashboardComponent:
 def main() -> None:
     st.set_page_config(
         page_title="Stationarity Lab | IT5425",
-        page_icon="📊",
         layout="wide",
         initial_sidebar_state="collapsed",
     )

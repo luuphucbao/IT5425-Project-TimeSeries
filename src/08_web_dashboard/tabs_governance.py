@@ -30,6 +30,8 @@ try:
         COLOR_CARD_BORDER,
         COLOR_TEXT,
         COLOR_SUBTEXT,
+        TIMELINE_LIVE,
+        TIMELINE_SNAPSHOT,
     )
 except Exception:
     import importlib.util
@@ -45,6 +47,8 @@ except Exception:
     COLOR_CARD_BORDER = _mod.COLOR_CARD_BORDER
     COLOR_TEXT = _mod.COLOR_TEXT
     COLOR_SUBTEXT = _mod.COLOR_SUBTEXT
+    TIMELINE_LIVE = getattr(_mod, "TIMELINE_LIVE", "lambda_live")
+    TIMELINE_SNAPSHOT = getattr(_mod, "TIMELINE_SNAPSHOT", "snapshot_2024")
 
 try:
     import streamlit as st
@@ -66,8 +70,8 @@ def render_technical_governance_tabs(
         return
 
     tab5, tab6 = st.tabs([
-        "🛡️ Tab 5: Hồ Dữ Liệu & Data Health",
-        "🔍 Tab 6: Chẩn Đoán Tính Dừng ADF/KPSS",
+        "Tab 5: Hồ Dữ Liệu & Data Health",
+        "Tab 6: Chẩn Đoán Tính Dừng ADF/KPSS",
     ])
 
     # ==========================================================================
@@ -77,7 +81,7 @@ def render_technical_governance_tabs(
         st.markdown(
             """
             <div style="background-color: rgba(5, 150, 105, 0.06); border-left: 3px solid #059669; padding: 10px 14px; border-radius: 4px; margin-bottom: 12px;">
-                <b style="color: #059669;">🛡️ Phân hệ Quản trị Dữ liệu (Data Governance according to DAMA-DMBOK)</b><br>
+                <b style="color: #059669;">Phân hệ Quản trị Dữ liệu (Data Governance according to DAMA-DMBOK)</b><br>
                 <span style="font-size: 13px; color: #475569;">Kiểm toán tự động 11 chuỗi vĩ mô và 5 mã cổ phiếu Bluechips theo hợp đồng dữ liệu nghiêm ngặt (Pandera Data Contracts).</span>
             </div>
             """,
@@ -87,7 +91,43 @@ def render_technical_governance_tabs(
         # ----------------------------------------------------------------------
         # QUAN TRI VONG DOI LAMBDA (WATERMARK, DRIFT DETECTION & RETRAINING)
         # ----------------------------------------------------------------------
-        st.markdown("##### 🔄 Quản Trị Vòng Đời Kiến Trúc Lambda (Watermark & Drift Monitor)")
+        st.markdown("##### Quản Trị Vòng Đời Kiến Trúc Lambda (Watermark & Drift Monitor)")
+
+        # Bo chuyen doi Khong gian Du lieu (Audit Snapshot 2024 vs Speed Layer Live)
+        current_tl = st.session_state.get("timeline_mode", TIMELINE_LIVE)
+        col_tl1, col_tl2 = st.columns([1, 1])
+        with col_tl1:
+            tl_options = [
+                TIMELINE_LIVE,
+                TIMELINE_SNAPSHOT,
+            ]
+            tl_labels = {
+                TIMELINE_LIVE: "Luồng Thời Gian Thực (Lambda Live 2025–2026)",
+                TIMELINE_SNAPSHOT: "Chốt Kỳ Báo Cáo Nghiệm Thu (Batch 2015–2024)",
+            }
+            tl_idx = 0 if current_tl == TIMELINE_LIVE else 1
+            st.radio(
+                "Chọn phân vùng dữ liệu hoạt động trên toàn hệ thống:",
+                options=tl_options,
+                format_func=lambda k: tl_labels.get(k, str(k)),
+                index=tl_idx,
+                key="timeline_mode",
+                help="Chuyển đổi giữa luồng dữ liệu thời gian thực và dữ liệu chuẩn đóng băng phục vụ đối chiếu kết quả nghiên cứu.",
+            )
+
+        with col_tl2:
+            current_active = st.session_state.get("timeline_mode", TIMELINE_LIVE)
+            if current_active == TIMELINE_LIVE:
+                st.info(
+                    "**Chế độ Hiện hành: Live Speed Layer (2025–2026)**\n\n"
+                    "Dữ liệu liên tục cập nhật các phiên mới nhất, phục vụ người dùng theo dõi và suy luận thời gian thực."
+                )
+            else:
+                st.warning(
+                    "**Chế độ Nghiệm thu: Batch Baseline (2015–2024)**\n\n"
+                    "Dữ liệu được đóng băng tại mốc 31/12/2024. Mọi chỉ số thống kê (ADF, KPSS, Chow break, VAR-LiNGAM) "
+                    "khớp 100% với các bảng số liệu trong Báo cáo LaTeX và Slide bảo vệ đề tài."
+                )
         lambda_status = backend.get_lambda_status_summary()
         b_wm = lambda_status.get("batch_watermark", "2024-12-30")
         s_wm = lambda_status.get("speed_watermark", "2024-12-31")
@@ -109,7 +149,7 @@ def render_technical_governance_tabs(
         # Hien thi canh bao trôi dạt (Drift) neu co
         if drift_alerts:
             for alert in drift_alerts:
-                sev_icon = "🔴" if alert["severity"] == "CRITICAL" else "⚠️"
+                sev_icon = "[CRITICAL]" if alert["severity"] == "CRITICAL" else "[WARNING]"
                 st.warning(
                     f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} "
                     f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})* — **Khuyến nghị:** {alert['recommendation']}"
@@ -117,7 +157,7 @@ def render_technical_governance_tabs(
 
         col_retrain_btn, col_retrain_info = st.columns([1, 2])
         with col_retrain_btn:
-            if st.button("⚙️ Kích hoạt Tái Huấn Luyện Batch (Retrain VAR)", use_container_width=True, help="Tái ước lượng mô hình VAR trên toàn bộ chuỗi mở rộng và hợp nhất Speed Layer vào Gold"):
+            if st.button("Kích hoạt Tái Huấn Luyện Batch (Retrain VAR)", use_container_width=True, help="Tái ước lượng mô hình VAR trên toàn bộ chuỗi mở rộng và hợp nhất Speed Layer vào Gold"):
                 with st.spinner("Đang chạy chu trình Batch Retraining (VAR, IRF, FEVD)..."):
                     try:
                         P05_DIR = PROJECT_ROOT / "src" / "05_multidim_var"
@@ -125,13 +165,21 @@ def render_technical_governance_tabs(
                             sys.path.insert(0, str(P05_DIR))
                         from run_pipeline import run_model
                         res_retrain = run_model("daily_market", write=True, figures=False, db_path=backend.db_path)
-                        st.toast("✓ Đã tái huấn luyện mô hình VAR thành công trên toàn bộ chuỗi mở rộng!", icon="✅")
+                        st.toast("✓ Đã tái huấn luyện mô hình VAR thành công trên toàn bộ chuỗi mở rộng!")
                         st.cache_data.clear()
                         st.rerun()
                     except Exception as e:
                         st.error(f"Lỗi khi thực thi Batch Retraining: {e}")
         with col_retrain_info:
-            st.caption("💡 *Khi bấm Re-train, hệ thống thực hiện Periodic Batch Processing: nạp dữ liệu delta từ Speed Layer vào mẫu huấn luyện, ước lượng lại ma trận $\\Phi$, cập nhật dải quạt Fan Chart và xóa bộ đệm.*")
+            st.caption("*Khi bấm Re-train, hệ thống thực hiện Periodic Batch Processing: nạp dữ liệu delta từ Speed Layer vào mẫu huấn luyện, ước lượng lại ma trận $\\Phi$, cập nhật dải quạt Fan Chart và xóa bộ đệm.*")
+
+        with st.expander("Bảng Điều Khiển Speed Layer Thực Nghiệm (Dành cho Kỹ Sư Dữ Liệu P01)", expanded=False):
+            st.caption("Công cụ phục vụ kiểm thử luồng thời gian thực: nạp tăng dần nến giao dịch (+5, +20 phiên), phát lại nến nhảy (Stream Replay) và khôi phục CSDL.")
+            try:
+                from live_stream_engine import render_speed_layer_controls
+                render_speed_layer_controls(backend)
+            except Exception as e:
+                st.caption(f"Lỗi load Speed Layer: {e}")
 
         st.markdown("---")
 
@@ -194,7 +242,7 @@ def render_technical_governance_tabs(
         st.markdown(
             """
             <div style="background-color: rgba(16, 44, 87, 0.06); border-left: 3px solid #102C57; padding: 10px 14px; border-radius: 4px; margin-bottom: 12px;">
-                <b style="color: #102C57;">🔍 Phân hệ Chẩn đoán Tính dừng & Chuẩn bị Dữ liệu Kinh tế lượng (Phần 3)</b><br>
+                <b style="color: #102C57;">Phân hệ Chẩn đoán Tính dừng & Chuẩn bị Dữ liệu Kinh tế lượng (Phần 3)</b><br>
                 <span style="font-size: 13px; color: #475569;">Đối chiếu song song hai kiểm định ngược chiều ADF vs KPSS và đồ thị hàm tự tương quan ACF/PACF với dải tin cậy Bartlett.</span>
             </div>
             """,
@@ -203,12 +251,8 @@ def render_technical_governance_tabs(
 
         try:
             P03_DIR = PROJECT_ROOT / "src" / "03_stationarity"
-            for mod in ["stationarity_dashboard", "stationarity_visualization", "data_transformation"]:
-                if mod in sys.modules:
-                    del sys.modules[mod]
-            if str(P03_DIR) in sys.path:
-                sys.path.remove(str(P03_DIR))
-            sys.path.insert(0, str(P03_DIR))
+            if str(P03_DIR) not in sys.path:
+                sys.path.insert(0, str(P03_DIR))
 
             from stationarity_dashboard import render_stationarity_dashboard
             render_stationarity_dashboard(in_tab=True, db_path=str(backend.db_path))

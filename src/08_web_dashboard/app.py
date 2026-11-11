@@ -77,8 +77,10 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
         print("[INFO] Streamlit chua duoc cai dat hoac dang chay o che do CLI.")
         return
 
-    # Kiem tra che do timeline Lambda
-    current_tl = st.session_state.get("timeline_mode", "snapshot_2024")
+    # Kiem tra che do timeline Lambda (mac dinh la luong truc tiep moi nhat)
+    if "timeline_mode" not in st.session_state:
+        st.session_state["timeline_mode"] = "lambda_live"
+    current_tl = st.session_state["timeline_mode"]
     is_live = (current_tl == "lambda_live")
 
     # Khoi tao backend
@@ -96,10 +98,10 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
         <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px;">
             <div>
                 <h2 style="margin: 0; color: #102C57; font-family: 'Segoe UI', Inter, sans-serif;">
-                    📈 HỆ THỐNG PHÂN TÍCH VÀ DỰ BÁO KINH TẾ LƯỢNG VĨ MÔ — THỊ TRƯỜNG TÀI CHÍNH
+                    Hệ Thống Quản Trị Hồ Dữ Liệu Đa Tầng & Trực Quan Hóa Chuỗi Thời Gian: Phân Tích Kinh Tế Lượng Đa Biến & Mô Phỏng Lan Truyền Cú Sốc Vĩ Mô – Tài Chính
                 </h2>
                 <span style="font-size: 13px; color: #64748B;">
-                    Đề tài Bài tập lớn Học phần IT5425: Quản trị Dữ liệu và Trực quan hóa Chuỗi Thời gian (HUST - 2026.1)
+                    Đề tài Bài tập lớn Học phần IT5425: Quản trị Dữ liệu và Trực quan hóa
                 </span>
             </div>
         </div>
@@ -110,10 +112,6 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
     # 3. Top-Level Executive KPI Cards (Stephen Few)
     kpis = backend.get_executive_kpis()
     render_executive_kpi_header(kpis, dark_mode=dark_mode)
-
-    # 3b. Thanh trang thai Vong doi Lambda Architecture (P01) khi bat Live Mode
-    if is_live:
-        render_lambda_live_banner(backend, dark_mode=dark_mode)
 
     # 4. Điều hướng hiển thị theo Chế độ Khung nhìn (Dual-Mode Routing)
     if mode == "business":
@@ -133,7 +131,7 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
     st.markdown(
         """
         <div style="text-align: center; color: #94A3B8; font-size: 12px; padding: 10px 0;">
-            <b>Nhóm 8 · IT5425 · Viện Công nghệ Thông tin & Truyền thông — Đại học Bách khoa Hà Nội (HUST)</b><br>
+            <b>Nhóm 8 · IT5425 · Trường Công nghệ Thông tin & Truyền thông — Đại học Bách khoa Hà Nội (HUST)</b><br>
             <i>Hồ dữ liệu Medallion Lakehouse Gold DuckDB · Chuẩn mực trực quan Stephen Few, Edward Tufte & Cole Knaflic</i>
         </div>
         """,
@@ -149,8 +147,7 @@ def main():
     if HAS_STREAMLIT:
         try:
             st.set_page_config(
-                page_title="Vĩ Mô & Thị Trường Tài Chính | IT5425 - Nhóm 7",
-                page_icon="📈",
+                page_title="Vĩ Mô & Thị Trường Tài Chính | IT5425 - Nhóm 8",
                 layout="wide",
                 initial_sidebar_state="expanded",
             )

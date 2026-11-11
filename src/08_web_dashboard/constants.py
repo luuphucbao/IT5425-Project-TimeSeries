@@ -45,24 +45,24 @@ HEATMAP_COLORSCALE = "RdBu_r"
 MODES_CONFIG: Dict[str, Dict[str, Any]] = {
     "business": {
         "key": "business",
-        "label": "📊 Phân tích Nghiệp vụ (Storytelling)",
-        "badge": "Business / Storytelling",
-        "description": "Luồng phân tích kinh tế 3 hồi (Bối cảnh ➔ Cú sốc ➔ Quyết sách) hỗ trợ chuyên viên phân tích và ban giám đốc.",
+        "label": "Phân tích Nghiệp vụ",
+        "badge": "Business",
+        "description": "Luồng phân tích kinh tế hỗ trợ chuyên viên phân tích và ban giám đốc.",
         "tabs": [
-            "📈 Tab 1: Thị Trường, Tỷ Giá & 5 Ngành",
-            "🧩 Tab 2: Phân Rã STL & Cú Sốc Lịch Sử",
-            "📐 Tab 3: Mô Hình VAR/VARX & Fan Chart",
-            "⚡ Tab 4: Giả Lập What-if & PyVis Risk Network",
+            "Tab 1: Thị Trường, Tỷ Giá & 5 Ngành",
+            "Tab 2: Phân Rã STL & Cú Sốc Lịch Sử",
+            "Tab 3: Mô Hình VAR/VARX & Fan Chart",
+            "Tab 4: Giả Lập What-if & PyVis Risk Network",
         ],
     },
     "governance": {
         "key": "governance",
-        "label": "🛠️ Quản trị Kỹ thuật (Governance)",
-        "badge": "Technical / Governance",
+        "label": "Quản trị Kỹ thuật",
+        "badge": "Technical Governance",
         "description": "Chẩn đoán chất lượng dữ liệu sạch, hợp đồng Pandera và kiểm định thống kê chuỗi thời gian dành cho kỹ sư dữ liệu và hội đồng kiểm toán.",
         "tabs": [
-            "🛡️ Tab 5: Hồ Dữ Liệu Lakehouse & Pandera Health",
-            "🔍 Tab 6: Chẩn Đoán Tính Dừng ADF/KPSS & Bartlett",
+            "Tab 5: Hồ Dữ Liệu Lakehouse & Pandera Health",
+            "Tab 6: Chẩn Đoán Tính Dừng ADF/KPSS & Bartlett",
         ],
     },
 }
@@ -71,21 +71,21 @@ MODES_CONFIG: Dict[str, Dict[str, Any]] = {
 # 2B. CAU HINH KIEN TRUC LAMBDA (TIMELINE MODES: BATCH VS SPEED LIVE)
 # ==============================================================================
 
-TIMELINE_SNAPSHOT = "snapshot_2024"
 TIMELINE_LIVE = "lambda_live"
+TIMELINE_SNAPSHOT = "snapshot_2024"
 
 TIMELINE_MODES: Dict[str, Dict[str, Any]] = {
-    TIMELINE_SNAPSHOT: {
-        "key": TIMELINE_SNAPSHOT,
-        "label": "📌 Chốt kỳ Báo cáo (Batch 2015–2024)",
-        "badge": "Batch Baseline",
-        "description": "Dữ liệu chuẩn 10 năm đóng băng (2015–2024) phục vụ đối chiếu 100% với Báo cáo LaTeX.",
-    },
     TIMELINE_LIVE: {
         "key": TIMELINE_LIVE,
-        "label": "🔴 Luồng Thời Gian Thực (Lambda Live 2025–2026)",
+        "label": "Luồng Thời Gian Thực (Lambda Live 2025–2026)",
         "badge": "Speed Layer Live",
-        "description": "Kéo tăng dần dữ liệu thực tế và mô phỏng phát lại luồng giao dịch nến nhảy thời gian thực.",
+        "description": "Dữ liệu cập nhật mới nhất kèm luồng giao dịch thời gian thực (Speed Layer).",
+    },
+    TIMELINE_SNAPSHOT: {
+        "key": TIMELINE_SNAPSHOT,
+        "label": "Chốt kỳ Báo cáo Nghiệm thu (Batch 2015–2024)",
+        "badge": "Batch Baseline",
+        "description": "Dữ liệu chuẩn 10 năm đóng băng phục vụ đối chiếu 100% với Báo cáo nghiên cứu LaTeX.",
     },
 }
 
@@ -98,7 +98,8 @@ QUICK_DATE_RANGES = {
     "6M": {"label": "6 Tháng (6M)", "days": 180},
     "1Y": {"label": "1 Năm (1Y)", "days": 365},
     "5Y": {"label": "5 Năm (5Y)", "days": 1825},
-    "10Y": {"label": "Toàn Mẫu (10Y: 2015-2024)", "days": 3652},
+    "ALL": {"label": "Toàn Bộ Dữ Liệu (2015–Hiện tại)", "days": 36525},
+    "CUSTOM": {"label": "Tùy biến khoảng ngày", "days": 365},
 }
 
 # ==============================================================================
@@ -137,19 +138,24 @@ BLUECHIP_SYMBOLS = {
 
 STORYTELLING_ACTS = {
     "act_1": {
-        "title": "Hồi 1: Bối Cảnh Bình Thường Mới & Phân Hóa Ngành (2015 – 2019)",
-        "summary": "Khám phá xu hướng tăng trưởng ổn định của VN-Index và S&P 500, ổn định tỷ giá USD/VND, và sự phân hóa tương quan giữa 5 mã cổ phiếu trụ đầu ngành.",
+        "title": "Tổng Quan Thị Trường, Diễn Biến Giá & Phân Hóa Ngành",
+        "summary": "Giám sát xu hướng giá, thanh khoản OHLCV, tương quan đa tài sản (VN-Index, S&P 500, USD/VND, Dầu thô WTI) và sức mạnh tương đối của 5 nhóm ngành trụ cột.",
         "tab_index": 0,
     },
     "act_2": {
-        "title": "Hồi 2: Cú Sốc Khủng Hoảng, Đứt Gãy Cấu Trúc & Chu Kỳ (2020 – 2022)",
-        "summary": "Bóc tách thành phần mùa vụ và xu thế qua Robust STL; kiểm định điểm gãy cấu trúc Chow test qua 3 sự kiện biến động mạnh: COVID-19 (03/2020), Chu kỳ Hawkish Fed (03/2022) và Biến cố SCB/Trái phiếu (10/2022).",
+        "title": "Phân Rã Chu Kỳ Robust STL & Kiểm Định Gãy Cấu Trúc Chow Test",
+        "summary": "Bóc tách thành phần mùa vụ và xu thế qua Robust STL; kiểm định điểm gãy cấu trúc Chow test qua các cú sốc biến động mạnh.",
         "tab_index": 1,
     },
     "act_3": {
-        "title": "Hồi 3: Mô Hình Hóa Kinh Tế Lượng, Dự Báo Tương Lai & Quyết Sách Hành Động",
-        "summary": "Mô hình hóa hệ thống 11 biến qua VAR/VARX, đánh giá lan truyền rủi ro qua FEVD và kiểm định nhân quả Granger (Tab 3); cung cấp công cụ giả lập chính sách What-if phản hồi tức thì và mạng lưới lan truyền rủi ro PyVis (Tab 4).",
+        "title": "Mô Hình Hóa Hệ Thống VAR/VARX & Phân Tích Lan Truyền Cú Sốc",
+        "summary": "Dự báo kinh tế lượng đa biến VAR/VARX với dải tin cậy 80%/95% và phân rã phương sai sai số FEVD 100% Stacked Area.",
         "tab_index": 2,
+    },
+    "act_4": {
+        "title": "Giả Lập Kịch Bản Chính Sách What-if & Mạng Lưới Rủi Ro PyVis",
+        "summary": "Động cơ What-if can thiệp đồng thời các cú sốc chính sách và đồ thị PyVis Force-Directed khám phá mạng lưới lan truyền rủi ro.",
+        "tab_index": 3,
     },
 }
 

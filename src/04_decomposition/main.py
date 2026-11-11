@@ -10,8 +10,9 @@ import pandas as pd
 from plotly.offline import get_plotlyjs
 
 CURRENT_DIR = Path(__file__).resolve().parent
-if str(CURRENT_DIR) not in sys.path:
-    sys.path.insert(0, str(CURRENT_DIR))
+if str(CURRENT_DIR) in sys.path:
+    sys.path.remove(str(CURRENT_DIR))
+sys.path.insert(0, str(CURRENT_DIR))
 
 from chow_test import chow_test
 from config_p4 import (
@@ -25,6 +26,11 @@ from config_p4 import (
 from data_access import GoldRepository
 from decomposition import decomposition_metrics, robust_stl
 from parametric import polynomial_seasonal_dummy
+
+if str(CURRENT_DIR) in sys.path:
+    sys.path.remove(str(CURRENT_DIR))
+sys.path.insert(0, str(CURRENT_DIR))
+
 from visualizations import (
     export_static_publication_figures,
     plot_cycle_plot,

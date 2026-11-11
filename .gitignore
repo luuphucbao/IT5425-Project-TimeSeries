@@ -10,6 +10,8 @@ venv/
 # Data (Raw & Database files)
 data/01_bronze/*
 !data/01_bronze/.gitkeep
+!data/01_bronze/VN_CPI_raw.csv
+!data/01_bronze/VN_RATE_raw.csv
 data/02_silver/*
 !data/02_silver/.gitkeep
 data/03_gold/*.duckdb

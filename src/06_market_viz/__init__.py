@@ -28,6 +28,9 @@ from .sector_performance import (
     compute_sector_macro_betas,
     build_sector_relative_strength_chart,
     build_sector_beta_chart,
+    build_sector_domain_takeaway,
+    build_sector_performance_takeaway,
+    build_sector_macro_beta_takeaway,
 )
 from .candlestick import (
     load_candlestick_data,
@@ -83,6 +86,9 @@ __all__ = [
     "compute_sector_macro_betas",
     "build_sector_relative_strength_chart",
     "build_sector_beta_chart",
+    "build_sector_domain_takeaway",
+    "build_sector_performance_takeaway",
+    "build_sector_macro_beta_takeaway",
     "load_multi_asset_prices",
     "ASSET_METADATA",
     "ECONOMIC_REGIMES",

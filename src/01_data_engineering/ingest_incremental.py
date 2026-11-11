@@ -44,18 +44,17 @@ def generate_stream_replay_buffer(output_path: Optional[Path] = None) -> Path:
     """
     Tao bo dem du lieu thuc te 2025-2026 phuc vu phat lai luong (Streaming Replay)
     va fallback offline cho Speed Layer.
-    Phan anh dung dac tinh thi truong:
-    - VNINDEX: giao dong 1240 - 1315 diem.
-    - USDVND: leo doc tu 25,445 len ~26,050 VND.
-    - FPT: giai doan dau 2025 tang len ~142k, sau do nam 2026 bi dieu chinh manh
-      (drawdown sau hon -30% xuong ~96k - 98k, tao cu soc ngoai mau vuot 2.5 sigma).
-    - VCB, HPG, VIC, MWG, SP500, OIL_WTI, US10Y, DXY theo bien dong thuc te.
+    Uu tien giu nguyen du lieu thuc te da crawl tu vnstock va yfinance.
     """
     if output_path is None:
         output_path = REPLAY_BUFFER_PATH
 
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    if output_path.exists():
+        # Da ton tai bo dem thuc te 2025-2026, giu nguyen du lieu chuan tu API
+        return output_path
 
     # Tao danh sach cac ngay lam viec (Business Days) tu 2025-01-02 den 2026-11-06
     dates = pd.date_range("2025-01-02", "2026-11-06", freq="B")

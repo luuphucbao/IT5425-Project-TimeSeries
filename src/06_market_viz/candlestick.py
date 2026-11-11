@@ -559,7 +559,7 @@ def plot_candlestick(
         tf_name_map = {"D": "Ngày (Daily)", "W": "Tuần (Weekly)", "M": "Tháng (Monthly)"}
         tf_label = tf_name_map.get(timeframe.upper()[:1], timeframe)
         title = (
-            f"<b>{asset_name} ({key_upper})</b> - Biểu đồ Kỹ thuật OHLCV & Khối lượng "
+            f"<b>{asset_name} ({key_upper})</b> - Biểu đồ Kỹ thuật OHLCV "
             f"<span style='font-size:12px; color:{COLOR_SUBTEXT};'>| Khung: {tf_label} | Đơn vị: {unit}</span>"
         )
 
@@ -687,6 +687,12 @@ def plot_candlestick(
 
     if exclude_weekends:
         fig.update_xaxes(rangebreaks=[dict(bounds=["sat", "mon"])])
+
+    # Khoa truc X vua khit theo tap nen hien thi, giup nen luon trai deu 100% chieu ngang
+    if len(plot_df) > 0 and "date" in plot_df.columns:
+        x_min = plot_df["date"].min()
+        x_max = plot_df["date"].max()
+        fig.update_xaxes(range=[x_min, x_max])
 
     # Toi uu hoa vi tri chu thich (Legend) va margin chong de chu
     fig.update_layout(

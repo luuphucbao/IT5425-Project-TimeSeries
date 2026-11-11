@@ -14,8 +14,10 @@ if str(CURRENT_DIR) not in sys.path:
 
 try:
     from .config import START_DATE, END_DATE, INDICATORS, BRONZE_DIR, VN_BLUECHIPS
+    from .seed_macro_data import get_seed_macro_df
 except (ImportError, ValueError):
     from config import START_DATE, END_DATE, INDICATORS, BRONZE_DIR, VN_BLUECHIPS
+    from seed_macro_data import get_seed_macro_df
 
 
 def fetch_vnstock_data(symbol="VNINDEX", start=None, end=None):
@@ -100,6 +102,10 @@ def run_ingestion():
             if save_path.exists():
                 df = pd.read_csv(save_path)
                 print(f"-> Su dung du lieu san co: {save_path.name}")
+            else:
+                df = get_seed_macro_df(key)
+                if df is not None:
+                    print(f"-> Tu dong khoi tao du lieu chuan {key} (GSO/SBV Benchmark): {len(df)} dong")
 
         if df is not None:
             df.to_csv(save_path, index=False)

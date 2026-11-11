@@ -78,22 +78,22 @@ def render_business_storytelling_tabs(
         return
 
     tab1, tab2, tab3, tab4 = st.tabs([
-        "📈 Tab 1: Thị Trường & 5 Ngành",
-        "🧩 Tab 2: Phân Rã STL & Cú Sốc Lịch Sử",
-        "📐 Tab 3: Mô Hình VAR & Fan Chart",
-        "⚡ Tab 4: Giả Lập What-if & PyVis Network",
+        "Tab 1: Thị Trường & 5 Ngành",
+        "Tab 2: Phân Rã STL & Cú Sốc Lịch Sử",
+        "Tab 3: Mô Hình VAR & Fan Chart",
+        "Tab 4: Giả Lập What-if & PyVis Network",
     ])
 
     template_str = "plotly_dark" if dark_mode else "plotly_white"
 
     # ==========================================================================
-    # TAB 1: THI TRUONG, TY GIA USD/VND & PHAN HOA 5 NGANH (HOI 1)
+    # TAB 1: THI TRUONG, TY GIA USD/VND & PHAN HOA 5 NGANH
     # ==========================================================================
     with tab1:
         st.markdown(
             f"""
             <div style="background-color: rgba(2, 132, 199, 0.06); border-left: 3px solid #0284C7; padding: 10px 14px; border-radius: 4px; margin-bottom: 12px;">
-                <b style="color: #0284C7;">📖 {STORYTELLING_ACTS['act_1']['title']}</b><br>
+                <b style="color: #0284C7;">{STORYTELLING_ACTS['act_1']['title']}</b><br>
                 <span style="font-size: 13px; color: #475569;">{STORYTELLING_ACTS['act_1']['summary']}</span>
             </div>
             """,
@@ -117,13 +117,13 @@ def render_business_storytelling_tabs(
             st.error(f"Lỗi khi tải giao diện Market Explorer (Phần 6): {e}")
 
     # ==========================================================================
-    # TAB 2: PHAN RA ROBUST STL & DIEM GAY CHOW TEST (HOI 2)
+    # TAB 2: PHAN RA ROBUST STL & DIEM GAY CHOW TEST
     # ==========================================================================
     with tab2:
         st.markdown(
             f"""
             <div style="background-color: rgba(217, 119, 6, 0.06); border-left: 3px solid #D97706; padding: 10px 14px; border-radius: 4px; margin-bottom: 12px;">
-                <b style="color: #D97706;">📖 {STORYTELLING_ACTS['act_2']['title']}</b><br>
+                <b style="color: #D97706;">{STORYTELLING_ACTS['act_2']['title']}</b><br>
                 <span style="font-size: 13px; color: #475569;">{STORYTELLING_ACTS['act_2']['summary']}</span>
             </div>
             """,
@@ -169,7 +169,7 @@ def render_business_storytelling_tabs(
             st.plotly_chart(fig_p4, use_container_width=True)
 
             # Bang tom tat ket qua kiem dinh Chow test
-            with st.expander("📋 Xem Bảng Tổng Hợp Kiểm Định Điểm Gãy Cấu Trúc Chow Test (3 Sự Kiện Lịch Sử)"):
+            with st.expander("Xem Bảng Tổng Hợp Kiểm Định Điểm Gãy Cấu Trúc Chow Test (3 Sự Kiện Lịch Sử)"):
                 con = backend.get_connection()
                 try:
                     df_chow = con.execute("""
@@ -191,14 +191,14 @@ def render_business_storytelling_tabs(
             st.error(f"Lỗi khi tải giao diện Phân rã STL & Chow Test (Phần 4): {e}")
 
     # ==========================================================================
-    # TAB 3: MO HINH VAR/VARX DA BIEN & FAN CHART (HOI 3A)
+    # TAB 3: MO HINH VAR/VARX DA BIEN & FAN CHART
     # ==========================================================================
     with tab3:
         st.markdown(
             f"""
             <div style="background-color: rgba(16, 44, 87, 0.06); border-left: 3px solid #102C57; padding: 10px 14px; border-radius: 4px; margin-bottom: 12px;">
-                <b style="color: #102C57;">📖 {STORYTELLING_ACTS['act_3']['title']} (Phần A: Mô Hình Hóa & Dự Báo)</b><br>
-                <span style="font-size: 13px; color: #475569;">Dự báo kinh tế lượng đa biến VAR/VARX với dải tin cậy 80%/95% và phân rã phương sai sai số FEVD 100% Stacked Area.</span>
+                <b style="color: #102C57;">{STORYTELLING_ACTS['act_3']['title']}</b><br>
+                <span style="font-size: 13px; color: #475569;">{STORYTELLING_ACTS['act_3']['summary']}</span>
             </div>
             """,
             unsafe_allow_html=True,
@@ -259,14 +259,14 @@ def render_business_storytelling_tabs(
             st.error(f"Lỗi khi tải giao diện Mô hình VAR/VARX (Phần 5): {e}")
 
     # ==========================================================================
-    # TAB 4: GIA LAP WHAT-IF & MANG LUOI PYVIS NETWORK (HOI 3B)
+    # TAB 4: GIA LAP WHAT-IF & MANG LUOI PYVIS NETWORK
     # ==========================================================================
     with tab4:
         st.markdown(
             f"""
             <div style="background-color: rgba(5, 150, 105, 0.06); border-left: 3px solid #059669; padding: 10px 14px; border-radius: 4px; margin-bottom: 12px;">
-                <b style="color: #059669;">📖 {STORYTELLING_ACTS['act_3']['title']} (Phần B: Giả Lập & Quyết Sách)</b><br>
-                <span style="font-size: 13px; color: #475569;">Động cơ What-if tái tính toán trong RAM (&lt; 50ms) cho phép can thiệp đồng thời các cú sốc chính sách; đồ thị PyVis Force-Directed khám phá mạng lưới rủi ro lan truyền.</span>
+                <b style="color: #059669;">{STORYTELLING_ACTS['act_4']['title']}</b><br>
+                <span style="font-size: 13px; color: #475569;">{STORYTELLING_ACTS['act_4']['summary']}</span>
             </div>
             """,
             unsafe_allow_html=True,

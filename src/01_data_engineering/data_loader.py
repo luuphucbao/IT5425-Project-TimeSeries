@@ -235,6 +235,39 @@ class DataLoader:
             df = pd.read_parquet(view_or_file)
             df["date"] = pd.to_datetime(df["date"])
 
+            # Kiem tra neu DuckDB co du lieu moi hon (Live/Speed Layer 2025-2026)
+            try:
+                max_s = df["date"].max()
+                sql_more = """
+                SELECT 
+                    d.full_date AS date,
+                    d.is_trading_day_vn,
+                    d.is_trading_day_us,
+                    MAX(CASE WHEN f.indicator_key = 'VNINDEX' THEN f.raw_value END) AS VNINDEX_close,
+                    MAX(CASE WHEN f.indicator_key = 'VNINDEX' THEN f.log_return END) AS VNINDEX_log_return,
+                    MAX(CASE WHEN f.indicator_key = 'SP500' THEN f.raw_value END) AS SP500_close,
+                    MAX(CASE WHEN f.indicator_key = 'SP500' THEN f.log_return END) AS SP500_log_return,
+                    MAX(CASE WHEN f.indicator_key = 'OIL_WTI' THEN f.raw_value END) AS OIL_WTI_close,
+                    MAX(CASE WHEN f.indicator_key = 'OIL_WTI' THEN f.log_return END) AS OIL_WTI_log_return,
+                    MAX(CASE WHEN f.indicator_key = 'US10Y' THEN f.raw_value END) AS US10Y_close,
+                    MAX(CASE WHEN f.indicator_key = 'US10Y' THEN f.log_return END) AS US10Y_log_return,
+                    MAX(CASE WHEN f.indicator_key = 'DXY' THEN f.raw_value END) AS DXY_close,
+                    MAX(CASE WHEN f.indicator_key = 'DXY' THEN f.log_return END) AS DXY_log_return,
+                    MAX(CASE WHEN f.indicator_key = 'USDVND' THEN f.raw_value END) AS USDVND_close,
+                    MAX(CASE WHEN f.indicator_key = 'USDVND' THEN f.log_return END) AS USDVND_log_return
+                FROM fact_timeseries f
+                JOIN dim_date d ON f.date_key = d.date_key
+                WHERE d.full_date > ?
+                GROUP BY d.full_date, d.is_trading_day_vn, d.is_trading_day_us
+                ORDER BY d.full_date ASC
+                """
+                df_extra = self.query(sql_more, [max_s.date() if hasattr(max_s, 'date') else str(max_s)[:10]])
+                if not df_extra.empty:
+                    df_extra["date"] = pd.to_datetime(df_extra["date"])
+                    df = pd.concat([df, df_extra], ignore_index=True)
+            except Exception:
+                pass
+
             if only_vn_trading_days and "is_trading_day_vn" in df.columns:
                 df = df[df["is_trading_day_vn"] == True]
 

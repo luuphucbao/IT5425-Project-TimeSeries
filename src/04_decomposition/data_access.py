@@ -19,23 +19,30 @@ class GoldRepository:
     def __init__(self, db_path: Path):
         self.db_path = Path(db_path)
 
-    def connect(self):
-        return duckdb.connect(str(self.db_path))
+    def connect(self, read_only: bool = True):
+        return duckdb.connect(str(self.db_path), read_only=read_only)
 
     def indicators(self) -> pd.DataFrame:
-        with self.connect() as con:
+        con = self.connect(read_only=True)
+        try:
             return con.execute(
                 "SELECT * FROM dim_indicator ORDER BY indicator_key"
             ).df()
+        finally:
+            con.close()
 
     def events(self) -> pd.DataFrame:
-        with self.connect() as con:
+        con = self.connect(read_only=True)
+        try:
             return con.execute(
                 "SELECT * FROM dim_events ORDER BY event_date"
             ).df()
+        finally:
+            con.close()
 
     def series(self, indicator_key: str) -> pd.DataFrame:
-        with self.connect() as con:
+        con = self.connect(read_only=True)
+        try:
             return con.execute(
                 """
                 SELECT d.full_date AS date_key, f.indicator_key, f.raw_value, f.log_value, f.daily_return, f.log_return
@@ -46,6 +53,8 @@ class GoldRepository:
                 """,
                 [indicator_key],
             ).df()
+        finally:
+            con.close()
 
     def fetch_decomposition(
         self,
@@ -69,8 +78,11 @@ class GoldRepository:
             params.append(end_date)
         query += " ORDER BY date_key ASC"
 
-        with self.connect() as con:
+        con = self.connect(read_only=True)
+        try:
             return con.execute(query, params).df()
+        finally:
+            con.close()
 
     def fetch_chow_tests(self, indicator_key: str | None = None) -> pd.DataFrame:
         query = """
@@ -85,12 +97,18 @@ class GoldRepository:
             params.append(indicator_key)
         query += " ORDER BY indicator_key, event_date"
 
-        with self.connect() as con:
+        con = self.connect(read_only=True)
+        try:
             return con.execute(query, params).df()
+        finally:
+            con.close()
 
     def execute_ddl(self, sql: str):
-        with self.connect() as con:
+        con = self.connect(read_only=False)
+        try:
             con.execute(sql)
+        finally:
+            con.close()
 
-    def get_connection(self):
-        return self.connect()
+    def get_connection(self, read_only: bool = False):
+        return self.connect(read_only=read_only)

@@ -303,16 +303,57 @@ def _resolve_label_positions(items: List[Dict[str, Any]], min_gap: float) -> Dic
     return {sorted_items[i]["key"]: resolved_y[i] for i in range(len(sorted_items))}
 
 
+def rebase_sector_and_vni_data(
+    df_sector: pd.DataFrame,
+    df_vni: pd.DataFrame,
+) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """
+    Chuan hoa dong Base-100 va Excess Return theo moc dau tien cua khoang thoi gian duoc loc.
+    Dam bao moi ma bat dau tu 100.0 diem va duong Excess xuat phat tu 0.0%.
+    """
+    if df_sector.empty:
+        return df_sector, df_vni
+
+    df_sector = df_sector.copy()
+    df_vni = df_vni.copy() if not df_vni.empty else pd.DataFrame()
+
+    if not df_vni.empty and "close" in df_vni.columns:
+        df_vni = df_vni.sort_values("date").copy()
+        vni_first_close = float(df_vni.iloc[0]["close"])
+        if vni_first_close > 0:
+            df_vni["rebased_100"] = (df_vni["close"] / vni_first_close) * 100.0
+
+    vni_rebased_map = dict(zip(df_vni["date"], df_vni["rebased_100"])) if not df_vni.empty else {}
+
+    if "close" in df_sector.columns:
+        rebased_groups = []
+        for ticker in df_sector["ticker"].unique():
+            grp = df_sector[df_sector["ticker"] == ticker].sort_values("date").copy()
+            first_close = float(grp.iloc[0]["close"]) if not grp.empty else 0.0
+            if first_close > 0:
+                grp["rebased_100"] = (grp["close"] / first_close) * 100.0
+            if vni_rebased_map:
+                grp["vni_rebased_100"] = grp["date"].map(vni_rebased_map).ffill().fillna(100.0)
+                grp["excess_cum_pct"] = grp["rebased_100"] - grp["vni_rebased_100"]
+            rebased_groups.append(grp)
+        if rebased_groups:
+            df_sector = pd.concat(rebased_groups, ignore_index=True)
+
+    return df_sector, df_vni
+
+
 def build_sector_relative_strength_chart(
     df_sector: pd.DataFrame,
     df_vni: pd.DataFrame,
     mode: str = "rebased_100",
+    focus_asset: Optional[str] = None,
     height: int = 580,
     dark_mode: bool = False,
 ) -> go.Figure:
     """
     Ve bieu do So sanh Suc manh Tuong doi 5 Nganh tru cot Viet Nam.
-    Tuan thu nguyen ly Edward Tufte:
+    Tuan thu nguyen ly Edward Tufte & Claus Wilke (Focus + Context):
+    - Ho tro che do Focus + Context: Lam sang dam nganh duoc chon va lam mo cac nganh con lai.
     - Loai bo hop vien va chu thich thua, ghi nhan truc tiep o cuoi duong (Direct Labeling).
     - Tich hop thuat toan chong de nhan doc _resolve_label_positions.
     - Ho tro 2 che do: 'rebased_100' (Chuan hoa goc 100) va 'excess_cum_pct' (Loi suat vuot troi vs VNI).
@@ -322,10 +363,22 @@ def build_sector_relative_strength_chart(
         fig.update_layout(title="Không có dữ liệu ngành để hiển thị.")
         return fig
 
+    # 0. Chuẩn hóa động (Dynamic Rebasing): Mốc đầu tiên của khoảng thời gian luôn xuất phát từ 100.0 điểm
+    df_sector, df_vni = rebase_sector_and_vni_data(df_sector, df_vni)
+
     fig = go.Figure()
 
     is_excess_mode = (mode.lower() == "excess_cum_pct")
     label_candidates: List[Dict[str, Any]] = []
+
+    # Cau hinh mau sac cho che do Focus + Context:
+    # Cac duong con lai giu nguyen mau nhung lam mo xuong 35% de nhin ro duong net lam nen (khong bi bien mat)
+    focus_key = (
+        str(focus_asset).upper().strip()
+        if focus_asset and str(focus_asset).strip().lower() not in ("tất cả", "all", "none", "")
+        else None
+    )
+    muted_text_color = "#94A3B8" if dark_mode else "#64748B"
 
     # 1. Duong co so (Baseline): Trong mode rebased la duong VN-Index, trong excess la duong 0.0%
     if is_excess_mode:
@@ -342,13 +395,33 @@ def build_sector_relative_strength_chart(
             )
         )
     elif not df_vni.empty:
-        vni_color = "#94A3B8" if dark_mode else SECTOR_COLORS["VNINDEX"]
+        is_vni_focused = (focus_key == "VNINDEX") if focus_key else False
+        is_other_focused = (focus_key is not None and focus_key != "VNINDEX")
+
+        if is_vni_focused:
+            vni_color = "#38BDF8" if dark_mode else SECTOR_COLORS["VNINDEX"]
+            vni_width = 3.8
+            vni_opacity = 1.0
+            vni_text_color = vni_color
+        elif is_other_focused:
+            vni_color = "#94A3B8"
+            vni_width = 1.5
+            vni_opacity = 0.35
+            vni_text_color = muted_text_color
+        else:
+            vni_color = "#94A3B8" if dark_mode else SECTOR_COLORS["VNINDEX"]
+            vni_width = 2.5
+            vni_opacity = 1.0
+            vni_text_color = vni_color
+
         fig.add_trace(
             go.Scatter(
                 x=df_vni["date"],
                 y=df_vni["rebased_100"],
                 mode="lines",
-                line=dict(color=vni_color, width=2.5, dash="dash"),
+                line=dict(color=vni_color, width=vni_width, dash="solid"),
+                connectgaps=True,
+                opacity=vni_opacity,
                 name="<b>VN-Index (Thị trường chung)</b>",
                 hovertemplate="<b>VN-Index:</b> %{y:.1f} điểm<extra></extra>",
             )
@@ -359,7 +432,8 @@ def build_sector_relative_strength_chart(
             "date": last_vni["date"],
             "y": float(last_vni["rebased_100"]),
             "text": f"<b>VN-Index</b>: {last_vni['rebased_100']:.1f}",
-            "color": vni_color,
+            "color": vni_text_color,
+            "is_focused": is_vni_focused,
         })
 
     # 2. Ve cac duong co phieu nganh
@@ -369,8 +443,28 @@ def build_sector_relative_strength_chart(
         if sub.empty:
             continue
 
-        color = SECTOR_COLORS.get(ticker, QUALITATIVE_PALETTE[0])
+        orig_color = SECTOR_COLORS.get(ticker, QUALITATIVE_PALETTE[0])
         sector_name = SECTOR_NAMES_VI.get(ticker, ticker)
+
+        is_ticker_focused = (focus_key == ticker) if focus_key else False
+        is_other_focused = (focus_key is not None and focus_key != ticker)
+
+        if is_ticker_focused:
+            line_color = orig_color
+            line_width = 3.8
+            line_opacity = 1.0
+            text_color = orig_color
+        elif is_other_focused:
+            # Giu nguyen mau sac goc cua ma do nhung giam opacity xuong 0.35 (lam mo ro net chu khong xoa mat)
+            line_color = orig_color
+            line_width = 1.5
+            line_opacity = 0.35
+            text_color = muted_text_color
+        else:
+            line_color = orig_color
+            line_width = 2.0
+            line_opacity = 1.0
+            text_color = orig_color
 
         y_vals = sub["excess_cum_pct"] if is_excess_mode else sub["rebased_100"]
         unit_label = "% vượt trội" if is_excess_mode else "điểm (Base 100)"
@@ -380,7 +474,9 @@ def build_sector_relative_strength_chart(
                 x=sub["date"],
                 y=y_vals,
                 mode="lines",
-                line=dict(color=color, width=2.0),
+                line=dict(color=line_color, width=line_width),
+                connectgaps=True,
+                opacity=line_opacity,
                 name=f"{ticker} ({sector_name})",
                 hovertemplate=f"<b>{ticker} ({sector_name}):</b> %{{y:.1f}} {unit_label}<extra></extra>",
             )
@@ -395,7 +491,8 @@ def build_sector_relative_strength_chart(
             "date": last_row["date"],
             "y": last_y,
             "text": f"<b>{ticker}</b> ({sector_name}): {sign_str}{last_y:.1f}",
-            "color": color,
+            "color": text_color,
+            "is_focused": is_ticker_focused,
         })
 
     # 3. Giai quyet va cham nhan doc (Vertical Collision Resolution)
@@ -408,6 +505,8 @@ def build_sector_relative_strength_chart(
         for cand in label_candidates:
             tgt_y = resolved_dict.get(cand["key"], cand["y"])
             need_arrow = abs(tgt_y - cand["y"]) > 0.4
+            is_foc = cand.get("is_focused", False)
+            font_size = 12 if is_foc else (10 if focus_key else 11)
             fig.add_annotation(
                 x=cand["date"],
                 y=tgt_y,
@@ -421,7 +520,7 @@ def build_sector_relative_strength_chart(
                 ay=0,
                 xanchor="left",
                 yanchor="middle",
-                font=dict(color=cand["color"], size=11, family="system-ui, sans-serif"),
+                font=dict(color=cand["color"], size=font_size, family="system-ui, sans-serif"),
             )
 
     # 4. Layout Tufte
@@ -630,3 +729,152 @@ def build_sector_beta_chart(
         col=1,
     )
     return fig
+
+
+# ------------------------------------------------------------------------------
+# 6. SINH PHAN TICH TONG KET DONG (DYNAMIC DOMAIN TAKEAWAYS)
+# ------------------------------------------------------------------------------
+def build_sector_performance_takeaway(
+    df_sector: pd.DataFrame,
+    df_vni: Optional[pd.DataFrame] = None,
+    is_excess_mode: bool = False,
+) -> str:
+    """
+    Sinh nhan dinh dong ve Hieu suat / Loi suat vuot troi (dat ngay duoi bieu do Suc manh Tuong doi).
+    """
+    if df_sector.empty:
+        return ""
+
+    df_sector, df_vni = rebase_sector_and_vni_data(df_sector, df_vni if df_vni is not None else pd.DataFrame())
+
+    perf_list = []
+    for ticker in df_sector["ticker"].unique():
+        sub = df_sector[df_sector["ticker"] == ticker].sort_values("date")
+        if len(sub) >= 2:
+            first_row = sub.iloc[0]
+            last_row = sub.iloc[-1]
+            first_p = float(first_row["close"])
+            last_p = float(last_row["close"])
+            ret_pct = ((last_p / first_p) - 1.0) * 100.0 if first_p > 0 else 0.0
+
+            excess_pct = float(last_row["excess_cum_pct"]) if "excess_cum_pct" in last_row else ret_pct
+            vni_ret_at_date = float(last_row["vni_rebased_100"]) - 100.0 if "vni_rebased_100" in last_row else 0.0
+
+            sector_name = SECTOR_NAMES_VI.get(ticker, ticker)
+            perf_list.append({
+                "ticker": ticker,
+                "sector": sector_name,
+                "ret_pct": ret_pct,
+                "excess_pct": excess_pct,
+                "vni_ret": vni_ret_at_date,
+            })
+
+    if not perf_list:
+        return ""
+
+    if is_excess_mode:
+        perf_list.sort(key=lambda x: x["excess_pct"], reverse=True)
+        best = perf_list[0]
+        worst = perf_list[-1]
+
+        outperformers = [p for p in perf_list if p["excess_pct"] > 0]
+        underperformers = [p for p in perf_list if p["excess_pct"] < 0]
+
+        vni_verb = "tăng" if best["vni_ret"] >= 0 else "biến động"
+        vni_base_note = f"(khi VN-Index làm mốc cơ sở {vni_verb} **{best['vni_ret']:+.1f}%**)"
+
+        summary_parts = [
+            f"**Lợi suất vượt trội (Alpha vs Thị trường):** Ngành {best['sector']} ({best['ticker']}) "
+            f"dẫn đầu toàn diện với mức vượt trội lũy kế **{best['excess_pct']:+.1f}%** {vni_base_note}; "
+            f"trong khi ngành {worst['sector']} ({worst['ticker']}) chịu áp lực tụt hậu sâu nhất (**{worst['excess_pct']:+.1f}%** so với VN-Index)."
+        ]
+
+        if len(outperformers) >= 1 and len(underperformers) >= 1:
+            out_str = ", ".join(f"{p['ticker']} ({p['excess_pct']:+.1f}%)" for p in outperformers)
+            under_str = ", ".join(f"{p['ticker']} ({p['excess_pct']:+.1f}%)" for p in underperformers)
+            summary_parts.append(f"Nhóm thắng thế thị trường: {out_str}; nhóm yếu thế hơn thị trường: {under_str}.")
+
+        perf_text = " ".join(summary_parts)
+    else:
+        perf_list.sort(key=lambda x: x["ret_pct"], reverse=True)
+        best = perf_list[0]
+        worst = perf_list[-1]
+        perf_text = (
+            f"**Tăng trưởng mạnh nhất:** Ngành {best['sector']} ({best['ticker']}) bứt phá mạnh nhất giai đoạn này "
+            f"với mức tăng **{best['ret_pct']:+.1f}%**; trong khi ngành {worst['sector']} ({worst['ticker']}) "
+            f"tăng trưởng thấp nhất (**{worst['ret_pct']:+.1f}%**)."
+        )
+
+    return f"**Đánh giá Phân hóa Sức mạnh Ngành (Performance Takeaway):**\n- {perf_text}"
+
+
+def build_sector_macro_beta_takeaway(df_betas: pd.DataFrame) -> str:
+    """
+    Sinh nhan dinh dong ve Do nhay thi truong (Market Beta) va Ty gia USD/VND (FX Beta),
+    dat ngay duoi bo bieu do Heatmap va Grouped Bar Chart.
+    """
+    if df_betas.empty:
+        return ""
+
+    lines = []
+    # 1. Market Beta
+    if "beta_vni" in df_betas.columns:
+        valid_vni = df_betas.dropna(subset=["beta_vni"]).sort_values("beta_vni", ascending=False)
+        if not valid_vni.empty:
+            max_b = valid_vni.iloc[0]
+            min_b = valid_vni.iloc[-1]
+            max_ticker = max_b["ticker"]
+            max_sector = max_b.get("sector", SECTOR_NAMES_VI.get(max_ticker, max_ticker))
+            max_val = float(max_b["beta_vni"])
+
+            min_ticker = min_b["ticker"]
+            min_sector = min_b.get("sector", SECTOR_NAMES_VI.get(min_ticker, min_ticker))
+            min_val = float(min_b["beta_vni"])
+
+            lines.append(
+                f"- **Độ nhạy thị trường (Market Beta):** Ngành {max_sector} ({max_ticker}) nhạy cảm nhất "
+                f"với biến động thị trường (Beta = **{max_val:.2f}**, tính chu kỳ và biên độ dao động cao). "
+                f"Ngược lại, ngành {min_sector} ({min_ticker}) biến động ôn hòa hơn, đóng vai trò phòng thủ / trụ đỡ chỉ số (Beta = **{min_val:.2f}**)."
+            )
+
+    # 2. FX Beta
+    if "beta_usdvnd" in df_betas.columns:
+        valid_fx = df_betas.dropna(subset=["beta_usdvnd"]).sort_values("beta_usdvnd", ascending=False)
+        if not valid_fx.empty:
+            top_fx = valid_fx.iloc[0]
+            bot_fx = valid_fx.iloc[-1]
+            top_t = top_fx["ticker"]
+            top_s = top_fx.get("sector", SECTOR_NAMES_VI.get(top_t, top_t))
+            top_v = float(top_fx["beta_usdvnd"])
+
+            bot_t = bot_fx["ticker"]
+            bot_s = bot_fx.get("sector", SECTOR_NAMES_VI.get(bot_t, bot_t))
+            bot_v = float(bot_fx["beta_usdvnd"])
+
+            lines.append(
+                f"- **Tác động tỷ giá USD/VND:** Ngành {top_s} ({top_t}) đồng pha tích cực nhất với biến động USD/VND "
+                f"(FX Beta = **{top_v:+.2f}**); trong khi ngành {bot_s} ({bot_t}) chịu áp lực nghịch chiều lớn nhất "
+                f"(FX Beta = **{bot_v:+.2f}**)."
+            )
+
+    if not lines:
+        return ""
+
+    header = "**Kết luận Độ nhạy Vĩ mô & Rủi ro Hệ thống (Macro Sensitivity Takeaway):**"
+    return f"{header}\n" + "\n".join(lines)
+
+
+def build_sector_domain_takeaway(
+    df_sector: pd.DataFrame,
+    df_betas: pd.DataFrame,
+    df_vni: Optional[pd.DataFrame] = None,
+    is_excess_mode: bool = False,
+) -> str:
+    """
+    Tong hop ca 2 phan nhan dinh (phuc vu tuong thich nguoc).
+    """
+    t1 = build_sector_performance_takeaway(df_sector, df_vni=df_vni, is_excess_mode=is_excess_mode)
+    t2 = build_sector_macro_beta_takeaway(df_betas)
+    parts = [p for p in [t1, t2] if p]
+    return "\n\n".join(parts)
+

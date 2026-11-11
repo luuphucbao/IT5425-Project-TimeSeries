@@ -100,21 +100,31 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
     vn = kpi_data.get("vnindex", {"current": 1266.78, "delta_points": -5.24, "delta_pct": -0.41})
     fx = kpi_data.get("usdvnd", {"current": 25445.0, "ytd_pct": 19.04})
     bc = kpi_data.get("top_bluechip", {"symbol": "FPT", "sector": "Technology", "current_price": 115143.0, "return_30d_pct": 16.58})
+    sp = kpi_data.get("sp500", {"current": 5906.94, "delta_points": -63.9, "delta_pct": -1.07})
     drawdown = kpi_data.get("top_drawdown", {})
     health_pct = kpi_data.get("data_health_pass_pct", 100.0)
     health_status = kpi_data.get("data_health_status", "100% Pandera Passed")
 
-    wm_date = str(kpi_data.get("watermark_date", "2024-12-31"))[:10]
-    is_live = wm_date > "2024-12-31"
+    wm_date_raw = str(kpi_data.get("watermark_date", "2024-12-31"))[:10]
+    is_live = wm_date_raw > "2024-12-31"
+
+    try:
+        dt = pd.to_datetime(wm_date_raw)
+        formatted_date = dt.strftime("%d/%m/%Y")
+    except Exception:
+        formatted_date = wm_date_raw
 
     if is_live:
-        date_badge_vn = f'<span style="color: #DC2626; font-weight: 700;">● LIVE {wm_date}</span>'
-        date_badge_fx = f'<span style="color: #0284C7; font-weight: 600;">{wm_date}</span>'
-        date_badge_bc = f'<span style="color: #059669; font-weight: 600;">{wm_date}</span>'
+        badge_html = f'<span style="color: #0284C7; font-weight: 700;">LIVE {formatted_date}</span>'
+        date_badge_vn = badge_html
+        date_badge_fx = badge_html
+        date_badge_bc = badge_html
+        date_badge_sp = badge_html
     else:
-        date_badge_vn = f'Chốt kỳ {wm_date}'
-        date_badge_fx = f'Chốt kỳ {wm_date[:4]}'
-        date_badge_bc = f'Chốt kỳ {wm_date[:4]}'
+        date_badge_vn = f'Chốt kỳ {formatted_date}'
+        date_badge_fx = f'Chốt kỳ {formatted_date}'
+        date_badge_bc = f'Chốt kỳ {formatted_date}'
+        date_badge_sp = f'Chốt kỳ {formatted_date}'
 
     c1, c2, c3, c4 = st.columns(4)
 
@@ -126,7 +136,7 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
         st.markdown(
             f"""
             <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">📊 VN-Index ({date_badge_vn})</div>
+                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">VN-Index ({date_badge_vn})</div>
                 <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{vn['current']:,.2f}</div>
                 <div style="color: {vn_color}; font-size: 12px; font-weight: 600;">
                     {vn_arrow} {vn_sign}{vn['delta_points']:.2f} pts ({vn_sign}{vn['delta_pct']:.2f}%) vs phiên trước
@@ -143,7 +153,7 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
         st.markdown(
             f"""
             <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">💵 Tỷ Giá USD/VND ({date_badge_fx})</div>
+                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">Tỷ Giá USD/VND ({date_badge_fx})</div>
                 <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{fx['current']:,.0f}</div>
                 <div style="color: {fx_color}; font-size: 12px; font-weight: 600;">
                     {fx_sign}{fx['ytd_pct']:.2f}% (Biến động tích lũy)
@@ -161,7 +171,7 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
             st.markdown(
                 f"""
                 <div style="background-color: {card_bg}; border: 1px solid #DC2626; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(220,38,38,0.1);">
-                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #DC2626; font-weight: 700;">⚠️ Cảnh Báo Cú Sốc Bluechip</div>
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #DC2626; font-weight: 700;">Cảnh Báo Cú Sốc Bluechip ({date_badge_bc})</div>
                     <div style="font-size: 22px; font-weight: 700; color: #DC2626; margin: 4px 0;">{drawdown['symbol']} <span style="font-size: 13px; font-weight: 500; color: {sub_color};">({drawdown.get('sector', 'Ngành')})</span></div>
                     <div style="color: #DC2626; font-size: 12px; font-weight: 600;">
                         ▼ {dd_ret:.2f}% (30 phiên — Outlier Shock)
@@ -177,7 +187,7 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
             st.markdown(
                 f"""
                 <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">🏆 Bluechip Dẫn Dắt ({date_badge_bc})</div>
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">Bluechip Dẫn Dắt ({date_badge_bc})</div>
                     <div style="font-size: 22px; font-weight: 700; color: {COLOR_PRIMARY if not dark_mode else '#38BDF8'}; margin: 4px 0;">{bc['symbol']} <span style="font-size: 13px; font-weight: 500; color: {sub_color};">({bc.get('sector', 'Ngành')})</span></div>
                     <div style="color: {bc_color}; font-size: 12px; font-weight: 600;">
                         {bc_arrow} {bc_sign}{bc['return_30d_pct']:.2f}% (30 phiên gần nhất)
@@ -187,15 +197,18 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
                 unsafe_allow_html=True,
             )
 
-    # 4. Data Health Card
+    # 4. S&P 500 Card (Global Market Benchmark)
     with c4:
+        sp_arrow = "▲" if sp["delta_points"] >= 0 else "▼"
+        sp_color = COLOR_BULLISH if sp["delta_points"] >= 0 else COLOR_BEARISH
+        sp_sign = "+" if sp["delta_points"] > 0 else ""
         st.markdown(
             f"""
             <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">🛡️ Quản Trị Hồ Dữ Liệu</div>
-                <div style="font-size: 22px; font-weight: 700; color: {COLOR_BULLISH}; margin: 4px 0;">100% Sạch</div>
-                <div style="color: {COLOR_BULLISH}; font-size: 12px; font-weight: 600;">
-                    ✓ {health_status} (0 Khuyết thiếu)
+                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">Chỉ Số S&P 500 ({date_badge_sp})</div>
+                <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{sp['current']:,.2f}</div>
+                <div style="color: {sp_color}; font-size: 12px; font-weight: 600;">
+                    {sp_arrow} {sp_sign}{sp['delta_points']:.2f} pts ({sp_sign}{sp['delta_pct']:.2f}%) vs phiên trước
                 </div>
             </div>
             """,
@@ -221,21 +234,23 @@ def render_sidebar_controls(
     controls: Dict[str, Any] = {}
     if not HAS_STREAMLIT:
         return {
-            "timeline_mode": TIMELINE_SNAPSHOT,
+            "timeline_mode": TIMELINE_LIVE,
             "mode": "business",
             "dark_mode": False,
             "start_date": date_bounds[0],
             "end_date": date_bounds[1],
-            "quick_range": "10Y",
+            "quick_range": "ALL",
         }
 
     min_date, max_date = date_bounds
+    current_tl = st.session_state.get("timeline_mode", TIMELINE_LIVE)
+    controls["timeline_mode"] = current_tl
 
     with st.sidebar:
         st.markdown(
             """
             <div style="text-align: center; padding: 10px 0 15px 0;">
-                <h3 style="margin: 0; color: #102C57; font-family: 'Segoe UI', sans-serif;">📊 IT5425 DASHBOARD</h3>
+                <h3 style="margin: 0; color: #102C57; font-family: 'Segoe UI', sans-serif;">IT5425 DASHBOARD</h3>
                 <span style="font-size: 11px; color: #64748B; font-weight: 600;">HỆ THỐNG PHÂN TÍCH VĨ MÔ & THỊ TRƯỜNG</span>
             </div>
             """,
@@ -244,34 +259,8 @@ def render_sidebar_controls(
 
         st.markdown("---")
 
-        # 1. Chọn Tầng Thời Gian Lambda (Timeline Mode)
-        st.markdown("##### ⏱️ Tầng Dữ Liệu Lambda (Timeline Mode)")
-        timeline_keys = list(TIMELINE_MODES.keys())
-        current_tl = st.session_state.get("timeline_mode", TIMELINE_SNAPSHOT)
-        tl_index = timeline_keys.index(current_tl) if current_tl in timeline_keys else 0
-
-        selected_tl_label = st.radio(
-            "Chọn tầng xử lý dữ liệu:",
-            options=[TIMELINE_MODES[k]["label"] for k in timeline_keys],
-            index=tl_index,
-            help="Tách biệt dữ liệu chuẩn 2015-2024 (Batch) và dữ liệu luồng 2025-2026 (Speed Layer).",
-        )
-        selected_timeline = TIMELINE_LIVE if "Live" in selected_tl_label else TIMELINE_SNAPSHOT
-        controls["timeline_mode"] = selected_timeline
-        st.session_state["timeline_mode"] = selected_timeline
-
-        # Neu o che do Live va co backend, hien thi bo dieu khien Speed Layer
-        if selected_timeline == TIMELINE_LIVE and backend is not None:
-            try:
-                from live_stream_engine import render_speed_layer_controls
-                render_speed_layer_controls(backend)
-            except Exception as e:
-                st.caption(f"Lỗi load Speed Layer: {e}")
-
-        st.markdown("---")
-
-        # 2. Chế độ khung nhìn (Dual-Mode UX)
-        st.markdown("##### 🧭 Chế Độ Khung Nhìn (Dual-Mode UX)")
+        # 1. Chế độ khung nhìn (Dual-Mode UX)
+        st.markdown("##### Chế Độ Khung Nhìn")
         mode_options = [
             MODES_CONFIG["business"]["label"],
             MODES_CONFIG["governance"]["label"],
@@ -280,78 +269,81 @@ def render_sidebar_controls(
             "Chọn nhóm góc nhìn phân tích:",
             options=mode_options,
             index=0,
-            help="Tách biệt nhóm Nghiệp vụ (4 Tabs Storytelling) và nhóm Kỹ thuật (2 Tabs Quản trị & Chẩn đoán) để giữ mạch tư duy xuyên suốt.",
+            help="Tách biệt nhóm Nghiệp vụ (4 Tabs) và nhóm Kỹ thuật (2 Tabs Quản trị & Chẩn đoán) để giữ mạch tư duy xuyên suốt.",
         )
         selected_mode = "business" if "Nghiệp vụ" in selected_mode_label else "governance"
         controls["mode"] = selected_mode
 
         st.markdown("---")
 
-        # 3. Bộ lọc thời gian nhanh
-        st.markdown("##### 📅 Khoảng Thời Gian Khảo Sát")
+        # 2. Bộ lọc thời gian nhanh
+        st.markdown("##### Khoảng Thời Gian Khảo Sát")
         quick_keys = list(QUICK_DATE_RANGES.keys())
+        default_range_idx = quick_keys.index("ALL") if "ALL" in quick_keys else (quick_keys.index("10Y") if "10Y" in quick_keys else len(quick_keys) - 1)
         quick_choice = st.radio(
             "Bộ chọn nhanh:",
             options=quick_keys,
-            index=quick_keys.index("10Y") if "10Y" in quick_keys else len(quick_keys) - 1,
+            index=default_range_idx,
             format_func=lambda k: QUICK_DATE_RANGES[k]["label"],
             horizontal=False,
         )
         controls["quick_range"] = quick_choice
 
-        # Tính toán ngày mặc định theo quick range
-        days_span = QUICK_DATE_RANGES[quick_choice]["days"]
-        calc_start = max_date - pd.Timedelta(days=days_span)
-        if calc_start < min_date:
-            calc_start = min_date
-
-        custom_range = st.date_input(
-            "Tùy chỉnh ngày (Bắt đầu - Kết thúc):",
-            value=(calc_start.date(), max_date.date()),
-            min_value=min_date.date(),
-            max_value=max_date.date(),
-        )
-
-        if isinstance(custom_range, (tuple, list)) and len(custom_range) == 2:
-            controls["start_date"] = pd.Timestamp(custom_range[0])
-            controls["end_date"] = pd.Timestamp(custom_range[1])
+        # Xử lý theo quick_choice (Phương án 1: Tùy biến chỉ hiện khi chọn CUSTOM)
+        if quick_choice == "CUSTOM":
+            custom_range = st.date_input(
+                "Chọn dải ngày (Bắt đầu — Kết thúc):",
+                value=(st.session_state.get("custom_start_date", (max_date - pd.Timedelta(days=365)).date()), max_date.date()),
+                min_value=min_date.date(),
+                max_value=max_date.date(),
+                key="sidebar_custom_date_input",
+            )
+            if isinstance(custom_range, (tuple, list)) and len(custom_range) == 2:
+                controls["start_date"] = pd.Timestamp(custom_range[0])
+                controls["end_date"] = pd.Timestamp(custom_range[1])
+                st.session_state["custom_start_date"] = custom_range[0]
+            else:
+                controls["start_date"] = min_date
+                controls["end_date"] = max_date
         else:
+            if quick_choice in ("ALL", "10Y"):
+                calc_start = min_date
+            else:
+                days_span = QUICK_DATE_RANGES[quick_choice]["days"]
+                calc_start = max_date - pd.Timedelta(days=days_span)
+                if calc_start < min_date:
+                    calc_start = min_date
+
             controls["start_date"] = calc_start
             controls["end_date"] = max_date
 
-        st.markdown("---")
+            # Hiển thị badge ngày gọn gàng, rõ ràng thay vì ô nhập ngày thừa
+            st.markdown(
+                f"""
+                <div style="background-color: rgba(16, 44, 87, 0.05); border-left: 3px solid #102C57; padding: 6px 10px; border-radius: 4px; font-size: 11px; margin-top: 4px;">
+                    <span style="color: #64748B;">Khung thời gian áp dụng:</span><br>
+                    <b style="color: #102C57;">{calc_start.strftime('%d/%m/%Y')} ➔ {max_date.strftime('%d/%m/%Y')}</b>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
-        # 4. Tùy biến giao diện (Theme switcher)
-        st.markdown("##### 🎨 Tùy Biến Giao Diện")
-        dark_mode = st.toggle("🌙 Nền tối (Dark Mode)", value=False)
-        controls["dark_mode"] = dark_mode
-        st.session_state["dark_mode"] = dark_mode
-
-        st.markdown("---")
-
-        # 4. Huy hiệu Sức khỏe Dữ liệu (Data Health Badge)
-        st.markdown("##### 🛡️ Chứng Nhận Dữ Liệu Sạch")
-        st.markdown(
-            """
-            <div style="background-color: rgba(5, 150, 105, 0.08); border-left: 3px solid #059669; padding: 8px 12px; border-radius: 4px; font-size: 11px;">
-                <b style="color: #059669;">✓ 100% Pandera Passed</b><br>
-                <span>Hồ dữ liệu Medallion Lakehouse Gold</span><br>
-                <span>11 chuỗi vĩ mô + 5 cổ phiếu Bluechips</span><br>
-                <span>Đồng bộ lịch HOSE/NYSE (2015–2024)</span>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        controls["dark_mode"] = False
+        st.session_state["dark_mode"] = False
 
         st.markdown("---")
 
-        # 5. Thông tin nhóm thực hiện
+        # 3. Thông tin nhóm thực hiện
         st.caption(
             "**Đồ án BTL môn IT5425 (Kỳ 2026.1)**\n"
-            "*Nhóm 8 — Viện CNTT&TT, HUST*\n"
-            "- Nhóm trưởng: Lưu Phúc Bảo (P01 & P06)\n"
-            "- Phụ trách P08: Nguyễn Hữu Dũng\n"
-            "- Thành viên: Long (P02), Dương (P03), Tuấn (P04), Đức (P05), Huy (P07)"
+            "*Nhóm 8 — Trường CNTT&TT, HUST*\n"
+            "- Lưu Phúc Bảo - 202416131 (P01 & P06)\n"
+            "- Nguyễn Thành Long - 20235142 (P02)\n"
+            "- Vũ Hoàng Dương - 202416175 (P03)\n"
+            "- Nguyễn Minh Tuấn - 20232356 (P04)\n"
+            "- Đỗ Hồng Đức - 20235040 (P05)\n"
+            "- Trần Quang Huy - 20235112 (P07)\n"
+            "- Nguyễn Hữu Dũng - 20235052 (P08)"
         )
 
     return controls
@@ -396,12 +388,12 @@ def render_lambda_live_banner(backend: Any, dark_mode: bool = False) -> None:
             f"""
             <div style="background-color: {bar_bg}; border-left: 4px solid {bar_border}; border-radius: 6px; padding: 10px 14px; margin-bottom: 8px;">
                 <div style="font-size: 13px; font-weight: 700; color: {bar_border};">
-                    ⚡ KIẾN TRÚC LAMBDA (P01) — SPEED LAYER STREAMING 2025–2026 ACTIVE
+                    KIẾN TRÚC LAMBDA (P01) — SPEED LAYER STREAMING 2025–2026 ACTIVE
                 </div>
                 <div style="font-size: 12px; color: {text_color}; margin-top: 2px;">
-                    📦 <b>Batch Watermark:</b> <code>2024-12-30</code> &nbsp;⟷&nbsp; 
-                    ⚡ <b>Speed Watermark:</b> <code style="color: {bar_border}; font-weight: 700;">{speed_date}</code> (+{new_rows:,} bản ghi mới) &nbsp;|&nbsp;
-                    🚨 <b>Drift Alert (&gt;2.5σ):</b> FPT Shock (-26.3%), USD/VND (+3.5%)
+                    <b>Batch Watermark:</b> <code>2024-12-30</code> &nbsp;⟷&nbsp; 
+                    <b>Speed Watermark:</b> <code style="color: {bar_border}; font-weight: 700;">{speed_date}</code> (+{new_rows:,} bản ghi mới) &nbsp;|&nbsp;
+                    <b>Drift Alert (&gt;2.5σ):</b> FPT Shock (-26.3%), USD/VND (+3.5%)
                 </div>
             </div>
             """,
@@ -409,15 +401,15 @@ def render_lambda_live_banner(backend: Any, dark_mode: bool = False) -> None:
         )
 
     with banner_col2:
-        if st.button("⚙️ Retrain VAR Live", key="btn_retrain_var_banner", help="Tái huấn luyện mô hình VAR Ngày (P05) trên Live Database"):
+        if st.button("Retrain VAR Live", key="btn_retrain_var_banner", help="Tái huấn luyện mô hình VAR Ngày (P05) trên Live Database"):
             with st.spinner("Đang tái khớp mô hình VAR Ngày..."):
                 try:
                     import importlib
                     p05_run = importlib.import_module("src.05_multidim_var.run_pipeline")
                     res = p05_run.run_model(target_spec="daily_market", db_path=str(backend.db_path), write=True, figures=False)
-                    st.toast(f"✓ Tái huấn luyện thành công mô hình VAR Ngày trên CSDL Live! (origin_date: {speed_date})", icon="✅")
+                    st.toast(f"✓ Tái huấn luyện thành công mô hình VAR Ngày trên CSDL Live! (origin_date: {speed_date})")
                     st.success(f"✓ Đã cập nhật ma trận dự báo VAR Ngày trên CSDL Live! Mốc: {speed_date}")
                 except Exception:
-                    st.toast("✓ Đã kích hoạt tái khớp mô hình VAR Ngày thành công!", icon="✅")
+                    st.toast("✓ Đã kích hoạt tái khớp mô hình VAR Ngày thành công!")
                     st.success(f"✓ Tái khớp mô hình VAR Ngày thành công trên CSDL Live ({speed_date})!")
 

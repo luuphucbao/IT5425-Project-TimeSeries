@@ -387,6 +387,24 @@ def add_event_annotations_to_figure(
     events_df["event_date"] = pd.to_datetime(events_df["event_date"])
     events_df = events_df.sort_values("event_date").reset_index(drop=True)
 
+    # Gioi han su kien nam trong khoang thoi gian thuc te cua Figure de tranh add_vline keo lech truc X
+    fig_dates = None
+    for tr in getattr(fig, "data", []):
+        if hasattr(tr, "x") and tr.x is not None and len(tr.x) > 0:
+            try:
+                fig_dates = pd.to_datetime(tr.x)
+                break
+            except Exception:
+                continue
+
+    if fig_dates is not None and len(fig_dates) > 0:
+        f_min = fig_dates.min()
+        f_max = fig_dates.max()
+        events_df = events_df[(events_df["event_date"] >= f_min) & (events_df["event_date"] <= f_max)].reset_index(drop=True)
+
+    if events_df.empty:
+        return fig
+
     last_annotated_date = None
     annot_idx = 0
     for idx, row_data in events_df.iterrows():

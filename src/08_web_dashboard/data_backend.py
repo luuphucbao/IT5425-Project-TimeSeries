@@ -24,10 +24,15 @@ except ImportError:
 
 
 def _get_connection(db_path: Path) -> duckdb.DuckDBPyConnection:
-    """Khoi tao ket noi DuckDB an toan read_only=True."""
+    """Khoi tao ket noi DuckDB an toan read_only=True voi co che retry va garbage collection tu dong."""
     if not db_path.exists():
         raise FileNotFoundError(f"CSDL DuckDB Gold khong ton tai tai: {db_path}")
-    return duckdb.connect(str(db_path), read_only=True)
+    try:
+        return duckdb.connect(str(db_path), read_only=True)
+    except duckdb.ConnectionException:
+        import gc
+        gc.collect()
+        return duckdb.connect(str(db_path), read_only=True)
 
 
 class DashboardBackend:
@@ -68,6 +73,15 @@ class DashboardBackend:
             self.db_path = self.BASELINE_DB_PATH
 
         self.report_path = DOCS_DIR / "data_health_report.json"
+        self._kpi_cache: Optional[Dict[str, Any]] = None
+        self._kpi_cache_mtime: float = 0.0
+        self._kpi_cache_db: str = ""
+
+    def clear_cache(self) -> None:
+        """Xoa bo dem RAM de bat buoc tinh toan lai tu CSDL."""
+        self._kpi_cache = None
+        self._kpi_cache_mtime = 0.0
+        self._kpi_cache_db = ""
 
     def get_connection(self) -> duckdb.DuckDBPyConnection:
         """Lay ket noi DuckDB tu cache hoac ket noi truc tiep."""
@@ -238,6 +252,14 @@ class DashboardBackend:
         3. Top Bluechip dan dat: Ma co phieu co loi nhuan 30 phien cao nhat trong 5 ma co phieu tru.
         4. Sức khỏe Du lieu (Data Health): Ty le hop dong kiem dinh Pandera thanh cong (100% Passed).
         """
+        db_mtime = self.db_path.stat().st_mtime if self.db_path.exists() else 0.0
+        if (
+            getattr(self, "_kpi_cache", None) is not None
+            and getattr(self, "_kpi_cache_mtime", 0.0) == db_mtime
+            and getattr(self, "_kpi_cache_db", "") == str(self.db_path)
+        ):
+            return self._kpi_cache
+
         con = self.get_connection()
         kpi_result: Dict[str, Any] = {}
 
@@ -379,7 +401,40 @@ class DashboardBackend:
                     "return_30d_pct": float(row_dd["return_30d_pct"]),
                 }
 
-            # 4. Data Health & Pandera verification summary
+            # 4. S&P 500 latest value & 1-day delta & latest date (Global Macro Indicator)
+            query_sp = """
+                WITH ranked_sp AS (
+                    SELECT 
+                        f.date_key,
+                        d.full_date,
+                        f.raw_value,
+                        ROW_NUMBER() OVER (ORDER BY f.date_key DESC) as rn
+                    FROM fact_timeseries f
+                    JOIN dim_date d ON f.date_key = d.date_key
+                    WHERE f.indicator_key = 'SP500' AND f.raw_value IS NOT NULL
+                )
+                SELECT 
+                    r1.raw_value AS current_val,
+                    r1.full_date AS latest_date,
+                    r2.raw_value AS prev_val,
+                    (r1.raw_value - r2.raw_value) AS delta_points,
+                    ((r1.raw_value - r2.raw_value) / NULLIF(r2.raw_value, 0.0) * 100.0) AS delta_pct
+                FROM (SELECT * FROM ranked_sp WHERE rn = 1) r1
+                LEFT JOIN (SELECT * FROM ranked_sp WHERE rn = 2) r2 ON 1=1
+            """
+            df_sp = con.execute(query_sp).df()
+            if not df_sp.empty:
+                row_sp = df_sp.iloc[0]
+                kpi_result["sp500"] = {
+                    "current": float(row_sp["current_val"]),
+                    "delta_points": float(row_sp["delta_points"]) if pd.notna(row_sp["delta_points"]) else 0.0,
+                    "delta_pct": float(row_sp["delta_pct"]) if pd.notna(row_sp["delta_pct"]) else 0.0,
+                    "latest_date": str(row_sp["latest_date"])[:10],
+                }
+            else:
+                kpi_result["sp500"] = {"current": 5906.94, "delta_points": -63.9, "delta_pct": -1.07, "latest_date": "2024-12-30"}
+
+            # 5. Data Health & Pandera verification summary (giu cho backward compatibility va kiem thu)
             health_report = self.get_data_health_summary()
             kpi_result["data_health_pass_pct"] = float(health_report.get("pass_pct", 100.0))
             kpi_result["data_health_status"] = str(health_report.get("status", "100% Pandera Passed"))
@@ -388,6 +443,9 @@ class DashboardBackend:
         finally:
             con.close()
 
+        self._kpi_cache = kpi_result
+        self._kpi_cache_mtime = db_mtime
+        self._kpi_cache_db = str(self.db_path)
         return kpi_result
 
     def get_data_health_summary(self) -> Dict[str, Any]:

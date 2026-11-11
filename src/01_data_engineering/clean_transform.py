@@ -295,31 +295,34 @@ def run_transformation():
 
     # Merge cac chuoi vi mo theo thang
     if macro_cleaned:
-        base_macro = macro_cleaned["CPI"].copy().rename(columns={"cpiaucsl": "cpi"})
-        if "FEDFUNDS" in macro_cleaned:
-            fed_df = macro_cleaned["FEDFUNDS"].rename(columns={"fedfunds": "fedfunds"})
-            base_macro = base_macro.merge(fed_df, on="date", how="outer")
-        if "INDPRO" in macro_cleaned:
-            ind_df = macro_cleaned["INDPRO"].rename(columns={"indpro": "indpro"})
-            base_macro = base_macro.merge(ind_df, on="date", how="outer")
-        if "VN_CPI" in macro_cleaned:
-            vncpi_df = macro_cleaned["VN_CPI"].rename(columns={"vn_cpi": "vn_cpi"})
-            base_macro = base_macro.merge(vncpi_df, on="date", how="outer")
-        if "VN_RATE" in macro_cleaned:
-            vnrate_df = macro_cleaned["VN_RATE"].rename(columns={"vn_rate": "vn_rate"})
-            base_macro = base_macro.merge(vnrate_df, on="date", how="outer")
+        base_macro = None
+        for k in macro_keys:
+            if k not in macro_cleaned:
+                continue
+            cur_df = macro_cleaned[k].copy()
+            if k == "CPI":
+                cur_df = cur_df.rename(columns={"cpiaucsl": "cpi"})
+            if base_macro is None:
+                base_macro = cur_df
+            else:
+                base_macro = base_macro.merge(cur_df, on="date", how="outer")
 
         base_macro.sort_values("date", inplace=True)
         base_macro = base_macro.ffill().dropna().reset_index(drop=True)
 
-        # Tinh cac bien phai sinh vi mo (YoY, MoM, Diff)
-        base_macro["cpi_yoy"] = base_macro["cpi"].pct_change(12) * 100
-        base_macro["cpi_mom"] = base_macro["cpi"].pct_change(1) * 100
-        base_macro["indpro_yoy"] = base_macro["indpro"].pct_change(12) * 100
-        base_macro["fedfunds_diff"] = base_macro["fedfunds"].diff()
-        base_macro["vn_cpi_yoy"] = base_macro["vn_cpi"].pct_change(12) * 100
-        base_macro["vn_cpi_mom"] = base_macro["vn_cpi"].pct_change(1) * 100
-        base_macro["vn_rate_diff"] = base_macro["vn_rate"].diff()
+        # Tinh cac bien phai sinh vi mo (YoY, MoM, Diff) neu ton tai cot tuong ung
+        if "cpi" in base_macro.columns:
+            base_macro["cpi_yoy"] = base_macro["cpi"].pct_change(12) * 100
+            base_macro["cpi_mom"] = base_macro["cpi"].pct_change(1) * 100
+        if "indpro" in base_macro.columns:
+            base_macro["indpro_yoy"] = base_macro["indpro"].pct_change(12) * 100
+        if "fedfunds" in base_macro.columns:
+            base_macro["fedfunds_diff"] = base_macro["fedfunds"].diff()
+        if "vn_cpi" in base_macro.columns:
+            base_macro["vn_cpi_yoy"] = base_macro["vn_cpi"].pct_change(12) * 100
+            base_macro["vn_cpi_mom"] = base_macro["vn_cpi"].pct_change(1) * 100
+        if "vn_rate" in base_macro.columns:
+            base_macro["vn_rate_diff"] = base_macro["vn_rate"].diff()
 
         macro_file = SILVER_DIR / "macro_monthly.parquet"
         base_macro.to_parquet(macro_file, index=False)

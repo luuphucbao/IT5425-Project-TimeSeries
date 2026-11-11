@@ -54,6 +54,9 @@ try:
         compute_sector_macro_betas,
         build_sector_relative_strength_chart,
         build_sector_beta_chart,
+        build_sector_domain_takeaway,
+        build_sector_performance_takeaway,
+        build_sector_macro_beta_takeaway,
     )
     from candlestick import (
         load_candlestick_data,
@@ -640,6 +643,42 @@ class TestSectorPerformanceModule:
         assert len(fig.data) == 3
         assert "yaxis" in fig.layout
         assert "yaxis2" in fig.layout
+
+    def test_build_sector_domain_takeaway_dynamic(self):
+        """Kiem tra sinh phan tich tong ket dong tu so lieu 5 nganh."""
+        df_sector, df_vni = load_sector_data(
+            tickers=["VCB", "FPT", "HPG", "VIC", "MWG"],
+            start_date="2023-01-01",
+            end_date="2023-12-31",
+        )
+        df_betas = compute_sector_macro_betas(
+            tickers=["VCB", "FPT", "HPG", "VIC", "MWG"],
+            start_date="2023-01-01",
+            end_date="2023-12-31",
+        )
+        takeaway = build_sector_domain_takeaway(df_sector, df_betas, df_vni=df_vni, is_excess_mode=False)
+        assert isinstance(takeaway, str)
+        assert len(takeaway) > 50
+        assert "Đánh giá Phân hóa Sức mạnh Ngành" in takeaway
+        assert "Kết luận Độ nhạy Vĩ mô" in takeaway
+        assert "Tăng trưởng mạnh nhất" in takeaway
+        assert "Market Beta" in takeaway
+
+        # Kiem tra che do Excess Return
+        takeaway_excess = build_sector_domain_takeaway(df_sector, df_betas, df_vni=df_vni, is_excess_mode=True)
+        assert isinstance(takeaway_excess, str)
+        assert len(takeaway_excess) > 50
+        assert "Lợi suất vượt trội" in takeaway_excess
+        assert "Alpha vs Thị trường" in takeaway_excess
+
+        # Kiem tra rieng le 2 phan nhan dinh
+        perf_part = build_sector_performance_takeaway(df_sector, df_vni=df_vni, is_excess_mode=True)
+        assert "Lợi suất vượt trội" in perf_part
+        assert "Market Beta" not in perf_part
+
+        beta_part = build_sector_macro_beta_takeaway(df_betas)
+        assert "Market Beta" in beta_part
+        assert "Tác động tỷ giá USD/VND" in beta_part
 
 
 # ==============================================================================
