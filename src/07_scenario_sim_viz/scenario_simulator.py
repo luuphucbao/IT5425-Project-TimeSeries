@@ -138,6 +138,27 @@ def get_cached_network_html(
     )
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_cached_centrality(
+    p_threshold: float,
+    model_frequency: str = "MONTHLY",
+    db_path: Optional[str] = None,
+) -> pd.DataFrame:
+    """Tinh toan va cache chi so bac trung tam NetworkX, tranh tinh lai moi khi rerun."""
+    df_granger_all = get_cached_granger(model_frequency=model_frequency, max_p_value=p_threshold, db_path=db_path)
+    df_irf_all = get_cached_irf(model_frequency=model_frequency, db_path=db_path)
+    G = build_networkx_graph(df_granger_all, p_threshold=p_threshold, df_irf=df_irf_all)
+    out_degs = sorted(
+        [(n, G.nodes[n]["out_degree"], G.nodes[n]["in_degree"], G.nodes[n]["betweenness"]) for n in G.nodes()],
+        key=lambda x: x[1],
+        reverse=True,
+    )
+    return pd.DataFrame(
+        out_degs,
+        columns=["Biến số", "Phát tán (Out-degree)", "Hấp thụ (In-degree)", "Độ trung gian (Betweenness)"],
+    )
+
+
 def collect_shocks(
     preset_shocks: Dict[str, float],
     slider_values: Dict[str, float],
@@ -205,14 +226,11 @@ def get_recent_speed_shocks(db_path=None) -> Dict[str, float]:
     return shocks
 
 
-def render_scenario_simulator(
+def _render_scenario_simulator_body(
     db_path: Optional[str] = None,
     model_frequency: str = "MONTHLY",
 ) -> None:
-    """
-    Render giao dien Component Mo phong Kich ban Chinh sach & Mang luoi Rui ro.
-    San sang nhung truc tiep lam Tab 4 cua Web Dashboard tap trung (Phan 8).
-    """
+    """Than ham render giao dien Component Mo phong Kich ban Chinh sach & Mang luoi Rui ro."""
     accessor = get_cached_accessor(db_path)
     try:
         service = accessor.get_var_service(model_key=model_frequency)
@@ -449,10 +467,8 @@ def render_scenario_simulator(
         )
         components.html(pyvis_html, height=600, scrolling=False)
 
-        # Bang thong ke nut trung tam
-        G = build_networkx_graph(df_granger_all, p_threshold=p_filter, df_irf=df_irf_all)
-        out_degs = sorted([(n, G.nodes[n]["out_degree"], G.nodes[n]["in_degree"], G.nodes[n]["betweenness"]) for n in G.nodes()], key=lambda x: x[1], reverse=True)
-        df_centrality = pd.DataFrame(out_degs, columns=["Biến số", "Phát tán (Out-degree)", "Hấp thụ (In-degree)", "Độ trung gian (Betweenness)"])
+        # Bang thong ke nut trung tam (cached toc do cao)
+        df_centrality = get_cached_centrality(p_threshold=p_filter, model_frequency=model_frequency, db_path=db_path)
         with st.expander("Xem bảng xếp hạng Bậc Trung tâm & Phát tán Rủi ro của các Biến số"):
             st.dataframe(df_centrality, use_container_width=True)
 
@@ -484,6 +500,26 @@ def render_scenario_simulator(
             height=540,
         )
         st.plotly_chart(fig_sankey, use_container_width=True)
+
+
+if hasattr(st, "fragment"):
+    _render_scenario_simulator_fragment = st.fragment(_render_scenario_simulator_body)
+else:
+    _render_scenario_simulator_fragment = _render_scenario_simulator_body
+
+
+def render_scenario_simulator(
+    db_path: Optional[str] = None,
+    model_frequency: str = "MONTHLY",
+) -> None:
+    """
+    Render giao dien Component Mo phong Kich ban Chinh sach & Mang luoi Rui ro.
+    San sang nhung truc tiep lam Tab 4 cua Web Dashboard tap trung (Phan 8).
+    Toi uu hoa hieu nang bang Streamlit Fragment (@st.fragment): Cach ly pham vi
+    re-render chi trong Tab 4 khi keo thanh truot kịch ban, giup phan hoi gan nhu
+    tuc thi ma khong phai chay lai toan bo Dashboard hay query lai DuckDB.
+    """
+    _render_scenario_simulator_fragment(db_path=db_path, model_frequency=model_frequency)
 
 
 class ScenarioSimulatorComponent:

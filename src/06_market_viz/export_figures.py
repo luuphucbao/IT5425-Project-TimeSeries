@@ -131,8 +131,8 @@ def export_return_distribution_figure(output_dir: Path = OUTPUT_DIR) -> Path:
     
     fig.update_layout(
         title=dict(
-            text="<b>Phân phối Lợi suất Logarit VN-Index theo 4 Chu kỳ Kinh tế (Violin + Boxplot)</b><br>"
-                 "<span style='font-size:12px; color:#64748B;'>Làm nổi bật độ dày của đuôi phân phối (Kurtosis), độ xiên (Skewness) và rủi ro cực đoạn</span>",
+            text="<b>Phân phối Lợi suất Logarit VN-Index theo 4 Chu kỳ Kinh tế (Violin)</b><br>"
+                 "<span style='font-size:12px; color:#64748B;'>Làm nổi bật độ dày của đuôi phân phối, độ xiên và rủi ro cực đoan</span>",
             font=dict(size=15, color="#1E293B", family="system-ui, sans-serif"),
         ),
         margin=dict(l=60, r=40, t=80, b=50),

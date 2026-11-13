@@ -348,7 +348,7 @@ def build_scenario_fan_chart(
     y_title = f"Mức ({unit_str})" if is_level else f"Biến động ({unit_str})"
 
     base_layout = get_tufte_layout(title=title_text, height=height)
-    fig.update_layout(**base_layout)
+    fig.update_layout(**base_layout, uirevision="whatif_fan_chart")
     fig.update_yaxes(title=dict(text=y_title, font=dict(size=12)))
     fig.update_xaxes(title=dict(text="Kỳ hạn dự báo (Tháng)", font=dict(size=12)))
     return fig
@@ -426,7 +426,7 @@ def build_scenario_comparator(
         title=f"<b>Đối Chiếu Đa Kịch Bản Chính Sách: Mức Độ Tác Động Tương Đối Lên {var_label} (%)</b>",
         height=height,
     )
-    fig.update_layout(**base_layout)
+    fig.update_layout(**base_layout, uirevision="scenario_comparator")
     fig.update_yaxes(title=dict(text="Độ lệch so với đường cơ sở (%)", font=dict(size=12)))
     fig.update_xaxes(title=dict(text="Kỳ hạn dự báo (Tháng)", font=dict(size=12)))
     fig.update_layout(margin=dict(l=60, r=40, t=60, b=120))

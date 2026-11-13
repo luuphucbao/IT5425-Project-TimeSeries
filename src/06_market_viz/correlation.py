@@ -188,7 +188,9 @@ def calculate_rolling_correlations(
         raise ValueError("Can it nhat 2 chuoi tai san so de tinh ma tran tuong quan.")
 
     if min_periods is None:
-        min_periods = window
+        # Tuan thu thuc tien dinh luong: Dung sai 30% cho cac ngay nghi le cheo (US vs VN holidays)
+        # Nham tranh tinh trang 1 phien le lam hong toan bo cua so 60 phien
+        min_periods = max(int(window * 0.7), 10)
 
     rolling_corr = numeric_df.rolling(window=window, min_periods=min_periods).corr()
     return rolling_corr
@@ -231,7 +233,7 @@ def calculate_pairwise_rolling_correlation(
         raise KeyError(f"Khong tim thay mot trong 2 tai san ({k1}, {k2}) trong du lieu loi suat.")
 
     if min_periods is None:
-        min_periods = window
+        min_periods = max(int(window * 0.7), 10)
 
     s1 = work_df[k1]
     s2 = work_df[k2]
@@ -456,10 +458,13 @@ def plot_rolling_correlation_series(
     window: int = 60,
     title: Optional[str] = None,
     show_slider: bool = False,
+    show_rangeselector: bool = False,
     show_thresholds: bool = True,
     show_direct_label: bool = True,
     height: int = 550,
     dark_mode: bool = False,
+    start_date: Optional[Union[str, pd.Timestamp]] = None,
+    end_date: Optional[Union[str, pd.Timestamp]] = None,
 ) -> go.Figure:
     """
     Xay dung do thi duong theo doi bien dong tuong quan cap qua 10 nam (2015 - 2024+).
@@ -525,9 +530,13 @@ def plot_rolling_correlation_series(
             line_width=1,
         )
 
-    # 2. Tinh toan va ve tung duong tuong quan cap
+    # 2. Tinh toan tren toan bo lich su (Lookback Buffer) TRUOC, sau do moi cat khung nhin (Viewport)
     for idx, (a1, a2) in enumerate(pairs_list):
         s_corr = calculate_pairwise_rolling_correlation(returns_df, a1, a2, window=window)
+        if start_date is not None:
+            s_corr = s_corr[s_corr.index >= pd.to_datetime(start_date)]
+        if end_date is not None:
+            s_corr = s_corr[s_corr.index <= pd.to_datetime(end_date)]
         s_clean = s_corr.dropna()
 
         if s_clean.empty:
@@ -594,18 +603,7 @@ def plot_rolling_correlation_series(
     base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
 
-    # Nut chon nhanh thoi gian (Range Selector Buttons)
-    rangeselector_buttons = [
-        dict(count=1, label="1Y", step="year", stepmode="backward"),
-        dict(count=3, label="3Y", step="year", stepmode="backward"),
-        dict(count=5, label="5Y", step="year", stepmode="backward"),
-        dict(step="all", label="ALL"),
-    ]
-
-    bg_rs = "rgba(30, 41, 59, 0.85)" if dark_mode else "rgba(241, 245, 249, 0.85)"
-    active_rs = "#475569" if dark_mode else "#CBD5E1"
-
-    fig.update_xaxes(
+    xaxis_kwargs = dict(
         showgrid=True,
         gridcolor=grid_color,
         gridwidth=1,
@@ -613,7 +611,18 @@ def plot_rolling_correlation_series(
         linecolor=line_border,
         tickfont=dict(color=text_color),
         rangeslider=dict(visible=show_slider, thickness=0.06),
-        rangeselector=dict(
+    )
+
+    if show_rangeselector:
+        rangeselector_buttons = [
+            dict(count=1, label="1Y", step="year", stepmode="backward"),
+            dict(count=3, label="3Y", step="year", stepmode="backward"),
+            dict(count=5, label="5Y", step="year", stepmode="backward"),
+            dict(step="all", label="ALL"),
+        ]
+        bg_rs = "rgba(30, 41, 59, 0.85)" if dark_mode else "rgba(241, 245, 249, 0.85)"
+        active_rs = "#475569" if dark_mode else "#CBD5E1"
+        xaxis_kwargs["rangeselector"] = dict(
             buttons=rangeselector_buttons,
             bgcolor=bg_rs,
             activecolor=active_rs,
@@ -622,8 +631,9 @@ def plot_rolling_correlation_series(
             y=1.02,
             xanchor="left",
             yanchor="bottom",
-        ),
-    )
+        )
+
+    fig.update_xaxes(**xaxis_kwargs)
 
     fig.update_yaxes(
         title=dict(text="<b>Hệ số tương quan (r)</b>", font=dict(size=11, color=text_color)),

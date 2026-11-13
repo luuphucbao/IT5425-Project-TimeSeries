@@ -3,7 +3,7 @@
 - **Người thực hiện:** Nguyễn Thành Long — MSSV: 20235142
 - **Học phần:** IT5425 - Quản trị và Trực quan hóa Dữ liệu (Kỳ 2026.1)
 - **Chuyên môn:** Phần 2 — Data Governance, Automated Quality Profiling & Metadata Catalog
-- **Thời gian kiểm toán:** 2026-10-26 22:20:35
+- **Thời gian kiểm toán:** 2026-11-12 09:10:26
 - **Trạng thái:** **VALIDATED** (100% Hợp đồng dữ liệu hợp lệ)
 
 ## 1. Tóm tắt các chỉ số sức khỏe dữ liệu

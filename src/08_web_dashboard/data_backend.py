@@ -148,6 +148,25 @@ class DashboardBackend:
         con = self.get_connection()
         alerts = []
         try:
+            # Kiem tra trang thai Batch Retrain (mo hinh da hap thu cac phien moi nhat chua)
+            bw_res = con.execute("SELECT COALESCE(MAX(origin_date), DATE '2024-12-30') FROM fact_var_forecast").fetchone()
+            batch_wm = str(bw_res[0]) if bw_res and bw_res[0] is not None else "2024-12-30"
+
+            sw_res = con.execute("""
+                SELECT COALESCE(MAX(d.full_date), DATE '2024-12-31') 
+                FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+                WHERE f.indicator_key = 'VNINDEX'
+            """).fetchone()
+            speed_wm = str(sw_res[0]) if sw_res and sw_res[0] is not None else "2024-12-31"
+
+            delta_cnt = con.execute("""
+                SELECT COUNT(DISTINCT d.full_date)
+                FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+                WHERE f.indicator_key = 'VNINDEX' AND d.full_date > ?
+            """, [batch_wm]).fetchone()[0]
+
+            is_retrained = (delta_cnt == 0 and speed_wm > "2024-12-31")
+
             sql_bc = """
             WITH ranked_bc AS (
                 SELECT ticker, close, ROW_NUMBER() OVER (PARTITION BY ticker ORDER BY date_key DESC) as rn
@@ -177,6 +196,10 @@ class DashboardBackend:
                 dd = float(row["drawdown_90d_pct"]) if pd.notnull(row["drawdown_90d_pct"]) else 0.0
                 if ret < -10.0 or dd < -15.0:
                     effective_drop = min(ret, dd)
+                    if is_retrained:
+                        rec = "✓ Đã hấp thụ vào mô hình VAR (Batch Retrained). Khuyến nghị: Đẩy cú sốc vào Tab 4 (What-if Engine) để đo lường lây lan danh mục."
+                    else:
+                        rec = "Đẩy cú sốc vào Tab 4 (What-if Engine) hoặc kích hoạt Batch Retrain tại Tab 5 để học phân phối mới."
                     alerts.append({
                         "symbol": t,
                         "type": "BLUECHIP_DRAWDOWN",
@@ -185,7 +208,8 @@ class DashboardBackend:
                         "drawdown_90d_pct": dd,
                         "latest_price": float(row["latest_close"]),
                         "message": f"Cổ phiếu {t} sụt giảm mạnh {effective_drop:.1f}% (Drawdown/Shock).",
-                        "recommendation": "Đẩy cú sốc vào Tab 4 (What-if Engine) hoặc kích hoạt Batch Retrain tại Tab 5.",
+                        "recommendation": rec,
+                        "is_retrained": is_retrained,
                     })
                 elif ret > 20.0:
                     alerts.append({
@@ -197,6 +221,7 @@ class DashboardBackend:
                         "latest_price": float(row["latest_close"]),
                         "message": f"Cổ phiếu {t} tăng trưởng mạnh +{ret:.1f}% qua 30 phiên.",
                         "recommendation": "Theo dõi áp lực chốt lời.",
+                        "is_retrained": is_retrained,
                     })
 
             # Kiem tra VNINDEX & USDVND
@@ -219,6 +244,10 @@ class DashboardBackend:
                 ind = str(row["indicator_key"])
                 ret = float(row["ret_30d_pct"])
                 if ind == "VNINDEX" and abs(ret) > 6.0:
+                    if is_retrained:
+                        rec_ind = "✓ Đã cập nhật dự báo VAR (Batch Retrained). Khuyến nghị: Kiểm tra dải quạt Fan Chart ở Tab 3 hoặc kịch bản tại Tab 4."
+                    else:
+                        rec_ind = "Kiểm tra mức độ tác động lan truyền sang danh mục ngành hoặc kích hoạt Batch Retrain tại Tab 5."
                     alerts.append({
                         "symbol": ind,
                         "type": "MARKET_VOLATILITY",
@@ -226,7 +255,8 @@ class DashboardBackend:
                         "return_30d_pct": ret,
                         "latest_price": float(row["latest_val"]),
                         "message": f"Chỉ số {ind} biến động {ret:+.1f}% qua 30 phiên.",
-                        "recommendation": "Kiểm tra mức độ tác động lan truyền sang danh mục ngành.",
+                        "recommendation": rec_ind,
+                        "is_retrained": is_retrained,
                     })
                 elif ind == "USDVND" and ret > 1.5:
                     alerts.append({
@@ -237,6 +267,7 @@ class DashboardBackend:
                         "latest_price": float(row["latest_val"]),
                         "message": f"Tỷ giá {ind} chịu áp lực tăng +{ret:.2f}% trong 30 phiên.",
                         "recommendation": "Theo dõi động thái điều hành thanh khoản NHNN.",
+                        "is_retrained": is_retrained,
                     })
         except Exception:
             pass

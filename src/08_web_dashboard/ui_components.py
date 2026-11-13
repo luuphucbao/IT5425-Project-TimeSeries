@@ -274,59 +274,64 @@ def render_sidebar_controls(
         selected_mode = "business" if "Nghiệp vụ" in selected_mode_label else "governance"
         controls["mode"] = selected_mode
 
-        st.markdown("---")
-
-        # 2. Bộ lọc thời gian nhanh
-        st.markdown("##### Khoảng Thời Gian Khảo Sát")
-        quick_keys = list(QUICK_DATE_RANGES.keys())
-        default_range_idx = quick_keys.index("ALL") if "ALL" in quick_keys else (quick_keys.index("10Y") if "10Y" in quick_keys else len(quick_keys) - 1)
-        quick_choice = st.radio(
-            "Bộ chọn nhanh:",
-            options=quick_keys,
-            index=default_range_idx,
-            format_func=lambda k: QUICK_DATE_RANGES[k]["label"],
-            horizontal=False,
-        )
-        controls["quick_range"] = quick_choice
-
-        # Xử lý theo quick_choice (Phương án 1: Tùy biến chỉ hiện khi chọn CUSTOM)
-        if quick_choice == "CUSTOM":
-            custom_range = st.date_input(
-                "Chọn dải ngày (Bắt đầu — Kết thúc):",
-                value=(st.session_state.get("custom_start_date", (max_date - pd.Timedelta(days=365)).date()), max_date.date()),
-                min_value=min_date.date(),
-                max_value=max_date.date(),
-                key="sidebar_custom_date_input",
+        # 2. Bộ lọc thời gian nhanh (Chỉ hiển thị khi ở Chế độ Phân tích Nghiệp vụ)
+        if selected_mode == "business":
+            st.markdown("---")
+            st.markdown("##### Khoảng Thời Gian Khảo Sát")
+            quick_keys = list(QUICK_DATE_RANGES.keys())
+            default_range_idx = quick_keys.index("ALL") if "ALL" in quick_keys else (quick_keys.index("10Y") if "10Y" in quick_keys else len(quick_keys) - 1)
+            quick_choice = st.radio(
+                "Bộ chọn nhanh:",
+                options=quick_keys,
+                index=default_range_idx,
+                format_func=lambda k: QUICK_DATE_RANGES[k]["label"],
+                horizontal=False,
             )
-            if isinstance(custom_range, (tuple, list)) and len(custom_range) == 2:
-                controls["start_date"] = pd.Timestamp(custom_range[0])
-                controls["end_date"] = pd.Timestamp(custom_range[1])
-                st.session_state["custom_start_date"] = custom_range[0]
+            controls["quick_range"] = quick_choice
+
+            # Xử lý theo quick_choice (Phương án 1: Tùy biến chỉ hiện khi chọn CUSTOM)
+            if quick_choice == "CUSTOM":
+                custom_range = st.date_input(
+                    "Chọn dải ngày (Bắt đầu — Kết thúc):",
+                    value=(st.session_state.get("custom_start_date", (max_date - pd.Timedelta(days=365)).date()), max_date.date()),
+                    min_value=min_date.date(),
+                    max_value=max_date.date(),
+                    key="sidebar_custom_date_input",
+                )
+                if isinstance(custom_range, (tuple, list)) and len(custom_range) == 2:
+                    controls["start_date"] = pd.Timestamp(custom_range[0])
+                    controls["end_date"] = pd.Timestamp(custom_range[1])
+                    st.session_state["custom_start_date"] = custom_range[0]
+                else:
+                    controls["start_date"] = min_date
+                    controls["end_date"] = max_date
             else:
-                controls["start_date"] = min_date
-                controls["end_date"] = max_date
-        else:
-            if quick_choice in ("ALL", "10Y"):
-                calc_start = min_date
-            else:
-                days_span = QUICK_DATE_RANGES[quick_choice]["days"]
-                calc_start = max_date - pd.Timedelta(days=days_span)
-                if calc_start < min_date:
+                if quick_choice in ("ALL", "10Y"):
                     calc_start = min_date
+                else:
+                    days_span = QUICK_DATE_RANGES[quick_choice]["days"]
+                    calc_start = max_date - pd.Timedelta(days=days_span)
+                    if calc_start < min_date:
+                        calc_start = min_date
 
-            controls["start_date"] = calc_start
+                controls["start_date"] = calc_start
+                controls["end_date"] = max_date
+
+                # Hiển thị badge ngày gọn gàng, rõ ràng thay vì ô nhập ngày thừa
+                st.markdown(
+                    f"""
+                    <div style="background-color: rgba(16, 44, 87, 0.05); border-left: 3px solid #102C57; padding: 6px 10px; border-radius: 4px; font-size: 11px; margin-top: 4px;">
+                        <span style="color: #64748B;">Khung thời gian áp dụng:</span><br>
+                        <b style="color: #102C57;">{calc_start.strftime('%d/%m/%Y')} ➔ {max_date.strftime('%d/%m/%Y')}</b>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+        else:
+            # Chế độ Quản trị Kỹ thuật: Ẩn hoàn toàn bộ chọn thời gian, mặc định toàn bộ dữ liệu Lakehouse
+            controls["quick_range"] = "ALL"
+            controls["start_date"] = min_date
             controls["end_date"] = max_date
-
-            # Hiển thị badge ngày gọn gàng, rõ ràng thay vì ô nhập ngày thừa
-            st.markdown(
-                f"""
-                <div style="background-color: rgba(16, 44, 87, 0.05); border-left: 3px solid #102C57; padding: 6px 10px; border-radius: 4px; font-size: 11px; margin-top: 4px;">
-                    <span style="color: #64748B;">Khung thời gian áp dụng:</span><br>
-                    <b style="color: #102C57;">{calc_start.strftime('%d/%m/%Y')} ➔ {max_date.strftime('%d/%m/%Y')}</b>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
 
         controls["dark_mode"] = False
         st.session_state["dark_mode"] = False

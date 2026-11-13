@@ -564,7 +564,7 @@ def plot_candlestick(
         )
 
     base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
-    fig.update_layout(**base_layout)
+    fig.update_layout(**base_layout, uirevision=f"candle_{key_upper}")
 
     # Nut chon nhanh thoi gian (Range Selector Buttons)
     rangeselector_buttons = [

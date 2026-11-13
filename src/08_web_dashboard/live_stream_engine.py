@@ -5,6 +5,7 @@
 import sys
 import time
 from pathlib import Path
+from datetime import datetime
 from typing import Dict, Any, Optional
 import pandas as pd
 
@@ -35,11 +36,10 @@ except ImportError:
 
 def render_speed_layer_controls(backend: Any) -> None:
     """
-    Render bo dieu khien Speed Layer truc tiep tren Sidebar hoac Dashboard:
-    - Xem High-Water Mark thuc te.
-    - Keo vi sai delta (+5, +20 phien hoac chay thang den 2026).
-    - Mo phong luong nhat gia thoi gian thuc (@st.fragment 1.5s/phien).
-    - Khoi phuc CSDL ve nguyen trang Baseline 2015-2024.
+    Render bo dieu khien Speed Layer truc tiep tren Dashboard:
+    - Xem High-Water Mark thuc te va trang thai phien cho Retrain.
+    - Keo dong bo toan bo vi sai delta tu API moi nhat den hien tai.
+    - Khoi phuc CSDL Sandbox Live ve vach xuat phat Baseline 2015-2024.
     """
     if not HAS_STREAMLIT:
         return
@@ -69,72 +69,94 @@ def render_speed_layer_controls(backend: Any) -> None:
 
     pipeline = IncrementalIngestionPipeline(db_path=backend.db_path)
 
-    # 2. Cac nut bam thao tac nạp gia tang
-    col_a, col_b = st.columns(2)
-    with col_a:
-        if st.button("Kéo +5 phiên", use_container_width=True, help="Mô phỏng nạp tăng dần 5 phiên giao dịch thực tế tiếp theo vào Speed Layer."):
-            with st.spinner("Đang nạp delta 5 phiên..."):
-                res = pipeline.step_streaming_replay(n_sessions=5, target_db_path=backend.db_path)
-                if res.get("status") == "SUCCESS":
-                    st.toast(f"✓ Đã nạp thành công 5 phiên! Watermark mới: {res['watermark']}")
-                    backend.clear_cache()
-                    if HAS_STREAMLIT:
-                        st.cache_data.clear()
-                        st.cache_resource.clear()
-                        st.rerun()
+    # 2. Tua nhanh den moc ngay su kien (Seek / Step to Date)
+    st.markdown("###### 🎯 Nạp Vi Sai Đến Mốc Ngày Chỉ Định")
+    c_seek_date, c_seek_btn = st.columns([3, 2])
+    with c_seek_date:
+        seek_target = st.date_input(
+            "Chọn ngày mốc sự kiện:",
+            value=pd.to_datetime("2026-06-15").date(),
+            min_value=pd.to_datetime("2025-01-02").date(),
+            max_value=pd.to_datetime(datetime.now().strftime("%Y-%m-%d")).date(),
+            key="speed_layer_seek_date_input",
+            label_visibility="collapsed",
+            help="Chọn bất kỳ mốc ngày nào trong giai đoạn 2025–2026. Hệ thống hỗ trợ cả tua tiến (nạp thêm) và tua lùi (thu hồi sandbox)."
+        )
+    with c_seek_btn:
+        if st.button("⏩ Nạp đến ngày này", use_container_width=True, help="Bơm/tua dữ liệu vi sai đến đúng ngày đã chọn để khảo sát cú sốc và kiểm tra cảnh báo Drift."):
+            with st.spinner(f"Đang đồng bộ dữ liệu đến mốc {seek_target}..."):
+                res = pipeline.step_streaming_replay(target_date=seek_target, target_db_path=backend.db_path)
+                wm = res.get("watermark", str(seek_target))
+                added = res.get("sessions_added", 0)
+                reverted = res.get("sessions_reverted", False)
+                if reverted:
+                    st.toast(f"✓ Đã thu hồi Sandbox về mốc: {wm}")
+                elif added > 0:
+                    st.toast(f"✓ Đã nạp thành công {added} phiên đến mốc: {wm}")
                 else:
-                    st.info("Dữ liệu đã ở mốc mới nhất.")
-
-    with col_b:
-        if st.button("Kéo +20 phiên", use_container_width=True, help="Nạp nhanh 1 tháng giao dịch thực tế vào Speed Layer."):
-            with st.spinner("Đang nạp delta 20 phiên..."):
-                res = pipeline.step_streaming_replay(n_sessions=20, target_db_path=backend.db_path)
-                if res.get("status") == "SUCCESS":
-                    st.toast(f"✓ Đã nạp thành công 20 phiên! Watermark: {res['watermark']}")
-                    backend.clear_cache()
-                    if HAS_STREAMLIT:
-                        st.cache_data.clear()
-                        st.cache_resource.clear()
-                        st.rerun()
-
-    col_c, col_d = st.columns(2)
-    with col_c:
-        if st.button("Kéo hết 2026", use_container_width=True, help="Nạp toàn bộ luồng dữ liệu 2025–2026 (phản ánh cú sập FPT và áp lực tỷ giá)."):
-            with st.spinner("Đang nạp dữ liệu đến năm 2026..."):
-                res = pipeline.step_streaming_replay(n_sessions=460, target_db_path=backend.db_path)
-                st.toast(f"✓ Đã nạp hoàn tất đến phiên: {res.get('watermark', '2026-11-06')}")
+                    st.info(f"Dữ liệu đã ở mốc {wm}.")
                 backend.clear_cache()
                 if HAS_STREAMLIT:
                     st.cache_data.clear()
                     st.cache_resource.clear()
                     st.rerun()
 
-    with col_d:
-        if st.button("Reset về 2024", use_container_width=True, help="Khôi phục CSDL Live về đúng mốc chuẩn 31/12/2024 của Báo cáo LaTeX."):
-            backend.reset_live_db_to_baseline()
-            st.toast("✓ Đã khôi phục CSDL Live về mốc chuẩn 2024!")
+    st.markdown("---")
+
+    # 3. Thao tac toan phan (Full-scale actions)
+    st.markdown("###### ⚡ Thao Tác Toàn Phần")
+    col_pull, col_reset = st.columns(2)
+    with col_pull:
+        if st.button("Kéo dữ liệu mới nhất", use_container_width=True, help="Tự động đồng bộ các phiên còn thiếu từ API (vnstock, yfinance) vào kho đệm rồi nạp lên Speed Layer."):
+            with st.spinner("Đang kết nối API (vnstock & yfinance) và nạp dữ liệu mới nhất..."):
+                try:
+                    added_api = pipeline.sync_online_delta_to_replay_buffer()
+                except Exception as e:
+                    added_api = 0
+                    pipeline.last_sync_errors = [f"sync: {e!r}"]
+                api_errors = list(getattr(pipeline, "last_sync_errors", []) or [])
+
+                res = pipeline.step_streaming_replay(n_sessions=None, target_db_path=backend.db_path)
+
+            # Luu ket qua vao session_state de van hien thi sau st.rerun()
+            st.session_state["last_pull_report"] = {
+                "added_api": added_api,
+                "api_errors": api_errors,
+                "watermark": res.get("watermark", "Mới nhất"),
+                "sessions_added": res.get("sessions_added", 0),
+                "status": res.get("status", "SUCCESS"),
+            }
             backend.clear_cache()
             if HAS_STREAMLIT:
                 st.cache_data.clear()
                 st.cache_resource.clear()
                 st.rerun()
 
-    # 3. Cong tac Auto-Streaming Replay (@st.fragment)
-    stream_active = st.toggle("Tự động phát luồng (1.5s/phiên)", value=st.session_state.get("auto_stream_active", False))
-    st.session_state["auto_stream_active"] = stream_active
-
-    if stream_active:
-        render_live_stream_fragment(backend, pipeline)
-
-
-if HAS_STREAMLIT:
-    @st.fragment(run_every="1.5s")
-    def render_live_stream_fragment(backend: Any, pipeline: IncrementalIngestionPipeline) -> None:
-        """Fragment tu dong lam tuoi va bom 1 phien giao dich sau moi 1.5 giay ma khong giat trang."""
-        res = pipeline.step_streaming_replay(n_sessions=1, target_db_path=backend.db_path)
-        if res.get("status") == "SUCCESS":
-            st.caption(f"[Streaming] Đang bơm luồng: **Phiên {res['watermark']}** (+{res['indicators_inserted'] + res['bluechips_inserted']} ticks)")
+    with col_reset:
+        if st.button("Reset Sandbox về 2024", use_container_width=True, help="Khôi phục CSDL Live Sandbox về vạch xuất phát 31/12/2024 để sẵn sàng thử nghiệm nạp lại từ đầu."):
+            backend.reset_live_db_to_baseline()
+            st.session_state.pop("last_pull_report", None)
+            st.toast("✓ Đã khôi phục Sandbox Live về mốc xuất phát 2024!")
             backend.clear_cache()
-            st.cache_data.clear()
+            if HAS_STREAMLIT:
+                st.cache_data.clear()
+                st.cache_resource.clear()
+                st.rerun()
+
+    # Bao cao trang thai lan keo gan nhat
+    report = st.session_state.get("last_pull_report")
+    if report:
+        if report["api_errors"]:
+            st.error(
+                f"Đồng bộ API lỗi ({len(report['api_errors'])} nguồn) — chỉ dùng kho đệm sẵn có:\n\n"
+                + "\n".join(f"- `{err}`" for err in report["api_errors"][:11])
+            )
+        if report.get("status") == "INTRADAY_UPDATED":
+            st.success(
+                f"✓ **Đã cập nhật lại phiên hôm nay ({report['watermark']}) thành công!** (Ghi đè nến đóng cửa ATC & Khối lượng mới nhất)"
+            )
         else:
-            st.caption(f"[Completed] Đã phát hết dữ liệu trong bộ đệm (Watermark: {res.get('watermark')})")
+            st.success(
+                f"API: +{report['added_api']} bản ghi | Đã nạp {report['sessions_added']} phiên | "
+                f"Watermark: **{report['watermark']}**"
+            )

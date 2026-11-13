@@ -667,13 +667,14 @@ def build_sector_beta_chart(
     )
 
     # Duong tham chieu Beta = 1.0 (Ngang bang bien dong thi truong)
+    # Dat nhan annotation o 'bottom right' de tranh de len tieu de bieu do
     fig.add_vline(
         x=1.0,
         line_dash="dot",
         line_color="#EF4444" if dark_mode else "#DC2626",
         line_width=1.5,
-        annotation_text="β = 1.0",
-        annotation_position="top",
+        annotation_text="β = 1.0 (Mốc thị trường)",
+        annotation_position="bottom right",
         annotation_font=dict(size=10, color="#EF4444" if dark_mode else "#DC2626"),
         row=1,
         col=2,
@@ -690,19 +691,20 @@ def build_sector_beta_chart(
         legend=dict(
             orientation="h",
             yanchor="bottom",
-            y=1.05,
+            y=1.08,
             xanchor="right",
             x=1.0,
             font=dict(size=11, color=text_color),
             bgcolor="rgba(14, 17, 23, 0.75)" if dark_mode else "rgba(255, 255, 255, 0.75)",
         ),
-        margin=dict(l=140, r=40, t=75, b=40),
+        margin=dict(l=140, r=40, t=80, b=40),
     )
 
-    # Cap nhat tieu de con
+    # Cap nhat tieu de con va tao khoang cach thong thoang voi plotting area
     for annot in fig["layout"]["annotations"]:
         if "1. Ma trận" in annot["text"] or "2. Độ nhạy" in annot["text"]:
             annot["font"] = dict(size=12, color=text_color, family="system-ui, sans-serif")
+            annot["y"] = 1.02
 
     fig.update_xaxes(
         showgrid=True,

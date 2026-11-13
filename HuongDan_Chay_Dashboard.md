@@ -19,7 +19,7 @@ python -m venv .venv
 pip install -r requirements.txt
 
 # 4. Chạy Web Dashboard
-streamlit run src/08_web_dashboard/app.py
+python -m streamlit run src/08_web_dashboard/app.py
 ```
 
 *(Chi tiết từng bước, cách chuẩn bị CSDL và xử lý lỗi cụ thể ở bên dưới)* 👇

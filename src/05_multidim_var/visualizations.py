@@ -266,8 +266,13 @@ def build_interactive_fan_chart_plotly(
 
     # Traces cho Chế độ Level (Traces 0..6)
     has_level = "forecast_level" in forecast_df.columns and not forecast_df["forecast_level"].isna().all()
-    if has_level and history_level is not None:
-        last_lvl = history_level.iloc[-1]
+    if has_level:
+        if history_level is not None and len(history_level) > 0:
+            last_lvl = float(history_level.iloc[-1])
+        elif "baseline_level" in forecast_df.columns and not pd.isna(forecast_df["baseline_level"].iloc[0]):
+            last_lvl = float(forecast_df["baseline_level"].iloc[0])
+        else:
+            last_lvl = float(forecast_df["forecast_level"].iloc[0])
         x_pts = np.r_[0, steps]
         y_pts = np.r_[last_lvl, forecast_df["forecast_level"].to_numpy()]
         up_95 = np.r_[last_lvl, forecast_df["upper_level_95"].to_numpy()]

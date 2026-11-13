@@ -65,7 +65,7 @@ flowchart LR
   > "Em xin phép khởi chạy ứng dụng ạ. Như Thầy đang thấy trên console, ứng dụng sử dụng cơ chế `@st.cache_resource` để nạp đối tượng `DashboardBackend` kết nối trực tiếp đến tệp DuckDB Gold `data/03_gold/financial_macro.duckdb` với chế độ an toàn `read_only=True`."
 
 ```bash
-$ streamlit run src/08_web_dashboard/app.py
+python -m streamlit run src/08_web_dashboard/app.py
   You can now view your Streamlit app in your browser.
   Local URL: http://localhost:8501
   [INFO] DuckDB Connection initialized: data/03_gold/financial_macro.duckdb (read_only=True)

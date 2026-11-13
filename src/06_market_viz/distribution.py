@@ -397,9 +397,9 @@ def plot_distribution_violin(
 
         if title is None:
             title = (
-                f"<b>Phân phối Lợi suất {asset_name} theo Chu kỳ Kinh tế (Violin + Boxplot)</b><br>"
+                f"<b>Phân phối Lợi suất {asset_name} theo Chu kỳ Kinh tế (Violin)</b><br>"
                 f"<span style='font-size:12px; color:{COLOR_DARK_SUBTEXT if dark_mode else COLOR_SUBTEXT};'>"
-                f"Phản ánh độ biến động, độ xiên (Skewness) và hiện tượng đuôi dày (Fat tails)"
+                f"Phản ánh độ biến động, độ xiên và hiện tượng đuôi dày"
                 f"</span>"
             )
 
@@ -462,9 +462,9 @@ def plot_distribution_violin(
 
         if title is None:
             title = (
-                f"<b>So sánh Phân phối Lợi suất Đa Tài sản (Violin + Boxplot)</b><br>"
+                f"<b>So sánh Phân phối Lợi suất Đa Tài sản (Violin)</b><br>"
                 f"<span style='font-size:12px; color:{COLOR_SUBTEXT};'>"
-                f"Đánh giá rủi ro đuôi (Fat-tailed / Kurtosis) và tính bất đối xứng giữa các thị trường"
+                f"Đánh giá rủi ro đuôi và tính bất đối xứng giữa các thị trường"
                 f"</span>"
             )
 

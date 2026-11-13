@@ -144,42 +144,64 @@ def render_technical_governance_tabs(
         with lw4:
             drift_alerts = backend.compute_speed_layer_drift()
             n_alerts = len(drift_alerts)
-            st.metric("Cảnh báo Model Drift", f"{n_alerts} cảnh báo", "Ngưỡng 2.5σ" if n_alerts > 0 else "Ổn định", delta_color="inverse" if n_alerts > 0 else "normal")
+            has_retrained = any(a.get("is_retrained", False) for a in drift_alerts)
+            if n_alerts > 0:
+                if has_retrained:
+                    st.metric("Cảnh báo Sốc & Drift", f"{n_alerts} cảnh báo", "Đã hấp thụ vào VAR", delta_color="normal")
+                else:
+                    st.metric("Cảnh báo Sốc & Drift", f"{n_alerts} cảnh báo", "Ngưỡng 2.5σ (Chờ Retrain)", delta_color="inverse")
+            else:
+                st.metric("Cảnh báo Sốc & Drift", "0 cảnh báo", "Ổn định", delta_color="normal")
 
         # Hien thi canh bao trôi dạt (Drift) neu co
         if drift_alerts:
             for alert in drift_alerts:
                 sev_icon = "[CRITICAL]" if alert["severity"] == "CRITICAL" else "[WARNING]"
-                st.warning(
-                    f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} "
-                    f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})* — **Khuyến nghị:** {alert['recommendation']}"
-                )
+                if alert.get("is_retrained", False):
+                    st.info(
+                        f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} "
+                        f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})*<br>"
+                        f"👉 **Khuyến nghị:** {alert['recommendation']}"
+                    )
+                else:
+                    st.warning(
+                        f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} "
+                        f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})*<br>"
+                        f"👉 **Khuyến nghị:** {alert['recommendation']}"
+                    )
 
-        col_retrain_btn, col_retrain_info = st.columns([1, 2])
-        with col_retrain_btn:
-            if st.button("Kích hoạt Tái Huấn Luyện Batch (Retrain VAR)", use_container_width=True, help="Tái ước lượng mô hình VAR trên toàn bộ chuỗi mở rộng và hợp nhất Speed Layer vào Gold"):
-                with st.spinner("Đang chạy chu trình Batch Retraining (VAR, IRF, FEVD)..."):
-                    try:
-                        P05_DIR = PROJECT_ROOT / "src" / "05_multidim_var"
-                        if str(P05_DIR) not in sys.path:
-                            sys.path.insert(0, str(P05_DIR))
-                        from run_pipeline import run_model
-                        res_retrain = run_model("daily_market", write=True, figures=False, db_path=backend.db_path)
-                        st.toast("✓ Đã tái huấn luyện mô hình VAR thành công trên toàn bộ chuỗi mở rộng!")
-                        st.cache_data.clear()
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"Lỗi khi thực thi Batch Retraining: {e}")
-        with col_retrain_info:
-            st.caption("*Khi bấm Re-train, hệ thống thực hiện Periodic Batch Processing: nạp dữ liệu delta từ Speed Layer vào mẫu huấn luyện, ước lượng lại ma trận $\\Phi$, cập nhật dải quạt Fan Chart và xóa bộ đệm.*")
+        if current_active == TIMELINE_LIVE:
+            col_retrain_btn, col_retrain_info = st.columns([1, 2])
+            with col_retrain_btn:
+                if st.button("Kích hoạt Tái Huấn Luyện Batch (Retrain VAR)", use_container_width=True, help="Tái ước lượng mô hình VAR trên toàn bộ chuỗi mở rộng và hợp nhất Speed Layer vào Gold"):
+                    with st.spinner("Đang chạy chu trình Batch Retraining (VAR, IRF, FEVD)..."):
+                        try:
+                            P05_DIR = PROJECT_ROOT / "src" / "05_multidim_var"
+                            if str(P05_DIR) not in sys.path:
+                                sys.path.insert(0, str(P05_DIR))
+                            from run_pipeline import run_model
+                            res_retrain = run_model("daily_market", write=True, figures=False, db_path=backend.db_path)
+                            st.toast("✓ Đã tái huấn luyện mô hình VAR thành công trên toàn bộ chuỗi mở rộng!")
+                            st.cache_data.clear()
+                            st.rerun()
+                        except Exception as e:
+                            st.error(f"Lỗi khi thực thi Batch Retraining: {e}")
+            with col_retrain_info:
+                st.caption("*Khi bấm Re-train, hệ thống thực hiện Periodic Batch Processing: nạp dữ liệu delta từ Speed Layer vào mẫu huấn luyện, ước lượng lại ma trận $\\Phi$, cập nhật dải quạt Fan Chart và xóa bộ đệm.*")
 
-        with st.expander("Bảng Điều Khiển Speed Layer Thực Nghiệm (Dành cho Kỹ Sư Dữ Liệu P01)", expanded=False):
-            st.caption("Công cụ phục vụ kiểm thử luồng thời gian thực: nạp tăng dần nến giao dịch (+5, +20 phiên), phát lại nến nhảy (Stream Replay) và khôi phục CSDL.")
-            try:
-                from live_stream_engine import render_speed_layer_controls
-                render_speed_layer_controls(backend)
-            except Exception as e:
-                st.caption(f"Lỗi load Speed Layer: {e}")
+            with st.expander("⚡ Bảng Điều Khiển Speed Layer Thực Nghiệm (Dành cho Kỹ Sư Dữ Liệu P01)", expanded=True):
+                st.caption("Công cụ Sandbox phục vụ kiểm thử luồng thời gian thực: nạp dữ liệu mới nhất từ API (vnstock & yfinance) và khôi phục Sandbox về vạch xuất phát 2024.")
+                try:
+                    from live_stream_engine import render_speed_layer_controls
+                    render_speed_layer_controls(backend)
+                except Exception as e:
+                    st.caption(f"Lỗi load Speed Layer: {e}")
+        else:
+            st.info(
+                "🔒 **Phân Vùng Chốt Kỳ Nghiệm Thu (Batch 2015–2024) — Chế Độ Chỉ Đọc (Immutable Master Storage)**\n\n"
+                "- Bảng điều khiển Speed Layer và các nút can thiệp dữ liệu được **tự động ẩn** để bảo vệ tuyệt đối tính toàn vẹn của kết quả nghiên cứu 10 năm trong Báo cáo LaTeX.\n"
+                "- Để thực hiện nạp dữ liệu mới nhất từ API hoặc thử nghiệm phát luồng thời gian thực, vui lòng chuyển phân vùng sang **`Luồng Thời Gian Thực (Lambda Live 2025–2026)`** ở phần trên."
+            )
 
         st.markdown("---")
 
