@@ -569,9 +569,9 @@ def build_sector_beta_chart(
 ) -> go.Figure:
     """
     Ve bieu do 2 panel ket hop:
-    - Panel 1 (Trai - 52%): Heatmap do nhay cam va he so tuong quan vi mo cua 5 nganh.
-    - Panel 2 (Phai - 48%): Grouped Bar Chart so sanh truc dien Market Beta (beta_vni)
+    - Panel 1 (Trai - 48%): Grouped Bar Chart so sanh truc dien Market Beta (beta_vni)
       va FX Beta (beta_usdvnd) cua tung nganh.
+    - Panel 2 (Phai - 52%): Heatmap do nhay cam va he so tuong quan vi mo cua 5 nganh.
     - Tich hop shared_yaxes=True de chong tran chu truc Y vao Heatmap.
     """
     if df_betas.empty:
@@ -586,11 +586,11 @@ def build_sector_beta_chart(
     fig = make_subplots(
         rows=1,
         cols=2,
-        column_widths=[0.52, 0.48],
+        column_widths=[0.48, 0.52],
         shared_yaxes=True,
         subplot_titles=[
-            "<b>1. Ma trận Tương quan Vĩ mô 5 Ngành</b>",
-            "<b>2. Độ nhạy Market Beta (VNI) & FX Beta (USD/VND)</b>",
+            "<b>1. Độ nhạy Market Beta (VNI) & FX Beta (USD/VND)</b>",
+            "<b>2. Ma trận Tương quan Vĩ mô 5 Ngành</b>",
         ],
         horizontal_spacing=0.06,
     )
@@ -598,7 +598,60 @@ def build_sector_beta_chart(
     # Label hang: Ticker + Ten nganh (Chi hien thi 1 lan ben trai nho shared_yaxes=True)
     y_labels = [f"{r['ticker']} - {r['sector']}" for _, r in df_betas.iterrows()]
 
-    # 1. Heatmap ma tran he so tuong quan vi mo [-1, +1]
+    # 1. Grouped Horizontal Bar Chart (Panel 1 - Trai): Bieu dien Beta rieng biet
+    beta_vni_vals = df_betas["beta_vni"].tolist()
+    beta_fx_vals = df_betas["beta_usdvnd"].tolist()
+
+    bar_vni_color = "#38BDF8" if dark_mode else "#102C57"
+    bar_fx_color = "#2DD4BF" if dark_mode else "#0D9488"
+
+    fig.add_trace(
+        go.Bar(
+            y=y_labels,
+            x=beta_vni_vals,
+            orientation="h",
+            name="Market Beta (β VNI)",
+            marker=dict(color=bar_vni_color),
+            text=[f"{v:.2f}" for v in beta_vni_vals],
+            textposition="auto",
+            textfont=dict(color="#FFFFFF", size=10),
+            hovertemplate="<b>%{y}</b><br>Market Beta: %{x:.2f}<extra></extra>",
+        ),
+        row=1,
+        col=1,
+    )
+
+    fig.add_trace(
+        go.Bar(
+            y=y_labels,
+            x=beta_fx_vals,
+            orientation="h",
+            name="FX Sensitivity (β USD/VND)",
+            marker=dict(color=bar_fx_color),
+            text=[f"{v:.2f}" for v in beta_fx_vals],
+            textposition="auto",
+            textfont=dict(color="#FFFFFF", size=10),
+            hovertemplate="<b>%{y}</b><br>FX Beta: %{x:.2f}<extra></extra>",
+        ),
+        row=1,
+        col=1,
+    )
+
+    # Duong tham chieu Beta = 1.0 (Ngang bang bien dong thi truong)
+    # Dat nhan annotation o 'bottom right' de tranh de len tieu de bieu do
+    fig.add_vline(
+        x=1.0,
+        line_dash="dot",
+        line_color="#EF4444" if dark_mode else "#DC2626",
+        line_width=1.5,
+        annotation_text="β = 1.0 (Mốc thị trường)",
+        annotation_position="bottom right",
+        annotation_font=dict(size=10, color="#EF4444" if dark_mode else "#DC2626"),
+        row=1,
+        col=1,
+    )
+
+    # 2. Heatmap ma tran he so tuong quan vi mo [-1, +1] (Panel 2 - Phai)
     heat_cols = ["corr_vni", "corr_usdvnd", "corr_oil", "corr_us10y", "corr_sp500"]
     heat_col_names = ["Corr VNI", "Corr FX", "Corr Dầu", "Corr US10Y", "Corr S&P500"]
     z_matrix = df_betas[heat_cols].values
@@ -622,60 +675,6 @@ def build_sector_beta_chart(
             hoverongaps=False,
             hovertemplate="<b>%{y}</b><br>Chỉ số: %{x}<br>Hệ số tương quan: %{z:+.3f}<extra></extra>",
         ),
-        row=1,
-        col=1,
-    )
-
-    # 2. Grouped Horizontal Bar Chart (Panel 2): Bieu dien Beta rieng biet
-    tickers_list = df_betas["ticker"].tolist()
-    beta_vni_vals = df_betas["beta_vni"].tolist()
-    beta_fx_vals = df_betas["beta_usdvnd"].tolist()
-
-    bar_vni_color = "#38BDF8" if dark_mode else "#102C57"
-    bar_fx_color = "#2DD4BF" if dark_mode else "#0D9488"
-
-    fig.add_trace(
-        go.Bar(
-            y=y_labels,
-            x=beta_vni_vals,
-            orientation="h",
-            name="Market Beta (β VNI)",
-            marker=dict(color=bar_vni_color),
-            text=[f"{v:.2f}" for v in beta_vni_vals],
-            textposition="auto",
-            textfont=dict(color="#FFFFFF", size=10),
-            hovertemplate="<b>%{y}</b><br>Market Beta: %{x:.2f}<extra></extra>",
-        ),
-        row=1,
-        col=2,
-    )
-
-    fig.add_trace(
-        go.Bar(
-            y=y_labels,
-            x=beta_fx_vals,
-            orientation="h",
-            name="FX Sensitivity (β USD/VND)",
-            marker=dict(color=bar_fx_color),
-            text=[f"{v:.2f}" for v in beta_fx_vals],
-            textposition="auto",
-            textfont=dict(color="#FFFFFF", size=10),
-            hovertemplate="<b>%{y}</b><br>FX Beta: %{x:.2f}<extra></extra>",
-        ),
-        row=1,
-        col=2,
-    )
-
-    # Duong tham chieu Beta = 1.0 (Ngang bang bien dong thi truong)
-    # Dat nhan annotation o 'bottom right' de tranh de len tieu de bieu do
-    fig.add_vline(
-        x=1.0,
-        line_dash="dot",
-        line_color="#EF4444" if dark_mode else "#DC2626",
-        line_width=1.5,
-        annotation_text="β = 1.0 (Mốc thị trường)",
-        annotation_position="bottom right",
-        annotation_font=dict(size=10, color="#EF4444" if dark_mode else "#DC2626"),
         row=1,
         col=2,
     )
@@ -702,11 +701,12 @@ def build_sector_beta_chart(
 
     # Cap nhat tieu de con va tao khoang cach thong thoang voi plotting area
     for annot in fig["layout"]["annotations"]:
-        if "1. Ma trận" in annot["text"] or "2. Độ nhạy" in annot["text"]:
+        if "1. Độ nhạy" in annot["text"] or "2. Ma trận" in annot["text"]:
             annot["font"] = dict(size=12, color=text_color, family="system-ui, sans-serif")
             annot["y"] = 1.02
 
     fig.update_xaxes(
+        title=dict(text="Giá trị Hệ số Beta", font=dict(size=11, color=text_color)),
         showgrid=True,
         gridcolor=grid_color,
         linecolor=line_border,
@@ -715,7 +715,6 @@ def build_sector_beta_chart(
         col=1,
     )
     fig.update_xaxes(
-        title=dict(text="Giá trị Hệ số Beta", font=dict(size=11, color=text_color)),
         showgrid=True,
         gridcolor=grid_color,
         linecolor=line_border,

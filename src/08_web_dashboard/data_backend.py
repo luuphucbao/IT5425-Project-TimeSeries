@@ -120,6 +120,13 @@ class DashboardBackend:
             """).fetchone()
             speed_wm = str(sw_res[0]) if sw_res and sw_res[0] is not None else "2024-12-31"
 
+            us_res = con.execute("""
+                SELECT COALESCE(MAX(d.full_date), DATE '2024-12-31')
+                FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
+                WHERE f.indicator_key = 'SP500'
+            """).fetchone()
+            us_wm = str(us_res[0]) if us_res and us_res[0] is not None else "2024-12-31"
+
             delta_cnt = con.execute("""
                 SELECT COUNT(DISTINCT d.full_date)
                 FROM fact_timeseries f JOIN dim_date d ON f.date_key = d.date_key
@@ -135,6 +142,8 @@ class DashboardBackend:
             return {
                 "batch_watermark": batch_wm,
                 "speed_watermark": speed_wm,
+                "vn_watermark": speed_wm,
+                "us_watermark": us_wm,
                 "pending_delta_sessions": int(delta_cnt),
                 "total_delta_records": int(total_delta_records),
                 "is_live": self.live_mode or (self.db_path.name == "financial_macro_live.duckdb"),

@@ -1,0 +1,118 @@
+% ===========================================================================
+% CHUONG 2: CHI TIET CHUYEN MON PHAN 2: QUAN TRI VA KIEM SOAT CHAT LUONG DU LIEU
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 2: QUẢN TRỊ VÀ KIỂM SOÁT CHẤT LƯỢNG DỮ LIỆU}
+
+\begin{tcolorbox}[colback=blue!4!white, colframe=blue!65!black, boxrule=0.8pt, arc=3pt, left=8pt, right=8pt, top=6pt, bottom=6pt]
+\textbf{Định hướng kiến trúc Phần 2 (Trụ cột I -- Quản trị \& Kiểm toán Dữ liệu):} Phân hệ tại \texttt{src/02\_\allowbreak data\_\allowbreak governance/} đóng vai trò \textbf{Cổng kiểm soát chất lượng (Quality Gate)} đứng giữa Hồ dữ liệu Phần 1 và các mô hình kinh tế lượng Trụ cột II. Thay vì dọn dẹp dữ liệu thủ công bằng tay, hệ thống áp dụng kiểm định hợp đồng dữ liệu tự động (\texttt{Pandera}) kết hợp bộ lọc ngoại lai kháng nhiễu (\textit{Rolling Hampel Filter}) theo nguyên tắc \textbf{gắn cờ giữ vết, tuyệt đối không xóa biến cố kinh tế thật}, đồng thời xuất \textit{Data Health Certificate} hiển thị trực tiếp trên \textbf{Tab 5} của Web Dashboard.
+\end{tcolorbox}
+
+% ---------------------------------------------------------------------------
+\section{Bài toán nghiệp vụ, cổng kiểm soát chất lượng và kiến trúc module}
+% ---------------------------------------------------------------------------
+
+Dữ liệu tài chính -- vĩ mô đa nguồn thường chứa bốn loại rủi ro âm thầm: khuyết thiếu ngày nghỉ lễ lệch pha giữa HOSE và NYSE, trùng lặp hoặc đảo ngược thứ tự ngày giao dịch, sai lệch biên độ kinh tế (giá âm, lợi suất bất hợp lý) và mất toàn vẹn khóa ngoại trên lược đồ hình sao. Nếu để dữ liệu lỗi lọt qua tầng Gold, mọi kiểm định thống kê và mô hình VAR ở phía sau sẽ cho kết quả sai lệch nghiêm trọng (\textit{Garbage In, Garbage Out}).
+
+Phân hệ Phần 2 triển khai theo chuẩn quản trị dữ liệu hiện đại (DAMA-DMBOK \& ISO 8000) thông qua 5 tệp mã nguồn tách biệt rõ giữa định nghĩa hợp đồng, động cơ kiểm toán, phát hiện ngoại lai và trực quan hóa sức khỏe dữ liệu (Bảng~\ref{tab:p02_files}).
+
+\begin{table}[H]
+\centering
+\caption{Danh mục và vai trò các tệp mã nguồn trong module \texttt{src/02\_data\_governance/}}
+\label{tab:p02_files}
+\footnotesize
+\begin{tabularx}{\textwidth}{l r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
+\midrule
+\texttt{schemas.py} & 293 dòng (13.6 KB) & Định nghĩa 7 hợp đồng \texttt{Pandera} (\texttt{strict=True} cho bảng đồng bộ) với 24+ quy tắc kiểm định. \\
+\texttt{quality\_check.py} & 332 dòng (16.4 KB) & Động cơ kiểm toán toàn diện Silver/Gold, kiểm tra khóa ngoại Star Schema và xuất chứng nhận JSON/MD. \\
+\texttt{outlier\_detector.py} & 284 dòng (11.4 KB) & Cài đặt bộ lọc \textbf{Rolling Hampel Filter} ($3\times\text{MAD}$) và phân loại nguyên nhân cú sốc kinh tế. \\
+\texttt{visualize\_data\_health.py} & 280 dòng (11.3 KB) & Xuất bộ đồ thị sức khỏe dữ liệu: Ma trận Null, phân phối Violin theo năm và Ribbon Plot Hampel. \\
+\texttt{\_\_init\_\_.py} & 44 dòng (1.2 KB) & Khai báo giao diện công khai cho phân hệ Phần 2. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Cơ chế cốt lõi: Hợp đồng Pandera và Rolling Hampel Filter}
+% ---------------------------------------------------------------------------
+
+\subsection{Hợp đồng dữ liệu Pandera (Data Contracts)}
+
+Thay vì viết hàng loạt câu lệnh kiểm tra rời rạc khó bảo trì, \texttt{schemas.py} mã hóa toàn bộ quy tắc chất lượng thành các lớp hợp đồng \texttt{Pandera} bao phủ 4 tầng dữ liệu chính:
+\begin{itemize}
+    \item \textbf{Chuỗi thị trường đơn lẻ (\texttt{MarketSeriesCleanSchema}):} Khóa chặt giá trị dương ($P_t > 0$), trục thời gian tăng đơn điệu không trùng ngày, và lợi suất logarit nằm trong biên kỹ thuật hợp lệ (bao quát cả sự cố cắt sàn giá dầu WTI tháng 04/2020).
+    \item \textbf{Bảng đồng bộ đa tài sản \& Vĩ mô tháng:} Kiểm soát tỷ lệ khuyết thiếu \texttt{0.00\%}, khoảng cách ngày giao dịch liên tiếp hợp lệ, đủ 120 tháng Baseline (\texttt{2015--2024}) và biên độ kinh tế hợp lý cho \texttt{CPI}, \texttt{FEDFUNDS}, \texttt{INDPRO}, \texttt{VN\_CPI}, \texttt{VN\_RATE}.
+    \item \textbf{5 cổ phiếu Bluechip (\texttt{BluechipsSchema}) \& Bảng Gold Star Schema:} Đảm bảo tính nhất quán OHLC ($High \ge \max(Open, Close)$, $Low \le \min(Open, Close)$, $Volume \ge 0$) và kiểm tra toàn vẹn khóa ngoại với \texttt{dim\_date}, \texttt{dim\_indicator} (\textbf{0 bản ghi mồ côi}).
+\end{itemize}
+
+\subsection{Rolling Hampel Filter và nguyên tắc giữ nguyên biến cố thật}
+
+Phương pháp phát hiện ngoại lai cổ điển dùng trung bình và độ lệch chuẩn (Z-score) có điểm yếu cố hữu: khi xảy ra cú sốc \textit{Black Swan}, chính điểm cực đoan đó kéo phình độ lệch chuẩn làm dải $3\sigma$ giãn rộng nhân tạo và che khuất các bất thường khác (\textit{Masking effect}, điểm đổ vỡ bằng \texttt{0\%}).
+
+Để khắc phục, \texttt{outlier\_detector.py} sử dụng \textbf{Rolling Hampel Filter} (cửa sổ trượt 30 phiên) thay trung bình bằng \textbf{Trung vị trượt} và thay độ lệch chuẩn bằng \textbf{Độ lệch tuyệt đối trung vị ($\text{MAD}$)}, đạt điểm đổ vỡ (\textit{Breakdown Point}) tới \textbf{50\%}. Quan trọng hơn về mặt nghiệp vụ, hệ thống kiên quyết tuân thủ nguyên tắc \textbf{gắn cờ \texttt{OutlierFlag = 1} kèm phân loại nguyên nhân chứ tuyệt đối không xóa dòng dữ liệu}, vì những phiên như sập giá dầu WTI ngày \texttt{21/04/2020} hay khủng hoảng thanh khoản Covid-19 tháng \texttt{03/2020} là dữ liệu lịch sử thật sống còn để kiểm định điểm gãy cấu trúc (Phần 4) và đo rủi ro đuôi (Phần 6).
+
+% ---------------------------------------------------------------------------
+\section{Kết quả kiểm toán thực nghiệm, trực quan hóa và cầu nối hệ thống}
+% ---------------------------------------------------------------------------
+
+Chạy kiểm toán trên kho Baseline (\texttt{2015--2024}) xác nhận \textbf{100\% tập dữ liệu đạt chuẩn \texttt{PASSED}}, tỷ lệ khuyết thiếu sau đồng bộ bằng \textbf{0.00\%} và \textbf{0 bản ghi mồ côi} trên Star Schema. Biên bản nghiệm thu tự động được xuất ra hai định dạng \texttt{deliverables/data\_health\_report.json} (cho CI/CD và Tab 5) cùng \texttt{data\_health\_report.md}.
+
+Bảng~\ref{tab:p02_hampel} tóm tắt các cú sốc lịch sử tiêu biểu được Rolling Hampel Filter định vị chính xác, đi kèm hai biểu đồ chẩn đoán trực quan (Hình~\ref{fig:p02_missing} và Hình~\ref{fig:p02_hampel_oil}).
+
+\begin{table}[H]
+\centering
+\caption{Kết quả phát hiện ngoại lai động qua Rolling Hampel Filter (Cửa sổ 30 phiên, $3\times\text{MAD}$)}
+\label{tab:p02_hampel}
+\footnotesize
+\begin{tabularx}{\textwidth}{l r r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Chuỗi tài sản} & \textbf{Số phiên} & \textbf{Ngoại lai (\%)} & \textbf{Cú sốc kinh tế tiêu biểu được gắn nhãn} \\
+\midrule
+\texttt{VNINDEX} & 2,499 & 72 (2.88\%) & 28/01/2021 ($-6.91\%$), 09/03/2020 (Covid-19: $-6.48\%$), 23/03/2020 ($-6.27\%$). \\
+\texttt{SP500}   & 2,515 & 54 (2.15\%) & 11/06/2020 ($-6.08\%$), 10/11/2022 (Fed hike: $+5.40\%$), 26/12/2018 ($+4.84\%$). \\
+\texttt{OIL\_WTI} & 2,512 & 53 (2.11\%) & \textbf{21/04/2020 ($-60.17\%$ -- Sụp đổ giá dầu)}, 22/04/2020 ($+31.96\%$). \\
+\texttt{US10Y}   & 2,514 & 31 (1.23\%) & \textbf{10/03/2020 ($+40.48\%$ -- Khủng hoảng thanh khoản USD)}, 09/03/2020 ($-34.70\%$). \\
+\texttt{DXY}     & 2,514 & 34 (1.35\%) & 03/12/2015 ($-2.40\%$), 24/06/2016 (Brexit: $+2.03\%$). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{deliverables/figures/02_data_governance/missing_matrix.png}
+\caption{Ma trận dữ liệu khuyết thiếu trước và sau khi đồng bộ lịch giao dịch HOSE--NYSE bằng Forward-fill}
+\label{fig:p02_missing}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{deliverables/figures/02_data_governance/hampel_oil_wti.png}
+\caption{Dải băng trượt ngoại lai Rolling Hampel Filter ($3\times\text{MAD}$) trên chuỗi lợi suất Dầu thô WTI}
+\label{fig:p02_hampel_oil}
+\end{figure}
+
+Sau khi vượt qua Cổng kiểm soát chất lượng Phần 2, toàn bộ dữ liệu sạch và dấu vết ngoại lai được bàn giao trực tiếp cho \textbf{Phần 3} (biến đổi và kiểm định tính dừng) cùng \textbf{Tab 5} trên Web Dashboard.
+
+% ---------------------------------------------------------------------------
+\section{Kiểm thử tự động bộ module Phần 2}
+% ---------------------------------------------------------------------------
+
+Phân hệ Phần 2 được khóa chất lượng bởi bộ kiểm thử \texttt{tests/test\_data\_governance.py} (\textbf{11 hàm kiểm thử / 12 ca thực thi tham số hóa}, đạt \textbf{100\% PASSED}), bao phủ đầy đủ hợp đồng Pandera, khóa ngoại Star Schema, bộ lọc Hampel và tính hợp lệ của chứng nhận \texttt{data\_health\_report.json} (Bảng~\ref{tab:p02_pytest}).
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp phạm vi kiểm thử tự động module Phần 2 (\texttt{tests/test\_data\_governance.py})}
+\label{tab:p02_pytest}
+\footnotesize
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Nhóm kiểm chứng chính} & \textbf{Nội dung kiểm định cốt lõi (100\% PASSED)} \\
+\midrule
+Hợp đồng Pandera Silver & Xác minh 5 chuỗi thị trường đơn lẻ, bảng đồng bộ \texttt{market\_daily} (\texttt{0.00\%} Null) và \texttt{macro\_monthly} (120 tháng). \\
+Toàn vẹn Gold Star Schema & Kiểm tra \texttt{fact\_timeseries}, khóa ngoại \texttt{dim\_date} / \texttt{dim\_indicator} (0 bản ghi mồ côi) và schema Phần 4. \\
+Hampel \& Data Health & Xác nhận định vị đúng cú sốc dầu WTI \texttt{21/04/2020}, gắn cờ \texttt{OutlierFlag} và xuất đủ 3 đồ thị + báo cáo JSON. \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -202,3 +202,127 @@ class TestLambdaArchitecture:
         shocks = get_recent_speed_shocks(db_path=temp_live_db)
         assert isinstance(shocks, dict)
         assert "USDVND" in shocks or "OIL_WTI" in shocks or "SP500" in shocks
+
+    def test_market_timezone_awareness(self):
+        """Kiểm tra tách biệt múi giờ VN (Asia/Ho_Chi_Minh) và Mỹ (America/New_York) cho watermark."""
+        from datetime import datetime, timezone
+        get_market_today = p01_mod.get_market_today
+        normalize_market_timestamp = p01_mod.normalize_market_timestamp
+
+        # 2026-11-24 01:30 UTC == 2026-11-24 08:30 VN (+07:00) == 2026-11-23 20:30 NY (-05:00)
+        now_utc = datetime(2026, 11, 24, 1, 30, tzinfo=timezone.utc)
+        assert get_market_today("VNINDEX", now_utc=now_utc) == pd.Timestamp("2026-11-24")
+        assert get_market_today("FPT", now_utc=now_utc) == pd.Timestamp("2026-11-24")
+        assert get_market_today("SP500", now_utc=now_utc) == pd.Timestamp("2026-11-23")
+        assert get_market_today("OIL_WTI", now_utc=now_utc) == pd.Timestamp("2026-11-23")
+
+        # Chốt phiên Mỹ 16:00 EST (= 21:00 UTC) ngày 23/11 phải giữ nguyên ngày 23/11 thay vì nhảy sang 24/11
+        us_close_utc = pd.Timestamp("2026-11-23 21:00:00+00:00")
+        assert normalize_market_timestamp(us_close_utc, "SP500") == pd.Timestamp("2026-11-23")
+
+    def test_sync_online_delta_per_symbol_timezone_catchup(self, monkeypatch, tmp_path):
+        """Kiểm tra SP500 trễ 1 ngày vẫn được đồng bộ bù khi VNINDEX đã tiến sang ngày hôm sau."""
+        from datetime import datetime, timezone
+        import types
+
+        buf_path = tmp_path / "replay_buf.parquet"
+        df_init = pd.DataFrame([
+            {"date": pd.Timestamp("2026-11-24"), "symbol": "VNINDEX", "is_bluechip": False, "sector_name": "Index", "open": 1700.0, "high": 1705.0, "low": 1695.0, "close": 1702.0, "volume": 100},
+            {"date": pd.Timestamp("2026-11-20"), "symbol": "SP500", "is_bluechip": False, "sector_name": "Macro", "open": 6900.0, "high": 6920.0, "low": 6890.0, "close": 6910.0, "volume": 200},
+        ])
+        df_init.to_parquet(buf_path, index=False)
+
+        class _FakeQuote:
+            def __init__(self, symbol, source="VCI"):
+                self.symbol = symbol
+            def history(self, start, end):
+                return pd.DataFrame()
+
+        class _FakeTicker:
+            def __init__(self, ticker):
+                self.ticker = ticker
+            def history(self, start, end):
+                if self.ticker == "^GSPC" and start <= "2026-11-23" and end >= "2026-11-24":
+                    idx = pd.DatetimeIndex([pd.Timestamp("2026-11-23 00:00:00-05:00")])
+                    return pd.DataFrame(
+                        {"Open": [6920.0], "High": [6950.0], "Low": [6910.0], "Close": [6945.0], "Volume": [300]},
+                        index=idx,
+                    )
+                return pd.DataFrame()
+
+        monkeypatch.setitem(sys.modules, "vnstock", types.SimpleNamespace(Quote=_FakeQuote))
+        monkeypatch.setitem(sys.modules, "yfinance", types.SimpleNamespace(Ticker=_FakeTicker))
+
+        pipeline = IncrementalIngestionPipeline()
+        # 2026-11-24 08:30 VN / 2026-11-23 20:30 NY
+        now_utc = datetime(2026, 11, 24, 1, 30, tzinfo=timezone.utc)
+        added = pipeline.sync_online_delta_to_replay_buffer(replay_buffer_path=buf_path, now_utc=now_utc)
+        assert added >= 1
+
+        df_after = pd.read_parquet(buf_path)
+        sp_dates = pd.to_datetime(df_after[df_after["symbol"] == "SP500"]["date"])
+        assert pd.Timestamp("2026-11-23") in set(sp_dates)
+
+    def test_step_streaming_replay_catches_up_lagged_us_asset(self, temp_live_db, tmp_path):
+        """Kiểm tra step_streaming_replay vẫn nạp bù cho SP500 khi VNINDEX đã ở mốc ngày mới hơn."""
+        buf_path = tmp_path / "replay_buf_lag.parquet"
+        df_buf = pd.DataFrame([
+            {"date": pd.Timestamp("2025-01-02"), "symbol": "VNINDEX", "is_bluechip": False, "sector_name": "Index", "open": 1265.0, "high": 1272.0, "low": 1264.0, "close": 1270.0, "volume": 100},
+            {"date": pd.Timestamp("2025-01-03"), "symbol": "VNINDEX", "is_bluechip": False, "sector_name": "Index", "open": 1270.0, "high": 1275.0, "low": 1268.0, "close": 1273.0, "volume": 110},
+            {"date": pd.Timestamp("2025-01-02"), "symbol": "SP500", "is_bluechip": False, "sector_name": "Macro", "open": 5880.0, "high": 5900.0, "low": 5870.0, "close": 5890.0, "volume": 200},
+        ])
+        df_buf.to_parquet(buf_path, index=False)
+
+        pipeline = IncrementalIngestionPipeline(db_path=temp_live_db)
+        # Bước 1: buffer mới chỉ có VNINDEX 01-02 & 01-03, SP500 mới có 01-02 -> VNINDEX tiến lên 2025-01-03, SP500 dừng ở 2025-01-02
+        res1 = pipeline.step_streaming_replay(n_sessions=None, target_db_path=temp_live_db, replay_buffer_path=buf_path)
+        assert res1["status"] == "SUCCESS"
+
+        con = duckdb.connect(str(temp_live_db), read_only=True)
+        try:
+            assert pipeline.get_watermark(con, "VNINDEX") == "2025-01-03"
+            assert pipeline.get_watermark(con, "SP500") == "2025-01-02"
+        finally:
+            con.close()
+
+        # Bước 2: Sau phiên Mỹ, buffer nhận thêm SP500 ngày 2025-01-03 (VNINDEX không có phiên mới)
+        df_buf2 = pd.concat([
+            df_buf,
+            pd.DataFrame([{"date": pd.Timestamp("2025-01-03"), "symbol": "SP500", "is_bluechip": False, "sector_name": "Macro", "open": 5890.0, "high": 5915.0, "low": 5885.0, "close": 5910.0, "volume": 210}]),
+        ], ignore_index=True)
+        df_buf2.to_parquet(buf_path, index=False)
+
+        res2 = pipeline.step_streaming_replay(n_sessions=None, target_db_path=temp_live_db, replay_buffer_path=buf_path)
+        assert res2["status"] == "SUCCESS"
+        assert res2["indicators_inserted"] >= 1
+
+        con2 = duckdb.connect(str(temp_live_db), read_only=True)
+        try:
+            assert pipeline.get_watermark(con2, "SP500") == "2025-01-03"
+        finally:
+            con2.close()
+
+    def test_monthly_macro_live_sync_and_retrain(self, temp_live_db):
+        """Kiểm tra đồng bộ 5 biến vĩ mô tháng 2025-2026 vào Speed DB và retrain cả monthly_macro / monthly_varx."""
+        pipeline = IncrementalIngestionPipeline(db_path=temp_live_db)
+        pipeline.step_streaming_replay(n_sessions=None, target_db_path=temp_live_db)
+        counts = pipeline.sync_monthly_macro_to_live_db(target_db_path=temp_live_db)
+
+        for k in ["CPI", "FEDFUNDS", "INDPRO", "VN_CPI", "VN_RATE"]:
+            assert counts.get(k, 0) >= 20, f"Chuỗi tháng {k} phải có thêm bản ghi 2025-2026: {counts}"
+
+        from run_pipeline import run_model
+        res_m = run_model("monthly_macro", write=True, figures=False, db_path=temp_live_db)
+        res_x = run_model("monthly_varx", write=True, figures=False, db_path=temp_live_db)
+        assert res_m["summary"]["is_stable"] is True
+        assert res_x["summary"]["is_stable"] is True
+
+        con = duckdb.connect(str(temp_live_db), read_only=True)
+        try:
+            for mkey in ["monthly_macro", "monthly_varx"]:
+                max_origin = con.execute(
+                    "SELECT MAX(origin_date) FROM fact_var_forecast WHERE model_key = ?", [mkey]
+                ).fetchone()[0]
+                assert str(max_origin) > "2024-12-01", f"{mkey} origin_date phải vượt 2024-12-01: {max_origin}"
+        finally:
+            con.close()

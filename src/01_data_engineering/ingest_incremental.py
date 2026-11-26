@@ -3,9 +3,13 @@
 
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Union
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:
+    ZoneInfo = None
 import numpy as np
 import pandas as pd
 import duckdb
@@ -17,6 +21,7 @@ if str(CURRENT_DIR) not in sys.path:
 
 try:
     from .config import (
+        BRONZE_DIR,
         DUCKDB_DATABASE_PATH,
         INDICATORS,
         START_DATE,
@@ -27,6 +32,7 @@ try:
     )
 except (ImportError, ValueError):
     from config import (
+        BRONZE_DIR,
         DUCKDB_DATABASE_PATH,
         INDICATORS,
         START_DATE,
@@ -38,6 +44,108 @@ except (ImportError, ValueError):
 
 
 REPLAY_BUFFER_PATH = SILVER_DIR / "stream_replay_buffer.parquet"
+
+VN_MARKET_TZ = "Asia/Ho_Chi_Minh"
+US_MARKET_TZ = "America/New_York"
+UTC_MARKET_TZ = "UTC"
+
+MARKET_INDICATORS = ("VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND")
+
+SYMBOL_TIMEZONES = {
+    "VNINDEX": VN_MARKET_TZ,
+    "VN_CPI": VN_MARKET_TZ,
+    "VN_RATE": VN_MARKET_TZ,
+    **{bc: VN_MARKET_TZ for bc in VN_BLUECHIPS},
+    "SP500": US_MARKET_TZ,
+    "OIL_WTI": US_MARKET_TZ,
+    "US10Y": US_MARKET_TZ,
+    "DXY": US_MARKET_TZ,
+    "CPI": US_MARKET_TZ,
+    "FEDFUNDS": US_MARKET_TZ,
+    "INDPRO": US_MARKET_TZ,
+    "USDVND": UTC_MARKET_TZ,
+}
+
+_FALLBACK_OFFSETS = {
+    VN_MARKET_TZ: timezone(timedelta(hours=7)),
+    US_MARKET_TZ: timezone(timedelta(hours=-5)),
+    UTC_MARKET_TZ: timezone.utc,
+}
+
+
+def get_market_timezone_name(symbol: str) -> str:
+    """Tra ve ten mui gio IANA cua san giao dich tuong ung voi ma tai san."""
+    return SYMBOL_TIMEZONES.get(symbol.upper().strip(), VN_MARKET_TZ)
+
+
+def _get_tzinfo(tz_name: str):
+    if ZoneInfo is not None:
+        try:
+            return ZoneInfo(tz_name)
+        except Exception:
+            pass
+    return _FALLBACK_OFFSETS.get(tz_name, timezone.utc)
+
+
+def get_market_today(symbol: str, now_utc: Optional[datetime] = None) -> pd.Timestamp:
+    """
+    Tinh ngay giao dich hien tai (00:00:00 naive Timestamp) theo dung mui gio cua thi truong do.
+    Tranh dung datetime.now() may local (UTC+7) de chan hoac ep ngay cua thi truong My (America/New_York).
+    """
+    tz_name = get_market_timezone_name(symbol)
+    if now_utc is None:
+        ref_utc = datetime.now(timezone.utc)
+    elif now_utc.tzinfo is None:
+        ref_utc = now_utc.replace(tzinfo=timezone.utc)
+    else:
+        ref_utc = now_utc.astimezone(timezone.utc)
+    local_dt = ref_utc.astimezone(_get_tzinfo(tz_name))
+    return pd.Timestamp(local_dt.date())
+
+
+def normalize_market_timestamp(ts_val: Any, symbol: str) -> pd.Timestamp:
+    """
+    Chuan hoa timestamp tu API ve ngay giao dich chuan cua san (naive YYYY-MM-DD):
+    Neu timestamp co tzinfo (vi du yfinance tra ve UTC hoac -05:00), doi sang dung mui gio san
+    truoc khi bo tzinfo thay vi cat bo truc tiep hoac ep ve gio Viet Nam.
+    """
+    ts = pd.to_datetime(ts_val)
+    if ts.tzinfo is not None:
+        ts = ts.tz_convert(_get_tzinfo(get_market_timezone_name(symbol))).tz_localize(None)
+    return ts.normalize()
+
+
+def _compute_symbol_sync_window(
+    sym_dates: pd.Series, symbol: str, now_utc: Optional[datetime] = None
+) -> Optional[Dict[str, Any]]:
+    """Tinh cua so [start_str, end_str) va dieu kien loc vi sai rieng cho tung tai san theo mui gio cua no."""
+    sym_today = get_market_today(symbol, now_utc=now_utc)
+    if sym_dates is None or sym_dates.empty:
+        sym_max_dt = pd.to_datetime("2024-12-31")
+    else:
+        sym_max_dt = pd.to_datetime(sym_dates).max().normalize()
+
+    if sym_max_dt > sym_today:
+        return None
+
+    is_intraday = sym_max_dt == sym_today
+    start_dt = sym_today if is_intraday else (sym_max_dt + timedelta(days=1))
+    end_dt = sym_today + timedelta(days=1)
+    return {
+        "sym_today": sym_today,
+        "sym_max_dt": sym_max_dt,
+        "is_intraday": is_intraday,
+        "start_str": start_dt.strftime("%Y-%m-%d"),
+        "end_str": end_dt.strftime("%Y-%m-%d"),
+    }
+
+
+def _should_accept_market_date(dt_val: pd.Timestamp, window: Dict[str, Any]) -> bool:
+    if dt_val > window["sym_today"]:
+        return False
+    if window["is_intraday"]:
+        return dt_val >= window["sym_max_dt"]
+    return dt_val > window["sym_max_dt"]
 
 # Quy tac dieu chinh hoi to su kien doanh nghiep (Split / Bonus Shares Back-Adjustment)
 CORPORATE_ACTION_SPLITS = {
@@ -245,6 +353,24 @@ class IncrementalIngestionPipeline:
             return str(res[0])
         return START_DATE
 
+    def _resolve_fetch_end_bounds(
+        self, symbol: str, start_date: str, end_date: Optional[str]
+    ) -> Optional[tuple[pd.Timestamp, str, str]]:
+        start_dt = pd.to_datetime(start_date).normalize()
+        if end_date is None:
+            target_end_dt = get_market_today(symbol)
+            if start_dt > target_end_dt:
+                return None
+            vn_end_str = target_end_dt.strftime("%Y-%m-%d")
+            yf_end_str = (target_end_dt + timedelta(days=1)).strftime("%Y-%m-%d")
+            return target_end_dt, vn_end_str, yf_end_str
+
+        target_end_dt = pd.to_datetime(end_date).normalize()
+        if start_dt >= target_end_dt:
+            return None
+        end_str = target_end_dt.strftime("%Y-%m-%d")
+        return target_end_dt, end_str, end_str
+
     def fetch_delta(self, indicator_key: str, start_date: str, end_date: str = None) -> pd.DataFrame:
         """
         Trich xuat phan vi phan (Delta extraction) tu nguon API cho mot chi so.
@@ -255,37 +381,36 @@ class IncrementalIngestionPipeline:
         source = info.get("source", "")
         symbol = info.get("symbol", key)
 
-        if end_date is None:
-            end_date = datetime.now().strftime("%Y-%m-%d")
-
-        if pd.to_datetime(start_date) >= pd.to_datetime(end_date):
+        bounds = self._resolve_fetch_end_bounds(key, start_date, end_date)
+        if bounds is None:
             return pd.DataFrame()
+        target_end_dt, vn_end_str, yf_end_str = bounds
 
-        print(f"      [API Delta] Dang lay {key} tu {start_date} den {end_date} qua {source}...")
+        print(f"      [API Delta] Dang lay {key} tu {start_date} den {vn_end_str} qua {source}...")
 
         df_delta = pd.DataFrame()
         try:
             if source == "vnstock":
                 from vnstock import Quote
                 q = Quote(symbol=symbol, source="VCI")
-                raw = q.history(start=start_date, end=end_date)
+                raw = q.history(start=start_date, end=vn_end_str)
                 if raw is not None and not raw.empty:
                     df_delta = raw.copy()
                     df_delta.columns = [c.lower() for c in df_delta.columns]
                     date_col = "time" if "time" in df_delta.columns else "date"
-                    df_delta["date"] = pd.to_datetime(df_delta[date_col]).dt.date
-                    df_delta["date"] = pd.to_datetime(df_delta["date"])
+                    df_delta["date"] = df_delta[date_col].apply(lambda x: normalize_market_timestamp(x, key))
+                    df_delta = df_delta[df_delta["date"] <= target_end_dt]
                     df_delta = df_delta[["date", "close", "volume"]].dropna()
 
             elif source == "yfinance":
                 import yfinance as yf
                 ticker = yf.Ticker(symbol)
-                raw = ticker.history(start=start_date, end=end_date)
+                raw = ticker.history(start=start_date, end=yf_end_str)
                 if raw is not None and not raw.empty:
                     df_delta = raw.reset_index().copy()
                     df_delta.columns = [c.lower() for c in df_delta.columns]
-                    df_delta["date"] = pd.to_datetime(df_delta["date"]).dt.tz_localize(None).dt.date
-                    df_delta["date"] = pd.to_datetime(df_delta["date"])
+                    df_delta["date"] = df_delta["date"].apply(lambda x: normalize_market_timestamp(x, key))
+                    df_delta = df_delta[df_delta["date"] <= target_end_dt]
                     df_delta = df_delta[["date", "close", "volume"]].dropna()
 
         except Exception as e:
@@ -295,8 +420,8 @@ class IncrementalIngestionPipeline:
         if df_delta.empty and REPLAY_BUFFER_PATH.exists():
             try:
                 buf = pd.read_parquet(REPLAY_BUFFER_PATH)
-                buf["date"] = pd.to_datetime(buf["date"])
-                mask = (buf["symbol"] == key) & (~buf["is_bluechip"]) & (buf["date"] >= pd.to_datetime(start_date)) & (buf["date"] <= pd.to_datetime(end_date))
+                buf["date"] = pd.to_datetime(buf["date"]).dt.normalize()
+                mask = (buf["symbol"] == key) & (~buf["is_bluechip"]) & (buf["date"] >= pd.to_datetime(start_date)) & (buf["date"] <= target_end_dt)
                 sub = buf[mask]
                 if not sub.empty:
                     df_delta = sub[["date", "close", "volume"]].sort_values("date").copy()
@@ -311,23 +436,22 @@ class IncrementalIngestionPipeline:
         Tu dong fallback ve replay buffer neu offline.
         """
         t = ticker.upper().strip()
-        if end_date is None:
-            end_date = datetime.now().strftime("%Y-%m-%d")
-
-        if pd.to_datetime(start_date) >= pd.to_datetime(end_date):
+        bounds = self._resolve_fetch_end_bounds(t, start_date, end_date)
+        if bounds is None:
             return pd.DataFrame()
+        target_end_dt, vn_end_str, _ = bounds
 
         df_delta = pd.DataFrame()
         try:
             from vnstock import Quote
             q = Quote(symbol=t, source="VCI")
-            raw = q.history(start=start_date, end=end_date)
+            raw = q.history(start=start_date, end=vn_end_str)
             if raw is not None and not raw.empty:
                 df_delta = raw.copy()
                 df_delta.columns = [c.lower() for c in df_delta.columns]
                 date_col = "time" if "time" in df_delta.columns else "date"
-                df_delta["date"] = pd.to_datetime(df_delta[date_col]).dt.date
-                df_delta["date"] = pd.to_datetime(df_delta["date"])
+                df_delta["date"] = df_delta[date_col].apply(lambda x: normalize_market_timestamp(x, t))
+                df_delta = df_delta[df_delta["date"] <= target_end_dt]
                 for col in ["open", "high", "low", "close", "volume"]:
                     if col not in df_delta.columns:
                         df_delta[col] = df_delta["close"]
@@ -338,8 +462,8 @@ class IncrementalIngestionPipeline:
         if df_delta.empty and REPLAY_BUFFER_PATH.exists():
             try:
                 buf = pd.read_parquet(REPLAY_BUFFER_PATH)
-                buf["date"] = pd.to_datetime(buf["date"])
-                mask = (buf["symbol"] == t) & (buf["is_bluechip"]) & (buf["date"] >= pd.to_datetime(start_date)) & (buf["date"] <= pd.to_datetime(end_date))
+                buf["date"] = pd.to_datetime(buf["date"]).dt.normalize()
+                mask = (buf["symbol"] == t) & (buf["is_bluechip"]) & (buf["date"] >= pd.to_datetime(start_date)) & (buf["date"] <= target_end_dt)
                 sub = buf[mask]
                 if not sub.empty:
                     df_delta = sub[["date", "open", "high", "low", "close", "volume"]].sort_values("date").copy()
@@ -360,10 +484,10 @@ class IncrementalIngestionPipeline:
         rows_inserted = 0
         df_sorted = df_delta.sort_values("date").reset_index(drop=True)
 
-        # Truy van gia dong cua lien truoc tai diem Watermark
+        # Truy van gia dong cua va log_return lien truoc tai diem Watermark
         min_dt = df_sorted["date"].min()
         sql_prev = """
-        SELECT f.raw_value
+        SELECT f.raw_value, f.log_return
         FROM fact_timeseries f
         JOIN dim_date d ON f.date_key = d.date_key
         WHERE f.indicator_key = ? AND d.full_date < ?
@@ -371,6 +495,7 @@ class IncrementalIngestionPipeline:
         """
         prev_res = con.execute(sql_prev, [key, pd.to_datetime(min_dt).date()]).fetchone()
         prev_close = float(prev_res[0]) if prev_res and prev_res[0] is not None else None
+        prev_log_ret = float(prev_res[1]) if prev_res and len(prev_res) > 1 and prev_res[1] is not None else None
 
         for _, row in df_sorted.iterrows():
             pdt = pd.to_datetime(row["date"])
@@ -389,13 +514,17 @@ class IncrementalIngestionPipeline:
                 log_ret = None
                 diff_val = None
 
-            # Chuoi dung I(0): lai suat dung sai phan bac 1; chi so/gia dung log_return
+            # Chuoi dung I(0): lai suat dung sai phan bac 1; CPI dung log_diff2; con lai dung log_return
             if key in ["US10Y", "FEDFUNDS", "VN_RATE"]:
                 stat_val = diff_val
+            elif key == "CPI":
+                stat_val = (log_ret - prev_log_ret) if (log_ret is not None and prev_log_ret is not None) else None
             else:
                 stat_val = log_ret
 
             prev_close = close_val
+            if log_ret is not None:
+                prev_log_ret = log_ret
 
             # Dam bao bang dim_date co du cac ngay moi
             con.execute("""
@@ -513,10 +642,12 @@ class IncrementalIngestionPipeline:
 
         return rows_inserted
 
-    def sync_online_delta_to_replay_buffer(self, replay_buffer_path: Optional[Path] = None) -> int:
+    def sync_online_delta_to_replay_buffer(
+        self, replay_buffer_path: Optional[Path] = None, now_utc: Optional[datetime] = None
+    ) -> int:
         """
-        Kiem tra va dong bo du lieu con thieu tu API (vnstock, yfinance) tu sau moc
-        watermark cao nhat cua stream_replay_buffer.parquet den ngay hom nay.
+        Kiem tra va dong bo du lieu con thieu tu API (vnstock, yfinance) theo watermark
+        va mui gio rieng cua tung ma tai san (Asia/Ho_Chi_Minh cho VN, America/New_York cho My).
         Tu dong bo sung vao stream_replay_buffer.parquet de Speed Layer co the phat lai.
         Boc trong try...except an toan tuyet doi neu mat mang hoac khong co du lieu moi.
         """
@@ -529,64 +660,53 @@ class IncrementalIngestionPipeline:
 
         try:
             buf = pd.read_parquet(buf_p)
-            buf["date"] = pd.to_datetime(buf["date"])
-            max_dt = buf["date"].max()
-            today = pd.to_datetime(datetime.now().strftime("%Y-%m-%d"))
-
-            # Co che Intraday Upsert: Cho phep lay va cap nhat lai phien hom nay (today)
-            # neu max_dt da la today (de sau 15h chieu nap gia dong cua ATC va khoi luong ca ngay)
-            is_intraday_update = (max_dt == today)
-            if is_intraday_update:
-                start_str = today.strftime("%Y-%m-%d")
-                end_str = (today + timedelta(days=1)).strftime("%Y-%m-%d")
-            elif max_dt > today:
-                return 0
-            else:
-                start_str = (max_dt + timedelta(days=1)).strftime("%Y-%m-%d")
-                end_str = (today + timedelta(days=1)).strftime("%Y-%m-%d")
-
-            def should_accept(dt_val: pd.Timestamp) -> bool:
-                if is_intraday_update:
-                    return dt_val >= max_dt
-                return dt_val > max_dt
-
+            buf["date"] = pd.to_datetime(buf["date"]).dt.normalize()
             new_records = []
 
-            # 1. Chi so VN-Index qua vnstock
-            try:
-                from vnstock import Quote
-                q = Quote(symbol="VNINDEX", source="VCI")
-                raw_vni = q.history(start=start_str, end=end_str)
-                if raw_vni is not None and not raw_vni.empty:
-                    for _, r in raw_vni.iterrows():
-                        dt = pd.to_datetime(r["time"])
-                        if should_accept(dt):
-                            new_records.append({
-                                "date": dt,
-                                "symbol": "VNINDEX",
-                                "is_bluechip": False,
-                                "sector_name": "Index",
-                                "open": float(r["open"]),
-                                "high": float(r["high"]),
-                                "low": float(r["low"]),
-                                "close": float(r["close"]),
-                                "volume": int(r.get("volume", 0)),
-                            })
-            except Exception as e:
-                self.last_sync_errors.append(f"vnstock/VNINDEX: {e!r}")
+            def sym_window(sym: str, is_bluechip: bool) -> Optional[Dict[str, Any]]:
+                sym_dates = buf[(buf["symbol"] == sym) & (buf["is_bluechip"] == is_bluechip)]["date"]
+                return _compute_symbol_sync_window(sym_dates, sym, now_utc=now_utc)
 
-            # 2. Ro 5 co phieu Bluechips qua vnstock (co san fallback sang yfinance)
+            # 1. Chi so VN-Index qua vnstock (gio Viet Nam)
+            vni_win = sym_window("VNINDEX", False)
+            if vni_win is not None:
+                try:
+                    from vnstock import Quote
+                    q = Quote(symbol="VNINDEX", source="VCI")
+                    raw_vni = q.history(start=vni_win["start_str"], end=vni_win["end_str"])
+                    if raw_vni is not None and not raw_vni.empty:
+                        for _, r in raw_vni.iterrows():
+                            dt = normalize_market_timestamp(r["time"], "VNINDEX")
+                            if _should_accept_market_date(dt, vni_win):
+                                new_records.append({
+                                    "date": dt,
+                                    "symbol": "VNINDEX",
+                                    "is_bluechip": False,
+                                    "sector_name": "Index",
+                                    "open": float(r["open"]),
+                                    "high": float(r["high"]),
+                                    "low": float(r["low"]),
+                                    "close": float(r["close"]),
+                                    "volume": int(r.get("volume", 0)),
+                                })
+                except Exception as e:
+                    self.last_sync_errors.append(f"vnstock/VNINDEX: {e!r}")
+
+            # 2. Ro 5 co phieu Bluechips qua vnstock (gio Viet Nam, co fallback sang yfinance)
             for bc, meta in VN_BLUECHIPS_META.items():
+                bc_win = sym_window(bc, True)
+                if bc_win is None:
+                    continue
                 sec = "Basic Materials" if bc == "HPG" else meta.get("sector", "")
                 fetched = False
                 try:
                     from vnstock import Quote
                     q = Quote(symbol=bc, source="VCI")
-                    raw_bc = q.history(start=start_str, end=end_str)
+                    raw_bc = q.history(start=bc_win["start_str"], end=bc_win["end_str"])
                     if raw_bc is not None and not raw_bc.empty:
                         for _, r in raw_bc.iterrows():
-                            dt = pd.to_datetime(r["time"])
-                            if should_accept(dt):
+                            dt = normalize_market_timestamp(r["time"], bc)
+                            if _should_accept_market_date(dt, bc_win):
                                 c = float(r["close"])
                                 if c < 1000:
                                     o, h, l, c = float(r["open"]) * 1000, float(r["high"]) * 1000, float(r["low"]) * 1000, c * 1000
@@ -613,11 +733,11 @@ class IncrementalIngestionPipeline:
                     try:
                         import yfinance as yf
                         t_yf = yf.Ticker(f"{bc}.VN")
-                        raw_yf = t_yf.history(start=start_str, end=end_str)
+                        raw_yf = t_yf.history(start=bc_win["start_str"], end=bc_win["end_str"])
                         if raw_yf is not None and not raw_yf.empty:
                             for idx, r in raw_yf.iterrows():
-                                dt = pd.to_datetime(idx).tz_localize(None)
-                                if should_accept(dt):
+                                dt = normalize_market_timestamp(idx, bc)
+                                if _should_accept_market_date(dt, bc_win):
                                     o, h, l, c = float(r["Open"]), float(r["High"]), float(r["Low"]), float(r["Close"])
                                     vol = int(r.get("Volume", 0))
                                     o, h, l, c, vol = apply_corporate_action_splits(bc, dt, o, h, l, c, vol)
@@ -635,7 +755,7 @@ class IncrementalIngestionPipeline:
                     except Exception as yfe:
                         self.last_sync_errors.append(f"yfinance/{bc}: {yfe!r}")
 
-            # 3. Cac chi so quoc te qua yfinance
+            # 3. Cac chi so quoc te qua yfinance (gio My / UTC rieng cho tung ma)
             yf_map = {
                 "SP500": "^GSPC",
                 "OIL_WTI": "CL=F",
@@ -646,13 +766,16 @@ class IncrementalIngestionPipeline:
             try:
                 import yfinance as yf
                 for ind, ticker in yf_map.items():
+                    ind_win = sym_window(ind, False)
+                    if ind_win is None:
+                        continue
                     try:
                         t = yf.Ticker(ticker)
-                        raw_yf = t.history(start=start_str, end=end_str)
+                        raw_yf = t.history(start=ind_win["start_str"], end=ind_win["end_str"])
                         if raw_yf is not None and not raw_yf.empty:
                             for idx, r in raw_yf.iterrows():
-                                dt = pd.to_datetime(idx).tz_localize(None)
-                                if should_accept(dt):
+                                dt = normalize_market_timestamp(idx, ind)
+                                if _should_accept_market_date(dt, ind_win):
                                     new_records.append({
                                         "date": dt,
                                         "symbol": ind,
@@ -710,29 +833,32 @@ class IncrementalIngestionPipeline:
         n_sessions: Optional[int] = 1,
         target_date: Optional[Union[str, pd.Timestamp, Any]] = None,
         target_db_path: Optional[Path] = None,
+        replay_buffer_path: Optional[Path] = None,
     ) -> Dict[str, Any]:
         """
         Mo phong phat lai luong (Streaming Replay) cho Speed Layer:
         - Neu target_date duoc chi dinh: Tua thang/nap vi sai den dung moc ngay do (ho tro ca tua tien va thu hoi lui).
         - Neu n_sessions duoc chi dinh: Day High-Water Mark tien len n_sessions phien tiep theo tu 2025-2026.
-        - Neu n_sessions is None hoac <= 0 (va khong truyen target_date): Keo toan bo phien con lai trong bo dem den phien moi nhat.
+        - Neu n_sessions is None hoac <= 0 (va khong truyen target_date): Keo toan bo phien con lai trong bo dem den phien moi nhat,
+          bao gom dong bo bu cac tai san quoc te (vd SP500) dang tre hon VNINDEX do lech mui gio.
         """
         db = Path(target_db_path) if target_db_path else self.db_path
-        if not REPLAY_BUFFER_PATH.exists():
-            generate_stream_replay_buffer(REPLAY_BUFFER_PATH)
+        buf_p = Path(replay_buffer_path) if replay_buffer_path else REPLAY_BUFFER_PATH
+        if not buf_p.exists():
+            generate_stream_replay_buffer(buf_p)
 
-        buf = pd.read_parquet(REPLAY_BUFFER_PATH)
-        buf["date"] = pd.to_datetime(buf["date"])
+        buf = pd.read_parquet(buf_p)
+        buf["date"] = pd.to_datetime(buf["date"]).dt.normalize()
         # Loai bo ngay nghi le Tet khong giao dich (2025-01-01 HOSE nghi Tet Duong Lich)
         buf = buf[buf["date"] >= "2025-01-02"]
 
         # Neu target_date vuot qua moc buffer hien tai, thu dong bo them tu API
         if target_date is not None:
-            t_dt = pd.to_datetime(target_date)
+            t_dt = pd.to_datetime(target_date).normalize()
             if t_dt > buf["date"].max():
-                self.sync_online_delta_to_replay_buffer()
-                buf = pd.read_parquet(REPLAY_BUFFER_PATH)
-                buf["date"] = pd.to_datetime(buf["date"])
+                self.sync_online_delta_to_replay_buffer(replay_buffer_path=buf_p)
+                buf = pd.read_parquet(buf_p)
+                buf["date"] = pd.to_datetime(buf["date"]).dt.normalize()
                 buf = buf[buf["date"] >= "2025-01-02"]
 
         con = duckdb.connect(str(db))
@@ -742,7 +868,7 @@ class IncrementalIngestionPipeline:
 
             # 1. Xu ly truong hop nguoi dung chi dinh dich target_date
             if target_date is not None:
-                t_dt = pd.to_datetime(target_date)
+                t_dt = pd.to_datetime(target_date).normalize()
                 target_key = int(t_dt.strftime("%Y%m%d"))
                 baseline_key = 20241231
 
@@ -763,14 +889,47 @@ class IncrementalIngestionPipeline:
                         "bluechips_inserted": 0,
                     }
 
-                today_dt = pd.to_datetime(datetime.now().strftime("%Y-%m-%d"))
-                # Truong hop 1B: target_date >= curr_wm_dt -> Nap vi sai tu curr_wm_dt den target_dt
-                if t_dt == curr_wm_dt and t_dt >= today_dt:
-                    avail_dates = sorted(buf[buf["date"] == t_dt]["date"].unique())
-                else:
-                    avail_dates = sorted(buf[(buf["date"] > curr_wm_dt) & (buf["date"] <= t_dt)]["date"].unique())
+            ind_wms = {k: pd.to_datetime(self.get_watermark(con, k)) for k in MARKET_INDICATORS}
+            bc_wms = {t: pd.to_datetime(self.get_bluechip_watermark(con, t)) for t in VN_BLUECHIPS}
 
-                if not avail_dates:
+            ind_count = 0
+            bc_count = 0
+            had_future_dates = False
+            step_dates: List[pd.Timestamp] = []
+
+            if target_date is not None:
+                t_dt = pd.to_datetime(target_date).normalize()
+                merged_dates = set()
+
+                for key in MARKET_INDICATORS:
+                    sym_wm = ind_wms[key]
+                    sym_today = get_market_today(key)
+                    sym_buf = buf[(buf["symbol"] == key) & (~buf["is_bluechip"])]
+                    if t_dt == sym_wm and t_dt >= sym_today:
+                        d_ind = sym_buf[sym_buf["date"] == t_dt][["date", "close", "volume"]]
+                    else:
+                        d_ind = sym_buf[(sym_buf["date"] > sym_wm) & (sym_buf["date"] <= t_dt)][["date", "close", "volume"]]
+                        if not d_ind.empty:
+                            had_future_dates = True
+                    if not d_ind.empty:
+                        merged_dates.update(d_ind["date"].tolist())
+                        ind_count += self.merge_delta_into_duckdb(con, key, d_ind)
+
+                for t in VN_BLUECHIPS:
+                    sym_wm = bc_wms[t]
+                    sym_today = get_market_today(t)
+                    sym_buf = buf[(buf["symbol"] == t) & (buf["is_bluechip"])]
+                    if t_dt == sym_wm and t_dt >= sym_today:
+                        d_bc = sym_buf[sym_buf["date"] == t_dt][["date", "open", "high", "low", "close", "volume"]]
+                    else:
+                        d_bc = sym_buf[(sym_buf["date"] > sym_wm) & (sym_buf["date"] <= t_dt)][["date", "open", "high", "low", "close", "volume"]]
+                        if not d_bc.empty:
+                            had_future_dates = True
+                    if not d_bc.empty:
+                        merged_dates.update(d_bc["date"].tolist())
+                        bc_count += self.merge_bluechip_delta_into_duckdb(con, t, d_bc)
+
+                if ind_count == 0 and bc_count == 0:
                     return {
                         "status": "UP_TO_DATE",
                         "watermark": curr_wm,
@@ -778,16 +937,67 @@ class IncrementalIngestionPipeline:
                         "indicators_inserted": 0,
                         "bluechips_inserted": 0,
                     }
-                step_dates = avail_dates
+                step_dates = sorted(merged_dates)
             else:
-                # 2. Xu ly theo n_sessions mac dinh
-                today_dt = pd.to_datetime(datetime.now().strftime("%Y-%m-%d"))
-                avail_dates = sorted(buf[buf["date"] > curr_wm_dt]["date"].unique())
-                if not avail_dates:
-                    # Co che Intraday Upsert: Neu watermark da cham today, van cho phep nap de phien today de cap nhat chieu
-                    if curr_wm_dt >= today_dt and (buf["date"] == today_dt).any():
-                        step_dates = [today_dt]
+                # 2. Xu ly theo n_sessions tren hop cac ngay chua nap theo watermark rieng cua tung tai san
+                pending_dates_set = set()
+                for key in MARKET_INDICATORS:
+                    sym_buf = buf[(buf["symbol"] == key) & (~buf["is_bluechip"])]
+                    pending_dates_set.update(sym_buf[sym_buf["date"] > ind_wms[key]]["date"].unique())
+                for t in VN_BLUECHIPS:
+                    sym_buf = buf[(buf["symbol"] == t) & (buf["is_bluechip"])]
+                    pending_dates_set.update(sym_buf[sym_buf["date"] > bc_wms[t]]["date"].unique())
+
+                avail_dates = sorted(pending_dates_set)
+                if avail_dates:
+                    had_future_dates = True
+                    if n_sessions is None or n_sessions <= 0:
+                        step_dates = avail_dates
                     else:
+                        step_dates = avail_dates[:n_sessions]
+                    cutoff_dt = pd.to_datetime(step_dates[-1])
+
+                    for key in MARKET_INDICATORS:
+                        sym_wm = ind_wms[key]
+                        sym_today = get_market_today(key)
+                        sym_buf = buf[(buf["symbol"] == key) & (~buf["is_bluechip"])]
+                        mask = (sym_buf["date"] > sym_wm) & (sym_buf["date"] <= cutoff_dt)
+                        if (n_sessions is None or n_sessions <= 0) and sym_wm >= sym_today:
+                            mask = mask | (sym_buf["date"] == sym_today)
+                        d_ind = sym_buf[mask][["date", "close", "volume"]]
+                        if not d_ind.empty:
+                            ind_count += self.merge_delta_into_duckdb(con, key, d_ind)
+
+                    for t in VN_BLUECHIPS:
+                        sym_wm = bc_wms[t]
+                        sym_today = get_market_today(t)
+                        sym_buf = buf[(buf["symbol"] == t) & (buf["is_bluechip"])]
+                        mask = (sym_buf["date"] > sym_wm) & (sym_buf["date"] <= cutoff_dt)
+                        if (n_sessions is None or n_sessions <= 0) and sym_wm >= sym_today:
+                            mask = mask | (sym_buf["date"] == sym_today)
+                        d_bc = sym_buf[mask][["date", "open", "high", "low", "close", "volume"]]
+                        if not d_bc.empty:
+                            bc_count += self.merge_bluechip_delta_into_duckdb(con, t, d_bc)
+                else:
+                    # Co che Intraday Upsert theo mui gio tung san
+                    intraday_dates = set()
+                    for key in MARKET_INDICATORS:
+                        sym_today = get_market_today(key)
+                        if ind_wms[key] >= sym_today:
+                            d_ind = buf[(buf["symbol"] == key) & (~buf["is_bluechip"]) & (buf["date"] == sym_today)][["date", "close", "volume"]]
+                            if not d_ind.empty:
+                                intraday_dates.update(d_ind["date"].tolist())
+                                ind_count += self.merge_delta_into_duckdb(con, key, d_ind)
+
+                    for t in VN_BLUECHIPS:
+                        sym_today = get_market_today(t)
+                        if bc_wms[t] >= sym_today:
+                            d_bc = buf[(buf["symbol"] == t) & (buf["is_bluechip"]) & (buf["date"] == sym_today)][["date", "open", "high", "low", "close", "volume"]]
+                            if not d_bc.empty:
+                                intraday_dates.update(d_bc["date"].tolist())
+                                bc_count += self.merge_bluechip_delta_into_duckdb(con, t, d_bc)
+
+                    if ind_count == 0 and bc_count == 0:
                         return {
                             "status": "UP_TO_DATE",
                             "watermark": curr_wm,
@@ -795,30 +1005,10 @@ class IncrementalIngestionPipeline:
                             "indicators_inserted": 0,
                             "bluechips_inserted": 0,
                         }
-                else:
-                    if n_sessions is None or n_sessions <= 0:
-                        step_dates = avail_dates
-                    else:
-                        step_dates = avail_dates[:n_sessions]
+                    step_dates = sorted(intraday_dates)
 
-            sub = buf[buf["date"].isin(step_dates)]
-            ind_count = 0
-            bc_count = 0
-
-            # 1. Nap 6 chi so thi truong
-            for key in ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]:
-                d_ind = sub[(sub["symbol"] == key) & (~sub["is_bluechip"])][["date", "close", "volume"]]
-                if not d_ind.empty:
-                    ind_count += self.merge_delta_into_duckdb(con, key, d_ind)
-
-            # 2. Nap 5 co phieu Bluechips
-            for t in VN_BLUECHIPS:
-                d_bc = sub[(sub["symbol"] == t) & (sub["is_bluechip"])][["date", "open", "high", "low", "close", "volume"]]
-                if not d_bc.empty:
-                    bc_count += self.merge_bluechip_delta_into_duckdb(con, t, d_bc)
-
-            new_wm = str(pd.to_datetime(step_dates[-1]).strftime("%Y-%m-%d"))
-            is_intraday_step = (len(step_dates) == 1 and step_dates[0] == curr_wm_dt and curr_wm_dt >= today_dt)
+            new_wm = self.get_watermark(con, "VNINDEX")
+            is_intraday_step = (not had_future_dates) and (ind_count + bc_count > 0)
             return {
                 "status": "INTRADAY_UPDATED" if is_intraday_step else "SUCCESS",
                 "watermark": new_wm,
@@ -826,6 +1016,109 @@ class IncrementalIngestionPipeline:
                 "indicators_inserted": ind_count,
                 "bluechips_inserted": bc_count,
             }
+        finally:
+            con.close()
+
+    def sync_monthly_macro_to_live_db(
+        self, target_db_path: Optional[Path] = None, fetch_fred_online: bool = False
+    ) -> Dict[str, int]:
+        """
+        Dong bo 5 chuoi vi mo tan suat thang (CPI, FEDFUNDS, INDPRO tu FRED va
+        VN_CPI, VN_RATE tu seed GSO/SBV + file thu cong neu co) vao CSDL Speed Layer.
+        Tuyet doi khong ghi de CSDL Batch goc (financial_macro.duckdb).
+        """
+        db = Path(target_db_path) if target_db_path else self.db_path
+        if db.resolve() == DUCKDB_DATABASE_PATH.resolve():
+            return {}
+
+        try:
+            from .seed_macro_data import get_live_vn_cpi_df, get_live_vn_rate_df
+        except (ImportError, ValueError):
+            from seed_macro_data import get_live_vn_cpi_df, get_live_vn_rate_df
+
+        manual_csv = BRONZE_DIR / "vn_macro_manual_live.csv"
+        manual_df = None
+        if manual_csv.exists():
+            try:
+                manual_df = pd.read_csv(manual_csv)
+                manual_df.columns = [c.lower().strip() for c in manual_df.columns]
+            except Exception:
+                manual_df = None
+
+        con = duckdb.connect(str(db))
+        inserted_counts: Dict[str, int] = {}
+        try:
+            staged_frames: Dict[str, pd.DataFrame] = {}
+
+            # 1. 3 chuoi vi mo My qua FRED CSV (Bronze / online)
+            for key in ["CPI", "FEDFUNDS", "INDPRO"]:
+                raw_path = BRONZE_DIR / f"{key}_raw.csv"
+                df_src = pd.DataFrame()
+
+                if fetch_fred_online:
+                    try:
+                        url = INDICATORS[key]["source_detail"]
+                        df_web = pd.read_csv(url)
+                        if df_web is not None and not df_web.empty and len(df_web.columns) >= 2:
+                            df_web.to_csv(raw_path, index=False)
+                    except Exception:
+                        pass
+
+                if raw_path.exists():
+                    df_src = pd.read_csv(raw_path)
+
+                if df_src.empty or len(df_src.columns) < 2:
+                    staged_frames[key] = pd.DataFrame()
+                    continue
+
+                df_src = df_src.iloc[:, :2].copy()
+                df_src.columns = ["date", "close"]
+                df_src["date"] = pd.to_datetime(df_src["date"]).dt.normalize()
+                df_src["close"] = pd.to_numeric(df_src["close"], errors="coerce")
+                df_src = df_src.sort_values("date").reset_index(drop=True)
+                # Noi suy tuyen tinh gia tri thieu cuc bo (vd CPI 2025-10-01 bi NaN tren FRED)
+                df_src["close"] = df_src["close"].interpolate(method="linear")
+                df_src = df_src.dropna(subset=["date", "close"])
+                df_src["volume"] = 0
+                staged_frames[key] = df_src[["date", "close", "volume"]]
+
+            # 2. 2 chuoi vi mo Viet Nam (VN_CPI, VN_RATE) tu GSO/SBV seed + override thu cong neu co
+            vn_sources = {
+                "VN_CPI": get_live_vn_cpi_df(),
+                "VN_RATE": get_live_vn_rate_df(),
+            }
+            for key, df_vn in vn_sources.items():
+                df_work = df_vn.copy()
+                df_work["date"] = pd.to_datetime(df_work["date"]).dt.normalize()
+
+                if manual_df is not None and {"date", "indicator_key", "close"}.issubset(manual_df.columns):
+                    sub_m = manual_df[manual_df["indicator_key"].str.upper().str.strip() == key].copy()
+                    if not sub_m.empty:
+                        sub_m["date"] = pd.to_datetime(sub_m["date"]).dt.normalize()
+                        sub_m["close"] = pd.to_numeric(sub_m["close"], errors="coerce")
+                        sub_m["volume"] = 0
+                        sub_m = sub_m[["date", "close", "volume"]].dropna()
+                        df_work = pd.concat([df_work, sub_m], ignore_index=True)
+                        df_work = df_work.drop_duplicates(subset=["date"], keep="last").sort_values("date")
+
+                staged_frames[key] = df_work[["date", "close", "volume"]]
+
+            # Dong bo den thang day du chung moi nhat giua ca 5 chuoi vi mo (tranh lech moc exog trong monthly_varx)
+            non_empty_max = [df["date"].max() for df in staged_frames.values() if not df.empty]
+            common_max_dt = min(non_empty_max) if non_empty_max else None
+
+            for key, df_full in staged_frames.items():
+                if df_full.empty:
+                    inserted_counts[key] = 0
+                    continue
+                wm = pd.to_datetime(self.get_watermark(con, key))
+                mask = df_full["date"] > wm
+                if common_max_dt is not None:
+                    mask = mask & (df_full["date"] <= common_max_dt)
+                df_delta = df_full[mask][["date", "close", "volume"]].copy()
+                inserted_counts[key] = self.merge_delta_into_duckdb(con, key, df_delta) if not df_delta.empty else 0
+
+            return inserted_counts
         finally:
             con.close()
 

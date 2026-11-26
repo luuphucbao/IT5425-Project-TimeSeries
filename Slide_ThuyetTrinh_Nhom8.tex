@@ -1,0 +1,625 @@
+% !TeX program = xelatex
+% !TeX encoding = utf-8
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usetheme{Madrid}
+\usecolortheme{default}
+\setbeamertemplate{navigation symbols}{}
+
+% Unicode & Vietnamese font support via XeLaTeX
+\usepackage{fontspec}
+\setsansfont{Segoe UI}
+\setmonofont{Consolas}
+
+\usepackage{amsmath,amssymb,booktabs,mathtools}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{qrcode}
+
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc}
+
+% Color-blind safe semantic palette + HUST/Dashboard Navy
+\definecolor{navyMain}{HTML}{102C57}
+\definecolor{positive}{HTML}{0173B2}   % Blue: solution, positive driver
+\definecolor{negative}{HTML}{DE8F05}   % Orange: risk, limitation, warning
+\definecolor{emphasis}{HTML}{029E73}   % Teal-Green: verified, target action
+\definecolor{neutral}{gray}{0.48}      % Muted slate gray
+\definecolor{bgSoft}{HTML}{F8FAFC}
+\definecolor{borderSoft}{HTML}{CBD5E1}
+
+\setbeamercolor{palette primary}{bg=navyMain,fg=white}
+\setbeamercolor{palette secondary}{bg=navyMain!85!black,fg=white}
+\setbeamercolor{palette tertiary}{bg=navyMain!70!black,fg=white}
+\setbeamercolor{structure}{fg=navyMain}
+\setbeamercolor{titlelike}{bg=navyMain,fg=white}
+\setbeamercolor{frametitle}{bg=navyMain,fg=white}
+\setbeamercolor{block title}{bg=navyMain,fg=white}
+\setbeamercolor{block body}{bg=bgSoft,fg=black}
+\setbeamercolor{block title alerted}{bg=negative,fg=white}
+\setbeamercolor{block body alerted}{bg=negative!8!white,fg=black}
+\setbeamercolor{block title example}{bg=emphasis,fg=white}
+\setbeamercolor{block body example}{bg=emphasis!8!white,fg=black}
+
+\newcommand{\pos}[1]{\textcolor{positive}{\textbf{#1}}}
+\newcommand{\con}[1]{\textcolor{negative}{\textbf{#1}}}
+\newcommand{\HL}[1]{\textcolor{emphasis}{\textbf{#1}}}
+
+% Clean compact footline
+\setbeamertemplate{footline}{%
+  \leavevmode%
+  \hbox{%
+    \begin{beamercolorbox}[wd=.33\paperwidth,ht=2.3ex,dp=1ex,leftskip=2ex]{author in head/foot}%
+      \usebeamerfont{author in head/foot}IT5425 · Nhóm 8 (SOICT -- HUST)
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.47\paperwidth,ht=2.3ex,dp=1ex,center]{title in head/foot}%
+      \usebeamerfont{title in head/foot}Kinh tế lượng Đa biến \& Mô phỏng Cú sốc Vĩ mô
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.20\paperwidth,ht=2.3ex,dp=1ex,rightskip=2ex,right]{date in head/foot}%
+      \usebeamerfont{date in head/foot}\insertframenumber{} / \inserttotalframenumber
+    \end{beamercolorbox}%
+  }\vskip0pt%
+}
+
+% Smart Image Slot: automatically swaps in real screenshot if placed in slides_figures/
+% Usage: \imgslot{filename.png}{width}{height}{Code/Title}{Capture instruction}
+\newcommand{\imgslot}[5]{%
+  \IfFileExists{slides_figures/#1}{%
+    \begin{center}
+      \begin{tikzpicture}
+        \node[
+          draw=borderSoft,
+          line width=0.6pt,
+          outer sep=0pt,
+          rounded corners=3pt,
+          inner sep=2pt,
+          fill=white,
+          minimum width=\dimexpr#2-1.2pt\relax,
+          minimum height=#3,
+          align=center
+        ] {%
+          \includegraphics[width=\dimexpr#2-5.2pt\relax,height=\dimexpr#3-5.2pt\relax,keepaspectratio]{slides_figures/#1}%
+        };
+      \end{tikzpicture}
+    \end{center}%
+  }{%
+    \begin{tikzpicture}
+      \node[
+        draw=borderSoft,
+        dashed,
+        line width=1pt,
+        outer sep=0pt,
+        rounded corners=4pt,
+        fill=bgSoft,
+        minimum width=\dimexpr#2-1.2pt\relax,
+        minimum height=#3,
+        text width=\dimexpr#2-14pt\relax,
+        align=center,
+        inner sep=4pt
+      ] {%
+        {\footnotesize\bfseries\textcolor{navyMain}{[Placeholder: #4]}}\\[2pt]
+        {\scriptsize\texttt{\detokenize{slides_figures/#1}}}\\[2pt]
+        {\scriptsize\textcolor{neutral}{#5}}
+      };
+    \end{tikzpicture}%
+  }%
+}
+
+\title[IT5425 — Nhóm 8]{Hệ Thống Quản Trị Hồ Dữ Liệu Đa Tầng \&\texorpdfstring{\\}{ }Trực Quan Hóa Chuỗi Thời Gian Tài Chính}
+\subtitle{Phân Tích Kinh Tế Lượng Đa Biến \& Mô Phỏng Lan Truyền Cú Sốc Vĩ Mô (2015–2026)}
+\author[Lưu Phúc Bảo (Nhóm 8)]{Trình bày chính: \textbf{Lưu Phúc Bảo}\\[2pt]
+{\small Thành viên: Nguyễn Thành Long · Vũ Hoàng Dương · Nguyễn Minh Tuấn · Đỗ Hồng Đức · Trần Quang Huy · Nguyễn Hữu Dũng}}
+\institute[HUST — SOICT]{Học phần IT5425: Quản trị Dữ liệu và Trực quan hóa\\Giảng viên hướng dẫn: TS. Nguyễn Văn Sơn}
+\date{Kỳ 2026.1 · Hà Nội}
+
+\begin{document}
+
+% ==============================================================================
+% TITLE SLIDE
+% ==============================================================================
+\begin{frame}[plain]
+  \titlepage
+\end{frame}
+
+% ==============================================================================
+% SLIDE 1: TỔNG QUAN & PHÂN CÔNG ĐÓNG GÓP
+% ==============================================================================
+\begin{frame}{Slide 1 — Tổng Quan Công Việc \& Tỷ Trọng Đóng Góp (Nhóm 8)}
+\begin{columns}[T]
+  \column{0.44\textwidth}
+  \textbf{\textcolor{navyMain}{Ba trụ cột kiến trúc (7 thành viên):}}
+  \vspace{4pt}
+  {\small
+  \begin{enumerate}\setlength{\itemsep}{5pt}
+    \item \pos{Dữ liệu \& Chất lượng (P1--P2):}
+      11 chuỗi vĩ mô + 5 Bluechips; đồng bộ Lambda 2015--2026 \& kiểm toán Pandera.
+    \item \pos{Phân tích \& Mô hình (P3--P5):}
+      ADF/KPSS, Robust STL, 33 kiểm định Chow, VAR/VARX \& Fan Chart.
+    \item \HL{Trực quan \& Quyết định (P6--P8):}
+      Phân hóa ngành, giả lập \textit{What-if} $<$35ms, mạng lưới PyVis \& Web.
+  \end{enumerate}
+  }
+  \vspace{6pt}
+  {\footnotesize\textit{\textcolor{neutral}{Từ kỹ thuật đến người dùng: theo chân anh Minh lúc 8:30 sáng 24/11/2026.}}}
+
+  \column{0.53\textwidth}
+  \textbf{\textcolor{navyMain}{Tỷ trọng đóng góp (\%) — Chuẩn Zero-baseline:}}
+  \vspace{4pt}
+  \begin{tikzpicture}
+  \begin{axis}[
+    xbar,
+    bar shift=0pt,
+    bar width=9pt,
+    scale only axis=true,
+    width=3.6cm,
+    y=0.52cm,
+    enlarge y limits=0.14,
+    xmin=0, xmax=42,
+    xlabel={Tỷ trọng đóng góp (\%)},
+    xlabel style={font=\scriptsize},
+    ytick={
+      {N. Hữu Dũng (P8)},
+      {T. Quang Huy (P7)},
+      {Đ. Hồng Đức (P5)},
+      {N. Minh Tuấn (P4)},
+      {V. Hoàng Dương (P3)},
+      {N. Thành Long (P2)},
+      {Lưu Phúc Bảo (P1,P6)}
+    },
+    symbolic y coords={
+      {N. Hữu Dũng (P8)},
+      {T. Quang Huy (P7)},
+      {Đ. Hồng Đức (P5)},
+      {N. Minh Tuấn (P4)},
+      {V. Hoàng Dương (P3)},
+      {N. Thành Long (P2)},
+      {Lưu Phúc Bảo (P1,P6)}
+    },
+    tick label style={font=\footnotesize},
+    nodes near coords={\pgfmathprintnumber\pgfplotspointmeta\%},
+    nodes near coords align={horizontal},
+    every node near coord/.append style={font=\footnotesize\bfseries, color=navyMain},
+    axis x line*=bottom,
+    axis y line*=left,
+    xmajorgrids=true,
+    grid style={dashed, borderSoft}
+  ]
+    \addplot[fill=borderSoft!80!navyMain, draw=none] coordinates {
+      (11,{N. Hữu Dũng (P8)})
+      (11,{T. Quang Huy (P7)})
+      (11,{Đ. Hồng Đức (P5)})
+      (11,{N. Minh Tuấn (P4)})
+      (11,{V. Hoàng Dương (P3)})
+      (11,{N. Thành Long (P2)})
+    };
+    \addplot[fill=navyMain, draw=none] coordinates {
+      (34,{Lưu Phúc Bảo (P1,P6)})
+    };
+  \end{axis}
+  \end{tikzpicture}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 2: HỒI 1.1 — SÁNG 24/11/2026
+% ==============================================================================
+\begin{frame}{S\&P 500 tăng sốc +4.73\% nhờ Nvidia, nhưng FPT mất -16.8\%: Hồi phục thật hay nhiễu?}
+\vspace{-4pt}
+\imgslot{anh_2a.png}{\textwidth}{1.5cm}{Ảnh 2A — Dải 4 thẻ KPI Header sáng 24/11/2026}{Nghiệp vụ $\to$ Trang chủ: 4 thẻ KPI (\texttt{VN-Index 1,697.14}, \texttt{USD/VND 25,705}, \texttt{FPT -16.79\%}, \texttt{S\&P 500 +4.73\%})}
+
+\vspace{4pt}
+\begin{columns}[T]
+  \column{0.55\textwidth}
+  \textbf{\textcolor{navyMain}{8:30 sáng 24/11/2026 (trước giờ mở cửa 9:00):}}
+  \vspace{4pt}
+  {\small
+  \begin{itemize}\setlength{\itemsep}{5pt}
+    \item \pos{Hợp nhất đa nguồn (Phần 1):} Gom thị trường Việt Nam (\texttt{UTC+7}) \& Mỹ (\texttt{EST}) lên cùng một màn hình chuẩn hóa.
+    \item \HL{Bề mặt yên ả:} VN-Index chốt \textbf{1,697.14đ} (\texttt{+0.49\%}); S\&P 500 vừa tăng dựng đứng \textbf{+4.73\%} sau tin Nvidia.
+    \item \con{Rạn nứt bên trong:} Thẻ đỏ \textbf{FPT -16.79\%} (30 phiên); tỷ giá \textbf{USD/VND} vẫn neo cao \textbf{25,705đ}.
+  \end{itemize}
+  }
+
+  \column{0.42\textwidth}
+  \begin{center}
+  \begin{tikzpicture}[>=Stealth]
+    \node[draw=borderSoft, fill=bgSoft, rounded corners=3pt, text width=2.4cm, align=center, font=\scriptsize, inner sep=3pt] (vn) {VN-Index \& 5 Ngành};
+    \node[draw=borderSoft, fill=bgSoft, rounded corners=3pt, right=6pt of vn, text width=2.4cm, align=center, font=\scriptsize, inner sep=3pt] (us) {Wall Street (S\&P 500)};
+    \node[draw=borderSoft, fill=bgSoft, rounded corners=3pt, below=5pt of vn, text width=2.4cm, align=center, font=\scriptsize, inner sep=3pt] (fx) {Tỷ giá USD/VND};
+    \node[draw=borderSoft, fill=bgSoft, rounded corners=3pt, below=5pt of us, text width=2.4cm, align=center, font=\scriptsize, inner sep=3pt] (oil) {Dầu WTI \& Vĩ mô};
+    \node[draw=positive, fill=positive!10!white, rounded corners=3pt, below=14pt of $(fx.south)!0.5!(oil.south)$, text width=4.8cm, align=center, font=\scriptsize\bfseries, text=navyMain, inner sep=4pt] (hub) {Hồ Dữ Liệu Đa Tầng $\to$ 4 Thẻ KPI (8:30)};
+    \draw[->, thick, positive] (fx.south) -- (hub.north west);
+    \draw[->, thick, positive] (oil.south) -- (hub.north east);
+  \end{tikzpicture}
+  \end{center}
+  \vspace{2pt}
+  \begin{alertblock}{Câu hỏi cần giải mã trước 9:00}
+    {\footnotesize Mốc \textbf{1,697 điểm} là sức khỏe thật hay chỉ là ``ảo ảnh chỉ số''?}
+  \end{alertblock}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 3: HỒI 1.2 — GIẢI MÃ CÚ SẬP FPT
+% ==============================================================================
+\begin{frame}{FPT xuyên thủng biên dưới về 45,000đ với khối lượng bán đột biến +83.2\%}
+\begin{center}
+  \imgslot{anh_3a.png}{\textwidth}{6.5cm}{Ảnh 3A — Nến tuần FPT + Hộp nhận định kỹ thuật}{Sidebar \texttt{5 Năm (5Y)} $\to$ Tab 1 \texttt{OHLCV} $\to$ \texttt{FPT}, nến \texttt{Tuần (W)} + \texttt{SMA}, \texttt{Bollinger}, \texttt{Sự kiện}}
+\end{center}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 4: HỒI 1.3 — ĐẢO NGÔI FPT VS VIC & CÁI BẪY ĐIỂM NEO
+% ==============================================================================
+\begin{frame}{1 năm qua 4/5 mã đầu ngành tụt lại, riêng VIC bứt +103.4\%; 10 năm thứ hạng đảo chiều}
+\begin{columns}[T]
+  \column{0.48\textwidth}
+  \imgslot{anh_4a.png}{\textwidth}{4.25cm}{Ảnh 4A — Excess Return 1 năm (1Y)}{Tab 1 $\to$ \texttt{Phân Hóa 5 Ngành} $\to$ \texttt{Excess Return \%}, \texttt{Focus: Tất cả}}
+
+  \column{0.48\textwidth}
+  \imgslot{anh_4b.png}{\textwidth}{4.25cm}{Ảnh 4B — Excess Return 10 năm (2015–Hiện tại)}{Đổi Sidebar sang \texttt{Toàn Bộ Dữ Liệu (2015–Hiện tại)}}
+\end{columns}
+
+\vspace{4pt}
+\begin{columns}[T]
+  \column{0.48\textwidth}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item VN-Index 1Y đi ngang (\texttt{+1.75\%}); chỉ \HL{VIC +103.4\%} giữ nhịp.
+    \item 4/5 mã tụt hậu: \con{FPT -49.1\%}, \texttt{HPG -17.4\%}, \texttt{VCB -15.5\%}, \texttt{MWG -9.7\%}.
+  \end{itemize}
+  }
+  \column{0.48\textwidth}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Đổi sang khung 10 năm: \pos{FPT +412.2\%}, \texttt{MWG +440.4\%}, \texttt{HPG +361.1\%}.
+    \item \textcolor{navyMain}{\textbf{Cái bẫy điểm neo:}} Đổi ngày xuất phát $\to$ đổi kết luận thắng--thua!
+  \end{itemize}
+  }
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 4B [NÓI THÊM]: GIẢI MÃ VIC
+% ==============================================================================
+\begin{frame}{[Nói thêm] Giải mã VIC: Từ đáy gánh vốn VinFast đến nhịp bứt tốc BĐS \& xe điện}
+\begin{columns}[T]
+  \column{0.49\textwidth}
+  \imgslot{anh_4b1.png}{\textwidth}{4.8cm}{Ảnh 4B-1 — Nến tuần VIC 5 năm (OHLCV + Volume)}{Sidebar \texttt{5Y} $\to$ Tab 1 \texttt{OHLCV} $\to$ \texttt{VIC}, nến \texttt{Tuần (W)}, tick \texttt{SMA}}
+  \vspace{-4pt}
+  \begin{center}
+    {\scriptsize\textcolor{neutral}{\textbf{Hình 4B-1:} Nến tuần \texttt{VIC} 5 năm (OHLCV + Volume)}}
+  \end{center}
+
+  \column{0.49\textwidth}
+  \imgslot{anh_4b2.png}{\textwidth}{4.8cm}{Ảnh 4B-2 — Focus VIC trên nền xám}{\texttt{Phân Hóa 5 Ngành} $\to$ \texttt{Focus: VIC}}
+  \vspace{-4pt}
+  \begin{center}
+    {\scriptsize\textcolor{neutral}{\textbf{Hình 4B-2:} Sức mạnh tương đối \texttt{VIC} nổi bật trên nền xám (\textit{Focus + Context})}}
+  \end{center}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE PHỤ [NÓI THÊM ~30S]: GÓC NHÌN KINH TẾ VINGROUP
+% ==============================================================================
+\begin{frame}{[Nói thêm] Không thể đi xa chỉ bằng đất đai: Cú đặt cược công nghệ cao của Vingroup}
+\vspace{4pt}
+\begin{columns}[T]
+  \column{0.58\textwidth}
+  \begin{block}{Bài toán chuyển dịch cơ cấu doanh nghiệp lớn}
+    \begin{itemize}\setlength{\itemsep}{5pt}
+      \item Thoái lui bán lẻ (\texttt{VinMart}), dừng điện thoại (\texttt{VinSmart}) để dồn lực cho \textbf{VinFast}.
+      \item Chấp nhận cổ phiếu \texttt{VIC} chịu áp lực ngắn hạn để theo đuổi công nghiệp công nghệ cao.
+      \item \pos{Kỳ vọng (Samsung):} Thoát bẫy tăng trưởng thâm dụng đất đai.
+      \item \con{Rủi ro (Evergrande):} Thử thách về đòn bẩy tài chính và dòng tiền.
+    \end{itemize}
+  \end{block}
+  \vspace{4pt}
+  {\small\textit{\textcolor{neutral}{Lằn ranh giữa bài học Samsung và vết xe đổ Evergrande đang được cả thị trường dõi theo.}}}
+
+  \column{0.38\textwidth}
+  \begin{center}
+    \textbf{\textcolor{navyMain}{Tư liệu tham khảo ngoài lề}}\\[6pt]
+    \qrcode[height=2.6cm]{https://www.youtube.com/watch?v=sUwAxH-1jFk}\\[6pt]
+    {\small\textbf{Vì Sao Vingroup Trở Thành Thế Lực Kinh Tế Số 1 Việt Nam?}}\\
+    {\footnotesize\textit{(CD Media -- Why?)}}\\[3pt]
+    {\scriptsize\url{https://www.youtube.com/watch?v=sUwAxH-1jFk}}
+  \end{center}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 5: HỒI 1.4 — ADN RỦI RO 5 NGÀNH & ĐUÔI BÉO
+% ==============================================================================
+\begin{frame}{HPG \& MWG nhạy tỷ giá nhất (-0.39 / -0.38); phân phối 2024--2026 ẩn ``đuôi béo''}
+\imgslot{anh_5a.png}{0.48\textwidth}{2.7cm}{Ảnh 5A — Cột kép Market Beta \& FX Beta 5 ngành (5Y)}{Sidebar \texttt{5Y} $\to$ Tab 1 \texttt{Phân Hóa 5 Ngành} $\to$ Cột kép Market/FX Beta}
+
+\vspace{-4pt}
+\begin{columns}[T]
+  \column{0.36\textwidth}
+  \imgslot{anh_5b.png}{\textwidth}{3.2cm}{Ảnh 5B — Tương quan lăn 60 phiên (VNINDEX vs SP500)}{Sidebar \texttt{5Y} $\to$ \texttt{Tương quan Lăn}, \texttt{W=60}}
+
+  \column{0.41\textwidth}
+  \imgslot{anh_5c.png}{\textwidth}{3.2cm}{Ảnh 5C — Phân phối Violin 4 chu kỳ (VNINDEX)}{Sidebar \texttt{2015–Hiện tại} $\to$ \texttt{Violin Chu kỳ}}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 6: HỒI 2.1 — XU THẾ THỰC, MÙA VỤ & ĐIỂM GÃY CHOW
+% ==============================================================================
+\begin{frame}{Mùa vụ T11--12 thấp hơn xu thế 40--57 điểm; USD/VND gãy cấu trúc mạnh nhất}
+\begin{columns}[T]
+  \column{0.49\textwidth}
+  \imgslot{anh_6a.png}{\textwidth}{3.95cm}{Ảnh 6A — Phân rã Robust STL 4 tầng (VNINDEX)}{Tab 2 $\to$ chọn \texttt{VNINDEX}, \texttt{1. Robust STL 4 panels}}
+  \vspace{2pt}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Xu thế dài hạn hướng lên; mùa vụ T11--12 âm nhẹ 40--57 điểm.
+    \item Tầng nhiễu bật gai giật tới \con{$\pm 389$ điểm} tại các cú sốc lớn.
+  \end{itemize}
+  }
+
+  \column{0.49\textwidth}
+  \imgslot{anh_6b.png}{\textwidth}{3.95cm}{Ảnh 6B — Bảng Chow Test (Sort F-Statistic giảm dần)}{Cuối Tab 2 $\to$ mở Expander Chow Test, sort cột \texttt{F-Statistic}}
+  \vspace{2pt}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \con{USD/VND gãy mạnh nhất:} $F=\con{25.53}$ (Fed 03/22) \& $\con{24.29}$ (Bond 10/22), vượt S\&P 500 (\texttt{9.59}).
+    \item \textcolor{navyMain}{\textbf{Cảnh báo:}} Tỷ giá \textbf{25,705đ} là van phát tín hiệu sớm nhất!
+  \end{itemize}
+  }
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 7: HỒI 2.2 — BẢN ĐỒ QUYỀN LỰC VAR & FEVD
+% ==============================================================================
+\begin{frame}{Ngắn hạn S\&P 500 truyền thẳng sang HOSE (p $<$ 0.001); trung hạn $\sim$42\% từ bên ngoài}
+\imgslot{anh_7a.png}{0.62\textwidth}{2.25cm}{Ảnh 7A — Fan Chart 12 phiên (Daily Market VAR)}{Tab 3 (\texttt{Lambda Live}) $\to$ \texttt{Daily Market VAR}, \texttt{1. Fan Chart}}
+
+\vspace{-6pt}
+\begin{columns}[T]
+  \column{0.49\textwidth}
+  \imgslot{anh_7b.png}{0.80\textwidth}{2.9cm}{Ảnh 7B — Ma trận Nhân quả Granger (Daily VAR)}{Tab 3 $\to$ \texttt{Daily Market VAR}, \texttt{3. Ma Trận Granger}}
+  \vspace{-4pt}
+  {\scriptsize
+  \begin{itemize}\setlength{\itemsep}{1pt}
+    \item Fan Chart: mép dưới \con{1,585đ} (\texttt{-6.6\%}), tâm \texttt{1,726đ}; Granger \texttt{SP500$\to$VNI}: \HL{0 ($p<0.001$)}.
+  \end{itemize}
+  }
+
+  \column{0.49\textwidth}
+  \imgslot{anh_7c.png}{0.80\textwidth}{2.9cm}{Ảnh 7C — Phân rã Rủi ro FEVD 12 tháng (Monthly VARX)}{Tab 3 $\to$ \texttt{Mô hình Vĩ mô Tháng (11 biến)}, mục \texttt{2. FEVD}}
+  \vspace{-4pt}
+  {\scriptsize
+  \begin{itemize}\setlength{\itemsep}{1pt}
+    \item Bộ ba toàn cầu \textbf{$>$34\%} (\pos{S\&P 500 20.7\%}, \con{DXY 8.5\%}, \texttt{Dầu 5.3\%}); ngoài nội tại \con{$\sim$42\%}.
+  \end{itemize}
+  }
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 8: HỒI 3.1 — MẠNG LƯỚI RỦI RO & PHÒNG THÍ NGHIỆM WHAT-IF
+% ==============================================================================
+\begin{frame}{Khóa van FEDFUNDS (p=0.022): Cú sốc khả thi giảm -7.36\%; quá ngưỡng, bật thẻ vàng}
+\begin{columns}[T]
+  \column{0.41\textwidth}
+  \imgslot{anh_8a.png}{\textwidth}{3.95cm}{Ảnh 8A — Mạng lưới Rủi ro PyVis (p $\le$ 0.05)}{Tab 4 $\to$ \texttt{Mạng lưới rủi ro} (\texttt{16/110} đường; \texttt{FEDFUNDS->VNINDEX p=0.022})}
+  \vspace{2pt}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Lọc \textbf{16/110} đường dẫn (\texttt{p <= 0.05}).
+    \item \pos{S\&P 500} đập ngắn hạn; \con{Lãi suất Fed} ngấm trung hạn (\texttt{p=0.022}), \texttt{DXY} sát ngưỡng (\texttt{p=0.068}).
+  \end{itemize}
+  }
+
+  \column{0.56\textwidth}
+  \imgslot{anh_8b.png}{\textwidth}{3.1cm}{Ảnh 8B — What-if khả thi (-7.36\%, 9 tháng, sạch cảnh báo)}{Tab 4 $\to$ \texttt{Baseline} + kéo \texttt{FEDFUNDS +0.25}, \texttt{USDVND +1.5\%}, \texttt{DXY +2.0\%}}
+  \vspace{3pt}
+  \imgslot{anh_8c.png}{\textwidth}{1.65cm}{Ảnh 8C (Đối chứng) — Hộp vàng Fed Diều Hâu (10.9x, -27.10\%)}{\texttt{Kịch bản Fed Diều Hâu 2022} $\to$ cắt hộp cảnh báo vượt \texttt{3x} + KPI \texttt{-27.10\%}}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 9: HỒI 3.2 — QUYẾT ĐỊNH 9:00 SÁNG (CHANGE) & LỜI KẾT
+% ==============================================================================
+\begin{frame}{9:00 sáng: Không mua đuổi theo Wall Street --- 3 quyết định tái cơ cấu \& phòng thủ}
+\vspace{4pt}
+\begin{columns}[T]
+  \column{0.31\textwidth}
+  \begin{center}
+    \fcolorbox{negative}{negative!10!white}{\parbox{0.92\textwidth}{\centering\small\bfseries\color{negative} FPT -16.79\% (30 phiên)}}
+  \end{center}
+  \vspace{2pt}
+  \begin{block}{\small 1. Không FOMO, hạ FPT}
+    {\footnotesize
+    \begin{itemize}\setlength{\itemsep}{4pt}
+      \item \con{Không mua đuổi} nếu HOSE xanh theo \texttt{S\&P 500 +4.73\%}.
+      \item Nền \texttt{1,697} đang lệch vào \texttt{VIC}.
+      \item Tận dụng hồi kỹ thuật \textbf{hạ tỷ trọng FPT} sau nhịp \texttt{-16.8\%}.
+    \end{itemize}
+    }
+  \end{block}
+
+  \column{0.31\textwidth}
+  \begin{center}
+    \fcolorbox{navyMain}{navyMain!10!white}{\parbox{0.92\textwidth}{\centering\small\bfseries\color{navyMain} Tỷ giá 25,705đ}}
+  \end{center}
+  \vspace{2pt}
+  \begin{block}{\small 2. Giảm FX, siết tỷ trọng}
+    {\footnotesize
+    \begin{itemize}\setlength{\itemsep}{4pt}
+      \item \con{Bán bớt HPG (-0.39), MWG (-0.38)} khi tỷ giá neo cao \texttt{25,705đ}.
+      \item Không đẩy tỷ trọng quá cao trước phân phối đuôi béo.
+      \item Giữ phòng thủ ở \pos{VCB (Beta 0.69)}.
+    \end{itemize}
+    }
+  \end{block}
+
+  \column{0.31\textwidth}
+  \begin{center}
+    \fcolorbox{emphasis}{emphasis!10!white}{\parbox{0.92\textwidth}{\centering\small\bfseries\color{emphasis} What-if -7.36\% (9 tháng)}}
+  \end{center}
+  \vspace{2pt}
+  \begin{exampleblock}{\small 3. Tiền mặt vùng $\sim$7\%}
+    {\footnotesize
+    \begin{itemize}\setlength{\itemsep}{4pt}
+      \item Nâng tiền mặt an toàn phòng nhịp lùi \HL{$\sim$6.6\%--7.4\%}.
+      \item Giữ sẵn sức mua chủ động.
+      \item Gắn cảm biến \textbf{S\&P 500 -- Fed -- USD/VND} trước lệnh mới.
+    \end{itemize}
+    }
+  \end{exampleblock}
+\end{columns}
+
+\vspace{8pt}
+\begin{center}
+  {\small\textcolor{navyMain}{\textbf{Dữ liệu + Trực quan + Câu chuyện $\longrightarrow$ \HL{Hành động}}}}\\[2pt]
+\end{center}
+\end{frame}
+
+% ==============================================================================
+% APPENDIX: HẬU TRƯỜNG KỸ THUẬT (ANH HIẾU) + TÀI LIỆU THAM KHẢO + Q&A
+% ==============================================================================
+\appendix
+
+\begin{frame}[plain]
+  \begin{center}
+    \vspace{1.2cm}
+    {\Large\bfseries\textcolor{navyMain}{Hậu Trường Quản Trị Kỹ Thuật}}\\[8pt]
+    \begin{tikzpicture}
+      \node[draw=positive, rounded corners=4pt, fill=positive!8!white, inner sep=8pt]
+        {\small Kiến trúc Lambda $\longrightarrow$ Speed Layer \& Kiểm sạch 100\% $\longrightarrow$ Chẩn đoán Tính dừng};
+    \end{tikzpicture}
+  \end{center}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 10 [TÙY CHỌN]: DUAL-MODE UX & KIẾN TRÚC LAMBDA
+% ==============================================================================
+\begin{frame}{[Hậu trường 1] Tách đôi góc nhìn \& Kiến trúc Lambda: Giữ kho gốc bất biến, chạy Live mượt}
+\begin{columns}[T]
+  \column{0.49\textwidth}
+  \imgslot{anh_10a.png}{\textwidth}{3.45cm}{Ảnh 10A — Dual-Mode Sidebar (Quản trị Kỹ thuật)}{Sidebar chọn \texttt{Quản trị Kỹ thuật} $\to$ lộ \texttt{Tab 5 \& Tab 6}, ẩn lọc ngày}
+  \vspace{2pt}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \pos{Giấu sự phức tạp:} 1 click tách 4 Tab nghiệp vụ khỏi 2 Tab kỹ thuật.
+  \end{itemize}
+  }
+
+  \column{0.49\textwidth}
+  \imgslot{anh_10b.png}{\textwidth}{3.45cm}{Ảnh 10B — 4 thẻ Watermark \& Drift (Tab 5)}{\texttt{Lambda Live 2025--2026}: \texttt{Batch/Speed 2026-11-23}, \texttt{2} Drift}
+  \vspace{2pt}
+  \begin{center}
+  \begin{tikzpicture}[>=Stealth]
+    \node[draw=navyMain, fill=navyMain!8!white, rounded corners=3pt, text width=2.45cm, align=center, font=\scriptsize, inner sep=3pt] (batch)
+      {\textbf{Kho Chuẩn (2015--2024)}\\Bất biến -- Đối chiếu};
+    \node[draw=positive, fill=positive!8!white, rounded corners=3pt, right=18pt of batch, text width=2.45cm, align=center, font=\scriptsize, inner sep=3pt] (live)
+      {\textbf{Bản Live (2025--2026)}\\Phiên mới + Retrain};
+    \draw[->, thick, neutral] (batch) -- node[above=2pt, font=\tiny]{Sao lưu} (live);
+  \end{tikzpicture}
+  \end{center}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 11 [TÙY CHỌN]: SPEED LAYER & CỔNG KIỂM SẠCH PANDERA/HAMPEL
+% ==============================================================================
+\begin{frame}{[Hậu trường 2] Dữ liệu sáng nay qua cổng gác Pandera 100\% sạch trước khi tới tay anh Minh}
+\begin{columns}[T]
+  \column{0.49\textwidth}
+  \imgslot{anh_11a.png}{\textwidth}{3.65cm}{Ảnh 11A — Speed Layer \& Retrain VAR (Tab 5)}{Expander Speed Layer: \texttt{Kéo dữ liệu mới}, \texttt{Retrain VAR}, \texttt{Reset 2024}}
+  \vspace{3pt}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item Tách đồng hồ \texttt{UTC+7} vs \texttt{New York}; \textbf{không lấy số ngày sau điền ngược về ngày trước}.
+    \item Khi sốc \texttt{$>$2.5$\sigma$} (\texttt{FPT}, \texttt{VCB}), bấm \pos{Retrain VAR} cập nhật mô hình.
+  \end{itemize}
+  }
+
+  \column{0.49\textwidth}
+  \imgslot{anh_11b.png}{\textwidth}{3.65cm}{Ảnh 11B — 4 thẻ Data Health \& Pandera (Tab 5)}{4 thẻ (\texttt{100.0\%}, \texttt{0.00\% Null}, \texttt{100\% Star Schema}, \texttt{+0.01 USD})}
+  \vspace{3pt}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{2pt}
+    \item \HL{7 hợp đồng Pandera:} \texttt{100\% Passed}, \texttt{0\% Null}.
+    \item \con{Xử lý lỗi thực:} Chia tách \texttt{VCB}, volume \texttt{FPT} gấp 200x, dầu âm \texttt{-37.63 USD} giữ mức sàn \texttt{+0.01 USD}.
+  \end{itemize}
+  }
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 12 [TÙY CHỌN]: TAB 6 ADF/KPSS & LỜI KẾT CHUNG
+% ==============================================================================
+\begin{frame}{[Hậu trường 3] Kiểm định chéo ADF \& KPSS chặn bẫy tương quan giả mạo (Tab 6)}
+\begin{columns}[T]
+  \column{0.48\textwidth}
+  \imgslot{anh_12a.png}{\textwidth}{3.7cm}{Ảnh 12A — Chuẩn hóa Trước <-> Sau (Tab 6)}{\texttt{Quản trị Kỹ thuật} $\to$ Tab 6 (\texttt{Lambda Live}) $\to$ \texttt{VNINDEX}}
+
+  \column{0.48\textwidth}
+  \imgslot{anh_12b.png}{\textwidth}{3.7cm}{Ảnh 12B — Ma trận đối chiếu ADF / KPSS}{Sub-tab \texttt{Ma trận ADF / KPSS}, tắt \texttt{Chỉ hiển thị chỉ số đang chọn}}
+\end{columns}
+
+\vspace{4pt}
+{\footnotesize
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \pos{Biến đổi dừng:} Đưa chuỗi giá có xu hướng về dao động quanh mốc \texttt{0}, xóa tương quan giả mạo.
+  \item \HL{Kiểm định chéo 2 chiều:} Đồng thời xét \texttt{ADF} \& \texttt{KPSS} (cảnh báo trung thực nếu chưa đồng thuận ở khung 10 năm).
+\end{itemize}
+}
+\begin{center}
+  {\small\textcolor{navyMain}{\textbf{Lambda đa tầng + Dữ liệu sạch 100\% + Thống kê chuẩn $\longrightarrow$ Nền tảng vững cho mọi quyết định.}}}
+\end{center}
+\end{frame}
+
+% ==============================================================================
+% THANK YOU & Q&A SLIDE
+% ==============================================================================
+\begin{frame}{Trân Trọng Cảm Ơn \& Phản Biện Chuyên Sâu}
+\begin{center}
+  {\Large\bfseries\textcolor{navyMain}{Nhóm 8 xin chân thành cảm ơn Thầy và các bạn đã lắng nghe!}}\\[6pt]
+  {\small\textcolor{neutral}{Sẵn sàng lắng nghe câu hỏi phản biện kỹ thuật \& kinh tế lượng theo 3 trụ cột:}}
+\end{center}
+\vspace{6pt}
+\begin{columns}[T]
+  \column{0.31\textwidth}
+  \begin{block}{Trụ cột I: Dữ liệu}
+    {\footnotesize
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item \textbf{P1 (Bảo):} Kiến trúc Lambda, \texttt{ASOF JOIN}, xử lý lỗi API.
+      \item \textbf{P2 (Long):} DAMA, Pandera 7 schemas, Hampel Filter.
+    \end{itemize}
+    }
+  \end{block}
+
+  \column{0.31\textwidth}
+  \begin{block}{Trụ cột II: Mô hình}
+    {\footnotesize
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item \textbf{P3 (Dương):} ADF vs KPSS, Bartlett.
+      \item \textbf{P4 (Tuấn):} Robust STL, Chow test.
+      \item \textbf{P5 (Đức):} VAR/VARX, FEVD, Fan Chart.
+    \end{itemize}
+    }
+  \end{block}
+
+  \column{0.31\textwidth}
+  \begin{block}{Trụ cột III: Trực quan}
+    {\footnotesize
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item \textbf{P6 (Bảo):} Market/FX Beta, Tương quan lăn, Violin.
+      \item \textbf{P7 (Huy):} What-if $<$35ms, PyVis, Sankey.
+      \item \textbf{P8 (Dũng):} Dual-Mode Web, Caching.
+    \end{itemize}
+    }
+  \end{block}
+\end{columns}
+\end{frame}
+
+\end{document}
