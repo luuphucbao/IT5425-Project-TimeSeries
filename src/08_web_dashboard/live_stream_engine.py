@@ -34,6 +34,18 @@ except ImportError:
     REPLAY_BUFFER_PATH = _mod.REPLAY_BUFFER_PATH
 
 
+def _refresh_part3_stationarity(db_path: Any) -> None:
+    """Cap nhat bang kiem dinh Phan 3 khop voi du lieu Fact hien tai (tranh lech nobs o Tab 6)."""
+    try:
+        P03_DIR = PROJECT_ROOT / "src" / "03_stationarity"
+        if str(P03_DIR) not in sys.path:
+            sys.path.insert(0, str(P03_DIR))
+        from data_transformation import run_pipeline as run_p3_pipeline
+        run_p3_pipeline(db_path=db_path)
+    except Exception:
+        pass
+
+
 def render_speed_layer_controls(backend: Any) -> None:
     """
     Render bo dieu khien Speed Layer truc tiep tren Dashboard:
@@ -49,12 +61,13 @@ def render_speed_layer_controls(backend: Any) -> None:
     # 1. Hien thi Watermark hien tai
     lambda_status = backend.get_lambda_status_summary()
     speed_wm = lambda_status.get("speed_watermark", "2024-12-31")
+    us_wm = lambda_status.get("us_watermark", speed_wm)
     batch_wm = lambda_status.get("batch_watermark", "2024-12-30")
     pending = lambda_status.get("pending_delta_sessions", 0)
 
     is_beyond_baseline = speed_wm > "2024-12-31"
     status_color = "#059669" if is_beyond_baseline else "#0284C7"
-    badge_text = f"LIVE ({speed_wm})" if is_beyond_baseline else f"BATCH ({speed_wm})"
+    badge_text = f"LIVE (VN: {speed_wm} | US: {us_wm})" if is_beyond_baseline else f"BATCH ({speed_wm})"
 
     st.markdown(
         f"""
@@ -89,6 +102,8 @@ def render_speed_layer_controls(backend: Any) -> None:
                 wm = res.get("watermark", str(seek_target))
                 added = res.get("sessions_added", 0)
                 reverted = res.get("sessions_reverted", False)
+                if reverted or added > 0:
+                    _refresh_part3_stationarity(backend.db_path)
                 if reverted:
                     st.toast(f"✓ Đã thu hồi Sandbox về mốc: {wm}")
                 elif added > 0:
@@ -117,6 +132,11 @@ def render_speed_layer_controls(backend: Any) -> None:
                 api_errors = list(getattr(pipeline, "last_sync_errors", []) or [])
 
                 res = pipeline.step_streaming_replay(n_sessions=None, target_db_path=backend.db_path)
+                try:
+                    pipeline.sync_monthly_macro_to_live_db(target_db_path=backend.db_path)
+                except Exception:
+                    pass
+                _refresh_part3_stationarity(backend.db_path)
 
             # Luu ket qua vao session_state de van hien thi sau st.rerun()
             st.session_state["last_pull_report"] = {

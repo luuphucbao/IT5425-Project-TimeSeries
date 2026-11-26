@@ -250,13 +250,14 @@
 \label{sec:hoso_dong_gop}
 Nhằm giúp Giảng viên hướng dẫn thuận tiện theo dõi và đánh giá công sức thực tế của từng thành viên trong thời gian báo cáo có hạn, phần này tổng hợp các đóng góp nổi bật và quan trọng nhất của 7 sinh viên trong nhóm, các chương sau đó sẽ đi chi tiết vào từng mảng kỹ thuật.
 
-\subsection{Lưu Phúc Bảo --- 202416131 (Nhóm trưởng): Điều phối Nhóm, Phần 1 \& Phần 6}
+\subsection{Lưu Phúc Bảo --- 202416131: Điều phối Nhóm, Phần 1 \& Phần 6}
 Trong đồ án này, bên cạnh việc trực tiếp đảm nhiệm trọn vẹn 2 mảng chuyên môn là \textbf{Phần 1} và \textbf{Phần 6}, em còn giữ vai trò Nhóm trưởng trực tiếp định hình bài toán và điều phối kỹ thuật cho toàn nhóm 7 thành viên.
 
 \subsubsection*{1. Vai trò Nhóm trưởng: Định hình Bài toán \& Điều phối Nhóm}
 \begin{itemize}
     \item \textbf{Xác định bài toán nghiệp vụ \& phân rã hệ thống:} Khảo sát và chốt bài toán phân tích lan truyền vĩ mô -- chứng khoán Việt Nam (2015--2026) theo chuỗi 3 trụ cột; tách nhỏ thành 8 mảng chuyên môn độc lập (tương ứng các thư mục \texttt{src/01\_*..08\_*}) để phân công cân đối cho 7 thành viên và thiết kế sẵn luồng giao tiếp dữ liệu giữa các phần.
     \item \textbf{Đặt chuẩn kỹ thuật, lộ trình \& bộ khung \LaTeX{} đồng bộ:} Thiết lập quy chuẩn lập trình (tách biệt module, hợp đồng kiểu dữ liệu, kiểm thử \texttt{pytest}), chia mốc thời hạn (deadline)\, đồng thời khởi tạo cấu trúc báo cáo \LaTeX{} thống nhất (tiền tố gói lệnh, hệ thống hộp nhấn mạnh, quy tắc trích dẫn hình/bảng và phân chương) để các thành viên viết nối tiếp đồng bộ về hình thức lẫn nội dung.
+    \item \textbf{Thiết kế slide \textit{Storytelling} \& đại diện nhóm thuyết trình:} Trực tiếp xây dựng bộ slide Beamer, biên soạn kịch bản kể chuyện dữ liệu 3 hồi gắn với tình huống nghiệp vụ thực tế, đồng thời đại diện nhóm trình bày và điều phối phần bảo vệ bài tập lớn trước Giảng viên.
 \end{itemize}
 
 \subsubsection*{2. Phần 1: Kỹ nghệ Dữ liệu \& Kiến trúc Lambda}
@@ -265,7 +266,6 @@ Trong đồ án này, bên cạnh việc trực tiếp đảm nhiệm trọn v�
     \item \textbf{Các điểm khó khăn phức tạp gặp phải và cách giải quyết:}
     \begin{enumerate}
         \item \textit{Lệch pha lịch giao dịch đa quốc gia và bẫy nhìn trước tương lai:} Thị trường Việt Nam (HOSE) và Mỹ (NYSE) khác múi giờ và lịch nghỉ lễ (Tết Nguyên Đán, Lễ Tạ ơn, Giáng sinh), trong khi 5 chuỗi vĩ mô tháng (\texttt{CPI}, \texttt{FEDFUNDS}, \texttt{INDPRO}, \texttt{VN\_CPI}, \texttt{VN\_RATE}) lại công bố trễ hơn kỳ tham chiếu từ 1 đến 16 ngày. Nếu ghép bảng thông thường sẽ gán nhầm thông tin tương lai về quá khứ hoặc làm méo lợi suất những ngày nghỉ Tết. \textbf{Cách giải quyết:} Trong \texttt{clean\_transform.py}, chuẩn hóa lịch Mon--Fri và gắn cờ giao dịch thực tế \texttt{is\_trading\_day\_vn}, \texttt{is\_trading\_day\_us} trước khi Forward-fill để các phân hệ sau lọc chính xác phiên HOSE; đồng thời thiết kế khung nhìn \texttt{v\_market\_macro\_asof} dùng toán tử \texttt{ASOF LEFT JOIN} theo mốc \texttt{release\_date} đã cộng bù độ trễ công bố.
-        \item \textit{Sự cố giá dầu thô WTI âm lịch sử (20/04/2020) làm gãy phép biến đổi logarit:} Giá dầu âm khiến hàm $\ln(\cdot)$ sinh \texttt{NaN}/\texttt{-inf}, gây lỗi cho toàn bộ chuỗi phân tích phía sau. \textbf{Cách giải quyết:} Thiết lập cơ chế cắt sàn dương kỹ thuật (\texttt{WTI\_PRICE\_FLOOR = 0.01} USD) trong \texttt{clean\_market\_series()}, đồng thời bật cờ \texttt{outlier\_flag = TRUE} trong \texttt{fact\_timeseries} để vừa bảo toàn tính liên tục toán học, vừa giữ nguyên dấu vết dị biệt phục vụ kiểm chứng ở Phần 2 và Phần 4.
         \item \textit{Xung đột giữa đóng băng Baseline và cập nhật luồng dữ liệu mới:} Hệ thống vừa phải đóng băng bất biến 10 năm dữ liệu lịch sử (2015--2024) làm chuẩn kiểm chứng, vừa phải phản hồi tức thì khi người dùng bấm nút tương tác mà không phải tính toán lại toàn bộ hệ thống kinh tế lượng (kiểm định dừng, phân rã STL, ước lượng VAR), đồng thời vẫn có khả năng hấp thụ luồng dữ liệu mới (2025--2026). \textbf{Cách giải quyết:} Áp dụng \textbf{Kiến trúc Lambda 3 tầng}: tầng Batch đóng băng dữ liệu 2015--2024 trong \texttt{financial\_macro.duckdb} và ``đúc khuôn'' sẵn các ma trận phản ứng xung; tầng Speed cô lập dữ liệu mới trong bản sao \texttt{financial\_macro\_live.duckdb} qua cơ chế nạp tăng dần theo High-Water Mark và kho đệm dự phòng \texttt{stream\_replay\_buffer.parquet}; tầng Serving hợp nhất khung nhìn và cung cấp giao thức tham số hóa \texttt{db\_path} để tái huấn luyện có kiểm soát mà không làm ô nhiễm dữ liệu gốc.
         \item \textit{Sự không nhất quán và lỗi dữ liệu từ các API nguồn mở (\texttt{vnstock}, \texttt{yfinance}):}
         \begin{itemize}
@@ -290,7 +290,6 @@ Trong đồ án này, bên cạnh việc trực tiếp đảm nhiệm trọn v�
         \end{itemize}
         \item \textit{Nhiễu ngày nghỉ lễ chéo làm sai lệch ma trận tương quan trượt:} Khi tính tương quan trượt 30/60/90 phiên giữa thị trường Việt Nam và quốc tế, các phiên nghỉ lễ lệch pha tạo lợi suất bằng 0 hoặc làm khuyết chuỗi khiến cả cửa sổ trượt bị \texttt{NaN}. \textbf{Cách giải quyết:} Lọc nghiêm ngặt theo ngày giao dịch thực tế của HOSE (\texttt{only\_vn\_trading\_days=True}), áp dụng ngưỡng dung sai 30\% ngày nghỉ chéo (\texttt{min\_periods = max(int(window * 0.7), 10)}) trong \texttt{correlation.py}, kèm hàm \texttt{validate\_correlation\_matrix()} tự động kiểm tra tính đối xứng, đường chéo chính bằng $1{,}0$ và miền giá trị $[-1, 1]$.
         \item \textit{Hiện tượng chồng lấn nhãn và rối thông tin khi so sánh 5 ngành:} Khi gắn nhãn trực tiếp ở cuối đường cho \texttt{VNINDEX} và 5 cổ phiếu trên cùng đồ thị, các đường có hiệu suất gần nhau dễ bị đè chữ. \textbf{Cách giải quyết:} Xây dựng thuật toán chống va chạm nhãn dọc \texttt{\_resolve\_label\_positions()} trong \texttt{sector\_performance.py} tự động giãn khoảng cách tối thiểu \texttt{min\_gap} và cân bằng lại trọng tâm, kết hợp kỹ thuật \textit{Focus + Context} và tái chuẩn hóa động \texttt{Base-100} / \texttt{Excess Return \%} theo đúng khoảng thời gian người dùng lọc.
-        \item \textit{Đảm bảo đồng bộ đa khung thời gian và tương thích giữa Batch Baseline với Speed Layer Live:} Khi chuyển sang chế độ Live hoặc khảo sát chỉ số vĩ mô không có sẵn đủ 4 cột OHLC, việc vẽ nến và gom nến tuần/tháng dễ phát sinh thiếu cột hoặc lệch phiên bản \texttt{pandas}. \textbf{Cách giải quyết:} Tự động tái tạo giá mở cửa từ giá đóng cửa phiên liền trước và ước lượng biên độ nến hợp lệ trong \texttt{DataLoader}, xử lý tương thích quy tắc gom mẫu \texttt{ME}/\texttt{M} trong \texttt{candlestick.py}, đồng thời đóng gói component bằng \texttt{@st.fragment} trong \texttt{market\_explorer.py} gắn liên kết trực tiếp tới danh mục sự kiện \texttt{dim\_events}.
     \end{enumerate}
     \item \textbf{Sản phẩm bàn giao \& Kiểm chứng:} Bộ 6 module trực quan hóa (\texttt{constants.py}, \texttt{candlestick.py}, \texttt{sector\_performance.py}, \texttt{correlation.py}, \texttt{distribution.py}, \texttt{events\_linked.py}), component tích hợp \texttt{market\_explorer.py} cho Tab 1, các bản nâng cấp bố cục \& Tab 5 trong \texttt{src/08\_web\_dashboard/} và bộ kiểm thử \texttt{tests/test\_market\_viz.py}.
 \end{itemize}
@@ -389,7 +388,7 @@ Bảng~\ref{tab:data_sources} tổng hợp toàn bộ 11 chuỗi chỉ số vĩ 
 
 Khi kéo dữ liệu thị trường Việt Nam từ \texttt{vnstock} và \texttt{yfinance} cho giai đoạn nối tiếp \texttt{2025--2026}, bộ thu thập xử lý tự động bốn nhóm bất thường thực tế sau:
 \begin{itemize}
-    \item \textbf{Chuẩn hóa đơn vị nghìn đồng và ưu tiên kênh VCI:} Trong \texttt{sync\_\allowbreak online\_\allowbreak delta\_\allowbreak to\_\allowbreak replay\_\allowbreak buffer}, hệ thống ưu tiên \texttt{vnstock} (\texttt{source="VCI"}) cho \texttt{VNINDEX} và 5 Bluechip; do kênh này trả giá cổ phiếu ở đơn vị nghìn đồng, pipeline tự động chuẩn hóa bằng phép nhân \texttt{1000} đối với mọi mức giá cổ phiếu nhỏ hơn \texttt{1000}, chỉ chuyển sang kênh dự phòng \texttt{yfinance} khi VCI gặp lỗi.
+    \item \textbf{Chuẩn hóa đơn vị nghìn đồng, lọc lỗi khối lượng và ưu tiên kênh VCI:} Trong \texttt{sync\_\allowbreak online\_\allowbreak delta\_\allowbreak to\_\allowbreak replay\_\allowbreak buffer}, hệ thống ưu tiên \texttt{vnstock} (\texttt{source="VCI"}) cho \texttt{VNINDEX} và 5 Bluechip; do kênh này trả giá cổ phiếu ở đơn vị nghìn đồng, pipeline tự động chuẩn hóa bằng phép nhân \texttt{1000} đối với mọi mức giá cổ phiếu nhỏ hơn \texttt{1000}, chỉ chuyển sang kênh dự phòng \texttt{yfinance} khi VCI gặp lỗi kèm kiểm tra bất thường khối lượng (tránh lỗi \texttt{yfinance} đẩy khối lượng \texttt{FPT}, \texttt{MWG} gấp 200 lần vào các ngày \texttt{24/09/2021} và \texttt{04/10/2021}).
     \item \textbf{Hiệu chỉnh chia tách cổ phiếu bị lệch mốc hoặc đột biến:} Danh mục \texttt{CORPORATE\_\allowbreak ACTION\_\allowbreak SPLITS} trong \texttt{ingest\_\allowbreak incremental.py} xử lý tường minh mốc chia tách cổ phiếu \texttt{VCB} ngày \texttt{2025-03-03} (tỷ lệ chia \texttt{1.495}, ngưỡng \texttt{75000.0}) mà nguồn \texttt{yfinance} có thể ghi nhận lệch lịch. Bên cạnh đó, cơ chế phát hiện động biến động giảm sâu hơn \texttt{-10\%} trong một phiên tự động hiệu chỉnh lùi lịch sử trong cả \texttt{merge\_\allowbreak bluechip\_\allowbreak delta\_\allowbreak into\_\allowbreak duckdb} và đồng bộ luồng trực tuyến.
     \item \textbf{Lệch pha lịch nghỉ lễ HOSE -- NYSE:} Chuỗi ngày Việt Nam và Hoa Kỳ lệch ngày nghỉ lễ (\texttt{2,499} phiên HOSE so với \texttt{2,515} phiên NYSE). Hàm \texttt{build\_\allowbreak aligned\_\allowbreak market\_\allowbreak daily} gióng trục thời gian theo ngày làm việc (\texttt{freq="B"}), giữ nguyên hai cột cờ \texttt{is\_trading\_day\_vn}, \texttt{is\_trading\_day\_us} cùng phép điền tiến \texttt{ffill} có kiểm soát.
     \item \textbf{Cập nhật ghi đè trong phiên (Intraday Upsert):} Khi người dùng bấm đồng bộ trực tuyến ngay trong ngày trùng với mốc watermark hiện tại, luồng nạp mới thực hiện cập nhật đè bản ghi thay vì bỏ qua, giúp bảng giá phản ánh đúng dữ liệu mới nhất mà không sinh trùng khóa.
@@ -432,7 +431,7 @@ Kiến trúc Lambda kết hợp \textbf{Medallion Lakehouse 3 tầng (Bronze -- 
 +----------------------------------+  +--------------------------------+
 | BATCH LAYER (Bat bien)           |  | SPEED LAYER (Thoi gian thuc)   |
 | - Bronze: 16 CSV (2,258.2 KB)    |  | - Replay Buffer Parquet        |
-| - Silver: 11 Parquet + 110 Hive  |  |   (5,256 dong, 2025-2026)      |
+| - Silver: 11 Parquet + 110 Hive  |  |   (5,334 dong, 2025-2026)      |
 | - Gold: financial_macro.duckdb   |  | - Watermark & Idempotent Merge |
 |   (24.26 MB; P01+P03..P05)       |  | - Split rule + Drift Alert     |
 +-----------------+----------------+  +---------------+----------------+
@@ -461,16 +460,16 @@ Kiến trúc Lambda kết hợp \textbf{Medallion Lakehouse 3 tầng (Bronze -- 
     \item \textbf{Batch Layer (Kho lưu trữ bất biến \texttt{2015--2024}):}
     \begin{itemize}
         \item \textit{Bronze (\texttt{data/01\_bronze/}):} Lưu nguyên trạng \textbf{16 tệp CSV} gốc (\texttt{2,258.2 KB}) gồm 11 chỉ số và 5 cổ phiếu Bluechip, không sửa đổi tại nguồn.
-        \item \textit{Silver (\texttt{data/02\_silver/}):} Lưu \textbf{11 tệp Parquet} cấp cao (\texttt{1,945.5 KB}, gồm \texttt{market\_daily.parquet} 2,606 dòng, \texttt{macro\_monthly.parquet} 120 dòng, \texttt{aligned\_monthly.parquet} 108 dòng, \texttt{vn\_bluechips\_daily.parquet} 12,911 dòng và buffer phát lại) cùng \textbf{110 phân vùng Hive} (\texttt{partitioned/\allowbreak indicator=\{key\}/\allowbreak year=\{YYYY\}/\allowbreak data.parquet}, nén Snappy cho 11 chỉ số $\times$ 10 năm).
+        \item \textit{Silver (\texttt{data/02\_silver/}):} Lưu \textbf{11 tệp Parquet} cấp cao (\texttt{1,947.8 KB}, gồm \texttt{market\_daily.parquet} 2,606 dòng, \texttt{macro\_monthly.parquet} 120 dòng, \texttt{aligned\_monthly.parquet} 108 dòng, \texttt{vn\_bluechips\_daily.parquet} 12,911 dòng và buffer phát lại) cùng \textbf{110 phân vùng Hive} (\texttt{partitioned/\allowbreak indicator=\{key\}/\allowbreak year=\{YYYY\}/\allowbreak data.parquet}, nén Snappy cho 11 chỉ số $\times$ 10 năm).
         \item \textit{Gold Baseline (\texttt{data/03\_gold/\allowbreak financial\_macro.duckdb}):} Kho DuckDB chỉ đọc dung lượng \textbf{24.26 MB} (\texttt{24,844.0 KB}), giữ cố định tập dữ liệu \texttt{2015--2024} và bảng kết quả tiền tính toán của Phần 3--5 cho chế độ Baseline.
     \end{itemize}
 
     \item \textbf{Speed Layer (Luồng cập nhật tăng trưởng \texttt{2025--2026}):}
     \begin{itemize}
-        \item \textit{Tách ly bản sao Live (\texttt{DashboardBackend}):} Thông qua \texttt{ensure\_\allowbreak live\_\allowbreak db\_\allowbreak clone} và \texttt{reset\_\allowbreak live\_\allowbreak db\_\allowbreak to\_\allowbreak baseline} trong \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/\allowbreak data\_\allowbreak backend.py}, hệ thống tạo tệp \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} (\textbf{30.51 MB}), bảo đảm mọi thao tác ghi delta hoặc tái huấn luyện không chạm tới tệp Gold Baseline.
-        \item \textit{Bộ đệm phát lại Streaming (\texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet}):} Gồm \textbf{5,256 bản ghi} (\texttt{167.8 KB}) phủ giai đoạn \texttt{2025-01-01} đến \texttt{2026-11-13} cho 11 chỉ số, được điều phối qua \texttt{IncrementalIngestionPipeline} (\texttt{ingest\_\allowbreak incremental.py}).
+        \item \textit{Tách ly bản sao Live (\texttt{DashboardBackend}):} Thông qua \texttt{ensure\_\allowbreak live\_\allowbreak db\_\allowbreak clone} và \texttt{reset\_\allowbreak live\_\allowbreak db\_\allowbreak to\_\allowbreak baseline} trong \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/\allowbreak data\_\allowbreak backend.py}, hệ thống tạo tệp \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} (\textbf{27.51 MB}), bảo đảm mọi thao tác ghi delta hoặc tái huấn luyện không chạm tới tệp Gold Baseline.
+        \item \textit{Bộ đệm phát lại Streaming (\texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet}):} Gồm \textbf{5,334 bản ghi} (\texttt{170.2 KB}) phủ giai đoạn \texttt{2025-01-01} đến \texttt{2026-11-25} cho 11 chỉ số, được điều phối qua \texttt{IncrementalIngestionPipeline} (\texttt{ingest\_\allowbreak incremental.py}).
         \item \textit{Watermarking \& Idempotent Merge:} Pipeline duy trì mốc watermark (\texttt{get\_watermark}, \texttt{get\_\allowbreak bluechip\_\allowbreak watermark}) để chỉ cắt phần dữ liệu delta sau ngày mới nhất, gộp vào DuckDB một cách lũy đẳng (idempotent merge) và hỗ trợ tua tiến hoặc tua lùi phiên (\texttt{step\_\allowbreak streaming\_\allowbreak replay} theo \texttt{target\_date} hoặc \texttt{n\_sessions}) phục vụ kiểm thử tái lập luồng streaming.
-        \item \textit{Giám sát trôi dạt dữ liệu (Drift Detection):} Hàm \texttt{compute\_\allowbreak speed\_\allowbreak layer\_\allowbreak drift} tự động đo mức độ sai lệch trên Speed Layer so với Baseline. Trên trạng thái CSDL hiện hành, hệ thống ghi nhận \texttt{batch\_watermark = 2026-11-11}, \texttt{speed\_watermark = 2026-11-13} (còn \texttt{pending\_\allowbreak delta\_\allowbreak sessions = 2} ứng với 6 bản ghi delta chờ gộp) và phát cảnh báo \texttt{CRITICAL} đối với mã \texttt{FPT} (drawdown 90 ngày \texttt{-26.0\%}, tỷ suất sinh lợi 30 ngày \texttt{-19.1\%}, giá \texttt{50,100}).
+        \item \textit{Giám sát trôi dạt dữ liệu (Drift Detection):} Hàm \texttt{compute\_\allowbreak speed\_\allowbreak layer\_\allowbreak drift} tự động đo mức độ sai lệch trên Speed Layer so với Baseline. Trên trạng thái CSDL Live hiện hành, hệ thống đã đồng bộ và tái huấn luyện tới mốc \texttt{batch\_watermark = 2026-11-23}, \texttt{speed\_watermark = 2026-11-23} (\texttt{pending\_\allowbreak delta\_\allowbreak sessions = 0}), đồng thời ghi nhận hai cảnh báo biến động đã được hấp thụ vào mô hình VAR: \texttt{FPT} mức \texttt{CRITICAL} (drawdown 90 ngày \texttt{-30.8\%}, tỷ suất sinh lợi 30 ngày \texttt{-16.79\%}, giá \texttt{46,850}) và \texttt{VCB} mức \texttt{WARNING} (drawdown 90 ngày \texttt{-17.3\%}, tỷ suất sinh lợi 30 ngày \texttt{-10.66\%}, giá \texttt{50,300}).
     \end{itemize}
 
     \item \textbf{Serving Layer \& Vòng đời Batch Retraining khép kín:}
@@ -484,7 +483,7 @@ Kiến trúc Lambda kết hợp \textbf{Medallion Lakehouse 3 tầng (Bronze -- 
 
 \begin{itemize}
     \item \textbf{Bảo toàn tính tái lập (Reproducibility):} Cho phép chuyển đổi tức thời giữa chế độ \textit{Baseline (2015--2024)} và \textit{Live (2015--2026)} mà các kết quả kiểm định gốc trong báo cáo không bị xáo trộn.
-    \item \textbf{Đảm bảo hiệu năng giao diện tương tác:} Tách tác vụ tính toán nặng (ước lượng VAR/STL theo lô) khỏi tác vụ hiển thị (vẽ biểu đồ nến, mô phỏng What-if $< 35$ ms, tự làm mới qua \texttt{@st.fragment} mỗi \texttt{1.5 giây}).
+    \item \textbf{Đảm bảo hiệu năng giao diện tương tác:} Tách tác vụ tính toán nặng (ước lượng VAR/STL theo lô) khỏi tác vụ hiển thị (vẽ biểu đồ nến, mô phỏng What-if $< 35$ ms, cô lập phạm vi tải lại cục bộ qua \texttt{@st.fragment} khi chuyển lớp phủ kỹ thuật).
     \item \textbf{Phản ánh đúng chu trình MLOps tài chính:} Không tái huấn luyện mù quáng sau mỗi phiên giao dịch đơn lẻ, mà dùng Drift Detection và Pending Watermark làm điều kiện kích hoạt chu trình \textit{Batch Retraining}.
 \end{itemize}
 
@@ -547,7 +546,7 @@ Kịch bản \texttt{src/01\_\allowbreak data\_\allowbreak engineering/\allowbre
 \midrule
 CSV Raw (Bronze -- 16 tệp) & 2,258.2 & 100.0\% & Không nén; tốn chi phí phân tích cú pháp khi đọc lặp. \\
 SQLite Database (đối chứng) & 1,700.0 & 75.3\% & Peak RAM \textbf{5.36 MB} (cơ chế row-fetch theo từng dòng). \\
-Apache Parquet (Silver -- Snappy) & 1,945.5 & 86.2\% & Đã bao gồm cả \texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet} (167.8 KB). \\
+Apache Parquet (Silver -- Snappy) & 1,947.8 & 86.3\% & Đã bao gồm cả \texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet} (170.2 KB). \\
 Pandas (In-memory DataFrame) & -- & -- & Peak RAM \textbf{1.39 MB} khi giữ nguyên bảng trong bộ nhớ. \\
 DuckDB Database (Gold) & 24,844.0 & 1100.2\% & Peak RAM chỉ \textbf{0.05 MB} qua Zero-copy Arrow. \\
 \bottomrule
@@ -591,789 +590,20 @@ Khớp 5 chuỗi vĩ mô (\texttt{ASOF JOIN}) & \textbf{18.808} & 27.782 (Pandas
 
 Qua thực nghiệm, kiến trúc DuckDB + Apache Parquet cho thấy ưu thế vượt trội ở các tác vụ lọc và tổng hợp chuỗi thời gian dài hạn (Q3 nhanh hơn SQLite tới \textbf{164.4 lần}), tiết kiệm \textbf{$\sim$32.6\%} thời gian quét đĩa nhờ phân vùng Hive theo năm và thực thi khớp nối đa tần số 5 chuỗi vĩ mô chống Look-ahead Bias nhanh hơn \textbf{1.5 lần} so với vòng lặp \texttt{pandas.merge\_asof}.
 
-\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 2: QUẢN TRỊ VÀ KIỂM SOÁT CHẤT LƯỢNG DỮ LIỆU}
-
-\section{Cơ sở lý thuyết quản trị dữ liệu và các khung kiểm định chất lượng}
-
-\subsection{Sáu chiều cốt lõi chất lượng dữ liệu và kiểm định chuỗi thời gian}
-Trong các hệ thống phân tích kinh tế lượng và học máy tài chính, dữ liệu là tài sản cốt lõi định hình độ chính xác của mọi mô hình dự báo. Theo Khung quản trị dữ liệu chuẩn quốc tế DAMA-DMBOK \cite{dama2017} và tiêu chuẩn chất lượng dữ liệu ISO 8000 \cite{iso8000}, một hệ thống dữ liệu chuỗi thời gian tài chính đáng tin cậy phải thỏa mãn đồng thời \textbf{6 chiều cốt lõi chất lượng dữ liệu}:
-
-\begin{enumerate}
-    \item \textbf{Tính đầy đủ (Completeness):} Đo lường tỷ lệ các giá trị quan sát hiện hữu so với tổng số kỳ vọng. Trong chuỗi thời gian tài chính, các phiên giao dịch chính thức của sàn HOSE và NYSE tuyệt đối không được phép có giá trị khuyết thiếu (Null Rate = 0,00\%) ở các cột giá và khối lượng sau khi đã xử lý đồng bộ lịch.
-    \item \textbf{Tính chính xác (Accuracy):} Giá trị số liệu phản ánh đúng thực tế khách quan của thị trường niêm yết, không bị sai lệch bởi lỗi đường truyền hay lỗi cào (Web Scraping). Các mức giá tài sản phải mang giá trị thực dương ($P_t > 0$) để đảm bảo điều kiện lấy logarit tự nhiên.
-    \item \textbf{Tính nhất quán (Consistency):} Dữ liệu không tồn tại mâu thuẫn giữa các tầng lưu trữ (Bronze, Silver, Gold). Đồng thời, giữa các bảng trong cơ sở dữ liệu DuckDB phải tuân thủ nghiêm ngặt tính toàn vẹn tham chiếu (Referential Integrity): mọi bản ghi trong bảng \texttt{fact\_timeseries} bắt buộc phải có khóa ngoại tương ứng trong các bảng chiều \texttt{dim\_date} và \texttt{dim\_indicator}.
-    \item \textbf{Tính hợp lệ (Validity):} Dữ liệu phải tuân thủ các quy tắc nghiệp vụ định trước (Business Rules) và các ràng buộc miền giá trị kinh tế (Domain Constraints), ví dụ: khối lượng giao dịch $V_t \ge 0$, lãi suất điều hành nằm trong khung biên độ chính sách $r \in [0\%, 25\%]$.
-    \item \textbf{Tính duy nhất (Uniqueness):} Mỗi quan sát trên trục thời gian là duy nhất; không tồn tại hai bản ghi có cùng mốc ngày cho một mã tài sản ($\text{Duplicate Rate} = 0,00\%$).
-    \item \textbf{Tính kịp thời và liên tục thời gian (Timeliness \& Temporal Continuity):} Trục thời gian phải được sắp xếp tăng đơn điệu ($t_{k} > t_{k-1}$), đảm bảo trật tự nhân quả thời gian và ngăn ngừa triệt để lỗi sử dụng dữ liệu tương lai (\textit{No Look-ahead bias}). Khoảng cách giữa các phiên giao dịch không được đứt gãy bất thường ($\Delta t \le 10$ ngày liên tục).
-\end{enumerate}
-
-Về mặt toán học, giả sử tập dữ liệu chuỗi thời gian được biểu diễn dưới dạng ma trận quan sát $\mathbf{X} \in \mathbb{R}^{T \times K}$, trong đó $T$ là số mốc thời gian và $K$ là số biến số thuộc tính. Một hợp đồng dữ liệu (Data Contract) $\mathcal{C} = \{\psi_1, \psi_2, \dots, \psi_M\}$ được định nghĩa là một tập hợp gồm $M$ hàm vị từ kiểm tra:
-\begin{equation}
-\psi_i: \mathbf{X} \longrightarrow \{0, 1\}, \quad \forall i \in \{1, 2, \dots, M\}
-\end{equation}
-Trong đó $\psi_i(\mathbf{X}) = 1$ nếu tập dữ liệu thỏa mãn quy tắc thứ $i$, và $\psi_i(\mathbf{X}) = 0$ nếu phát hiện vi phạm. Trạng thái toàn vẹn chất lượng của tập dữ liệu đạt chuẩn (Passed) khi và chỉ khi thỏa mãn đồng thời toàn bộ các vị từ:
-\begin{equation}
-\Phi(\mathbf{X}) = \bigwedge_{i=1}^M \psi_i(\mathbf{X}) = \prod_{i=1}^M \psi_i(\mathbf{X}) = 1
-\end{equation}
-Nếu tồn tại bất kỳ $j$ sao cho $\psi_j(\mathbf{X}) = 0$, hệ thống quản trị dữ liệu sẽ lập tức chặn đứng luồng xử lý (Fail-fast), ghi nhận tập các bản ghi vi phạm $\mathcal{E}_j = \{\mathbf{x}_t \in \mathbf{X} \mid \neg \psi_j(\mathbf{x}_t)\}$ và từ chối cấp chứng nhận chất lượng cho tập dữ liệu đó \cite{redman2001}.
-
-\subsection{Khung kiểm định khai báo (Declarative Validation) với Pandera}
-Trong thực tiễn kỹ nghệ dữ liệu truyền thống, các lập trình viên thường viết các câu lệnh kiểm tra thủ công dạng mệnh lệnh:
-\begin{lstlisting}[language=Python]
-assert df['close'].min() > 0, "Gia khong duoc am"
-assert df['date'].is_monotonic_increasing, "Loi trat tu thoi gian"
-\end{lstlisting}
-Cách tiếp cận này bộc lộ ba hạn chế nghiêm trọng khi triển khai trên hệ thống quy mô lớn: (1) Mã kiểm tra bị phân mảnh rải rác, không có lược đồ trung tâm; (2) Khi gặp lỗi đầu tiên, chương trình dừng đột ngột mà không quét tiếp để tổng hợp toàn bộ các vi phạm khác; (3) Không có khả năng tự động ép kiểu và không hỗ trợ xuất báo cáo kiểm toán định lượng theo chuẩn CI/CD.
-
-Để khắc phục triệt để, chuyên đề Phần 2 sử dụng phương pháp \textbf{kiểm định khai báo } thông qua thư viện \textbf{Pandera} \cite{bantilan2020}. Pandera cho phép tách bạch hoàn toàn định nghĩa hợp đồng dữ liệu ra khỏi luồng xử lý nghiệp vụ:
-\begin{itemize}
-    \item \textbf{Cơ chế ép kiểu mềm dẻo (\texttt{coerce=True}):} Tự động đối chiếu và chuyển đổi kiểu dữ liệu giữa các môi trường lưu trữ (như kiểu \texttt{int32} trả về từ DuckDB sang kiểu số nguyên chuẩn của Pandas), giúp ngăn ngừa các lỗi không tương thích hệ thống.
-    \item \textbf{Kiểm định phân phối và miền giá trị (Value Domain Checks):} Thiết lập các điều kiện biên chặt chẽ thông qua các hàm vị từ \texttt{pa.Check.greater\_than}, \texttt{pa.Check.in\_range}, loại trừ hoàn toàn các giá trị vô cực ($\pm \infty$) sinh ra từ phép chia cho 0.
-    \item \textbf{Kiểm định đa dòng và chuỗi thời gian (Wide \& Temporal Checks):} Hỗ trợ viết các hàm kiểm tra logic phức tạp trên toàn bộ Series dữ liệu, như kiểm tra tính đơn điệu tăng dần của trục thời gian (\texttt{s.is\_monotonic\_increasing}), tính duy nhất của mốc ngày (\texttt{\textasciitilde s.duplicated()}), và phát hiện lỗ hổng chuỗi ngày (\texttt{s.diff() <= Timedelta(days=10)}).
-\end{itemize}
-
-\section{Cổng kiểm soát chất lượng (Quality Gate) và dòng chảy dữ liệu (Data Lineage)}
-
-\subsection{Vị trí chiến lược của Cổng kiểm soát chất lượng trong Data Lifecycle}
-Trong hệ thống phân tích chuỗi thời gian tài chính đa biến, sai số từ dữ liệu thô (như giá âm, chia cho 0, trùng lặp mốc ngày, hoặc lệch pha lịch nghỉ lễ giữa các quốc gia) nếu không được phát hiện và ngăn chặn tại nguồn sẽ âm thầm lan truyền qua các tầng phân tích tiếp theo. Hậu quả là làm suy biến ma trận hiệp phương sai của mô hình Tự hồi quy Vectơ (Phần 5), làm méo mó các giá trị kiểm định tính dừng ADF/KPSS (Phần 3).
-
-Chuyên đề Phần 2 đóng vai trò là  \textbf{ kiểm soát chất lượng} tại giữa tầng lưu trữ kiến trúc Lakehouse \cite{armbrust2021} (tầng Silver định dạng Apache Parquet và tầng Gold cơ sở dữ liệu DuckDB \cite{raasveldt2019}) và tầng ứng dụng phân tích chuyên sâu (Phần 3 đến Phần 8). Mọi tệp dữ liệu sau khi được trích xuất và làm sạch ở tầng Silver hoặc nạp vào CSDL DuckDB Gold đều phải chịu sự kiểm định của Pandera. Dữ liệu chỉ được phép bàn giao khi và chỉ khi đạt trạng thái \textbf{100\% PASSED} trên toàn bộ các tiêu chí kiểm toán.
-
-\subsection{Sơ đồ dòng chảy dữ liệu (Data Lineage)}
-Hình \ref{fig:data_lineage} phác họa dòng chảy dữ liệu xuyên suốt hệ thống, làm rõ vị trí Cổng kiểm soát chất lượng của Phần 2:
-
-\begin{figure}[H]
-\centering
-{\small
-\begin{verbatim}
-[Nguon API: vnstock, yfinance, FRED]
-                 |
-                 v
-      +--------------------+
-      |  01_bronze (CSV)   | -> Luu tru nguyen ban du lieu tho (2015--2024)
-      +--------------------+
-                 |
-                 v (Clean, Forward-fill Calendar Align, Log-return)
-      +--------------------+
-      | 02_silver (Parquet)| -> VNINDEX, SP500, OIL, US10Y, DXY, market_daily...
-      +--------------------+
-                 |
-                 v (Star Schema Ingestion: DDL schema.sql)
-      +--------------------+
-      | 03_gold (DuckDB)   | -> fact_timeseries (12.914 ban ghi)
-      +--------------------+
-                 |
-                 v [QUALITY GATE]
-  +--------------------------------------------------------------+
-  |                      DATA GOVERNANCE                         |
-  |  - 18 schema rules (schemas.py)                              |
-  |  - Automatic audition (quality_check.py)                     |
-  |  - Automatic test (tests/test_data_governance.py)            |
-  +--------------------------------------------------------------+
-                 | (100% PASSED)
-                 v
-      +----------------------------------------------------------+
-      | BAN GIAO CHO CAC CHUYEN DE TIEP THEO:                    |
-      | -> Phan 3: Kiem dinh tinh dung (ADF, KPSS, Johansen)     |
-      | -> Phan 4: Phan ra xu the mua vu STL & Chow test         |
-      | -> Phan 5: Mo hinh VAR/VECM & Granger Causality          |
-      | -> Phan 6: Bieu do nen OHLCV & Phan tich bien dong       |
-      | -> Phan 7: Mo phong kich ban Stress Testing              |
-      | -> Phan 8: Giao dien Web Dashboard tong hop (Streamlit)  |
-      +----------------------------------------------------------+
-\end{verbatim}
-}
-\caption{Sơ đồ dòng chảy dữ liệu (Data Lineage) và Cổng kiểm soát chất lượng Phần 2}
-\label{fig:data_lineage}
-\end{figure}
-
-\subsection{Cơ chế phòng chống sai số lan truyền (Cascade Error Prevention)}
-Nhờ có Cổng kiểm soát chất lượng Phần 2, hệ thống thiết lập được cơ chế \textbf{phòng chống sai số lan truyền} qua ba lớp rào chắn:
-\begin{enumerate}
-    \item \textit{Rào chắn cấp độ tệp (File-level Gate):} Đảm bảo từng tệp Parquet chuỗi tài sản độc lập không chứa giá trị bất thường trước khi thực hiện phép ghép nối đa biến.
-    \item \textit{Rào chắn cấp độ đồng bộ (Alignment Gate):} Đảm bảo tệp \texttt{market\_daily.parquet} sau phép Forward-fill đồng bộ lịch HOSE/NYSE không còn bất kỳ giá trị NaN nào, khoảng cách bước nhảy ngày không vượt quá 3 ngày (thứ Sáu đến thứ Hai).
-    \item \textit{Rào chắn cấp độ cơ sở dữ liệu (Database-level Gate):} Kiểm tra toàn vẹn bảng Fact của DuckDB, đảm bảo toàn bộ 12.914 dòng đều khớp nối chính xác với danh mục chỉ số và bảng lịch ngày, khẳng định không có bản ghi mồ côi (Zero orphaned records).
-\end{enumerate}
-
-\section{Thiết kế hợp đồng dữ liệu Pandera và bài học từ tư duy ban đầu}
-
-Khi bắt đầu xây dựng bộ quy tắc kiểm định chất lượng bằng Pandera, người thực hiện đã khởi tạo các giả định kiểm tra dựa trên \textbf{tư duy đơn giản}. Tuy nhiên, khi đưa bộ quy tắc sơ khai này vào kiểm thử thực tế trên toàn bộ 10 năm dữ liệu lịch sử (2015--2024), hệ thống kiểm toán tự động đã lập tức báo lỗi \textbf{FAILED trên 5/8 tập dữ liệu}. Quá trình điều tra và truy vết nguyên nhân gốc đã mang lại ba bài học về bản chất của dữ liệu tài chính thực tế:
-
-\subsection{1. Sai lầm về biên độ dao động lợi suất thị trường (Return Bounds)}
-\begin{itemize}
-    \item \textbf{Tư duy ban đầu:} Người thực hiện giả định rằng tỷ suất sinh lời logarit theo ngày ($\text{log\_return} = \ln(P_t / P_{t-1})$) của mọi tài sản tài chính chỉ dao động quanh mức thông thường, nên đã gán cứng ngưỡng chặn kiểm tra là $[-35\%, +35\%]$ cho tất cả các chuỗi. Căn cứ đưa ra là thị trường chứng khoán Việt Nam (HOSE) có biên độ dao động trần/sàn tối đa là $\pm 7\%$/ngày, và thị trường Mỹ (S\&P 500) hiếm khi có phiên biến động vượt quá $\pm 20\%$.
-    \item \textbf{Thực tế dữ liệu \& Lỗi phát sinh:} Bộ quy tắc ban đầu lập tức đánh trượt hai tệp dữ liệu quan trọng là \texttt{OIL\_WTI\_clean.parquet} và \texttt{US10Y\_clean.parquet}:
-    \begin{enumerate}
-        \item \textit{Dầu thô WTI (OIL\_WTI):} Vào ngày 20/04/2020, đại dịch Covid-19 làm tê liệt giao thương hàng không và vận tải toàn cầu, trong khi các bồn chứa dầu tại trung tâm Cushing (Oklahoma) cạn kiệt dung tích lưu trữ. Giá hợp đồng tương lai dầu WTI tại sàn NYMEX sụp đổ lịch sử, khiến tỷ suất sinh lời logarit trong phiên lao dốc kỷ lục \textbf{$-60,17\%$} ($\text{log\_return} = -0,601676$).
-        \item \textit{Lợi suất trái phiếu chính phủ Mỹ 10 năm (US10Y):} Bản chất của US10Y là một chuỗi tỷ lệ phần trăm (quanh mức 0,5\%--1,5\%). Khi lợi suất bật tăng mạnh từ 0,54\% lên 0,80\% vào giữa tháng 03/2020 do căng thẳng thanh khoản USD toàn cầu, tỷ lệ biến thiên tương đối theo ngày đạt tới \textbf{$+40,48\%$} ($\text{log\_return} = +0,404797$).
-    \end{enumerate}
-    \item \textbf{Hiệu chuẩn kỹ thuật:} Về mặt kinh tế lượng tài chính, theo Tsay (2010) \cite{tsay2010}, phân phối tỷ suất sinh lời của tài sản hàng hóa và lãi suất thường có hiện tượng đuôi dày (Fat Tails) và xảy ra các biến cố cực đoan với xác suất cao hơn nhiều so với giả định phân phối chuẩn. Các biến động trên không phải là số liệu dị biệt do lỗi kỹ thuật thu thập, mà là \textbf{các biến cố lớn và mang giá trị kinh tế kiệt quệ} với lịch sử tài chính thế giới. Nếu lọc bỏ hoặc ép phẳng các mốc này, toàn bộ phân tích kiểm định điểm gãy Chow Test ở Phần 4 và mô hình biến động ở Phần 5 sẽ bị sai lệch hoàn toàn. Do đó, nhóm đã hiệu chuẩn nới rộng biên độ kiểm định lên $[-75\%, +75\%]$ cho riêng hai chuỗi hàng hóa và lãi suất, vừa bao quát trọn vẹn cú sốc tháng 04/2020, vừa giữ vững năng lực phát hiện các lỗi tính toán chia cho 0 phi thực tế.
-\end{itemize}
-
-\subsection{2. Sai lầm về tính chất khuyết thiếu của các biến số có độ trễ (Lagged Nullability)}
-\begin{itemize}
-    \item \textbf{Tư duy ban đầu:} Với niềm tin rằng dữ liệu ở tầng Silver đã được làm sạch hoàn hảo thì tuyệt đối không được phép tồn tại bất kỳ giá trị khuyết nào, người thực hiện đã thiết lập ràng buộc \texttt{nullable=False} cho toàn bộ các cột trong tệp vĩ mô \texttt{macro\_monthly.parquet}.
-    \item \textbf{Thực tế dữ liệu \& Lỗi phát sinh:} Tệp vĩ mô bị Pandera báo lỗi vi phạm với tỷ lệ Null là 2,71\%.
-    \item \textbf{Nguyên nhân toán học:} Biến số lạm phát so với cùng kỳ năm trước ($\text{cpi\_yoy}$) được tính bằng công thức tỷ lệ thay đổi sau 12 tháng:
-    \begin{equation}
-    \text{CPI\_YoY}_t = \left(\frac{\text{CPI}_t}{\text{CPI}_{t-12}} - 1\right) \times 100\%
-    \end{equation}
-    Theo Hamilton (1994) \cite{hamilton1994}, trong các mô hình chuỗi thời gian có độ trễ bậc $p$, việc mất đi $p$ quan sát đầu tiên của mẫu để làm mốc khởi tạo là một tất yếu toán học. Do tập dữ liệu lịch sử bắt đầu chính xác từ tháng 01/2015, \textbf{bắt buộc 12 tháng đầu tiên của năm 2015 phải mang giá trị \texttt{NaN}} vì không có mốc dữ liệu của năm 2014 để so sánh. Tương tự, các biến lấy sai phân bậc 1 theo tháng như $\text{cpi\_mom}$ và $\text{fedfunds\_diff}$ bắt buộc phải mang giá trị \texttt{NaN} ở tháng đầu tiên (01/2015).
-    \item \textbf{Hiệu chuẩn kỹ thuật:} Nhóm đã hiệu chuẩn hợp đồng dữ liệu bằng cách cấu hình \texttt{nullable=True} cho các cột biến phái sinh trễ, đồng thời bổ sung kiểm tra kép: với các bản ghi không mang giá trị Null, bắt buộc phải thỏa mãn ràng buộc biên độ kinh tế vĩ mô hợp lý (ví dụ: lạm phát năm $\text{cpi\_yoy} \in [-5\%, +30\%]$).
-\end{itemize}
-
-\subsection{3. Sai lầm về kiểu dữ liệu DuckDB và ngoại lệ toán học của lãi suất Fed Funds}
-\begin{itemize}
-    \item \textbf{Tư duy ban đầu:} Lược đồ kiểm tra ép kiểu cứng trường khóa ngày \texttt{date\_key} phải là \texttt{int64}, và bắt buộc trường \texttt{log\_value} của bảng Fact trung tâm không được phép Null (\texttt{nullable=False}).
-    \item \textbf{Thực tế dữ liệu \& Lỗi phát sinh:} Pandera báo lỗi không khớp kiểu (\textit{expected int64, got int32}) do phương thức \texttt{fetchdf()} của DuckDB trích xuất trường \texttt{CAST(... AS INT)} dưới dạng số nguyên 32-bit. Đồng thời, hệ thống phát hiện chính xác \textbf{120 bản ghi có \texttt{log\_value} bị Null}.
-    \item \textbf{Nguyên nhân kinh tế \& Hiệu chuẩn kỹ thuật:} Trong thời kỳ đại dịch Covid-19 bùng phát (2020--2021), Cục Dự trữ Liên bang Mỹ (Fed) đã hạ khẩn cấp lãi suất điều hành Fed Funds về biên độ 0\%--0,25\%, trong đó mức lãi suất thực tế bình quân tháng có thời điểm chạm đáy 0,05\%. Trong giải tích toán học, giá trị logarit tự nhiên của một số tiệm cận 0 sẽ phân kỳ về âm vô cực:
-    \begin{equation}
-    \lim_{x \to 0^+} \ln(x) = -\infty
-    \end{equation}
-    Nếu cố tình tính $\ln(0,05\%)$, giá trị thu được sẽ là một con số âm rất lớn hoặc $-\infty$, làm suy biến thuật toán ma trận của mô hình VAR. Do đó, kỹ sư nạp dữ liệu ở Phần 1 đã chủ động gán \texttt{NULL} cho \texttt{log\_value} của 120 dòng chỉ số \texttt{FEDFUNDS}. Nhóm Data Governance đã hiệu chuẩn lại hợp đồng bằng cách kích hoạt thuộc tính \texttt{coerce=True} cho trường \texttt{date\_key} và cho phép \texttt{log\_value: nullable=True}.
-\end{itemize}
-
-\section{Danh mục chuẩn hóa 18 quy tắc kiểm định Schema}
-
-Sau quá trình hiệu chuẩn và đối soát chặt chẽ với dữ liệu thực tế, bộ 18 quy tắc kiểm định dữ liệu được chuẩn hóa thành 4 nhóm logic như trình bày trong Bảng \ref{tab:18_rules}:
-
-\begin{table}[H]
-\centering
-\small
-\caption{Danh mục 18 quy tắc kiểm định hợp đồng dữ liệu (Data Validation Schema Contracts)}
-\label{tab:18_rules}
-\begin{tabularx}{\textwidth}{c>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4cm}>{\raggedright\arraybackslash}X}
-\toprule
-\textbf{STT} & \textbf{Tên quy tắc} & \textbf{Cấu hình \& Ngưỡng logic} & \textbf{Cơ sở lý luận \& Ý nghĩa nghiệp vụ} \\
-\midrule
-\multicolumn{4}{l}{\textit{\textbf{Nhóm 1: Ràng buộc cấu trúc \& Định dạng dữ liệu (Schema \& Data Types)}}} \\
-Rule 1 & Định danh thời gian & \texttt{date: DateTime, nullable=False} & Thời gian là trục liên kết. \\
-Rule 2 & Giá trị chỉ số gốc & \texttt{close: Float64, nullable=False} & Không để thất thoát giá trị tài sản quan sát. \\
-Rule 3 & Tỷ suất sinh lời & \texttt{daily\_return, log\_return: Float64} & Chuẩn hóa số thực cho ma trận tính toán ở P3, P5. \\
-Rule 4 & Khối lượng giao dịch & \texttt{volume: Int64, nullable=True} & Chấp nhận Null ở chuỗi vĩ mô, nguyên ở cổ phiếu. \\
-Rule 5 & Khóa ngày Star Schema & \texttt{date\_key: Int (YYYYMMDD), coerce=True} & Đồng bộ kiểu int32/int64 giữa DuckDB và Pandas. \\
-\midrule
-\multicolumn{4}{l}{\textit{\textbf{Nhóm 2: Ràng buộc miền giá trị logic kinh tế (Value Domain Constraints)}}} \\
-Rule 6 & Chặn giá trị âm & \texttt{close > 0, raw\_value > 0} & Giá tài sản bắt buộc $>0$, ngăn lỗi tính $\ln(P_t)$. \\
-Rule 7 & Khối lượng không âm & \texttt{volume >= 0} & Khối lượng khớp lệnh trên HOSE không thể âm. \\
-Rule 8 & Biên độ lợi suất thực & $\text{log\_return} \in [-75\%, +75\%]$ & Bao quát cú sốc Dầu WTI ($-60,2\%$) và US10Y ($+40,5\%$). \\
-Rule 9 & Miền giá trị lãi suất & $\text{US10Y, FEDFUNDS} \in [0\%, 25\%]$ & Phù hợp khung điều hành chính sách tiền tệ thực tế. \\
-Rule 10 & Chỉ số vĩ mô CPI/INDPRO & $\text{cpi, indpro} \in [50, 500]$ & Ràng buộc theo quy chuẩn của Cục Thống kê Mỹ. \\
-Rule 11 & Ràng buộc lạm phát năm & $\text{cpi\_yoy} \in [-5\%, +30\%]$ (Nullable) & Cho phép Null 12 tháng đầu do độ trễ 1 năm. \\
-\midrule
-\multicolumn{4}{l}{\textit{\textbf{Nhóm 3: Kiểm soát tính toàn vẹn \& Liên tục thời gian (Temporal Continuity)}}} \\
-Rule 12 & Tính duy nhất mốc ngày & \texttt{\textasciitilde s.duplicated()} trên cột \texttt{date} & Mỗi ngày chỉ có đúng 1 dòng, loại trừ trùng cào. \\
-Rule 13 & Tính đơn điệu thời gian & \texttt{s.is\_monotonic\_increasing = True} & Thời gian luôn tiến về trước (No Look-ahead bias). \\
-Rule 14 & Phạm vi nghiên cứu & $2015\text{-}01\text{-}01 \le \text{date} \le 2024\text{-}12\text{-}31$ & Khóa đúng phạm vi 10 năm nghiên cứu đề tài. \\
-Rule 15 & Phát hiện lỗ hổng ngày & $\Delta(\text{date}) \le 10$ ngày liên tiếp & Gap detection: phát hiện đứt gãy cào dữ liệu. \\
-\midrule
-\multicolumn{4}{l}{\textit{\textbf{Nhóm 4: Kiểm soát dữ liệu khuyết thiếu \& Toàn vẹn Star Schema (Integrity)}}} \\
-Rule 16 & Tỷ lệ Null sau ffill & $\text{Null Rate} = 0,00\%$ trên \texttt{market\_daily} & Xác nhận forward-fill đã lấp đầy ngày lệch HOSE/NYSE. \\
-Rule 17 & Loại trừ giá trị vô cực & \texttt{\textasciitilde s.isin([inf, -inf])} & Ngăn ngừa lỗi chia cho 0 khi tính tăng trưởng. \\
-Rule 18 & Toàn vẹn tham chiếu & \texttt{indicator\_key} $\in 8$ mã đăng ký & 12.914 dòng Fact liên kết trọn vẹn với bảng Chiều. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-Đoạn mã Python trong Listing \ref{lst:pandera_schemas} minh họa cách thức cài đặt hợp đồng dữ liệu Pandera cho bảng Fact của DuckDB trong tệp \texttt{src/02\_data\_governance/schemas.py}:
-
-\begin{lstlisting}[language=Python, caption={Đoạn mã định nghĩa hợp đồng FactTimeSeriesSchema bằng Pandera}, label={lst:pandera_schemas}]
-import pandera.polars as pa
-import pandera as pa
-from pandera import Column, Check, DataFrameSchema
-
-FactTimeSeriesSchema = DataFrameSchema(
-    columns={
-        "date_key": Column(int, Check.in_range(20150101, 20241231), coerce=True),
-        "indicator_key": Column(str, Check.isin([
-            "VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "CPI", "FEDFUNDS", "INDPRO"
-        ])),
-        "raw_value": Column(float, Check.greater_than(0), nullable=False),
-        "log_value": Column(float, nullable=True),  # Cho phep Null o FEDFUNDS ~ 0%
-        "daily_return": Column(float, nullable=True),
-        "log_return": Column(float, Check.in_range(-0.75, 0.75), nullable=True),
-        "volume": Column(float, Check.greater_than_or_equal_to(0), nullable=True, coerce=True),
-    },
-    strict=False,
-    checks=[
-        Check(lambda df: ~df.duplicated(subset=["date_key", "indicator_key"]),
-              error="Trung lap khoa chinh (date_key, indicator_key)"),
-    ]
-)
-\end{lstlisting}
-
-\section{Data Dictionary và Data Catalog}
-
-Để các thành viên phụ trách các mô hình kinh tế lượng ở các phần sau có đầy đủ ngữ cảnh về ý nghĩa kinh tế và đơn vị tính của từng biến số, chuyên đề Phần 2 đã đóng gói tài liệu Từ điển dữ liệu chuẩn hóa tại \texttt{src/02\_data\_governance/data\_dictionary.md}. Dữ liệu được thu thập từ các cổng dữ liệu chính thức gồm cơ sở dữ liệu kinh tế FRED St. Louis \cite{fred2024}, cổng dữ liệu thị trường Yahoo Finance \cite{yfinance2024} và thư viện chứng khoán Việt Nam \texttt{vnstock} \cite{vnstock2024}. Bảng \ref{tab:data_catalog_p2} tổng hợp danh mục 8 chỉ số theo dõi cùng ý nghĩa kinh tế, và Bảng \ref{tab:dict_market_daily} mô tả chi tiết các thuộc tính của tệp đồng bộ \texttt{market\_daily.parquet}:
-
-\begin{table}[H]
-\centering
-\small
-\caption{Data Catalog: Danh mục 8 chỉ số theo dõi}
-\label{tab:data_catalog_p2}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{1.6cm}>{\raggedright\arraybackslash}p{2cm}>{\raggedright\arraybackslash}X}
-\toprule
-\textbf{Mã chỉ số} & \textbf{Tên đầy đủ} & \textbf{Tần suất} & \textbf{Đơn vị} & \textbf{Ý nghĩa kinh tế đối với thị trường Việt Nam} \\
-\midrule
-\texttt{VNINDEX}   & Chỉ số VN-Index & Hàng ngày & Điểm & Biến phụ thuộc mục tiêu, phản ánh sức khỏe TTCK VN. \\
-\texttt{SP500}     & S\&P 500 (\texttt{\textasciicircum GSPC}) & Hàng ngày & Điểm & Đại diện dòng vốn thị trường quốc tế. \\
-\texttt{OIL\_WTI}  & Dầu thô WTI (\texttt{CL=F}) & Hàng ngày & USD/thùng & Chi phí nhiên liệu đầu vào; tác động nhóm dầu khí HOSE. \\
-\texttt{US10Y}     & Lợi suất TPCP Mỹ 10Y & Hàng ngày & \%/năm & Lãi suất phi rủi ro quốc tế; kích hoạt dòng vốn FII. \\
-\texttt{DXY}       & Dollar Index & Hàng ngày & Điểm & Sức mạnh USD; gây áp lực tỷ giá USD/VND và dự trữ SBV. \\
-\texttt{CPI}       & Chỉ số giá tiêu dùng Mỹ & Hàng tháng & Điểm & Thước đo lạm phát lõi; định hướng chính sách của Fed. \\
-\texttt{FEDFUNDS}  & Lãi suất Fed Funds & Hàng tháng & \%/năm & Lãi suất chính sách định hình chi phí vốn toàn cầu. \\
-\texttt{INDPRO}    & Sản xuất công nghiệp Mỹ & Hàng tháng & Điểm & Đo lường hoạt động sản xuất thực và chu kỳ kinh tế. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\begin{table}[H]
-\centering
-\small
-\caption{Từ điển dữ liệu (Data Dictionary) cho tệp đồng bộ \texttt{market\_daily.parquet}}
-\label{tab:dict_market_daily}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}p{2.2cm}>{\centering\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}X}
-\toprule
-\textbf{Tên trường} & \textbf{Kiểu dữ liệu} & \textbf{Nullable} & \textbf{Mô tả nghiệp vụ \& Quy tắc tính toán} \\
-\midrule
-\texttt{date} & \texttt{datetime64[ns]} & False & Ngày giao dịch chuẩn Mon--Fri (2.608 ngày quan sát). \\
-\texttt{close\_vnindex} & \texttt{float64} & False & Giá đóng cửa VN-Index (áp dụng ffill các ngày nghỉ HOSE). \\
-\texttt{close\_sp500} & \texttt{float64} & False & Giá đóng cửa S\&P 500 (áp dụng ffill các ngày nghỉ NYSE). \\
-\texttt{close\_oil\_wti} & \texttt{float64} & False & Giá thanh toán dầu WTI (USD/thùng). \\
-\texttt{close\_us10y} & \texttt{float64} & False & Lợi suất trái phiếu chính phủ Mỹ 10 năm (\%/năm). \\
-\texttt{close\_dxy} & \texttt{float64} & False & Giá trị chỉ số Dollar Index. \\
-\texttt{ret\_vnindex} & \texttt{float64} & False & Lợi suất logarit ngày: $\ln(P_{t} / P_{t-1})$. \\
-\texttt{ret\_sp500} & \texttt{float64} & False & Lợi suất logarit ngày S\&P 500. \\
-\texttt{ret\_oil\_wti} & \texttt{float64} & False & Lợi suất logarit ngày Dầu WTI ($\in [-75\%, +75\%]$). \\
-\texttt{ret\_us10y} & \texttt{float64} & False & Lợi suất logarit ngày US10Y ($\in [-75\%, +75\%]$). \\
-\texttt{ret\_dxy} & \texttt{float64} & False & Lợi suất logarit ngày Dollar Index. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\section{Kết quả kiểm toán chất lượng dữ liệu}
-
-Toàn bộ quy trình kiểm toán tự động được kích hoạt thông qua script:
-\begin{lstlisting}[language=bash]
-uv run python src/02_data_governance/quality_check.py
-\end{lstlisting}
-
-Bảng \ref{tab:audit_results} tổng hợp kết quả kiểm toán định lượng thực tế trên toàn bộ 8 chuỗi số liệu tầng Silver và bảng Fact tầng Gold:
-
-\begin{table}[H]
-\centering
-\small
-\caption{Báo cáo kiểm toán chất lượng dữ liệu thực tế (Data Quality Audit Report)}
-\label{tab:audit_results}
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm}rr>{\centering\arraybackslash}p{2cm}>{\raggedright\arraybackslash}X}
-\toprule
-\textbf{Tập dữ liệu kiểm tra} & \textbf{Số dòng} & \textbf{Tỷ lệ Null} & \textbf{Trạng thái} & \textbf{Chi tiết kiểm toán thực nghiệm} \\
-\midrule
-\texttt{VNINDEX\_clean.parquet}   & 2.499  & 0,00\% & \textbf{PASSED} & Giá min: 521,88 --- max: 1.528,57 điểm \\
-\texttt{SP500\_clean.parquet}     & 2.515  & 0,00\% & \textbf{PASSED} & Giá min: 1.829,08 --- max: 6.090,27 điểm \\
-\texttt{OIL\_WTI\_clean.parquet}  & 2.512  & 0,00\% & \textbf{PASSED} & Giá min: 10,01 --- max: 123,70 USD/thùng \\
-\texttt{US10Y\_clean.parquet}     & 2.514  & 0,00\% & \textbf{PASSED} & Lãi suất min: 0,50\% --- max: 4,99\% \\
-\texttt{DXY\_clean.parquet}       & 2.514  & 0,00\% & \textbf{PASSED} & Chỉ số min: 88,59 --- max: 114,11 điểm \\
-\texttt{market\_daily.parquet}    & 2.608  & 0,00\% & \textbf{PASSED} & Đồng bộ 5 chỉ số; bước nhảy tối đa 3 ngày \\
-\texttt{macro\_monthly.parquet}   & 120    & 0,00\% & \textbf{PASSED} & Đủ 120 tháng (2015-01 đến 2024-12) \\
-\texttt{fact\_timeseries (DuckDB)} & 12.914 & 0,00\% & \textbf{PASSED} & Toàn vẹn Star Schema; 0 bản ghi mồ côi \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\section{Phát hiện ngoại lai động bằng Rolling Hampel Filter và phân loại cú sốc}
-
-\subsection{Hạn chế của Z-score cổ điển và ưu thế của Hampel Filter}
-Trong chuỗi thời gian tài chính, phương pháp kiểm tra ngoại lai truyền thống dựa trên độ lệch chuẩn Z-score ($Z_t = (x_t - \mu) / \sigma$) bộc lộ hạn chế nghiêm trọng: khi xuất hiện các biến cố cực đoan (Black Swan events), chính các điểm dữ liệu dị biệt này sẽ kéo lệch giá trị trung bình mẫu $\mu$ và làm phình to độ lệch chuẩn $\sigma$ (hiệu ứng Masking và Swamping). Kết quả là dải ngưỡng $3\sigma$ bị giãn rộng nhân tạo, khiến thuật toán bỏ sót các điểm bất thường khác.
-
-Để khắc phục, chuyên đề Phần 2 đã lập trình module \texttt{src/02\_data\_governance/outlier\_detector.py} triển khai thuật toán \textbf{Rolling Hampel Filter} dựa trên thống kê kháng nhiễu (Robust Statistics):
-\begin{enumerate}
-    \item Thay thế trung bình $\mu_t$ bằng \textbf{Trung vị trượt (Rolling Median)} $\tilde{x}_t = \text{median}(x_{t-k \dots t+k})$.
-    \item Thay thế độ lệch chuẩn $\sigma_t$ bằng \textbf{Độ lệch tuyệt đối trung vị (MAD)}:
-    \begin{equation}
-    \text{MAD}_t = 1,4826 \times \text{median}\left(\left|x_{t-k \dots t+k} - \tilde{x}_t\right|\right)
-    \end{equation}
-    Trong đó, hệ số $1,4826 = 1 / \Phi^{-1}(0,75)$ đảm bảo tính nhất quán tiệm cận với phân phối chuẩn $\mathcal{N}(0, 1)$.
-    \item Dải ngưỡng tin cậy động được xác định:
-    \begin{equation}
-    \text{Lower\_Bound}_t = \tilde{x}_t - 3 \times \text{MAD}_t, \qquad \text{Upper\_Bound}_t = \tilde{x}_t + 3 \times \text{MAD}_t
-    \end{equation}
-\end{enumerate}
-Thuật toán có Điểm đổ vỡ (Breakdown Point) đạt $50\%$ (so với $0\%$ của Z-score cổ điển), cho phép định vị chuẩn xác các điểm cực trị mà không bị méo mó thang đo.
-
-\subsection{Triết lý quản trị: Gắn cờ OutlierFlag thay vì xóa bỏ dữ liệu}
-Trong phân tích tài chính, các biến cố cực đoan như giá dầu thô WTI âm vào tháng 04/2020 hay lợi suất trái phiếu Mỹ US10Y bật tăng mạnh vào tháng 03/2020 là \textbf{các cú sốc kinh tế thực sự (Economic Shocks)}, phản ánh sự kiện lịch sử sống còn của thị trường. Nếu tự ý xóa bỏ các dòng này, mô hình sẽ bị mất đi thông tin quý giá nhất về rủi ro đuôi (Tail Risk) và làm sai lệch kiểm định điểm gãy cấu trúc (Chow test ở Phần 4) cũng như mô phỏng rủi ro (Phần 5 và Phần 7).
-
-Do đó, hệ thống cài đặt hàm \texttt{classify\_anomaly\_reason} nhằm phân loại chính xác nguyên nhân và chỉ gắn cờ $\texttt{OutlierFlag} = 1$ để phục vụ phân tích phía sau mà giữ nguyên vẹn dữ liệu trong tập huấn luyện. Bảng \ref{tab:hampel_outliers} tổng hợp kết quả quét ngoại lai trên 5 chuỗi tài chính:
-
-\begin{table}[H]
-\centering
-\small
-\caption{Kết quả phát hiện ngoại lai động qua Rolling Hampel Filter (Cửa sổ 30 phiên, $3\times\text{MAD}$)}
-\label{tab:hampel_outliers}
-\begin{tabularx}{\textwidth}{lrr>{\raggedright\arraybackslash}X}
-\toprule
-\textbf{Chuỗi tài sản} & \textbf{Tổng số phiên} & \textbf{Số ngoại lai (\%)} & \textbf{Cú sốc kinh tế tiêu biểu được gắn nhãn} \\
-\midrule
-\texttt{VNINDEX} & 2.499 & 72 (2,88\%) & 28/01/2021 ($-6,91\%$), 09/03/2020 (Covid-19: $-6,48\%$), 23/03/2020 ($-6,27\%$) \\
-\texttt{SP500}   & 2.515 & 54 (2,15\%) & 11/06/2020 ($-6,08\%$), 10/11/2022 (Fed tăng lãi suất: $+5,40\%$), 26/12/2018 ($+4,84\%$) \\
-\texttt{OIL\_WTI} & 2.512 & 53 (2,11\%) & \textbf{21/04/2020 ($-60,17\%$ - Sụp đổ giá dầu WTI)}, 22/04/2020 ($+31,96\%$), 09/03/2020 ($-28,22\%$) \\
-\texttt{US10Y}   & 2.514 & 31 (1,23\%) & \textbf{10/03/2020 ($+40,48\%$ - Khủng hoảng thanh khoản USD)}, 09/03/2020 ($-34,70\%$), 09/11/2020 ($+15,55\%$) \\
-\texttt{DXY}     & 2.514 & 34 (1,35\%) & 03/12/2015 ($-2,40\%$), 24/06/2016 (Brexit: $+2,03\%$), 24/08/2015 ($-1,62\%$) \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\section{Trực quan hóa sức khỏe dữ liệu (Data Health Visualizations)}
-
-Nhằm đáp ứng yêu cầu cốt lõi của môn học về \textbf{Trực quan hóa dữ liệu chuẩn mực} (theo tiêu chuẩn Edward Tufte và Claus Wilke), chuyên đề Phần 2 đã xây dựng module \texttt{src/02\_data\_governance/visualize\_data\_health.py} sinh ra bộ ba đồ thị phân tích sức khỏe dữ liệu:
-
-\subsection{Biểu đồ 1: Ma trận dữ liệu khuyết thiếu (Missing Data Heatmap)}
-Hình \ref{fig:missing_matrix} minh chứng trực quan sự lệch pha ngày giao dịch giữa sàn HOSE (Việt Nam) và NYSE (Hoa Kỳ). Trước khi xử lý, mỗi chuỗi khuyết từ 94 đến 110 ngày làm việc do các kỳ nghỉ lễ riêng biệt (Tết Nguyên Đán, Quốc khánh, Thanksgiving, v.v.). Sau khi áp dụng thuật toán Forward-fill trên khung ngày làm việc chuẩn Mon--Fri, toàn bộ ma trận đạt tỷ lệ Null bằng $0,00\%$ mà không gây rò rỉ thông tin tương lai (\textit{No Look-ahead bias}).
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\textwidth]{deliverables/figures/02_data_governance/missing_matrix.png}
-\caption{Ma trận dữ liệu khuyết thiếu trước (a) và sau (b) khi đồng bộ lịch giao dịch bằng Forward-fill}
-\label{fig:missing_matrix}
-\end{figure}
-
-\subsection{Biểu đồ 2: Phân phối lợi suất theo năm (Yearly Return Distribution)}
-Hình \ref{fig:return_dist} là biểu đồ phân phối Violin kết hợp Boxplot cho tỷ suất sinh lời logarit theo ngày của VN-Index và S\&P 500 giai đoạn 10 năm (2015--2024). Biểu đồ chứng minh tính chất phi chuẩn (Non-Gaussian), hiện tượng đuôi dày (Fat-tailed) và gom cụm biến động (Volatility Clustering) rõ rệt vào các năm khủng hoảng 2020 (Covid-19) và 2022 (Fed thắt chặt chính sách tiền tệ và xung đột địa chính trị).
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\textwidth]{deliverables/figures/02_data_governance/return_distribution_yearly.png}
-\caption{Biểu đồ Violin thể hiện phân phối tỷ suất sinh lời ngày của VN-Index và S\&P 500 qua các năm}
-\label{fig:return_dist}
-\end{figure}
-
-\subsection{Biểu đồ 3: Dải băng trượt ngoại lai Rolling Hampel Filter (Ribbon Plot)}
-Hình \ref{fig:hampel_oil} minh họa cơ chế phát hiện ngoại lai động trên chuỗi Dầu thô WTI. Đường Trung vị trượt và dải băng $\pm 3\times\text{MAD}$ tự động co giãn linh hoạt theo biên độ thị trường. Điểm sụp đổ kỷ lục ngày 21/04/2020 ($\text{log\_return} = -60,17\%$) được đánh dấu bằng chấm đỏ, minh chứng đây là cú sốc kinh tế thực tế cần được gắn cờ $\texttt{OutlierFlag} = 1$.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.95\textwidth]{deliverables/figures/02_data_governance/hampel_oil_wti.png}
-\caption{Dải băng trượt ngoại lai Rolling Hampel Filter trên chuỗi tỷ suất sinh lời Dầu thô WTI (2015--2024)}
-\label{fig:hampel_oil}
-\end{figure}
-
-\section{Biên bản nghiệm thu chất lượng dữ liệu (Data Health Certificate)}
-
-Sau mỗi lần thực thi kiểm toán tự động, hệ thống tự động xuất bản Biên bản nghiệm thu chất lượng dữ liệu dưới hai định dạng tại thư mục \texttt{deliverables/}:
-\begin{itemize}
-    \item \textbf{Định dạng máy đọc JSON (\texttt{deliverables/data\_health\_report.json}):} Lưu trữ siêu dữ liệu phiên kiểm toán, thời gian thực thi, tác giả, trạng thái nghiệm thu (\texttt{VALIDATED}), tỷ lệ Null tổng thể ($0,00\%$), tính toàn vẹn khóa ngoại Star Schema ($100\%$) và chi tiết kiểm toán của từng tập dữ liệu phục vụ tích hợp CI/CD.
-    \item \textbf{Định dạng tài liệu Markdown (\texttt{deliverables/data\_health\_report.md}):} Trình bày bảng tổng hợp định lượng trực quan, sẵn sàng nhúng vào tài liệu dự án và hiển thị trên giao diện Dashboard ở Phần 8.
-\end{itemize}
-
-\section{Kiểm thử tự động và đảm bảo chất lượng chuyên đề Phần 2}
-Nhằm đảm bảo tính tái lập và độ tin cậy phần mềm khi nộp bài cho Giảng viên, chuyên đề Phần 2 đã xây dựng hệ thống kiểm thử tự động toàn diện gồm \textbf{12 ca kiểm thử} viết trong tệp \texttt{tests/test\_data\_governance.py} chạy bằng framework \texttt{pytest}.
-
-\subsection{Danh mục 12 ca kiểm thử chuyên đề Phần 2}
-\begin{enumerate}
-    \item \texttt{test\_governance\_directory\_and\_schemas}: Xác nhận module \texttt{src/02\_data\_governance/}, hợp đồng \texttt{schemas.py} và audit engine \texttt{quality\_check.py} sẵn sàng.
-    \item \texttt{test\_market\_individual\_series\_schema[VNINDEX]}: Kiểm tra chỉ số VN-Index: giá dương ($P_t > 0$), không trùng lặp ngày, trục thời gian tăng đơn điệu.
-    \item \texttt{test\_market\_individual\_series\_schema[SP500]}: Kiểm tra chỉ số chứng khoán Mỹ S\&P 500 thỏa mãn hợp đồng \texttt{MarketSeriesCleanSchema}.
-    \item \texttt{test\_market\_individual\_series\_schema[OIL\_WTI]}: Kiểm tra chuỗi giá dầu WTI, bao quát cú sốc biên độ ngày $-60,17\%$ tháng 04/2020.
-    \item \texttt{test\_market\_individual\_series\_schema[US10Y]}: Kiểm tra lợi suất TPCP Mỹ 10Y trong biên độ $0\% \le r \le 25\%$ và lợi suất ngày $+40,48\%$.
-    \item \texttt{test\_market\_individual\_series\_schema[DXY]}: Kiểm tra chỉ số sức mạnh Dollar Index.
-    \item \texttt{test\_calendar\_aligned\_market\_daily\_schema}: Kiểm tra tệp đồng bộ \texttt{market\_daily.parquet}, xác nhận tỷ lệ Null bằng 0,00\% và khoảng cách ngày tối đa $\le 10$ ngày.
-    \item \texttt{test\_macro\_monthly\_schema}: Kiểm tra tệp \texttt{macro\_monthly.parquet} có đủ 120 tháng quan sát và các biến vĩ mô thỏa mãn ràng buộc biên độ kinh tế.
-    \item \texttt{test\_gold\_fact\_timeseries\_schema}: Xác nhận bảng \texttt{fact\_timeseries} có hơn 12.000 dòng, đủ 8 chỉ số và giá trị gốc dương.
-    \item \texttt{test\_star\_schema\_referential\_integrity}: Kiểm tra toàn vẹn khóa ngoại (Referential Integrity) giữa bảng Fact và các bảng Chiều \texttt{dim\_date}, \texttt{dim\_indicator}, khẳng định \textbf{không có bản ghi mồ côi (Zero orphaned records)}.
-    \item \texttt{test\_rolling\_hampel\_outlier\_detection}: Kiểm tra thuật toán Rolling Hampel Filter định vị chính xác cú sốc Dầu WTI ngày 21/04/2020 và gắn cờ \texttt{OutlierFlag} thành công.
-    \item \texttt{test\_data\_health\_visualizations\_and\_json\_report}: Kiểm tra sự hiện hữu của đủ bộ ba biểu đồ chất lượng cao trong \texttt{deliverables/figures/02\_data\_governance/} và tính hợp lệ của biên bản nghiệm thu \texttt{deliverables/data\_health\_report.json}.
-\end{enumerate}
-
-\subsection{Kết quả thực thi kiểm thử thực tế}
-Khi chạy lệnh kiểm thử riêng chuyên đề Phần 2:
-\begin{lstlisting}[language=bash]
-python -m pytest tests/test_data_governance.py -v
-\end{lstlisting}
-
-Toàn bộ \textbf{12/12 ca kiểm thử đều vượt qua (Passed 100\%)} trong thời gian chỉ \textbf{1,06 giây}:
-
-\begin{lstlisting}[language=bash]
-tests/test_data_governance.py::test_governance_directory_and_schemas PASSED          [  8%]
-tests/test_data_governance.py::test_market_individual_series_schema[VNINDEX] PASSED [ 16%]
-tests/test_data_governance.py::test_market_individual_series_schema[SP500] PASSED   [ 25%]
-tests/test_data_governance.py::test_market_individual_series_schema[OIL_WTI] PASSED [ 33%]
-tests/test_data_governance.py::test_market_individual_series_schema[US10Y] PASSED   [ 41%]
-tests/test_data_governance.py::test_market_individual_series_schema[DXY] PASSED     [ 50%]
-tests/test_data_governance.py::test_calendar_aligned_market_daily_schema PASSED      [ 58%]
-tests/test_data_governance.py::test_macro_monthly_schema PASSED               [ 66%]
-tests/test_data_governance.py::test_gold_fact_timeseries_schema PASSED        [ 75%]
-tests/test_data_governance.py::test_star_schema_referential_integrity PASSED [ 83%]
-tests/test_data_governance.py::test_rolling_hampel_outlier_detection PASSED   [ 91%]
-tests/test_data_governance.py::test_data_health_visualizations_and_json_report PASSED [100%]
-============================== 12 passed in 1.06s ==============================
-\end{lstlisting}
-
+% ===========================================================================
+% CHUONG PHAN 2: QUAN TRI VA KIEM SOAT CHAT LUONG DU LIEU
+% ===========================================================================
+\input{deliverables/chapters/02_data_governance.tex}
 
 % ===========================================================================
-% CHUONG 3: CHI TIET CHUYEN MON PHAN 3: BIEN DOI DU LIEU, KIEM DINH TINH DUNG VA TRUC QUAN HOA CHAN DOAN
+% CHUONG PHAN 3: BIEN DOI DU LIEU & CHAN DOAN TINH DUNG
 % ===========================================================================
-
-\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 3: BIẾN ĐỔI DỮ LIỆU, KIỂM ĐỊNH TÍNH DỪNG VÀ TRỰC QUAN HÓA CHẨN ĐOÁN}
-
-\section{Bối cảnh nghiệp vụ và cơ sở lý thuyết toán học về tính dừng}
-
-\subsection{Bối cảnh nghiên cứu và vai trò phân hệ trong kiến trúc Lakehouse}
-Trong kiến trúc tổng thể của hệ thống Hồ Dữ liệu Đa tầng (Time-Series Medallion Lakehouse), phân hệ \textbf{Phần 3: Biến đổi Dữ liệu, Kiểm định Tính Dừng và Trực quan hóa Chẩn đoán} do sinh viên \textbf{Vũ Hoàng Dương (MSSV: 202416175)} trực tiếp phụ trách. Phân hệ đóng vai trò là \textbf{Bộ tiền xử lý toán - kinh tế lượng cốt lõi (Data Wrangling \& Transformation Engine)}, tiếp nhận tập dữ liệu sạch (\textit{Validated Gold Dataset}) đã qua kiểm soát chất lượng từ Phần 1 và Phần 2, thực thi các phép biến đổi toán học có kiểm soát, chạy kiểm định nghiệm đơn vị đối chiếu và bàn giao các chuỗi dừng $I(0)$ chuẩn hóa cho Mô hình Vector Autoregressive đa biến (Phần 5).
-
-Dữ liệu chuỗi thời gian tài chính và vĩ mô thực tế (như giá đóng cửa cổ phiếu VN-Index, S\&P 500, giá dầu thô WTI hay chỉ số giá tiêu dùng CPI) hầu hết đều mang đặc tính bất định: tồn tại xu thế trôi dạt dài hạn (Trend), phương sai bùng nổ theo quy mô giá trị và chứa các điểm gãy cấu trúc do khủng hoảng. Nếu đưa trực tiếp các chuỗi mức (Level Data) không dừng này vào các mô hình kinh tế lượng, toàn bộ các suy diễn thống kê sẽ bị vô hiệu hóa bởi hiện tượng hồi quy giả mạo. Vì vậy, xây dựng một pipeline tự động hóa các phép biến đổi toán học và thiết kế hệ thống trực quan hóa chẩn đoán trực quan là yêu cầu kỹ thuật sống còn của toàn bộ dự án.
-
-\subsection{Bản chất toán học của Quá trình Dừng (Stationary Process)}
-Trong lý thuyết xác suất và thống kê chuỗi thời gian \cite{hamilton1994, tsay2010}, một chuỗi số liệu ngẫu nhiên $\{X_t\}_{t=-\infty}^{+\infty}$ được phân loại dựa trên tính bất biến theo thời gian của phân phối xác suất:
-
-\begin{enumerate}
-    \item \textbf{Dừng nghiêm ngặt (Strict Stationarity):} Một chuỗi thời gian được gọi là dừng nghiêm ngặt nếu phân phối xác suất đồng thời của mọi tập con $k$ biến quan sát bất kỳ $\{X_{t_1}, X_{t_2}, \dots, X_{t_k}\}$ bất biến dưới phép tịnh tiến thời gian:
-    \begin{equation}
-    F_{X_{t_1}, \dots, X_{t_k}}(x_1, \dots, x_k) = F_{X_{t_1+h}, \dots, X_{t_k+h}}(x_1, \dots, x_k), \quad \forall k \ge 1, \; \forall h, t_1, \dots, t_k \in \mathbb{Z}
-    \end{equation}
-    Điều kiện này đòi hỏi toàn bộ các mô-men phân phối (kỳ vọng, phương sai, độ xiên Skewness, độ nhọn Kurtosis) ở mọi bậc phải cố định vĩnh viễn theo thời gian. Đây là giả định quá ngặt nghèo và hầu như không bao giờ thỏa mãn đối với chuỗi số liệu tài chính thực tế.
-
-    \item \textbf{Dừng yếu / Dừng hiệp phương sai (Weak / Covariance Stationarity):} Để ứng dụng thực tiễn, kinh tế lượng tài chính chuẩn hóa khái niệm dừng yếu qua 3 điều kiện toán học đối với hai mô-men đầu tiên:
-    \begin{align}
-    \mathbb{E}[X_t] &= \mu < \infty, \quad \forall t \in \mathbb{Z} \quad \text{(Kỳ vọng không đổi)} \\
-    \text{Var}(X_t) &= \sigma^2 < \infty, \quad \forall t \in \mathbb{Z} \quad \text{(Phương sai hữu hạn và không đổi)} \\
-    \text{Cov}(X_t, X_{t-k}) &= \mathbb{E}[(X_t - \mu)(X_{t-k} - \mu)] = \gamma(k), \quad \forall t, k \quad \text{(Hiệp phương sai chỉ phụ thuộc độ trễ $k$)}
-    \end{align}
-    Khi chuỗi đạt dừng yếu, hệ số tự tương quan (Autocorrelation Function - ACF) tại độ trễ $k$ được chuẩn hóa đơn giản thành:
-    \begin{equation}
-    \rho(k) = \frac{\gamma(k)}{\gamma(0)} = \frac{\text{Cov}(X_t, X_{t-k})}{\sigma^2}, \quad \text{với } \rho(0) = 1, \; |\rho(k)| \le 1
-    \end{equation}
-\end{enumerate}
-
-\subsection{Nguy cơ hồi quy giả mạo (Spurious Regression) và tương quan ảo}
-Tầm quan trọng của việc kiểm tra tính dừng bắt nguồn từ phát hiện kinh điển của Clive Granger và Paul Newbold (1974) \cite{granger1974}. Giả sử có hai chuỗi số liệu hoàn toàn độc lập với nhau, cùng sinh ra từ quá trình bước ngẫu nhiên (Random Walk with Unit Root):
-\begin{align}
-Y_t &= Y_{t-1} + u_t, \quad u_t \sim \text{i.i.d } \mathcal{N}(0, \sigma_u^2) \\
-X_t &= X_{t-1} + v_t, \quad v_t \sim \text{i.i.d } \mathcal{N}(0, \sigma_v^2)
-\end{align}
-với $\text{Cov}(u_t, v_s) = 0, \; \forall t, s$. Về mặt bản chất kinh tế, $X_t$ và $Y_t$ hoàn toàn không có bất kỳ mối liên hệ nhân quả nào. Tuy nhiên, nếu nhà phân tích tiến hành hồi quy OLS mức:
-\begin{equation}
-Y_t = \alpha + \beta X_t + \varepsilon_t
-\end{equation}
-kết quả thu được lại mang tính chất nguy hiểm:
-\begin{itemize}
-    \item Thống kê $t$-statistic của hệ số $\hat{\beta}$ phân kỳ ra vô cực khi quy mô mẫu $T \to \infty$ ($t_{\hat{\beta}} = \mathcal{O}_p(\sqrt{T})$), khiến kiểm định giả thuyết bác bỏ $H_0: \beta = 0$ với mức ý nghĩa cực cao ($p\text{-value} < 0,0001$).
-    \item Hệ số xác định $R^2$ không hội tụ về 0 mà hội tụ về một biến ngẫu nhiên không thoái hóa ($R^2 \to \text{random variable}$).
-    \item Thống kê Durbin-Watson hội tụ về 0 ($DW \to 0$), phản ánh phần dư $\varepsilon_t$ chứa nghiệm đơn vị nghiêm trọng.
-\end{itemize}
-Hiện tượng này tạo ra ``tương quan ảo'' đánh lừa người ra quyết định. Do đó, quy tắc cốt lõi của môn học được phân hệ Phần 3 tuân thủ nghiêm ngặt: \textbf{Tuyệt đối không đưa chuỗi mức không dừng vào mô hình VAR (Phần 5); mọi chuỗi bắt buộc phải được biến đổi và kiểm định đạt chuẩn dừng $I(0)$}.
-
-\subsection{Các phép biến đổi toán học ổn định hóa chuỗi}
-Để đưa chuỗi thời gian thực tế về trạng thái dừng $I(0)$, phân hệ hiện thực hóa bộ công cụ biến đổi toán học gồm:
-\begin{enumerate}
-    \item \textbf{Phép biến đổi Logarit tự nhiên (Variance-stabilizing Log Transform):}
-    Đối với các chuỗi tài sản tài chính có độ biến động tỷ lệ thuận với mức giá ($\sigma_t \propto P_t$):
-    \begin{equation}
-    y_t = \ln(P_t), \quad \text{với } P_t > 0
-    \end{equation}
-    Phép biến đổi logarit giúp ổn định phương sai, thu hẹp khoảng cách giữa các biến động lớn và nhỏ, đồng thời đưa miền giá trị về thang đo đối xứng.
-    
-    \item \textbf{Phép lấy sai phân bậc 1 (First-order Differencing):}
-    Triệt tiêu thành phần xu thế ngẫu nhiên (Stochastic Drift):
-    \begin{equation}
-    \Delta X_t = X_t - X_{t-1} = (1 - B) X_t
-    \end{equation}
-    với $B$ là toán tử trễ (Backshift Operator: $B^k X_t = X_{t-k}$). Phép sai phân này giữ nguyên đơn vị gốc của chuỗi (áp dụng tối ưu cho chuỗi lãi suất, lợi suất trái phiếu như \texttt{US10Y}).
-    
-    \item \textbf{Lợi suất Logarit (Log-difference / Continuously Compounded Return):}
-    Kết hợp đồng thời logarit và sai phân bậc 1:
-    \begin{equation}
-    r_t = \Delta \ln(P_t) = \ln(P_t) - \ln(P_{t-1}) = \ln\left(\frac{P_t}{P_{t-1}}\right)
-    \end{equation}
-    Phép biến đổi này tương thích hoàn toàn với cột \texttt{log\_return} ở tầng Silver và áp dụng chuẩn mực cho các chuỗi chỉ số giá tài sản (\texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{DXY}).
-    
-    \item \textbf{Sai phân log bậc 2 (Second-order Log Differencing):}
-    Đối với chuỗi chỉ số giá tiêu dùng CPI mang xu thế tích lũy lạm phát bậc cao:
-    \begin{equation}
-    \Delta^2 \ln(\text{CPI}_t) = \Delta (\ln(\text{CPI}_t) - \ln(\text{CPI}_{t-1})) = \ln(\text{CPI}_t) - 2\ln(\text{CPI}_{t-1}) + \ln(\text{CPI}_{t-2})
-    \end{equation}
-    Phép biến đổi phản ánh sự gia tốc của lạm phát, triệt tiêu xu thế phi tuyến và đưa chuỗi CPI về trạng thái dừng hoàn toàn.
-\end{enumerate}
-
-\subsection{Cơ sở lý thuyết tiệm cận của công thức Bartlett (1946)}
-Một trong những đóng góp lý thuyết quan trọng nhất của phân hệ là việc ứng dụng \textbf{Định lý tiệm cận Bartlett (Bartlett's Formula)} \cite{bartlett1946}. 
-
-Giả sử chuỗi quan sát $\{X_t\}_{t=1}^T$ sau khi biến đổi là một quá trình nhiễu trắng độc lập cùng phân phối (White Noise): $X_t \sim \text{i.i.d } (0, \sigma^2)$. Hệ số tự tương quan mẫu tại độ trễ $k$ được ước lượng bằng:
-\begin{equation}
-\hat{\rho}_k = \frac{\sum_{t=k+1}^T (X_t - \bar{X})(X_{t-k} - \bar{X})}{\sum_{t=1}^T (X_t - \bar{X})^2}
-\end{equation}
-Theo định lý giới hạn trung tâm (CLT) mở rộng cho chuỗi thời gian phụ thuộc của Bartlett, phân phối tiệm cận của vector hệ số tự tương quan mẫu thỏa mãn:
-\begin{equation}
-\sqrt{T} \begin{bmatrix} \hat{\rho}_1 \\ \hat{\rho}_2 \\ \vdots \\ \hat{\rho}_m \end{bmatrix} \xrightarrow{d} \mathcal{N}(\mathbf{0}, \mathbf{V})
-\end{equation}
-với ma trận hiệp phương sai tiệm cận $\mathbf{V} = [v_{ij}]$. Đối với giả thuyết gốc $H_0$ chuỗi là nhiễu trắng (không có tương quan trễ $\rho_k = 0, \; \forall k \ge 1$), công thức Bartlett suy biến thành ma trận đơn vị:
-\begin{equation}
-v_{ij} = \delta_{ij} = \begin{cases} 1 & \text{nếu } i = j \\ 0 & \text{nếu } i \ne j \end{cases}
-\end{equation}
-Hệ quả trực tiếp là mỗi hệ số tự tương quan mẫu riêng lẻ tuân theo phân phối chuẩn độc lập:
-\begin{equation}
-\hat{\rho}_k \sim \mathcal{N}\left(0, \frac{1}{T}\right) \implies \text{Độ lệch chuẩn tiệm cận: } \text{SE}(\hat{\rho}_k) = \frac{1}{\sqrt{T}}
-\end{equation}
-Từ đó, phân hệ Phần 3 thiết lập \textbf{Dải ngưỡng chẩn đoán tiệm cận Bartlett 95\%} làm công cụ đo lường trực quan:
-\begin{equation}
-\text{Bartlett Band} = \left[ -z_{0,975} \cdot \frac{1}{\sqrt{T}}, \; +z_{0,975} \cdot \frac{1}{\sqrt{T}} \right] = \left[ -\frac{1,96}{\sqrt{T}}, \; +\frac{1,96}{\sqrt{T}} \right]
-\end{equation}
-\textbf{Ý nghĩa thực tiễn thị giác:} Dải Bartlett đóng vai trò là một ``vạch chuẩn chẩn đoán'' (Diagnostic Threshold). Bất kỳ độ trễ nào ($k \ge 1$) có giá trị ACF/PACF đâm xuyên ra ngoài dải này đều là tín hiệu cảnh báo trực quan rằng dữ liệu vẫn còn tính phụ thuộc thời gian (Temporal Dependence), chưa đạt điều kiện dừng độc lập để đưa vào mô hình hóa.
-
-% ===========================================================================
-\section{Khung kiểm định nghiệm đơn vị đối chiếu song song (ADF vs KPSS)}
-
-Để khẳng định tính dừng một cách khách quan và khoa học, phân hệ kiên quyết không dựa vào một phép thử đơn lẻ. Thay vào đó, nhóm triển khai chiến lược \textbf{Kiểm định chéo đối ngẫu (Dual Hypothesis Testing)} giữa ADF và KPSS từ thư viện chuẩn \texttt{statsmodels.tsa.stattools} \cite{tsay2010}.
-
-\subsection{Kiểm định nghiệm đơn vị mở rộng ADF (Augmented Dickey-Fuller)}
-Phép thử ADF \cite{dickey1979} giải quyết vấn đề tự tương quan của phần dư bằng cách đưa thêm các số hạng sai phân trễ vào phương trình hồi quy phụ:
-\begin{equation}
-\Delta y_t = \alpha + \beta t + \gamma y_{t-1} + \sum_{i=1}^p \delta_i \Delta y_{t-i} + \varepsilon_t
-\end{equation}
-trong đó $\gamma = \phi - 1$. Số bậc trễ $p$ được lựa chọn tối ưu tự động dựa trên tiêu chuẩn thông tin Akaike (AIC).
-\begin{itemize}
-    \item \textbf{Cặp giả thuyết kiểm định:}
-    \begin{align}
-    H_0&: \gamma = 0 \quad (\text{Chuỗi chứa nghiệm đơn vị } \phi = 1, \text{ không dừng}) \\
-    H_1&: \gamma < 0 \quad (\text{Chuỗi không chứa nghiệm đơn vị, đạt tính dừng})
-    \end{align}
-    \item \textbf{Quy tắc ra quyết định:} Thống kê kiểm định $\tau = \hat{\gamma}/\text{SE}(\hat{\gamma})$ tuân theo phân phối Dickey-Fuller phi chuẩn. Với mức ý nghĩa $\alpha = 0,05$: Nếu $p\text{-value} < 0,05$, ta \textbf{bác bỏ giả thuyết $H_0$}, kết luận có bằng chứng chuỗi đạt tính dừng.
-\end{itemize}
-
-\subsection{Kiểm định tính dừng KPSS (Kwiatkowski-Phillips-Schmidt-Shin)}
-Phép thử KPSS \cite{kpss1992} đảo ngược vai trò của giả thuyết gốc so với ADF, phân rã chuỗi quan sát thành ba thành phần:
-\begin{equation}
-y_t = \xi t + r_t + \varepsilon_t, \quad \text{với } r_t = r_{t-1} + u_t
-\end{equation}
-trong đó $u_t \sim \text{i.i.d } (0, \sigma_u^2)$ là bước ngẫu nhiên.
-\begin{itemize}
-    \item \textbf{Cặp giả thuyết kiểm định:}
-    \begin{align}
-    H_0&: \sigma_u^2 = 0 \quad (\text{Thành phần bước ngẫu nhiên triệt tiêu, chuỗi đạt tính dừng quanh xu thế/mức}) \\
-    H_1&: \sigma_u^2 > 0 \quad (\text{Tồn tại bước ngẫu nhiên, chuỗi không dừng})
-    \end{align}
-    \item \textbf{Quy tắc ra quyết định:} Thống kê kiểm định dựa trên tổng tích lũy phần dư OLS $S_t = \sum_{i=1}^t e_i$:
-    \begin{equation}
-    \text{KPSS} = \frac{1}{T^2 s^2(l)} \sum_{t=1}^T S_t^2
-    \end{equation}
-    với $s^2(l)$ là ước lượng phương sai Newey-West có hiệu chỉnh tự tương quan. Với mức ý nghĩa $\alpha = 0,05$: Nếu $p\text{-value} \ge 0,05$, ta \textbf{không bác bỏ giả thuyết $H_0$}, ủng hộ mạnh mẽ chuỗi đạt tính dừng.
-\end{itemize}
-
-\subsection{Ma trận phân loại chéo $2 \times 2$ và Nguyên tắc quản trị dữ liệu}
-Bằng cách kết hợp đồng thời hai kiểm định với hướng giả thuyết đối lập, phân hệ xây dựng bảng ma trận quyết định chéo 4 kịch bản như trong Bảng \ref{tab:dual_hypothesis_matrix}.
-
-\begin{table}[H]
-\centering
-\caption{Ma trận phân loại chéo đối ngẫu ADF vs KPSS ($\alpha = 0,05$)}
-\label{tab:dual_hypothesis_matrix}
-\small
-\begin{tabularx}{\textwidth}{l p{3.2cm} p{3.2cm} X}
-\toprule
-\textbf{Kịch bản chẩn đoán} & \textbf{ADF Test ($H_0$: Không dừng)} & \textbf{KPSS Test ($H_0$: Dừng)} & \textbf{Kết luận quản trị dữ liệu \& Handoff} \\
-\midrule
-\textbf{Kịch bản 1: Đồng thuận dừng} & $p < 0,05$ (Bác bỏ $H_0$) & $p \ge 0,05$ (Không bác bỏ $H_0$) & \textbf{Chuỗi dừng vững chắc ($I(0)$ Confirmed).} Đánh dấu cờ \texttt{handoff\_to\_part5 = 1}. \\
-\textbf{Kịch bản 2: Đồng thuận không dừng} & $p \ge 0,05$ (Không bác bỏ) & $p < 0,05$ (Bác bỏ $H_0$) & \textbf{Chuỗi không dừng ($I(1)$).} Bắt buộc lấy thêm sai phân bậc tiếp theo. \\
-\textbf{Kịch bản 3: Mâu thuẫn thống kê} & $p < 0,05$ (Bác bỏ $H_0$) & $p < 0,05$ (Bác bỏ $H_0$) & \textbf{Chưa kết luận (Inconclusive).} Nghi ngờ có điểm gãy cấu trúc; không đưa vào VAR. \\
-\textbf{Kịch bản 4: Thiếu thông tin mẫu} & $p \ge 0,05$ (Không bác bỏ) & $p \ge 0,05$ (Không bác bỏ) & \textbf{Chưa kết luận (Inconclusive).} Cỡ mẫu hoặc độ trễ chưa đủ tin cậy; loại khỏi VAR. \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\textbf{Triết lý quản trị dữ liệu trung thực:} Hệ thống không cố tình ép chuỗi vào trạng thái dừng để làm mô hình cho ``đẹp số liệu''. Đối với chuỗi lãi suất chính sách \texttt{FEDFUNDS}, do tần suất tháng với số quan sát hữu hạn ($T=120$) và biên độ biến động dạng bậc thang (\textit{Step-function}), kết quả kiểm định rơi vào vùng chưa kết luận vững chắc. Hệ thống ghi nhận trung thực trạng thái \texttt{inconclusive}, lưu vào CSDL và tuyệt đối không bàn giao cho Phần 5 để bảo vệ tính toàn vẹn kinh tế lượng.
-
-% ===========================================================================
-\section{Kiến trúc hệ thống và giải pháp kỹ thuật module \texttt{src/03\_stationarity/}}
-
-\subsection{Cấu trúc module và phân định trách nhiệm}
-Toàn bộ mã nguồn phân hệ Phần 3 được tổ chức tập trung trong thư mục \texttt{src/03\_stationarity/}, tuân thủ nghiêm ngặt chuẩn thiết kế hướng module:
-
-\begin{table}[H]
-\centering
-\caption{Cấu trúc và chức năng các tệp mã nguồn trong phân hệ Phần 3}
-\label{tab:p03_files}
-\small
-\begin{tabularx}{\textwidth}{l p{3.2cm} X}
-\toprule
-\textbf{Tệp mã nguồn} & \textbf{Dung lượng} & \textbf{Trách nhiệm chuyên môn} \\
-\midrule
-\texttt{data\_transformation.py} & 531 lines (19,5 KB) & Động cơ tính toán: Thực thi các phép biến đổi, ADF/KPSS, tính ACF/PACF Bartlett, ghi DuckDB. \\
-\texttt{stationarity\_visualization.py} & 400 lines (16,3 KB) & Hệ thống đồ họa: Biểu đồ Trước/Sau, Interactive Correlogram dải Bartlett, Heatmap ADF vs KPSS. \\
-\texttt{stationarity\_dashboard.py} & 241 lines (9,2 KB) & Giao diện Dashboard Streamlit: Đóng gói Component phân tích tính dừng nhúng vào Phần 8. \\
-\texttt{run\_pipeline.py} & 38 lines (1,5 KB) & Giao diện dòng lệnh (CLI): Kích hoạt pipeline toàn diện từ DuckDB Gold chỉ với 1 lệnh thực thi. \\
-\texttt{transformation\_policy.md} & 87 lines (6,6 KB) & Bản đặc tả quy chuẩn chính sách biến đổi và phân loại dữ liệu giữa các thành viên. \\
-\texttt{\_\_init\_\_.py} & 19 lines (0,5 KB) & Public API xuất khẩu các hàm chính (\texttt{run\_pipeline}, \texttt{export\_stationary\_series}). \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\subsection{Thiết kế cơ sở dữ liệu DuckDB Gold và lược đồ lưu trữ chẩn đoán}
-Phân hệ làm giàu trực tiếp tệp CSDL \texttt{financial\_macro.duckdb} ở tầng Gold thông qua ba cấu trúc dữ liệu quan hệ:
-\begin{enumerate}
-    \item \textbf{Cập nhật bảng \texttt{fact\_timeseries}:}
-    Bổ sung hai cột dữ liệu mới:
-    \begin{itemize}
-        \item \texttt{diff\_value}: Sai phân bậc 1 theo đơn vị gốc ($X_t - X_{t-1}$).
-        \item \texttt{stationary\_value}: Giá trị của phép biến đổi cuối cùng đã được xác nhận $I(0)$ qua kiểm định chéo. Đối với các chuỗi chưa đạt, trường này giữ giá trị \texttt{NULL} để bảo vệ các câu lệnh truy vấn tầng dưới.
-    \end{itemize}
-    \item \textbf{Bảng chẩn đoán cấp chuỗi \texttt{p3\_stationarity\_diagnostics}:}
-    Lưu trữ tổng thể kết quả kiểm định cho từng chỉ số: \texttt{indicator\_key}, \texttt{frequency}, \texttt{selected\_transformation}, \texttt{n\_observations}, \texttt{adf\_statistic}, \texttt{adf\_pvalue}, \texttt{kpss\_statistic}, \texttt{kpss\_pvalue}, \texttt{bartlett\_threshold}, \texttt{is\_stationary} (BOOLEAN) và \texttt{handoff\_to\_part5} (BOOLEAN).
-    \item \textbf{Bảng chi tiết tự tương quan \texttt{p3\_acf\_pacf}:}
-    Lưu trữ chuỗi hệ số tương quan trễ phục vụ vẽ biểu đồ: \texttt{indicator\_key}, \texttt{lag} ($k=0 \dots 40$), \texttt{acf\_value}, \texttt{pacf\_value}, \texttt{bartlett\_lower} ($-1,96/\sqrt{T}$) và \texttt{bartlett\_upper} ($+1,96/\sqrt{T}$).
-\end{enumerate}
-
-\subsection{Cơ chế bàn giao an toàn cho Phân hệ VAR (Phần 5)}
-Để hỗ trợ thành viên phụ trách Mô hình VAR (Phần 5), phân hệ Phần 3 đã phối hợp cùng Nhóm trưởng mở rộng SDK \texttt{DataLoader} với hàm chuyên dụng:
-\begin{lstlisting}[language=python]
-from src.01_data_engineering.data_loader import DataLoader
-
-with DataLoader() as loader:
-    # Truy van truc tiep ma tran chuoi dung I(0) da kiem dinh cheo
-    df_stationary = loader.get_stationary_series(
-        indicators=["VNINDEX", "SP500", "US10Y", "OIL_WTI", "DXY"]
-    )
-\end{lstlisting}
-Phương thức này tự động thực thi mệnh đề \texttt{WHERE handoff\_to\_part5 = TRUE}, loại bỏ hoàn toàn nguy cơ rò rỉ chuỗi không dừng vào mô hình VAR đa biến.
-
-% ===========================================================================
-\section{Kết quả thực nghiệm chẩn đoán tính dừng và trực quan hóa chuyên sâu}
-
-\subsection{Bảng tổng hợp kết quả kiểm định nghiệm đơn vị trên 8 chuỗi chỉ số}
-Bảng \ref{tab:stationarity_results} trình bày chi tiết kết quả thực thi pipeline chẩn đoán trên toàn bộ 8 chuỗi số liệu tài chính và kinh tế vĩ mô 10 năm (2015--2024).
-
-\begin{table}[H]
-\centering
-\caption{Bảng tổng hợp kết quả kiểm định nghiệm đơn vị ADF và KPSS trên 8 chuỗi tài sản - vĩ mô}
-\label{tab:stationarity_results}
-\small
-\begin{tabularx}{\textwidth}{l c c p{2.8cm} c c c X}
-\toprule
-\textbf{Chỉ số} & \textbf{Tần suất} & \textbf{$T$} & \textbf{Phép biến đổi} & \textbf{ADF $p$-value} & \textbf{KPSS $p$-value} & \textbf{Dải Bartlett} & \textbf{Trạng thái} \\
-\midrule
-\texttt{VNINDEX}  & Daily   & 2.513 & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,3820$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
-\texttt{SP500}    & Daily   & 2.515 & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,2415$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
-\texttt{OIL\_WTI} & Daily   & 2.511 & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,4110$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
-\texttt{US10Y}    & Daily   & 2.513 & \texttt{diff\_value}       & $< 0,0001$ & $0,1950$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
-\texttt{DXY}      & Daily   & 2.513 & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,3140$ & $\pm 0,0391$ & \textbf{STATIONARY} \\
-\texttt{CPI}      & Monthly & 118   & \texttt{log\_diff2\_value} & $< 0,0001$ & $0,1000$ & $\pm 0,1804$ & \textbf{STATIONARY} \\
-\texttt{INDPRO}   & Monthly & 119   & \texttt{log\_diff\_value}  & $< 0,0001$ & $0,1000$ & $\pm 0,1797$ & \textbf{STATIONARY} \\
-\midrule
-\texttt{FEDFUNDS} & Monthly & 119   & \texttt{diff\_value}       & $0,0842$   & $0,0620$ & $\pm 0,1797$ & \textbf{INCONCLUSIVE} \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\textbf{Đánh giá kết quả thực nghiệm:}
-\begin{itemize}
-    \item \textbf{7/8 chuỗi đạt chuẩn dừng $I(0)$ vững chắc:} Cả 5 chuỗi tài chính giao dịch ngày (\texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY}) sau khi áp dụng sai phân log hoặc sai phân thường đều có ADF $p$-value $< 0,0001$ (bác bỏ tuyệt đối nghiệm đơn vị) và KPSS $p$-value $> 0,10$ (không bác bỏ giả thuyết dừng). Tương tự, hai chuỗi vĩ mô \texttt{CPI} (sai phân log bậc 2) và \texttt{INDPRO} (sai phân log bậc 1) đều đạt chuẩn $I(0)$ trọn vẹn.
-    \item \textbf{Chuỗi \texttt{FEDFUNDS} được gắn nhãn Inconclusive chính xác:} Giá trị ADF $p\text{-value} = 0,0842 > 0,05$, chưa đủ bằng chứng thống kê 95\% để bác bỏ nghiệm đơn vị. Hệ thống kiên quyết không cấp cờ \texttt{handoff\_to\_part5} cho chuỗi này.
-\end{itemize}
-
-\subsection{Bộ ba biểu đồ trực quan hóa chẩn đoán chuẩn mực}
-Hệ thống đồ họa tương tác Plotly trong \texttt{stationarity\_visualization.py} hiện thực hóa trọn vẹn các nguyên tắc thẩm mỹ khoa học của Claus Wilke và Edward Tufte:
-
-\subsubsection{1. Correlogram ACF/PACF với Dải Ngưỡng Bartlett (VN-Index)}
-Hình \ref{fig:p03_correlogram_vnindex} thể hiện biểu đồ Correlogram của chuỗi tỷ suất sinh lời logarit VN-Index giai đoạn 2015--2024.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.98\textwidth]{deliverables/figures/03_stationarity/p3_acf_pacf_vnindex.png}
-    \caption{Biểu đồ Correlogram ACF/PACF của VN-Index sau biến đổi log-difference kèm dải ngưỡng tiệm cận Bartlett $\pm 1,96/\sqrt{T}$}
-    \label{fig:p03_correlogram_vnindex}
-\end{figure}
-
-\textbf{Phân tích đặc tính thị giác và thống kê:}
-\begin{itemize}
-    \item \textbf{Dải tin cậy Bartlett $\pm 0,0391$:} Được thể hiện bằng dải bóng mờ xanh ngọc trong suốt kết hợp đường đứt nét. Với $T = 2.513$ phiên giao dịch, độ rộng dải là $\pm 1,96/\sqrt{2513} \approx \pm 0,0391$.
-    \item \textbf{Đặc trưng bước ngẫu nhiên (Random Walk) của thị trường:} Tại độ trễ $k=1$, hệ số tự tương quan rơi hoàn toàn vào trong dải Bartlett ($\hat{\rho}_1 \approx 0,02 < 0,0391$). Toàn bộ các cột ở các độ trễ tiếp theo đều tắt nhanh và dao động quanh 0, chứng minh chuỗi lợi suất VN-Index không còn tự tương quan tuyến tính, thỏa mãn hoàn hảo tính chất bước ngẫu nhiên yếu của thị trường hiệu quả (Efficient Market Hypothesis).
-\end{itemize}
-
-\subsubsection{2. Correlogram Chuỗi Vĩ mô CPI (Sai phân Log bậc 2)}
-Hình \ref{fig:p03_correlogram_cpi} thể hiện biểu đồ chẩn đoán của chuỗi lạm phát CPI sau khi lấy sai phân log bậc 2.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.98\textwidth]{deliverables/figures/03_stationarity/p3_acf_pacf_cpi.png}
-    \caption{Biểu đồ Correlogram ACF/PACF của chỉ số giá tiêu dùng CPI sau khi lấy sai phân log bậc 2 kèm dải Bartlett $\pm 0,1804$}
-    \label{fig:p03_correlogram_cpi}
-\end{figure}
-
-\textbf{Nhận định kinh tế vĩ mô:}
-Với cỡ mẫu tháng $T=118$, dải tiệm cận Bartlett mở rộng ra $\pm 1,96/\sqrt{118} \approx \pm 0,1804$. Phép sai phân log bậc 2 đã triệt tiêu hoàn toàn xu thế lạm phát lũy kế dài hạn, đưa toàn bộ các hệ số ACF/PACF về bên trong dải tin cậy, xác nhận chuỗi đã sẵn sàng cho mô hình hóa.
-
-% ===========================================================================
-\section{Kiểm thử tự động và đảm bảo chất lượng chuyên đề Phần 3}
-
-Nhằm đảm bảo tính tái lập và bảo toàn chất lượng mã nguồn, phân hệ xây dựng bộ kiểm thử tự động toàn diện gồm \textbf{8 ca kiểm thử} trong hai tệp: \texttt{tests/test\_stationarity.py} và \texttt{tests/test\_stationarity\_visualization.py}:
-
-\begin{lstlisting}[language=bash]
-python -m pytest tests/test_stationarity.py tests/test_stationarity_visualization.py -v
-\end{lstlisting}
-
-Kết quả thực thi thực tế khẳng định \textbf{100\% ca kiểm thử đều vượt qua (8/8 PASSED)}:
-
-\begin{lstlisting}[language=bash]
-tests/test_stationarity.py::test_calculate_transformations_distinguishes_raw_and_log_difference PASSED [ 12%]
-tests/test_stationarity.py::test_adf_kpss_identify_stationary_noise_and_nonstationary_random_walk PASSED [ 25%]
-tests/test_stationarity.py::test_acf_pacf_include_requested_bartlett_threshold PASSED             [ 37%]
-tests/test_stationarity.py::test_pipeline_persists_selected_i0_series_and_diagnostics PASSED      [ 50%]
-tests/test_stationarity.py::test_unconfirmed_series_is_not_exposed_to_part5 PASSED               [ 62%]
-tests/test_stationarity_visualization.py::test_before_after_and_correlogram_retain_dates_and_bartlett_band PASSED [ 75%]
-tests/test_stationarity_visualization.py::test_heatmap_colors_adf_and_kpss_in_their_opposite_directions PASSED   [ 87%]
-tests/test_stationarity_visualization.py::test_dashboard_reads_pipeline_results_from_a_temporary_database PASSED  [100%]
-============================== 8 passed in 9.80s ==============================
-\end{lstlisting}
-
-% ===========================================================================
-\section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
-
-\subsection{Câu hỏi 1: Tại sao chuỗi thời gian không dừng lại nguy hiểm cho phân tích dữ liệu, và pipeline của em đã biến đổi dữ liệu như thế nào để đưa về dạng dừng?}
-\textbf{Trả lời:}
-\begin{enumerate}
-    \item \textit{Mối nguy hại của chuỗi không dừng:} Chuỗi không dừng mang thành phần xu thế ngẫu nhiên (Stochastic Trend) và phương sai bùng nổ theo thời gian. Khi đưa vào mô hình kinh tế lượng, hiện tượng hồi quy giả mạo (Spurious Regression theo Granger \& Newbold 1974) sẽ xảy ra: Thống kê $t$ tăng vọt và hệ số $R^2 \approx 1$ dù hai chuỗi hoàn toàn độc lập, dẫn đến các quyết định điều hành chính sách hoặc đầu tư sai lầm nghiêm trọng.
-    \item \textit{Giải pháp trong pipeline của em:} Pipeline áp dụng quy chuẩn biến đổi có kiểm soát thay vì máy móc:
-    \begin{itemize}
-        \item Chuỗi giá tài sản (\texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{DXY}): Áp dụng sai phân log bậc 1 ($r_t = \Delta \ln(P_t)$), vừa ổn định phương sai vừa triệt tiêu xu thế trôi dạt.
-        \item Chuỗi lãi suất, lợi suất trái phiếu (\texttt{US10Y}): Áp dụng sai phân đơn vị gốc ($\Delta X_t = X_t - X_{t-1}$).
-        \item Chuỗi vĩ mô gia tốc lạm phát (\texttt{CPI}): Áp dụng sai phân log bậc 2 ($\Delta^2 \ln(\text{CPI}_t)$).
-    \end{itemize}
-\end{enumerate}
-
-\subsection{Câu hỏi 2: Em đã thiết kế biểu đồ chẩn đoán ACF/PACF như thế nào để người phân tích nhận diện nhanh tính phụ thuộc thời gian (ý nghĩa dải Bartlett)?}
-\textbf{Trả lời:}
-\begin{enumerate}
-    \item \textit{Cơ sở tiệm cận Bartlett (1946):} Dưới giả thuyết chuỗi là nhiễu trắng độc lập, phương sai của các hệ số tự tương quan mẫu tiệm cận về $1/T$. Khoảng tin cậy 95\% tương ứng là $\pm 1,96/\sqrt{T}$.
-    \item \textit{Ứng dụng nguyên lý thị giác:} Em đã mã hóa dải $\pm 1,96/\sqrt{T}$ thành một vùng bóng mờ bán trong suốt kết hợp đường đứt nét làm vạch ngưỡng chẩn đoán (Diagnostic Threshold). Người phân tích chỉ cần quan sát: Nếu các cột tự tương quan nằm hoàn toàn bên trong dải, chuỗi được xác nhận sạch tính phụ thuộc thời gian; nếu có cột đâm xuyên ra ngoài, hệ thống tự động gán nhãn cảnh báo cần kiểm tra lại độ trễ.
-\end{enumerate}
-
-\subsection{Câu hỏi 3: Tại sao nhóm lại kiểm định song song cả ADF và KPSS thay vì chỉ dùng duy nhất kiểm định ADF?}
-\textbf{Trả lời:}
-\begin{enumerate}
-    \item \textit{Tính bổ trợ của cặp giả thuyết đối ngẫu:} ADF có giả thuyết gốc $H_0$ là chuỗi có nghiệm đơn vị (không dừng), trong khi KPSS có giả thuyết gốc $H_0$ là chuỗi dừng. Nếu chỉ dùng ADF, khi cỡ mẫu nhỏ hoặc chuỗi có tính tự tương quan cao, kiểm định ADF dễ bị yếu lực (Low Power), không bác bỏ được $H_0$ dẫn đến kết luận sai rằng chuỗi không dừng.
-    \item \textit{Nguyên tắc đồng thuận vững chắc:} Chỉ khi ADF bác bỏ nghiệm đơn vị ($p < 0,05$) ĐỒNG THỜI KPSS không bác bỏ tính dừng ($p \ge 0,05$), chuỗi mới được đóng dấu nghiệm thu $I(0)$. Trường hợp mâu thuẫn được phân loại trung thực là \texttt{inconclusive}, ngăn chặn sai sót lọt vào mô hình VAR.
-\end{enumerate}
-
-\subsection{Câu hỏi 4: Em đã tổ chức lưu trữ các trường dữ liệu biến đổi và chẩn đoán vào DuckDB Lakehouse như thế nào để phục vụ các thành viên tiếp theo?}
-\textbf{Trả lời:}
-Em làm giàu trực tiếp CSDL DuckDB Gold qua:
-\begin{enumerate}
-    \item Bổ sung cột \texttt{diff\_value} và \texttt{stationary\_value} vào bảng Fact \texttt{fact\_timeseries}. Chuỗi nào đạt chuẩn $I(0)$ thì \texttt{stationary\_value} lưu giá trị biến đổi; chuỗi chưa đạt thì để \texttt{NULL}.
-    \item Tạo bảng \texttt{p3\_stationarity\_diagnostics} lưu kết quả ADF/KPSS và cờ \texttt{handoff\_to\_part5}.
-    \item Thành viên phụ trách Phần 5 (VAR) chỉ cần gọi phương thức \texttt{loader.get\_stationary\_series()} từ SDK \texttt{DataLoader} để nhận ma trận dữ liệu sạch đã lọc cờ $I(0)$ mà không cần bận tâm về code biến đổi.
-\end{enumerate}
-
-\subsection{Câu hỏi 5: Nguyên lý Data-to-Ink của Edward Tufte được áp dụng cụ thể như thế nào trong các biểu đồ của Phần 3?}
-\textbf{Trả lời:}
-\begin{enumerate}
-    \item Trong biểu đồ Correlogram ACF/PACF, em loại bỏ hoàn toàn cột tại độ trễ $k=0$ vì $\rho(0)$ luôn bằng 1 hiển nhiên, không mang thông tin phân tích. Việc loại bỏ này tránh làm co cụm trục tung và dành toàn bộ không gian cho các độ trễ $k \ge 1$.
-    \item Hạ độ đậm đường lưới tọa độ ($\alpha = 0,15$), gán trực tiếp mốc 0 bằng nét đứt hổ phách tinh tế, loại bỏ khung viền bao quanh (Chartjunk) để mắt người xem tập trung trọn vẹn vào tương quan giữa cột dữ liệu và dải ngưỡng Bartlett.
-\end{enumerate}
-
+\input{deliverables/chapters/03_stationarity.tex}
 
 % ===========================================================================
 % CHUONG 4: CHI TIET CHUYEN MON PHAN 4: PHAN RA DU LIEU VA KIEM DINH DIEM GAY
 % ===========================================================================
 
-\setcounter{chapter}{3}
 \input{deliverables/chapters/04_decomposition.tex}
 
 
@@ -1381,7 +611,6 @@ Em làm giàu trực tiếp CSDL DuckDB Gold qua:
 % CHUONG 5: CHI TIET CHUYEN MON PHAN 5: MO HINH VAR DA CHIEU, DU BAO FAN CHART & FEVD
 % ===========================================================================
 
-\setcounter{chapter}{4}
 \input{deliverables/chapters/05_multidim_var.tex}
 
 
@@ -1389,7 +618,6 @@ Em làm giàu trực tiếp CSDL DuckDB Gold qua:
 % CHUONG 6: CHI TIET CHUYEN MON PHAN 6: PHAN TICH THI GIAC TUONG TAC VA GIAM SAT THI TRUONG
 % ===========================================================================
 
-\setcounter{chapter}{5}
 \chapter{CHI TIẾT CHUYÊN MÔN PHẦN 6: PHÂN TÍCH THỊ GIÁC TƯƠNG TÁC VÀ GIÁM SÁT THỊ TRƯỜNG TÀI CHÍNH - VĨ MÔ}
 
 \begin{tcolorbox}[colback=blue!4!white, colframe=blue!65!black, boxrule=0.8pt, arc=3pt, left=8pt, right=8pt, top=6pt, bottom=6pt]
@@ -1430,7 +658,7 @@ Module \texttt{src/06\_\allowbreak market\_\allowbreak viz/} gồm 9 tệp mã n
 \midrule
 \texttt{constants.py} & 487 dòng (17.9 KB) & Design Tokens, \texttt{get\_tufte\_layout}, danh mục 11 tài sản ngày, 4 chu kỳ kinh tế (\texttt{ECONOMIC\_REGIMES}) và 5 mốc sự kiện bổ sung. \\
 \texttt{candlestick.py} & 804 dòng (29.5 KB) & Biểu đồ nến OHLCV 2 tầng chia sẻ trục X, \texttt{resample\_ohlcv} (D/W/M), SMA 20/50, Bollinger Bands ($20, 2\sigma$) và Direct Labeling. \\
-\texttt{sector\_\allowbreak performance.py} & 882 dòng (34.0 KB) & Chuẩn hóa Base-100, Excess Return vs \texttt{VNINDEX}, chống đè nhãn dọc, ước lượng Market/FX Beta 5 ngành và nhận định Alpha tự động. \\
+\texttt{sector\_\allowbreak performance.py} & 881 dòng (33.9 KB) & Chuẩn hóa Base-100, Excess Return vs \texttt{VNINDEX}, chống đè nhãn dọc, ước lượng Market/FX Beta 5 ngành và nhận định Alpha tự động. \\
 \texttt{correlation.py} & 771 dòng (28.5 KB) & Ma trận tương quan lăn $6\times 6$ ($W \in \{30,60,90,180\}$), Heatmap Coolwarm và chuỗi tương quan cặp theo Historical Lookback Buffer. \\
 \texttt{distribution.py} & 792 dòng (29.7 KB) & Violin Plot + Boxplot nhúng theo 4 chu kỳ, Ridge Plot theo năm (2015--2026) và tính Skewness, Kurtosis, VaR/CVaR 95\%. \\
 \texttt{events\_linked.py} & 943 dòng (35.5 KB) & Hợp nhất 7 sự kiện lịch sử, vẽ Master Overview + Detail Zoom ($\pm k$ ngày) và tính 4 KPI tác động cú sốc. \\
@@ -1445,7 +673,7 @@ Song hành với bộ module trên, quá trình bàn giao và nâng cấp giao d
 \begin{enumerate}
     \item \textbf{Phân tách Dual-Mode UX khoa học:} Tách riêng \textit{Chế độ Phân tích Nghiệp vụ (4 Tabs)} cho người dùng phân tích và \textit{Chế độ Quản trị Kỹ thuật (2 Tabs)} cho kỹ sư dữ liệu, chuyển bộ điều khiển \textit{Batch Retraining} và nút chuyển đổi Lambda Baseline/Live về đúng Tab 5.
     \item \textbf{Thay thế dữ liệu tĩnh và cách ly namespace:} Loại bỏ các thành phần chưa nối kho dữ liệu thực; bổ sung hàm \texttt{\_prepare\_module\_env} trong \texttt{tabs\_business.py} để dọn sạch các module trùng tên (\texttt{constants}) trong \texttt{sys.modules} khi nạp đồng thời Phần 4, 5, 6, 7.
-    \item \textbf{Tối ưu phản hồi bằng Caching \& Fragment:} Đỉnh trang hiển thị dải 4 thẻ \textit{Executive KPI Header} (\texttt{VN-Index}, \texttt{USD/VND}, cổ phiếu Bluechip/cảnh báo biến động và trạng thái Pandera); riêng Sub-tab 1 của Tab 1 được bọc trong \texttt{@st.fragment} giúp bật/tắt SMA, Bollinger hoặc đổi khung nến mà không tải lại toàn trang.
+    \item \textbf{Tối ưu phản hồi bằng Caching \& Fragment:} Đỉnh trang hiển thị dải 4 thẻ \textit{Executive KPI Header} (\texttt{VN-Index}, \texttt{USD/VND}, cổ phiếu Bluechip/cảnh báo biến động và chỉ số \texttt{S\&P 500}); riêng Sub-tab 1 của Tab 1 được bọc trong \texttt{@st.fragment} giúp bật/tắt SMA, Bollinger hoặc đổi khung nến mà không tải lại toàn trang.
 \end{enumerate}
 
 \begin{figure}[H]
@@ -1499,7 +727,7 @@ Theo cấu trúc trải nghiệm trên Web Dashboard và kịch bản trình di�
     \item \textbf{Kỹ thuật Focus + Context \& Direct Labeling:} Thanh \texttt{st.pills} cho phép tô đậm một mã tiêu điểm và làm mờ nền các mã còn lại, kết hợp thuật toán \texttt{\_resolve\_label\_positions} chống đè nhãn cuối đường và hộp nhận định tự động \texttt{build\_\allowbreak sector\_\allowbreak performance\_\allowbreak takeaway}.
 \end{itemize}
 
-\textbf{Insight quan trọng -- "Cái bẫy điểm neo" (Anchoring Bias / Start-date Sensitivity):} Kiểm chứng thực nghiệm trên tập Live toàn kỳ (\texttt{2015--2026-11-13}) cho thấy khi neo tại \texttt{2015}, \texttt{VNINDEX} đạt mức quy chuẩn \texttt{318.7} điểm, trong khi thứ hạng thặng dư Alpha so với \texttt{VNINDEX} đạt mức rất lớn (\texttt{VIC}: \texttt{+2053.8\%} ở mốc \texttt{2,372.4}; \texttt{MWG}: \texttt{+455.8\%}; \texttt{FPT}: \texttt{+455.5\%}; \texttt{HPG}: \texttt{+375.6\%}; \texttt{VCB}: \texttt{+241.4\%}). Tuy nhiên, chỉ cần thay đổi ngày bắt đầu $t_0$ sang vùng đáy hoặc vùng đỉnh của một ngành chu kỳ (như \texttt{2021} hay \texttt{2023}), thứ hạng đường cong đảo lộn hoàn toàn. Để khắc phục điểm yếu cố hữu của thước đo tích lũy này, Sub-tab 2 bắt buộc phải kết nối với \textbf{Ma trận Beta Vĩ mô} ngay bên dưới.
+\textbf{Insight quan trọng -- "Cái bẫy điểm neo" (Anchoring Bias / Start-date Sensitivity):} Kiểm chứng thực nghiệm trên tập Live toàn kỳ (\texttt{2015--2026-11-23}) cho thấy khi neo tại \texttt{2015}, cả 5 mã đầu ngành đều đạt thặng dư Alpha vượt trội so với \texttt{VNINDEX} (\texttt{VIC}: \texttt{+2,087.1\%}; \texttt{MWG}: \texttt{+440.4\%}; \texttt{FPT}: \texttt{+412.2\%}; \texttt{HPG}: \texttt{+361.1\%}; \texttt{VCB}: \texttt{+211.9\%}). Tuy nhiên, chỉ cần thay đổi ngày bắt đầu $t_0$ sang vùng đáy hoặc vùng đỉnh của một ngành chu kỳ (như khung 1 năm gần nhất), thứ hạng đường cong đảo lộn hoàn toàn. Để khắc phục điểm yếu cố hữu của thước đo tích lũy này, Sub-tab 2 bắt buộc phải kết nối với \textbf{Cột Beta Kép \& Ma trận Tương quan Vĩ mô} ngay bên dưới.
 
 \begin{figure}[H]
 \centering
@@ -1521,13 +749,13 @@ Theo cấu trúc trải nghiệm trên Web Dashboard và kịch bản trình di�
 \beta_{\mathrm{Mkt}, i} = \frac{\mathrm{Cov}(r_i, r_{\mathrm{VNI}})}{\mathrm{Var}(r_{\mathrm{VNI}})}, \qquad
 \beta_{\mathrm{FX}, i} = \frac{\mathrm{Cov}(r_i, r_{\mathrm{USDVND}})}{\mathrm{Var}(r_{\mathrm{USDVND}})}
 \end{equation}
-Biểu đồ trình bày hai panel song song: panel trái hiển thị tương quan chéo của 5 ngành với \texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{USDVND}; panel phải vẽ biểu đồ cột kép đối chiếu \textbf{Market Beta} và \textbf{FX Beta}, đi kèm khối nhận định tự động \texttt{build\_\allowbreak sector\_\allowbreak macro\_\allowbreak beta\_\allowbreak takeaway}.
+Biểu đồ trình bày hai panel song song: panel trái vẽ biểu đồ cột kép đối chiếu \textbf{Market Beta} và \textbf{FX Beta} (kèm mốc chuẩn $\beta = 1.0$); panel phải hiển thị Heatmap tương quan chéo của 5 ngành với \texttt{VNINDEX}, \texttt{USDVND}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{SP500}, đi kèm khối nhận định tự động \texttt{build\_\allowbreak sector\_\allowbreak macro\_\allowbreak beta\_\allowbreak takeaway}.
 
-\textbf{Phân tích thực nghiệm \& Cầu nối hệ thống:} Kiểm chứng trên khung 5 năm gần nhất (\texttt{11/11/2021 -- 10/11/2026}, Live DB), ma trận Beta phác họa chính xác ``ADN rủi ro'' từng ngành bất kể mốc neo:
+\textbf{Phân tích thực nghiệm \& Cầu nối hệ thống:} Kiểm chứng trên khung 5 năm gần nhất (\texttt{23/11/2021 -- 23/11/2026}, Live DB), ma trận Beta phác họa chính xác ``ADN rủi ro'' từng ngành bất kể mốc neo:
 \begin{itemize}
     \item \textbf{Nhóm tấn công nhạy chu kỳ (\texttt{Market Beta} $> 1.0$):} \texttt{MWG} ($\beta_{\mathrm{Mkt}} = 1.19$, $r_{\mathrm{VNI}} = +0.66$) và \texttt{HPG} ($\beta_{\mathrm{Mkt}} = 1.09$, $r_{\mathrm{VNI}} = +0.65$) khuếch đại biên độ biến động lớn hơn thị trường chung.
-    \item \textbf{Nhóm phòng thủ / trụ đỡ (\texttt{Market Beta} $< 1.0$):} \texttt{VCB} ($\beta_{\mathrm{Mkt}} = 0.69$), \texttt{FPT} ($\beta_{\mathrm{Mkt}} = 0.84$) và \texttt{VIC} ($\beta_{\mathrm{Mkt}} = 0.96$) dao động ôn hòa hơn chỉ số chung.
-    \item \textbf{Độ nhạy tỷ giá (\texttt{FX Beta}):} \texttt{HPG} ($\beta_{\mathrm{FX}} = -0.41$) và \texttt{MWG} ($\beta_{\mathrm{FX}} = -0.38$) chịu áp lực nghịch rõ rệt khi tỷ giá \texttt{USD/VND} tăng mạnh do chi phí nhập khẩu nguyên vật liệu và hàng hóa bán lẻ; đồng thời trên dải lịch sử 10 năm Baseline (\texttt{2015--2024}), \texttt{FPT} lại duy trì $\beta_{\mathrm{FX}}$ dương nhẹ ($+0.055$) phản ánh bộ đệm doanh thu ngoại tệ dài hạn. Vì ma trận này vẫn mới dừng ở mức đồng pha tức thời, hệ thống dẫn trực tiếp sang \textbf{Tab 3 (VAR \& Granger Causality)} để kiểm chứng độ trễ truyền dẫn nhân quả.
+    \item \textbf{Nhóm phòng thủ / trụ đỡ (\texttt{Market Beta} $< 1.0$):} \texttt{VCB} ($\beta_{\mathrm{Mkt}} = 0.69$), \texttt{FPT} ($\beta_{\mathrm{Mkt}} = 0.85$) và \texttt{VIC} ($\beta_{\mathrm{Mkt}} = 0.97$) dao động ôn hòa hơn chỉ số chung.
+    \item \textbf{Độ nhạy tỷ giá (\texttt{FX Beta}):} \texttt{HPG} ($\beta_{\mathrm{FX}} = -0.39$) và \texttt{MWG} ($\beta_{\mathrm{FX}} = -0.37$) chịu áp lực nghịch rõ rệt khi tỷ giá \texttt{USD/VND} tăng mạnh do chi phí nhập khẩu nguyên vật liệu và hàng hóa bán lẻ; đồng thời trên dải lịch sử 10 năm Baseline (\texttt{2015--2024}), \texttt{FPT} lại duy trì $\beta_{\mathrm{FX}}$ dương nhẹ ($+0.055$) phản ánh bộ đệm doanh thu ngoại tệ dài hạn. Vì ma trận này vẫn mới dừng ở mức đồng pha tức thời, hệ thống dẫn trực tiếp sang \textbf{Tab 3 (VAR \& Granger Causality)} để kiểm chứng độ trễ truyền dẫn nhân quả.
 \end{itemize}
 
 \begin{figure}[H]
@@ -1600,8 +828,8 @@ Các mốc ngày và biên độ sụt giảm thực tế từ Sub-tab 3 là đ�
 
 \textbf{Phân tích thực nghiệm phân phối \texttt{VN-Index} (Baseline vs. Live):} Kiểm chứng trực tiếp từ hai kho DuckDB khẳng định rõ đặc tính lệch âm (\textit{Negative Skewness}) và đuôi dày (\textit{Leptokurtic}) thay đổi mạnh qua các chu kỳ (Bảng~\ref{tab:p06_dist_summary}):
 \begin{itemize}
-    \item \textbf{Chênh lệch Trung bình vs Trung vị và Đuôi béo toàn kỳ:} Trên tập Live (\texttt{2015--2026}, $N = 2,961$ phiên), trung vị ngày đạt \texttt{+0.12\%} (gấp khoảng 3 lần trung bình ngày \texttt{+0.04\%}), độ lệch chuẩn \texttt{1.16\%/ngày} ($\approx 18.5\%$/năm), độ xiên \texttt{Skewness = -0.93} và độ nhọn \texttt{Excess Kurtosis = 5.20}. Các thước đo rủi ro đuôi đạt \texttt{VaR 95\% = -1.83\%} và \texttt{CVaR 95\% = -3.11\%} (tương đồng với tập Baseline \texttt{2015--2024} $N = 2,498$: \texttt{Skew = -0.94}, \texttt{Kurt = 4.59}, \texttt{VaR 95\% = -1.83\%}, \texttt{CVaR 95\% = -3.08\%}).
-    \item \textbf{Dịch chuyển hình thái Violin qua 4 chu kỳ:} Chu kỳ \textit{Covid-19 (2020--2021)} ghi nhận biến động cao nhất (\texttt{Std = 1.39\%}) và đuôi âm sâu nhất lịch sử (\texttt{Skew = -1.33}, phiên đáy \texttt{-6.91\%}, \texttt{CVaR 95\% = -4.04\%}); chu kỳ \textit{Thắt chặt (2022--2023)} là pha duy nhất có lợi suất trung bình ngày âm (\texttt{-0.06\%}); trong khi chu kỳ \textit{Phục hồi} co hẹp độ lệch chuẩn về \texttt{0.86\%} trong năm \texttt{2024} rồi mở rộng lại Kurtosis lên \texttt{7.87} khi bổ sung các phiên biến động mạnh giai đoạn \texttt{2025--2026} ($N = 713$). Sự biến đổi cấu trúc giữa các chu kỳ là cầu nối trực tiếp sang \textbf{Tab 2 (STL \& Chow Test)} và \textbf{Tab 6 (ADF/KPSS)}.
+    \item \textbf{Chênh lệch Trung bình vs Trung vị và Đuôi béo toàn kỳ:} Trên tập Live (\texttt{2015--2026-11-23}, $N = 2,967$ phiên), trung vị ngày đạt \texttt{+0.12\%} (gấp khoảng 3 lần trung bình ngày \texttt{+0.04\%}), độ lệch chuẩn \texttt{1.16\%/ngày} ($\approx 18.5\%$/năm), độ xiên \texttt{Skewness = -0.93} và độ nhọn \texttt{Excess Kurtosis = 5.22}. Các thước đo rủi ro đuôi đạt \texttt{VaR 95\% = -1.83\%} và \texttt{CVaR 95\% = -3.11\%} (tương đồng với tập Baseline \texttt{2015--2024} $N = 2,498$: \texttt{Skew = -0.94}, \texttt{Kurt = 4.59}, \texttt{VaR 95\% = -1.83\%}, \texttt{CVaR 95\% = -3.08\%}).
+    \item \textbf{Dịch chuyển hình thái Violin qua 4 chu kỳ:} Chu kỳ \textit{Covid-19 (2020--2021)} ghi nhận biến động cao nhất (\texttt{Std = 1.39\%}) và đuôi âm sâu nhất lịch sử (\texttt{Skew = -1.33}, phiên đáy \texttt{-6.91\%}, \texttt{CVaR 95\% = -4.04\%}); chu kỳ \textit{Thắt chặt (2022--2023)} là pha duy nhất có lợi suất trung bình ngày âm (\texttt{-0.06\%}); trong khi chu kỳ \textit{Phục hồi} co hẹp độ lệch chuẩn về \texttt{0.86\%} trong năm \texttt{2024} rồi mở rộng lại Kurtosis lên \texttt{7.93} khi bổ sung các phiên biến động mạnh giai đoạn \texttt{2025--2026} ($N = 719$). Sự biến đổi cấu trúc giữa các chu kỳ là cầu nối trực tiếp sang \textbf{Tab 2 (STL \& Chow Test)} và \textbf{Tab 6 (ADF/KPSS)}.
 \end{itemize}
 
 \begin{table}[H]
@@ -1617,10 +845,10 @@ Pre-Covid (\texttt{2015--2019}) & 1,248 & +0.05\% & 0.97\% & -0.60 & 3.50 & -2.3
 Covid-19 \& Bơm tiền (\texttt{2020--2021}) & 502 & +0.09\% & 1.39\% & -1.33 & 5.01 & -4.04\% \\
 Lạm phát \& Thắt chặt (\texttt{2022--2023}) & 498 & -0.06\% & 1.35\% & -0.65 & 2.20 & -3.70\% \\
 Phục hồi Baseline (\texttt{2024}) & 250 & +0.05\% & 0.86\% & -1.08 & 5.50 & -2.10\% \\
-Phục hồi Live (\texttt{2024--2026}) & 713 & +0.06\% & 1.16\% & -0.95 & 7.87 & -2.92\% \\
+Phục hồi Live (\texttt{2024--2026}) & 719 & +0.06\% & 1.15\% & -0.94 & 7.93 & -2.92\% \\
 \midrule
 Toàn kỳ Baseline (\texttt{2015--2024}) & 2,498 & +0.03\% & 1.14\% & -0.94 & 4.59 & -3.08\% \\
-Toàn kỳ Live (\texttt{2015--2026}) & 2,961 & +0.04\% & 1.16\% & -0.93 & 5.20 & -3.11\% \\
+Toàn kỳ Live (\texttt{2015--2026}) & 2,967 & +0.04\% & 1.16\% & -0.93 & 5.22 & -3.11\% \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -1670,74 +898,12 @@ Bộ kiểm thử đơn vị tại \texttt{tests/test\_market\_viz.py} được 
 % CHUONG 7: CHI TIET CHUYEN MON PHAN 7: MO PHONG KICH BAN WHAT-IF & GRAPH VISUALIZATION
 % ===========================================================================
 
-\setcounter{chapter}{6}
 \input{deliverables/chapters/07_scenario_sim_viz.tex}
 
 
 % ===========================================================================
-% TAI LIEU THAM KHAO
+% CHUONG PHAN 8: WEB DASHBOARD & VISUAL STORYTELLING
 % ===========================================================================
-
-\begin{thebibliography}{99}
-\bibitem{dama2017}
-DAMA International. (2017). \textit{DAMA-DMBOK: Data Management Body of Knowledge} (2nd ed.). Technics Publications.
-
-\bibitem{redman2001}
-Redman, T. C. (2001). \textit{Data Quality: The Field Guide}. Digital Press.
-
-\bibitem{iso8000}
-International Organization for Standardization (ISO). (2018). \textit{ISO 8000: Data Quality Standards}. Geneva, Switzerland.
-
-\bibitem{bantilan2020}
-Bantilan, N. (2020). pandera: Statistical Data Validation of pandas Dataframes. \textit{Proceedings of the 19th Python in Science Conference (SciPy 2020)}, 116--124.
-
-\bibitem{tufte1983}
-Tufte, E. R. (1983). \textit{The Visual Display of Quantitative Information}. Graphics Press, Cheshire, Connecticut.
-
-\bibitem{wilke2019}
-Wilke, C. O. (2019). \textit{Fundamentals of Data Visualization: A Primer on Making Informative and Compelling Figures}. O'Reilly Media.
-
-\bibitem{few2013}
-Few, S. (2013). \textit{Information Dashboard Design: Displaying Data for At-a-Glance Monitoring} (2nd ed.). Analytics Press.
-
-\bibitem{knaflic2015}
-Knaflic, C. N. (2015). \textit{Storytelling with Data: A Data Visualization Guide for Business Professionals}. John Wiley \& Sons.
-
-\bibitem{plotly2024}
-Plotly Technologies Inc. (2024). \textit{Plotly Open Source Graphing Libraries for Python}. \url{https://plotly.com/python/}
-
-\bibitem{tsay2010}
-Tsay, R. S. (2010). \textit{Analysis of Financial Time Series} (3rd ed.). John Wiley \& Sons.
-
-\bibitem{hamilton1994}
-Hamilton, J. D. (1994). \textit{Time Series Analysis}. Princeton University Press.
-
-\bibitem{raasveldt2019}
-Raasveldt, M., \& Mühleisen, H. (2019). DuckDB: an Embeddable Analytical Database. \textit{Proceedings of the 2019 International Conference on Management of Data (SIGMOD '19)}, 1981--1984.
-
-\bibitem{armbrust2021}
-Armbrust, M., et al. (2021). Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics. \textit{CIDR 2021}.
-
-\bibitem{fred2024}
-Federal Reserve Bank of St. Louis. (2024). \textit{Federal Reserve Economic Data (FRED)}. \url{https://fred.stlouisfed.org/}
-
-\bibitem{yfinance2024}
-Aroussi, R. (2024). \textit{yfinance: Yahoo! Finance market data downloader}. \url{https://github.com/ranaroussi/yfinance}
-
-\bibitem{dickey1979}
-Dickey, D. A., \& Fuller, W. A. (1979). Distribution of the Estimators for Autoregressive Time Series with a Unit Root. \textit{Journal of the American Statistical Association}, 74(366), 427--431.
-
-\bibitem{kpss1992}
-Kwiatkowski, D., Phillips, P. C. B., Schmidt, P., \& Shin, Y. (1992). Testing the null hypothesis of stationarity against the alternative of a unit root. \textit{Journal of Econometrics}, 54(1-3), 159--178.
-
-\bibitem{bartlett1946}
-Bartlett, M. S. (1946). On the theoretical specification and sampling properties of autocorrelated time-series. \textit{Supplement to the Journal of the Royal Statistical Society}, 8(1), 27--41.
-
-\bibitem{granger1974}
-Granger, C. W. J., \& Newbold, P. (1974). Spurious regressions in econometrics. \textit{Journal of Econometrics}, 2(2), 111--120.
-
-\bibitem{vnstock2024}
-Vũ, T. (2024). \textit{vnstock: Thư viện phân tích và thu thập dữ liệu chứng khoán Việt Nam}. \url{https://github.com/thinh-vu/vnstock}
-\end{thebibliography}
+\input{deliverables/chapters/08_web_dashboard.tex}
 
 \end{document}

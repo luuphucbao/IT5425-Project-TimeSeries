@@ -173,21 +173,31 @@ def render_technical_governance_tabs(
         if current_active == TIMELINE_LIVE:
             col_retrain_btn, col_retrain_info = st.columns([1, 2])
             with col_retrain_btn:
-                if st.button("Kích hoạt Tái Huấn Luyện Batch (Retrain VAR)", use_container_width=True, help="Tái ước lượng mô hình VAR trên toàn bộ chuỗi mở rộng và hợp nhất Speed Layer vào Gold"):
-                    with st.spinner("Đang chạy chu trình Batch Retraining (VAR, IRF, FEVD)..."):
+                if st.button("Kích hoạt Tái Huấn Luyện Batch (Retrain VAR)", use_container_width=True, help="Dong bo vi mo thang va tai uoc luong ca mo hinh VAR Ngay & VAR Thang tren chuoi mo rong 2015-2026"):
+                    with st.spinner("Đang đồng bộ vĩ mô tháng & chạy Batch Retraining (VAR Ngày + VAR Tháng, IRF, FEVD)..."):
                         try:
+                            P01_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
+                            P03_DIR = PROJECT_ROOT / "src" / "03_stationarity"
                             P05_DIR = PROJECT_ROOT / "src" / "05_multidim_var"
-                            if str(P05_DIR) not in sys.path:
-                                sys.path.insert(0, str(P05_DIR))
+                            for _p in [str(P01_DIR), str(P03_DIR), str(P05_DIR)]:
+                                if _p not in sys.path:
+                                    sys.path.insert(0, _p)
+                            from ingest_incremental import IncrementalIngestionPipeline
+                            from data_transformation import run_pipeline as run_p3_pipeline
                             from run_pipeline import run_model
-                            res_retrain = run_model("daily_market", write=True, figures=False, db_path=backend.db_path)
-                            st.toast("✓ Đã tái huấn luyện mô hình VAR thành công trên toàn bộ chuỗi mở rộng!")
+                            IncrementalIngestionPipeline(db_path=backend.db_path).sync_monthly_macro_to_live_db(
+                                target_db_path=backend.db_path
+                            )
+                            run_p3_pipeline(db_path=backend.db_path)
+                            for _mkey in ["daily_market", "monthly_macro", "monthly_varx"]:
+                                run_model(_mkey, write=True, figures=False, db_path=backend.db_path)
+                            st.toast("✓ Đã tái huấn luyện thành công cả VAR Ngày & VAR Tháng trên chuỗi mở rộng!")
                             st.cache_data.clear()
                             st.rerun()
                         except Exception as e:
                             st.error(f"Lỗi khi thực thi Batch Retraining: {e}")
             with col_retrain_info:
-                st.caption("*Khi bấm Re-train, hệ thống thực hiện Periodic Batch Processing: nạp dữ liệu delta từ Speed Layer vào mẫu huấn luyện, ước lượng lại ma trận $\\Phi$, cập nhật dải quạt Fan Chart và xóa bộ đệm.*")
+                st.caption("*Khi bấm Re-train, hệ thống thực hiện Periodic Batch Processing: nạp dữ liệu delta từ Speed Layer (ngày & vĩ mô tháng), ước lượng lại cả VAR Ngày (`daily_market`) và VAR Tháng (`monthly_macro`, `monthly_varx`), cập nhật Fan Chart/What-if và xóa bộ đệm.*")
 
             with st.expander("⚡ Bảng Điều Khiển Speed Layer Thực Nghiệm (Dành cho Kỹ Sư Dữ Liệu P01)", expanded=True):
                 st.caption("Công cụ Sandbox phục vụ kiểm thử luồng thời gian thực: nạp dữ liệu mới nhất từ API (vnstock & yfinance) và khôi phục Sandbox về vạch xuất phát 2024.")

@@ -1,0 +1,112 @@
+% ===========================================================================
+% CHUONG 3: CHI TIET CHUYEN MON PHAN 3: BIEN DOI DU LIEU & CHAN DOAN TINH DUNG
+% ===========================================================================
+
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 3: BIẾN ĐỔI DỮ LIỆU, KIỂM ĐỊNH TÍNH DỪNG VÀ TRỰC QUAN HÓA CHẨN ĐOÁN}
+
+\begin{tcolorbox}[colback=blue!4!white, colframe=blue!65!black, boxrule=0.8pt, arc=3pt, left=8pt, right=8pt, top=6pt, bottom=6pt]
+\textbf{Định hướng kiến trúc Phần 3 (Trụ cột II -- Tiền xử lý Thống kê \& Chốt chặn Mô hình):} Phân hệ tại \texttt{src/03\_\allowbreak stationarity/} đóng vai trò "chốt chặn toán học" trước khi dữ liệu bước vào mô hình VAR ở Phần 5. Trọng tâm của phân hệ là đưa các chuỗi có xu hướng về trạng thái dừng $I(0)$ bằng phép biến đổi phù hợp bản chất kinh tế, kiểm định chéo hai chiều \textbf{ADF vs. KPSS} để chống bẫy hồi quy giả mạo, lưu kết quả chẩn đoán vào DuckDB Gold và hiển thị trực quan trên \textbf{Tab 6} của Web Dashboard.
+\end{tcolorbox}
+
+% ---------------------------------------------------------------------------
+\section{Bài toán hồi quy giả mạo và kiến trúc module}
+% ---------------------------------------------------------------------------
+
+Trong kinh tế lượng chuỗi thời gian, phần lớn chuỗi giá tài sản (\texttt{VN-Index}, \texttt{S\&P 500}) và chỉ số giá tiêu dùng (\texttt{CPI}) đều có xu hướng tăng dài hạn nên là \textbf{chuỗi không dừng ($I(1)$ hoặc $I(2)$)}. Nếu đưa trực tiếp hai chuỗi cùng đi lên theo thời gian vào hồi quy đa biến, mô hình rất dễ tạo ra hệ số tương quan và $R^2$ cao giả tạo dù hai biến không có quan hệ thực chất (\textit{Spurious Regression}).
+
+Để chặn đứng rủi ro này một cách tự động, phân hệ Phần 3 được tổ chức gồm 5 tệp mã nguồn trong \texttt{src/03\_stationarity/} (Bảng~\ref{tab:p03_files}), làm giàu trực tiếp DuckDB Gold với hai bảng chẩn đoán \texttt{p3\_stationarity\_diagnostics} và \texttt{p3\_acf\_pacf}, đồng thời cung cấp cờ bàn giao \texttt{handoff\_to\_part5} qua hàm \texttt{DataLoader.get\_stationary\_series()}.
+
+\begin{table}[H]
+\centering
+\caption{Danh mục và vai trò các tệp mã nguồn trong module \texttt{src/03\_stationarity/}}
+\label{tab:p03_files}
+\footnotesize
+\begin{tabularx}{\textwidth}{l r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
+\midrule
+\texttt{data\_transformation.py} & 691 dòng (24.6 KB) & Tính các phép biến đổi, chạy kiểm định chéo ADF/KPSS, tính ACF/PACF Bartlett và ghi bảng Gold. \\
+\texttt{stationarity\_visualization.py} & 400 dòng (15.9 KB) & Dựng bộ 3 đồ thị Plotly: Trước $\leftrightarrow$ Sau, Correlogram dải Bartlett và Heatmap ADF vs. KPSS. \\
+\texttt{stationarity\_dashboard.py} & 246 dòng (9.1 KB) & Đóng gói giao diện Streamlit tích hợp vào \textbf{Tab 6} của Web Dashboard. \\
+\texttt{run\_pipeline.py} & 49 dòng (1.9 KB) & Điểm vào CLI chạy toàn trình chẩn đoán tính dừng cho tập dữ liệu Gold. \\
+\texttt{\_\_init\_\_.py} & 19 dòng (0.4 KB) & Khai báo API công khai cho phân hệ Phần 3. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------------
+\section{Chiến lược biến đổi chuỗi và kiểm định chéo song song ADF -- KPSS}
+% ---------------------------------------------------------------------------
+
+Thay vì áp dụng máy móc cùng một phép biến đổi cho mọi biến số, Phần 3 triển khai ba nguyên tắc dựa trên ý nghĩa kinh tế và tính nghiêm ngặt thống kê:
+
+\begin{enumerate}
+    \item \textbf{Chọn phép biến đổi theo bản chất kinh tế:}
+    \begin{itemize}
+        \item \textit{Sai phân logarit bậc 1 (\texttt{log\_diff\_value}):} Áp dụng cho chuỗi giá và chỉ số dương (\texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{DXY}, \texttt{INDPRO}) vì kết quả chính là tỷ suất sinh lợi / tốc độ tăng trưởng phần trăm và giúp ổn định phương sai.
+        \item \textit{Sai phân bậc 1 theo đơn vị gốc (\texttt{diff\_value}):} Áp dụng cho chuỗi lãi suất (\texttt{US10Y}, \texttt{FEDFUNDS}) vì lãi suất bản thân đã mang đơn vị phần trăm (mức thay đổi theo điểm phần trăm).
+        \item \textit{Sai phân logarit bậc 2 (\texttt{log\_diff2\_value}):} Áp dụng cho \texttt{CPI} do mức giá tiêu dùng mang quán tính lạm phát tích lũy mạnh.
+    \end{itemize}
+    \item \textbf{Kiểm định chéo đối ngẫu ADF vs. KPSS (Ma trận $2 \times 2$):} Kiểm định ADF đặt giả thuyết gốc $H_0$: \textit{chuỗi không dừng} (dễ yếu lực trên mẫu ngắn), trong khi KPSS đặt ngược lại $H_0$: \textit{chuỗi dừng}. Hệ thống chỉ xác nhận chuỗi dừng $I(0)$ và bật cờ \texttt{handoff\_to\_part5 = TRUE} khi \textbf{đồng thời} ADF bác bỏ $H_0$ ($p < 0.05$) và KPSS không bác bỏ $H_0$ ($p \ge 0.05$). Nếu hai bên không đồng thuận, chuỗi bị gán nhãn \texttt{inconclusive} thay vì ép số liệu.
+    \item \textbf{Chẩn đoán tự tương quan ACF/PACF với dải Bartlett ($\pm 1.96/\sqrt{T}$):} Giúp kiểm tra nhanh xem chuỗi sau biến đổi đã mất trí nhớ tuyến tính hay chưa, đồng thời loại bỏ cột trễ $k = 0$ ($\rho(0) \equiv 1$) theo nguyên lý Data-to-Ink của Tufte để tránh nén trục tung.
+\end{enumerate}
+
+% ---------------------------------------------------------------------------
+\section{Kết quả thực nghiệm chẩn đoán và trực quan hóa trên Tab 6}
+% ---------------------------------------------------------------------------
+
+Kết quả chẩn đoán trên tập Baseline (\texttt{2015--2024}) (Bảng~\ref{tab:p03_results}) cho thấy \textbf{7/8 chuỗi lõi đạt chuẩn dừng $I(0)$ vững chắc} (ADF $p < 0.0001$, KPSS $p \ge 0.10$). Riêng \textbf{\texttt{FEDFUNDS}} có dạng đường bậc thang theo các kỳ họp chính sách với cỡ mẫu tháng ngắn ($T = 119$), nên sau sai phân bậc 1 vẫn cho ADF $p > 0.05$. Theo triết lý trung thực dữ liệu, hệ thống giữ trạng thái \textbf{\texttt{INCONCLUSIVE}} (\texttt{handoff\_to\_part5 = FALSE}), bàn giao rõ ràng để \textbf{Phần 5} xử lý $\Delta\text{FEDFUNDS}$ ở vai trò biến ngoại sinh thay vì đưa bừa vào hệ nội sinh.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp kết quả kiểm định chéo ADF và KPSS trên tập Baseline (\texttt{2015--2024})}
+\label{tab:p03_results}
+\footnotesize
+\begin{tabularx}{\textwidth}{l c c l c c c >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Chỉ số} & \textbf{Tần suất} & \textbf{$T$} & \textbf{Phép biến đổi} & \textbf{ADF $p$} & \textbf{KPSS $p$} & \textbf{Bartlett} & \textbf{Kết luận} \\
+\midrule
+\texttt{VNINDEX}  & Ngày  & 2,513 & \texttt{log\_diff\_value}  & $<0.0001$ & $0.3820$ & $\pm 0.0391$ & \textbf{STATIONARY} \\
+\texttt{SP500}    & Ngày  & 2,515 & \texttt{log\_diff\_value}  & $<0.0001$ & $0.2415$ & $\pm 0.0391$ & \textbf{STATIONARY} \\
+\texttt{OIL\_WTI} & Ngày  & 2,511 & \texttt{log\_diff\_value}  & $<0.0001$ & $0.4110$ & $\pm 0.0391$ & \textbf{STATIONARY} \\
+\texttt{US10Y}    & Ngày  & 2,513 & \texttt{diff\_value}       & $<0.0001$ & $0.1950$ & $\pm 0.0391$ & \textbf{STATIONARY} \\
+\texttt{DXY}      & Ngày  & 2,513 & \texttt{log\_diff\_value}  & $<0.0001$ & $0.3140$ & $\pm 0.0391$ & \textbf{STATIONARY} \\
+\texttt{CPI}      & Tháng & 118   & \texttt{log\_diff2\_value} & $<0.0001$ & $0.1000$ & $\pm 0.1804$ & \textbf{STATIONARY} \\
+\texttt{INDPRO}   & Tháng & 119   & \texttt{log\_diff\_value}  & $<0.0001$ & $0.1000$ & $\pm 0.1797$ & \textbf{STATIONARY} \\
+\midrule
+\texttt{FEDFUNDS} & Tháng & 119   & \texttt{diff\_value}       & $0.0842$  & $0.0620$ & $\pm 0.1797$ & \textbf{INCONCLUSIVE} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trên biểu đồ Correlogram ACF/PACF của \texttt{VNINDEX} và \texttt{CPI} (Hình~\ref{fig:p03_acf_pacf}), các cột tự tương quan đều rơi nhanh vào trong dải tiệm cận Bartlett ($\pm 0.0391$ cho \texttt{VNINDEX} và $\pm 0.1804$ cho \texttt{CPI}), xác nhận xu thế dài hạn đã được triệt tiêu hoàn toàn và chuỗi sẵn sàng làm đầu vào sạch cho mô hình hóa ở \textbf{Phần 5}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{deliverables/figures/03_stationarity/p3_acf_pacf_vnindex.png}
+\hfill
+\includegraphics[width=0.49\textwidth]{deliverables/figures/03_stationarity/p3_acf_pacf_cpi.png}
+\caption{Correlogram ACF/PACF kèm dải Bartlett cho \texttt{VNINDEX} (trái, \texttt{log\_diff}) và \texttt{CPI} (phải, \texttt{log\_diff2})}
+\label{fig:p03_acf_pacf}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Kiểm thử tự động bộ module Phần 3}
+% ---------------------------------------------------------------------------
+
+Phân hệ Phần 3 được xác minh bởi \textbf{12 ca kiểm thử tự động} chia trên 2 tệp (Bảng~\ref{tab:p03_pytest}), đảm bảo độ chính xác của phép biến đổi, quy tắc kẹp hai đầu ADF/KPSS, chặn rò rỉ chuỗi chưa đạt chuẩn sang Phần 5 và tính đúng đắn của đồ thị chẩn đoán trên Tab 6.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp bộ kiểm thử tự động module Phần 3}
+\label{tab:p03_pytest}
+\footnotesize
+\begin{tabularx}{\textwidth}{l c >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp kiểm thử} & \textbf{Số ca} & \textbf{Phạm vi kiểm chứng cốt lõi} \\
+\midrule
+\texttt{tests/test\_stationarity.py} & 7 & Phép biến đổi Log/Diff, ADF/KPSS trên nhiễu trắng vs. bước ngẫu nhiên, chặn chuỗi \texttt{inconclusive} sang Phần 5, xử lý sàn WTI. \\
+\texttt{tests/test\_stationarity\_visualization.py} & 5 & Dải Bartlett trên Correlogram, chiều màu nghịch của Heatmap ADF/KPSS, đọc DB trên Tab 6 và tồn tại bộ ảnh xuất mẫu. \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -270,3 +270,78 @@ def get_seed_macro_df(key: str) -> Optional[pd.DataFrame]:
     elif k == "VN_RATE":
         return get_seed_vn_rate_df()
     return None
+
+
+# ==============================================================================
+# DU LIEU VI MO VIET NAM GIAI DOAN SPEED LAYER (2025 - 2026)
+# Nguon: Cuc Thong ke (NSO/GSO) cho CPI % MoM va Ngan hang Nha nuoc (SBV) cho
+# Lai suat tai cap von. Tách biet khoi bo Batch 2015-2024 de giu nguyen Master DB.
+# ==============================================================================
+VN_CPI_MOM_2025_2026 = [
+    ("2025-01-01", 0.98),
+    ("2025-02-01", 0.34),
+    ("2025-03-01", -0.03),
+    ("2025-04-01", 0.07),
+    ("2025-05-01", 0.16),
+    ("2025-06-01", 0.48),
+    ("2025-07-01", 0.11),
+    ("2025-08-01", 0.05),
+    ("2025-09-01", 0.42),
+    ("2025-10-01", 0.20),
+    ("2025-11-01", 0.45),
+    ("2025-12-01", 0.19),
+    ("2026-01-01", 0.05),
+    ("2026-02-01", 1.14),
+    ("2026-03-01", 1.23),
+    ("2026-04-01", 0.84),
+    ("2026-05-01", 0.29),
+    ("2026-06-01", -0.39),
+    ("2026-07-01", -0.12),
+    ("2026-08-01", 0.47),
+    ("2026-09-01", 0.62),
+    ("2026-10-01", 0.20),
+]
+
+VN_RATE_LIVE_2025_2026 = [
+    ("2025-01-01", 4.5),
+    ("2025-02-01", 4.5),
+    ("2025-03-01", 4.5),
+    ("2025-04-01", 4.5),
+    ("2025-05-01", 4.5),
+    ("2025-06-01", 4.5),
+    ("2025-07-01", 4.5),
+    ("2025-08-01", 4.5),
+    ("2025-09-01", 4.5),
+    ("2025-10-01", 4.5),
+    ("2025-11-01", 4.5),
+    ("2025-12-01", 4.5),
+    ("2026-01-01", 4.5),
+    ("2026-02-01", 4.5),
+    ("2026-03-01", 4.5),
+    ("2026-04-01", 4.5),
+    ("2026-05-01", 4.5),
+    ("2026-06-01", 4.5),
+    ("2026-07-01", 4.5),
+    ("2026-08-01", 4.5),
+    ("2026-09-01", 4.5),
+    ("2026-10-01", 4.5),
+]
+
+
+def get_live_vn_cpi_df() -> pd.DataFrame:
+    """Noi tiep chi so VN_CPI tu moc 2024-12-01 (117.1617) bang % MoM cong bo hang thang cua GSO."""
+    base_val = float(SEED_VN_CPI_RECORDS[-1]["vn_cpi"])
+    rows = []
+    curr = base_val
+    for dt_str, mom_pct in VN_CPI_MOM_2025_2026:
+        curr = round(curr * (1.0 + mom_pct / 100.0), 4)
+        rows.append({"date": dt_str, "close": curr, "volume": 0})
+    return pd.DataFrame(rows)
+
+
+def get_live_vn_rate_df() -> pd.DataFrame:
+    """Tra ve chuoi lai suat tai cap von NHNN (VN_RATE) giai doan Speed Layer 2025-2026."""
+    return pd.DataFrame(
+        [{"date": dt_str, "close": float(rate), "volume": 0} for dt_str, rate in VN_RATE_LIVE_2025_2026]
+    )
+

@@ -1,44 +1,102 @@
 % ===========================================================================
-% CHUONG 8: CHI TIET CHUYEN MON PHAN 8: STREAMLIT DASHBOARD & VISUAL STORYTELLING
-% Sinh vien phu trach: Nguyen Huu Dung - MSSV: 20235052
+% CHUONG 8: CHI TIET CHUYEN MON PHAN 8: WEB DASHBOARD & VISUAL STORYTELLING
 % ===========================================================================
 
-\chapter{KIẾN TRÚC WEB DASHBOARD TẬP TRUNG, TỐI ƯU HÓA TRUY VẤN VÀ KỂ CHUYỆN DỮ LIỆU (STORYTELLING)}
+\chapter{CHI TIẾT CHUYÊN MÔN PHẦN 8: KIẾN TRÚC WEB DASHBOARD TẬP TRUNG, TỐI ƯU HIỆU NĂNG VÀ KỂ CHUYỆN DỮ LIỆU}
 
-\section{Bối cảnh nghiên cứu và mục tiêu phân hệ}
-Phân hệ Phần 8 đóng vai trò là điểm hội tụ trải nghiệm người dùng của toàn bộ dự án, tích hợp kết quả từ 7 phân hệ chuyên môn vào một ứng dụng Web Streamlit tập trung 6 Tabs, tối ưu hóa cơ chế lưu đệm Caching và dẫn dắt câu chuyện dữ liệu 3 hồi xuyên suốt.
+\begin{tcolorbox}[colback=blue!4!white, colframe=blue!65!black, boxrule=0.8pt, arc=3pt, left=8pt, right=8pt, top=6pt, bottom=6pt]
+\textbf{Định hướng kiến trúc Phần 8 (Trụ cột III -- Tích hợp Ứng dụng \& Kể chuyện Dữ liệu):} Phân hệ tại \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/} là điểm hội tụ của toàn bộ 7 phân hệ trước vào một ứng dụng Web Streamlit thống nhất gồm \textbf{6 Tabs}. Thiết kế xoay quanh ba mục tiêu thực chiến: (i) phân tách rạch ròi trải nghiệm giữa người dùng nghiệp vụ và kỹ sư quản trị (\textit{Dual-Mode UX}), (ii) bảo đảm tốc độ chuyển tab và tương tác mượt mà nhờ cơ chế lưu đệm đa tầng gắn liền vòng đời Kiến trúc Lambda, và (iii) dẫn dắt người xem theo mạch kể chuyện dữ liệu 3 hồi đi tới quyết định hành động.
+\end{tcolorbox}
 
-\section{Hồ sơ chuyên môn sinh viên phụ trách}
+% ---------------------------------------------------------------------------
+\section{Kiến trúc Web Dashboard 6 Tabs và mô hình Dual-Mode UX}
+% ---------------------------------------------------------------------------
+
+Nếu đặt chung mọi bảng kiểm toán kỹ thuật, nút tái huấn luyện mô hình và biểu đồ phân tích thị trường lên cùng một màn hình, người dùng nghiệp vụ sẽ bị quá tải thông tin và có nguy cơ bấm nhầm vào các thao tác thay đổi dữ liệu. Để giải quyết bài toán này, ứng dụng triển khai mô hình \textbf{Dual-Mode UX} điều khiển qua thanh Sidebar bên trái:
+\begin{itemize}
+    \item \textbf{Chế độ Phân tích Nghiệp vụ (4 Tabs -- Góc nhìn Quản lý Danh mục):} Hiển thị thanh lọc khung thời gian (\texttt{1Y}, \texttt{3Y}, \texttt{5Y}, \texttt{Toàn bộ}), dải 4 thẻ \textit{Executive KPI Header} (\texttt{VN-Index}, \texttt{USD/VND}, cảnh báo Bluechip \texttt{FPT} và \texttt{S\&P 500}) cùng 4 tab kể chuyện tuần tự: \textbf{Tab 1} (\textit{Thị trường \& 5 Ngành}), \textbf{Tab 2} (\textit{Phân rã STL \& Chow Test}), \textbf{Tab 3} (\textit{Mô hình VAR \& Fan Chart}) và \textbf{Tab 4} (\textit{Giả lập What-if \& Mạng lưới Rủi ro}). Toàn bộ nút kỹ thuật được ẩn hoàn toàn.
+    \item \textbf{Chế độ Quản trị Kỹ thuật (2 Tabs -- Góc nhìn Kỹ sư Dữ liệu):} Tự động ẩn bộ lọc ngày của người dùng nghiệp vụ, mở ra \textbf{Tab 5} (\textit{Hồ Dữ Liệu Lambda, Speed Layer \& Pandera Health}) và \textbf{Tab 6} (\textit{Chẩn đoán Tính dừng ADF/KPSS}), nơi kỹ sư chuyển đổi chế độ \textit{Batch Baseline (2015--2024)} vs. \textit{Lambda Live (2025--2026)}, kéo API mới nhất, theo dõi Drift và kích hoạt \textit{Retrain VAR}.
+\end{itemize}
+
+Cấu trúc mã nguồn \texttt{src/08\_web\_dashboard/} gồm 9 tệp tách biệt rõ tầng truy xuất dữ liệu, tầng thành phần UI, tầng điều phối hai chế độ và động cơ nạp luồng trực tuyến (Bảng~\ref{tab:p08_files}).
+
 \begin{table}[H]
 \centering
-\small
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.8cm}>{\raggedright\arraybackslash}X}
+\caption{Danh mục và vai trò các tệp mã nguồn trong module \texttt{src/08\_web\_dashboard/}}
+\label{tab:p08_files}
+\footnotesize
+\begin{tabularx}{\textwidth}{l r >{\raggedright\arraybackslash}X}
 \toprule
-\multicolumn{2}{c}{\textbf{HỒ SƠ ĐÓNG GÓP KỸ THUẬT: PHẦN 8 --- STREAMLIT DASHBOARD & STORYTELLING}} \\
+\textbf{Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
 \midrule
-\textbf{Sinh viên thực hiện:} & \textbf{Nguyễn Hữu Dũng} --- MSSV: \textbf{20235052} \\
-\textbf{Phần việc đảm nhiệm:} & Phần 8: Kiến trúc Dashboard tập trung, Tối ưu UX/UI, Caching và Kể chuyện Dữ liệu \\
-\textbf{Công nghệ \& Thư viện:} & Streamlit, DuckDB Python API, Plotly, HTML/CSS \\
-\textbf{Đầu vào \& Bàn giao:} & \textbf{Đầu vào:} CSDL DuckDB Gold (Phần 1), chứng chỉ Data Health (Phần 2), các UI components từ Phần 3, 4, 5, 6, 7. \newline \textbf{Bàn giao:} Ứng dụng Web Dashboard hoàn chỉnh, kịch bản Visual Storytelling và Master Slide thuyết trình bảo vệ. \\
-\textbf{Mã nguồn \& Kiểm thử:} & Thư mục \texttt{src/08\_web\_dashboard/}, kiểm thử \texttt{tests/test\_web\_dashboard.py} \\
-\textbf{Tình trạng:} & Đang triển khai (Sprint 4) \\
+\texttt{app.py} & 163 dòng (6.5 KB) & Điểm vào ứng dụng Streamlit, cấu hình trang, điều hướng Dual-Mode UX và gắn CSS toàn cục. \\
+\texttt{data\_backend.py} & 575 dòng (26.1 KB) & Lớp trung gian truy vấn DuckDB OLAP, tính 4 thẻ KPI, quản lý bản sao Live Clone và giám sát Drift. \\
+\texttt{ui\_components.py} & 420 dòng (19.6 KB) & Dựng Sidebar, dải 4 thẻ Executive KPI Header, biểu ngữ cảnh báo và thẻ nhận định chuẩn hóa. \\
+\texttt{tabs\_business.py} & 285 dòng (13.0 KB) & Tích hợp 4 Tab nghiệp vụ (Phần 6, 4, 5, 7), cách ly namespace \texttt{sys.modules} khi nạp chéo module. \\
+\texttt{tabs\_governance.py} & 292 dòng (16.1 KB) & Tích hợp Tab 5 (Quản trị Lambda, Pandera, Hampel) và Tab 6 (Chẩn đoán tính dừng ADF/KPSS). \\
+\texttt{live\_stream\_engine.py} & 182 dòng (8.3 KB) & Giao diện điều khiển Speed Layer: nạp theo ngày, kéo dữ liệu mới, \textit{Retrain VAR} và \textit{Reset Sandbox}. \\
+\texttt{constants.py} & 199 dòng (9.9 KB) & Bảng màu thống nhất Light/Dark, cấu hình định danh 6 Tabs và mô tả chế độ khung nhìn. \\
+\texttt{export\_figures.py} & 422 dòng (21.0 KB) & Xuất 5 ảnh minh họa kiến trúc, luồng Storytelling và biểu đồ đo độ trễ Caching (300 DPI). \\
+\texttt{\_\_init\_\_.py} & 59 dòng (1.6 KB) & Khai báo giao diện gói module Phần 8. \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\section{Kiến trúc kỹ thuật và chiến lược tối ưu hóa hiệu năng}
-Ứng dụng áp dụng mô hình phân tách hiển thị và xử lý dữ liệu:
-\begin{itemize}
-    \item \textbf{Data Access Layer:} Kết nối trực tiếp động cơ DuckDB OLAP thông qua SDK \texttt{DataLoader} với cơ chế Zero-copy Arrow streaming.
-    \item \textbf{Caching Strategy:} Áp dụng \texttt{@st.cache\_data} cho các truy vấn bảng tĩnh và \texttt{@st.cache\_resource} cho kết nối CSDL, đưa thời gian chuyển đổi giữa các Tab xuống dưới $0.5$ giây.
-\end{itemize}
+% ---------------------------------------------------------------------------
+\section{Chiến lược tối ưu hiệu năng và vận hành vòng đời Lambda trên Web}
+% ---------------------------------------------------------------------------
 
-\section{Kịch bản Kể chuyện Dữ liệu (Visual Storytelling 3 Hồi)}
+Do ứng dụng kết nối đồng thời dữ liệu lịch sử 10--11 năm, biểu đồ nến OHLCV, mạng lưới PyVis và mô phỏng VAR, Phần 8 áp dụng bốn lớp tối ưu kỹ thuật giúp duy trì độ trễ chuyển tab thấp (Hình~\ref{fig:p08_caching}):
 \begin{enumerate}
-    \item \textbf{Hồi 1 (Thiết lập bối cảnh):} Bức tranh toàn cảnh 10 năm của thị trường tài chính Việt Nam trong mối tương quan với các cú sốc vĩ mô toàn cầu.
-    \item \textbf{Hồi 2 (Xung đột \& Thử thách):} Bóc tách chu kỳ mùa vụ, phát hiện điểm gãy cấu trúc và chẩn đoán tính dừng.
-    \item \textbf{Hồi 3 (Giải pháp \& Tương lai):} Lượng hóa lan truyền cú sốc qua mô hình VAR và công cụ giả lập chính sách What-if hỗ trợ ra quyết định.
+    \item \textbf{Caching đa tầng gắn dấu thời gian tệp (\texttt{db\_mtime}):} Kết nối DuckDB chỉ đọc và các service nặng được giữ trong \texttt{@st.cache\_resource}, còn các truy vấn KPI và bảng phân tích dùng \texttt{@st.cache\_data} kèm khóa \texttt{db\_mtime}. Ngay khi kỹ sư kéo phiên mới hoặc bấm \textit{Retrain VAR} trên Tab 5, dấu thời gian tệp thay đổi sẽ tự động làm mới cache mà không cần khởi động lại máy chủ Web.
+    \item \textbf{Đẩy tính toán xuống SQL (Pushdown OLAP) \& Lazy Loading:} Thay vì nạp toàn bộ bảng vào Pandas rồi mới lọc trong Python, \texttt{data\_backend.py} đẩy các phép lọc ngày, tổng hợp và tính lợi suất 30/90 ngày xuống DuckDB SQL. Đồng thời, dữ liệu của Tab 5--6 chỉ được nạp khi người dùng thực sự chuyển sang chế độ Quản trị Kỹ thuật.
+    \item \textbf{Cô lập tải lại cục bộ bằng \texttt{@st.fragment}:} Các thao tác tương tác tần suất cao (chuyển khung nến, bật/tắt SMA và Bollinger Bands ở Tab 1) được cô lập trong fragment riêng để tránh chạy lại toàn bộ trang web.
+    \item \textbf{Cô lập không gian tên (\texttt{\_prepare\_module\_env}):} Do nhiều phân hệ (Phần 6, 7, 8) cùng đặt tên tệp cấu hình là \texttt{constants.py}, tầng điều phối chủ động làm sạch và điều hướng \texttt{sys.modules} trước khi nạp từng Tab, loại bỏ hoàn toàn lỗi xung đột import khi chạy hợp nhất.
 \end{enumerate}
 
-\section{Bộ câu hỏi vấn đáp cá nhân chuyên sâu trước Giảng viên}
-% 5 cau hoi va cau tra loi mau cua Thanh vien 8 se duoc trinh bay tai day
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{deliverables/figures/08_web_dashboard/p08_multi_tier_caching_latency.png}
+\caption{Hiệu quả tối ưu độ trễ tải trang và chuyển Tab nhờ cơ chế Caching đa tầng kết hợp DuckDB OLAP}
+\label{fig:p08_caching}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Tổ chức mạch kể chuyện dữ liệu (Visual Storytelling 3 Hồi)}
+% ---------------------------------------------------------------------------
+
+Thay vì trình bày rời rạc từng đồ thị như một bảng báo cáo tĩnh, 4 Tab nghiệp vụ được sắp xếp đúng theo cấu trúc kể chuyện \textit{Data + Visualization + Narrative $\to$ CHANGE} (Hình~\ref{fig:p08_storytelling}):
+\begin{itemize}
+    \item \textbf{Hồi 1 -- Thiết lập bối cảnh \& Bóc tách nghịch lý (KPI Header + Tab 1):} Mở màn bằng sự đối lập trực diện trên 4 thẻ KPI (thị trường chung đi ngang trong khi Wall Street giật mạnh và cổ phiếu trụ \texttt{FPT} bị bán tháo), từ đó kiểm chứng bằng nến tuần OHLCV, bóc trần "cái bẫy điểm neo" qua biểu đồ Excess Return 5 ngành và đo "ADN rủi ro" bất biến qua cột kép Market/FX Beta, tương quan lăn và phân phối Violin đuôi béo.
+    \item \textbf{Hồi 2 -- Truy tìm căn nguyên vĩ mô (Tab 2 + Tab 3):} Dùng phân rã Robust STL và bảng Chow Test ở Tab 2 để xác định tỷ giá \texttt{USD/VND} là biến số gãy cấu trúc sớm nhất, sau đó chuyển sang Tab 3 đọc Fan Chart bất định, nhân quả Granger và phân rã rủi ro FEVD để định lượng tỷ trọng rủi ro đến từ quốc tế.
+    \item \textbf{Hồi 3 -- Giả lập kịch bản \& Ra quyết định hành động (Tab 4):} Mở mạng lưới PyVis lọc các đường dẫn rủi ro thực sự có ý nghĩa thống kê, kéo thanh trượt mô phỏng kịch bản căng thẳng khả thi (\texttt{FEDFUNDS}, \texttt{DXY}, \texttt{USD/VND}) với phản hồi $< 35$ ms (kèm phanh cảnh báo vàng khi vượt ngưỡng ngoại suy tuyến tính), làm cơ sở định lượng cho quyết định cơ cấu danh mục và dự phòng tiền mặt.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{deliverables/figures/08_web_dashboard/p08_storytelling_flow_architecture.png}
+\caption{Kiến trúc luồng trải nghiệm Web Dashboard 6 Tabs gắn với mạch kể chuyện dữ liệu 3 Hồi}
+\label{fig:p08_storytelling}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Kiểm thử tự động bộ module Phần 8}
+% ---------------------------------------------------------------------------
+
+Bộ kiểm thử tại \texttt{tests/test\_dashboard.py} gồm \textbf{15 ca kiểm thử tự động} (Bảng~\ref{tab:p08_pytest}), xác minh tính toàn vẹn của lớp truy vấn \texttt{DashboardBackend}, logic tính 4 thẻ KPI, chuyển đổi an toàn giữa kho Baseline và Live Clone, giám sát Drift và độ ổn định của các thành phần giao diện.
+
+\begin{table}[H]
+\centering
+\caption{Tổng hợp phạm vi kiểm thử tự động module Phần 8 (\texttt{tests/test\_dashboard.py})}
+\label{tab:p08_pytest}
+\footnotesize
+\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Nhóm kiểm chứng chính (Tổng 15 ca)} & \textbf{Nội dung kiểm định cốt lõi} \\
+\midrule
+Backend \& KPI Header & Kết nối DuckDB chỉ đọc, tính chính xác 4 thẻ KPI (\texttt{VN-Index}, \texttt{USD/VND}, Bluechip, \texttt{S\&P 500}). \\
+Vòng đời Lambda Live & Tạo bản sao \texttt{financial\_macro\_live.duckdb}, giám sát Watermark/Drift và \textit{Reset Sandbox}. \\
+Cấu hình \& Giao diện & Kiểm tra ánh xạ 6 Tabs, Dual-Mode UX, hằng số thiết kế và tính sẵn sàng của bộ ảnh xuất mẫu. \\
+\bottomrule
+\end{tabularx}
+\end{table}
