@@ -88,6 +88,27 @@ def plot_stl_4panel(df: pd.DataFrame, indicator_key: str, template: str = "plotl
     )
     fig.add_hline(y=0, row=3, col=1, line=dict(color=SLATE, dash="dash", width=1))
 
+    # To nen cam nhat cho vung cuoi nam (Thang 11-12) tren tang Seasonal de nhin ro song chu ky cuoi nam
+    is_dark = "dark" in str(template).lower()
+    dt_series = pd.to_datetime(df["date_key"], errors="coerce").dropna()
+    if not dt_series.empty:
+        min_year, max_year = int(dt_series.dt.year.min()), int(dt_series.dt.year.max())
+        nov_dec_fill = "rgba(249, 115, 22, 0.18)" if is_dark else "rgba(234, 88, 12, 0.13)"
+        for yr in range(min_year, max_year + 1):
+            x0 = pd.Timestamp(year=yr, month=11, day=1)
+            x1 = pd.Timestamp(year=yr, month=12, day=31)
+            if x1 < dt_series.min() or x0 > dt_series.max():
+                continue
+            fig.add_vrect(
+                x0=max(x0, dt_series.min()),
+                x1=min(x1, dt_series.max()),
+                fillcolor=nov_dec_fill,
+                line_width=0,
+                layer="below",
+                row=3,
+                col=1,
+            )
+
     fig.add_trace(
         go.Scatter(
             x=df["date_key"],
@@ -110,8 +131,16 @@ def plot_stl_4panel(df: pd.DataFrame, indicator_key: str, template: str = "plotl
         showlegend=False,
         margin=dict(l=60, r=30, t=70, b=50),
     )
-    fig.update_xaxes(showgrid=True, gridcolor="rgba(15, 23, 42, 0.08)")
-    fig.update_yaxes(showgrid=True, gridcolor="rgba(15, 23, 42, 0.08)")
+    x_grid_color = "rgba(148, 163, 184, 0.30)" if is_dark else "rgba(15, 23, 42, 0.24)"
+    y_grid_color = "rgba(148, 163, 184, 0.14)" if is_dark else "rgba(15, 23, 42, 0.08)"
+    fig.update_xaxes(
+        showgrid=True,
+        gridcolor=x_grid_color,
+        gridwidth=1.1,
+        dtick="M12",
+        tickformat="%Y",
+    )
+    fig.update_yaxes(showgrid=True, gridcolor=y_grid_color)
     return fig
 
 
@@ -477,3 +506,145 @@ def export_static_publication_figures(
         saved_paths.append(p3)
 
     return saved_paths
+
+
+_CHOW_EVENT_LABELS = {
+    "EVT_FED_RATE_HIKE_2022": "Fed tăng lãi suất (03/2022)",
+    "EVT_VN_BOND_CRUNCH_2022": "Khủng hoảng trái phiếu (10/2022)",
+    "EVT_COVID19_CRASH": "Covid-19 bùng phát (03/2020)",
+}
+
+_CHOW_INDICATOR_LABELS = {
+    "USDVND": "USD/VND",
+    "SP500": "S&P 500",
+    "VN_RATE": "Lãi suất VN",
+    "US10Y": "Lợi suất US10Y",
+    "CPI": "CPI Mỹ",
+    "FEDFUNDS": "Lãi suất Fed",
+    "VNINDEX": "VN-Index",
+    "OIL_WTI": "Dầu WTI",
+    "DXY": "Chỉ số DXY",
+    "VN_CPI": "CPI VN",
+    "INDPRO": "SX Công nghiệp Mỹ",
+}
+
+
+def format_chow_event_label(event_key: str, event_date: object = None) -> str:
+    """Chuyen ma su kien ky thuat sang ten tieng Viet gon gang cho bieu do va bang."""
+    key = str(event_key or "").strip()
+    if key in _CHOW_EVENT_LABELS:
+        return _CHOW_EVENT_LABELS[key]
+    dt_str = str(event_date)[:7] if event_date is not None else ""
+    return f"{key} ({dt_str})" if dt_str else key
+
+
+def build_chow_test_bar_chart(
+    df_chow: pd.DataFrame,
+    dark_mode: bool = False,
+    only_significant: bool = True,
+    highlight_indicator: str = "USDVND",
+    height: int = 380,
+) -> go.Figure:
+    """
+    Ve Horizontal Bar Chart sap xep giam dan theo Chow Test F-Statistic:
+    - Chuan Zero-baseline (L11/L12) va Ordering of Bars (L10(1)).
+    - Gray + 1 Accent Color (L17) & an toan CVD: to mau cam nhan cho USD/VND, xam mo cho cac bien con lai.
+    - Direct Labeling (L11): gan thang gia tri F-Stat va p-value o dau moi thanh.
+    """
+    text_color = "#F1F5F9" if dark_mode else "#0F172A"
+    sub_color = "#94A3B8" if dark_mode else "#475569"
+    grid_color = "rgba(148, 163, 184, 0.16)" if dark_mode else "rgba(15, 23, 42, 0.08)"
+    accent_orange = "#F97316" if dark_mode else "#EA580C"
+    muted_gray = "#64748B" if dark_mode else "#94A3B8"
+
+    if df_chow is None or df_chow.empty:
+        fig = go.Figure()
+        fig.update_layout(title="Không có dữ liệu kiểm định Chow Test.")
+        return fig
+
+    df_plot = df_chow.copy()
+    if only_significant and "significant_05" in df_plot.columns:
+        sig_df = df_plot[df_plot["significant_05"].astype(bool)]
+        if not sig_df.empty:
+            df_plot = sig_df
+
+    # Sap xep tang dan de thanh F-Stat lon nhat nam o TREN CUNG trong Plotly horizontal bar
+    df_plot = df_plot.sort_values("f_stat", ascending=True).reset_index(drop=True)
+
+    y_labels = []
+    bar_colors = []
+    bar_texts = []
+    text_colors = []
+    hover_texts = []
+
+    hi_key = highlight_indicator.upper().strip()
+    for _, row in df_plot.iterrows():
+        ind_key = str(row["indicator_key"]).upper().strip()
+        ind_label = _CHOW_INDICATOR_LABELS.get(ind_key, ind_key)
+        evt_label = format_chow_event_label(row.get("event_key", ""), row.get("event_date"))
+        f_val = float(row["f_stat"])
+        p_val = float(row["p_value"])
+        p_txt = "p < 0.001" if p_val < 0.001 else f"p = {p_val:.4f}"
+        is_hi = ind_key == hi_key
+
+        lbl = f"<b>{ind_label}</b> · {evt_label}" if is_hi else f"{ind_label} · {evt_label}"
+        y_labels.append(lbl)
+        bar_colors.append(accent_orange if is_hi else muted_gray)
+        bar_texts.append(f"<b>{f_val:.2f}</b> ({p_txt})" if is_hi else f"{f_val:.2f} ({p_txt})")
+        text_colors.append(accent_orange if is_hi else sub_color)
+        dt_clean = str(row.get("event_date", ""))[:10]
+        hover_texts.append(
+            f"<b>{ind_label}</b><br>Sự kiện: {evt_label}<br>Ngày gãy: {dt_clean}<br>"
+            f"F-Statistic: <b>{f_val:.2f}</b><br>p-value: {p_txt}"
+        )
+
+    max_f = float(df_plot["f_stat"].max()) if not df_plot.empty else 10.0
+
+    fig = go.Figure(
+        go.Bar(
+            x=df_plot["f_stat"].tolist(),
+            y=y_labels,
+            orientation="h",
+            marker=dict(color=bar_colors, line=dict(width=0)),
+            text=bar_texts,
+            textposition="outside",
+            textfont=dict(size=11, color=text_colors, family="system-ui, sans-serif"),
+            cliponaxis=False,
+            hovertext=hover_texts,
+            hoverinfo="text",
+            showlegend=False,
+        )
+    )
+
+    fig.update_layout(
+        title=dict(
+            text="<b>Xếp Hạng Điểm Gãy Cấu Trúc Chow Test (F-Statistic, p < 0.05)</b>",
+            font=dict(size=13, color=text_color, family="system-ui, sans-serif"),
+            x=0.0,
+            xanchor="left",
+        ),
+        height=max(height, 34 * len(df_plot) + 90),
+        margin=dict(l=20, r=120, t=48, b=42),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color=text_color, family="system-ui, sans-serif"),
+        xaxis=dict(
+            title=dict(text="Thống kê F (Chow Test — càng cao, điểm gãy càng dữ dội)", font=dict(size=11, color=sub_color)),
+            rangemode="tozero",
+            range=[0, max_f * 1.32],
+            showgrid=True,
+            gridcolor=grid_color,
+            zeroline=True,
+            zerolinecolor=sub_color,
+            zerolinewidth=1,
+            tickfont=dict(size=11, color=sub_color),
+        ),
+        yaxis=dict(
+            categoryorder="array",
+            categoryarray=y_labels,
+            automargin=True,
+            showgrid=False,
+            tickfont=dict(size=11, color=text_color),
+        ),
+    )
+    return fig

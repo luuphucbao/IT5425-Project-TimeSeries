@@ -643,6 +643,19 @@ class TestSectorPerformanceModule:
         assert len(fig.data) == 3
         assert "yaxis" in fig.layout
         assert "yaxis2" in fig.layout
+        # Mac dinh sap xep theo Market Beta giam dan tu tren xuong duoi (phan tu cuoi o tren cung)
+        vni_vals = list(fig.data[0].x)
+        assert vni_vals == sorted(vni_vals)
+
+        # Che do sap xep theo FX Beta am sau nhat o tren cung
+        fig_fx = build_sector_beta_chart(df_betas, sort_by="beta_usdvnd")
+        fx_vals = list(fig_fx.data[1].x)
+        assert fx_vals == sorted(fx_vals, reverse=True)
+
+        # Che do co dinh theo ma A-Z tu tren xuong duoi (FPT o tren cung)
+        fig_tk = build_sector_beta_chart(df_betas, sort_by="ticker")
+        y_tickers = [lbl.split(" - ")[0] for lbl in fig_tk.data[0].y]
+        assert y_tickers == sorted(y_tickers, reverse=True)
 
     def test_build_sector_domain_takeaway_dynamic(self):
         """Kiem tra sinh phan tich tong ket dong tu so lieu 5 nganh."""

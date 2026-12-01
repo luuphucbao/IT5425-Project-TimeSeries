@@ -5,7 +5,7 @@
 import sys
 import time
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, time as dt_time
 from typing import Dict, Any, Optional
 import pandas as pd
 
@@ -24,7 +24,11 @@ except ImportError:
     HAS_STREAMLIT = False
 
 try:
-    from ingest_incremental import IncrementalIngestionPipeline, REPLAY_BUFFER_PATH
+    from ingest_incremental import (
+        IncrementalIngestionPipeline,
+        REPLAY_BUFFER_PATH,
+        get_market_eod_cutoff_date,
+    )
 except ImportError:
     import importlib.util
     _spec = importlib.util.spec_from_file_location("ingest_incremental", P01_DIR / "ingest_incremental.py")
@@ -32,6 +36,7 @@ except ImportError:
     _spec.loader.exec_module(_mod)
     IncrementalIngestionPipeline = _mod.IncrementalIngestionPipeline
     REPLAY_BUFFER_PATH = _mod.REPLAY_BUFFER_PATH
+    get_market_eod_cutoff_date = _mod.get_market_eod_cutoff_date
 
 
 def _refresh_part3_stationarity(db_path: Any) -> None:
@@ -82,44 +87,64 @@ def render_speed_layer_controls(backend: Any) -> None:
 
     pipeline = IncrementalIngestionPipeline(db_path=backend.db_path)
 
-    # 2. Tua nhanh den moc ngay su kien (Seek / Step to Date)
-    st.markdown("###### 🎯 Nạp Vi Sai Đến Mốc Ngày Chỉ Định")
-    c_seek_date, c_seek_btn = st.columns([3, 2])
+    # 2. Tua nhanh den moc ngay gio su kien (Seek / Step to Date & Time, gio VN UTC+7)
+    st.markdown("###### Nạp Vi Sai Đến Mốc Ngày & Giờ (VN)")
+    today_date = pd.to_datetime(datetime.now().strftime("%Y-%m-%d")).date()
+    default_seek_date = min(pd.to_datetime("2026-11-24").date(), today_date)
+
+    c_seek_date, c_seek_time = st.columns([3, 2])
     with c_seek_date:
-        seek_target = st.date_input(
-            "Chọn ngày mốc sự kiện:",
-            value=pd.to_datetime("2026-06-15").date(),
+        seek_date = st.date_input(
+            "Ngày (VN)",
+            value=default_seek_date,
             min_value=pd.to_datetime("2025-01-02").date(),
-            max_value=pd.to_datetime(datetime.now().strftime("%Y-%m-%d")).date(),
+            max_value=today_date,
             key="speed_layer_seek_date_input",
-            label_visibility="collapsed",
-            help="Chọn bất kỳ mốc ngày nào trong giai đoạn 2025–2026. Hệ thống hỗ trợ cả tua tiến (nạp thêm) và tua lùi (thu hồi sandbox)."
+            help="Chọn ngày theo giờ Việt Nam (UTC+7). Hệ thống hỗ trợ cả tua tiến (nạp thêm) và tua lùi (thu hồi sandbox).",
         )
-    with c_seek_btn:
-        if st.button("⏩ Nạp đến ngày này", use_container_width=True, help="Bơm/tua dữ liệu vi sai đến đúng ngày đã chọn để khảo sát cú sốc và kiểm tra cảnh báo Drift."):
-            with st.spinner(f"Đang đồng bộ dữ liệu đến mốc {seek_target}..."):
-                res = pipeline.step_streaming_replay(target_date=seek_target, target_db_path=backend.db_path)
-                wm = res.get("watermark", str(seek_target))
-                added = res.get("sessions_added", 0)
-                reverted = res.get("sessions_reverted", False)
-                if reverted or added > 0:
-                    _refresh_part3_stationarity(backend.db_path)
-                if reverted:
-                    st.toast(f"✓ Đã thu hồi Sandbox về mốc: {wm}")
-                elif added > 0:
-                    st.toast(f"✓ Đã nạp thành công {added} phiên đến mốc: {wm}")
-                else:
-                    st.info(f"Dữ liệu đã ở mốc {wm}.")
-                backend.clear_cache()
-                if HAS_STREAMLIT:
-                    st.cache_data.clear()
-                    st.cache_resource.clear()
-                    st.rerun()
+    with c_seek_time:
+        seek_time = st.time_input(
+            "Giờ VN",
+            value=dt_time(8, 30),
+            step=900,
+            key="speed_layer_seek_time_input",
+            help="Giờ Việt Nam (UTC+7). Sàn VN chốt phiên lúc 15:00 VN; sàn Mỹ chốt 16:00 NY (04:00 sáng VN mùa đông / 03:00 sáng VN mùa hè).",
+        )
+
+    seek_dt = datetime.combine(seek_date, seek_time)
+    vn_cutoff = get_market_eod_cutoff_date("VNINDEX", seek_dt).strftime("%Y-%m-%d")
+    us_cutoff = get_market_eod_cutoff_date("SP500", seek_dt).strftime("%Y-%m-%d")
+    st.caption(f"Chốt sổ tại **{seek_dt.strftime('%d/%m/%Y %H:%M')} VN** → VN ≤ `{vn_cutoff}` | US ≤ `{us_cutoff}`")
+
+    if st.button(
+        "Nạp đến mốc thời gian này",
+        use_container_width=True,
+        help="Bơm/tua dữ liệu vi sai đến đúng thời điểm giờ Việt Nam đã chọn, tách riêng giờ đóng cửa sàn VN (15:00 VN) và sàn Mỹ (16:00 NY).",
+    ):
+        with st.spinner(f"Đang đồng bộ dữ liệu đến mốc {seek_dt.strftime('%Y-%m-%d %H:%M')} VN..."):
+            res = pipeline.step_streaming_replay(target_datetime=seek_dt, target_db_path=backend.db_path)
+            wm = res.get("watermark", vn_cutoff)
+            us_wm_res = res.get("us_watermark", us_cutoff)
+            added = res.get("sessions_added", 0)
+            reverted = res.get("sessions_reverted", False)
+            if reverted or added > 0:
+                _refresh_part3_stationarity(backend.db_path)
+            if reverted:
+                st.toast(f"Đã thu hồi Sandbox về VN: {wm} | US: {us_wm_res}")
+            elif added > 0:
+                st.toast(f"Đã nạp thành công {added} phiên (VN: {wm} | US: {us_wm_res})")
+            else:
+                st.info(f"Dữ liệu đã ở mốc VN: {wm} | US: {us_wm_res}.")
+            backend.clear_cache()
+            if HAS_STREAMLIT:
+                st.cache_data.clear()
+                st.cache_resource.clear()
+                st.rerun()
 
     st.markdown("---")
 
     # 3. Thao tac toan phan (Full-scale actions)
-    st.markdown("###### ⚡ Thao Tác Toàn Phần")
+    st.markdown("###### Thao Tác Toàn Phần")
     col_pull, col_reset = st.columns(2)
     with col_pull:
         if st.button("Kéo dữ liệu mới nhất", use_container_width=True, help="Tự động đồng bộ các phiên còn thiếu từ API (vnstock, yfinance) vào kho đệm rồi nạp lên Speed Layer."):
@@ -156,7 +181,7 @@ def render_speed_layer_controls(backend: Any) -> None:
         if st.button("Reset Sandbox về 2024", use_container_width=True, help="Khôi phục CSDL Live Sandbox về vạch xuất phát 31/12/2024 để sẵn sàng thử nghiệm nạp lại từ đầu."):
             backend.reset_live_db_to_baseline()
             st.session_state.pop("last_pull_report", None)
-            st.toast("✓ Đã khôi phục Sandbox Live về mốc xuất phát 2024!")
+            st.toast("Đã khôi phục Sandbox Live về mốc xuất phát 2024!")
             backend.clear_cache()
             if HAS_STREAMLIT:
                 st.cache_data.clear()
@@ -173,7 +198,7 @@ def render_speed_layer_controls(backend: Any) -> None:
             )
         if report.get("status") == "INTRADAY_UPDATED":
             st.success(
-                f"✓ **Đã cập nhật lại phiên hôm nay ({report['watermark']}) thành công!** (Ghi đè nến đóng cửa ATC & Khối lượng mới nhất)"
+                f"**Đã cập nhật lại phiên hôm nay ({report['watermark']}) thành công!** (Ghi đè nến đóng cửa ATC & Khối lượng mới nhất)"
             )
         else:
             st.success(

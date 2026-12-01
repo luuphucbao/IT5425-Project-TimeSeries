@@ -566,6 +566,7 @@ def build_sector_beta_chart(
     df_betas: pd.DataFrame,
     height: int = 500,
     dark_mode: bool = False,
+    sort_by: str = "beta_vni",
 ) -> go.Figure:
     """
     Ve bieu do 2 panel ket hop:
@@ -573,11 +574,24 @@ def build_sector_beta_chart(
       va FX Beta (beta_usdvnd) cua tung nganh.
     - Panel 2 (Phai - 52%): Heatmap do nhay cam va he so tuong quan vi mo cua 5 nganh.
     - Tich hop shared_yaxes=True de chong tran chu truc Y vao Heatmap.
+    - sort_by (Ordering of Bars - L10(1)):
+        + 'beta_vni' (mac dinh): Sap xep Market Beta giam dan tu tren xuong duoi.
+        + 'beta_usdvnd': Sap xep FX Beta tang dan tu am sau nhat o tren cung.
+        + 'ticker': Co dinh thu tu theo ma co phieu A-Z tu tren xuong duoi (toi uu spatial memory khi tua thoi gian).
     """
     if df_betas.empty:
         fig = go.Figure()
         fig.update_layout(title="Không có dữ liệu Beta ngành.")
         return fig
+
+    # Trong Plotly horizontal bar (orientation='h'), phan tu cuoi list nam o TREN CUNG truc Y.
+    df_plot = df_betas.copy()
+    if sort_by == "beta_vni" and "beta_vni" in df_plot.columns:
+        df_plot = df_plot.sort_values("beta_vni", ascending=True, na_position="first")
+    elif sort_by == "beta_usdvnd" and "beta_usdvnd" in df_plot.columns:
+        df_plot = df_plot.sort_values("beta_usdvnd", ascending=False, na_position="first")
+    elif sort_by == "ticker" and "ticker" in df_plot.columns:
+        df_plot = df_plot.sort_values("ticker", ascending=False)
 
     text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
     grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
@@ -596,11 +610,11 @@ def build_sector_beta_chart(
     )
 
     # Label hang: Ticker + Ten nganh (Chi hien thi 1 lan ben trai nho shared_yaxes=True)
-    y_labels = [f"{r['ticker']} - {r['sector']}" for _, r in df_betas.iterrows()]
+    y_labels = [f"{r['ticker']} - {r['sector']}" for _, r in df_plot.iterrows()]
 
     # 1. Grouped Horizontal Bar Chart (Panel 1 - Trai): Bieu dien Beta rieng biet
-    beta_vni_vals = df_betas["beta_vni"].tolist()
-    beta_fx_vals = df_betas["beta_usdvnd"].tolist()
+    beta_vni_vals = df_plot["beta_vni"].tolist()
+    beta_fx_vals = df_plot["beta_usdvnd"].tolist()
 
     bar_vni_color = "#38BDF8" if dark_mode else "#102C57"
     bar_fx_color = "#2DD4BF" if dark_mode else "#0D9488"
@@ -654,7 +668,7 @@ def build_sector_beta_chart(
     # 2. Heatmap ma tran he so tuong quan vi mo [-1, +1] (Panel 2 - Phai)
     heat_cols = ["corr_vni", "corr_usdvnd", "corr_oil", "corr_us10y", "corr_sp500"]
     heat_col_names = ["Corr VNI", "Corr FX", "Corr Dầu", "Corr US10Y", "Corr S&P500"]
-    z_matrix = df_betas[heat_cols].values
+    z_matrix = df_plot[heat_cols].values
 
     # Tao text ma tran dinh dang so
     text_matrix = [[f"{val:+.2f}" for val in row] for row in z_matrix]
@@ -689,21 +703,22 @@ def build_sector_beta_chart(
         barmode="group",
         legend=dict(
             orientation="h",
+            traceorder="reversed",
             yanchor="bottom",
-            y=1.08,
-            xanchor="right",
-            x=1.0,
+            y=1.01,
+            xanchor="center",
+            x=0.225,
             font=dict(size=11, color=text_color),
-            bgcolor="rgba(14, 17, 23, 0.75)" if dark_mode else "rgba(255, 255, 255, 0.75)",
+            bgcolor="rgba(0,0,0,0)",
         ),
-        margin=dict(l=140, r=40, t=80, b=40),
+        margin=dict(l=140, r=40, t=105, b=40),
     )
 
-    # Cap nhat tieu de con va tao khoang cach thong thoang voi plotting area
+    # Cap nhat tieu de con va tao khoang cach thong thoang cho chu giai nam gon trong Panel 1
     for annot in fig["layout"]["annotations"]:
         if "1. Độ nhạy" in annot["text"] or "2. Ma trận" in annot["text"]:
             annot["font"] = dict(size=12, color=text_color, family="system-ui, sans-serif")
-            annot["y"] = 1.02
+            annot["y"] = 1.11
 
     fig.update_xaxes(
         title=dict(text="Giá trị Hệ số Beta", font=dict(size=11, color=text_color)),
@@ -726,6 +741,9 @@ def build_sector_beta_chart(
         showgrid=False,
         linecolor=line_border,
         tickfont=dict(color=text_color),
+        categoryorder="array",
+        categoryarray=y_labels,
+        automargin=True,
         row=1,
         col=1,
     )

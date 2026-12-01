@@ -160,14 +160,14 @@ def render_technical_governance_tabs(
                 if alert.get("is_retrained", False):
                     st.info(
                         f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} "
-                        f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})*<br>"
-                        f"👉 **Khuyến nghị:** {alert['recommendation']}"
+                        f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})*\n\n"
+                        f"**Khuyến nghị:** {alert['recommendation']}"
                     )
                 else:
                     st.warning(
                         f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} "
-                        f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})*<br>"
-                        f"👉 **Khuyến nghị:** {alert['recommendation']}"
+                        f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})*\n\n"
+                        f"**Khuyến nghị:** {alert['recommendation']}"
                     )
 
         if current_active == TIMELINE_LIVE:
@@ -191,7 +191,7 @@ def render_technical_governance_tabs(
                             run_p3_pipeline(db_path=backend.db_path)
                             for _mkey in ["daily_market", "monthly_macro", "monthly_varx"]:
                                 run_model(_mkey, write=True, figures=False, db_path=backend.db_path)
-                            st.toast("✓ Đã tái huấn luyện thành công cả VAR Ngày & VAR Tháng trên chuỗi mở rộng!")
+                            st.toast("Đã tái huấn luyện thành công cả VAR Ngày & VAR Tháng trên chuỗi mở rộng!")
                             st.cache_data.clear()
                             st.rerun()
                         except Exception as e:
@@ -199,7 +199,7 @@ def render_technical_governance_tabs(
             with col_retrain_info:
                 st.caption("*Khi bấm Re-train, hệ thống thực hiện Periodic Batch Processing: nạp dữ liệu delta từ Speed Layer (ngày & vĩ mô tháng), ước lượng lại cả VAR Ngày (`daily_market`) và VAR Tháng (`monthly_macro`, `monthly_varx`), cập nhật Fan Chart/What-if và xóa bộ đệm.*")
 
-            with st.expander("⚡ Bảng Điều Khiển Speed Layer Thực Nghiệm (Dành cho Kỹ Sư Dữ Liệu P01)", expanded=True):
+            with st.expander("Bảng Điều Khiển Speed Layer Thực Nghiệm (Dành cho Kỹ Sư Dữ Liệu P01)", expanded=True):
                 st.caption("Công cụ Sandbox phục vụ kiểm thử luồng thời gian thực: nạp dữ liệu mới nhất từ API (vnstock & yfinance) và khôi phục Sandbox về vạch xuất phát 2024.")
                 try:
                     from live_stream_engine import render_speed_layer_controls
@@ -208,7 +208,7 @@ def render_technical_governance_tabs(
                     st.caption(f"Lỗi load Speed Layer: {e}")
         else:
             st.info(
-                "🔒 **Phân Vùng Chốt Kỳ Nghiệm Thu (Batch 2015–2024) — Chế Độ Chỉ Đọc (Immutable Master Storage)**\n\n"
+                "**Phân Vùng Chốt Kỳ Nghiệm Thu (Batch 2015–2024) — Chế Độ Chỉ Đọc (Immutable Master Storage)**\n\n"
                 "- Bảng điều khiển Speed Layer và các nút can thiệp dữ liệu được **tự động ẩn** để bảo vệ tuyệt đối tính toàn vẹn của kết quả nghiên cứu 10 năm trong Báo cáo LaTeX.\n"
                 "- Để thực hiện nạp dữ liệu mới nhất từ API hoặc thử nghiệm phát luồng thời gian thực, vui lòng chuyển phân vùng sang **`Luồng Thời Gian Thực (Lambda Live 2025–2026)`** ở phần trên."
             )

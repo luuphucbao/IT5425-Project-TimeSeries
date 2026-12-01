@@ -302,6 +302,91 @@ class TestLambdaArchitecture:
         finally:
             con2.close()
 
+    def test_step_streaming_replay_reverts_non_vn_assets_past_target_date(self, temp_live_db, tmp_path):
+        """Kiểm tra tua về target_date vẫn xóa SP500 vượt mốc dù VNINDEX đã dừng ở đúng target_date (VN nghỉ lễ)."""
+        buf_path = tmp_path / "replay_buf_holiday_revert.parquet"
+        df_buf = pd.DataFrame([
+            {"date": pd.Timestamp("2025-01-02"), "symbol": "VNINDEX", "is_bluechip": False, "sector_name": "Index", "open": 1265.0, "high": 1272.0, "low": 1264.0, "close": 1270.0, "volume": 100},
+            {"date": pd.Timestamp("2025-01-02"), "symbol": "SP500", "is_bluechip": False, "sector_name": "Macro", "open": 5880.0, "high": 5900.0, "low": 5870.0, "close": 5890.0, "volume": 200},
+            # Ngày 2025-01-03 chỉ có SP500 (giả lập VN nghỉ lễ, Mỹ vẫn mở cửa)
+            {"date": pd.Timestamp("2025-01-03"), "symbol": "SP500", "is_bluechip": False, "sector_name": "Macro", "open": 5890.0, "high": 5915.0, "low": 5885.0, "close": 5910.0, "volume": 210},
+        ])
+        df_buf.to_parquet(buf_path, index=False)
+
+        pipeline = IncrementalIngestionPipeline(db_path=temp_live_db)
+        # Nạp tới 2025-01-03 -> VNINDEX=2025-01-02, SP500=2025-01-03
+        res_fwd = pipeline.step_streaming_replay(target_date="2025-01-03", target_db_path=temp_live_db, replay_buffer_path=buf_path)
+        assert res_fwd["status"] == "SUCCESS"
+
+        con = duckdb.connect(str(temp_live_db), read_only=True)
+        try:
+            assert pipeline.get_watermark(con, "VNINDEX") == "2025-01-02"
+            assert pipeline.get_watermark(con, "SP500") == "2025-01-03"
+        finally:
+            con.close()
+
+        # Tua về 2025-01-02 -> phải thu hồi cả SP500 từ 2025-01-03 về 2025-01-02
+        res_rev = pipeline.step_streaming_replay(target_date="2025-01-02", target_db_path=temp_live_db, replay_buffer_path=buf_path)
+        assert res_rev["status"] == "SUCCESS"
+        assert res_rev.get("sessions_reverted") is True
+
+        con2 = duckdb.connect(str(temp_live_db), read_only=True)
+        try:
+            assert pipeline.get_watermark(con2, "VNINDEX") == "2025-01-02"
+            assert pipeline.get_watermark(con2, "SP500") == "2025-01-02"
+        finally:
+            con2.close()
+
+    def test_step_streaming_replay_target_datetime_market_close_cutoffs(self, temp_live_db, tmp_path):
+        """Kiểm tra nạp vi sai theo mốc ngày + giờ VN (UTC+7) tách đúng giờ chốt phiên VN (15:00) và Mỹ (04:00 sáng hôm sau mùa đông)."""
+        get_market_eod_cutoff_date = p01_mod.get_market_eod_cutoff_date
+
+        # Kiểm tra cutoff tại các khung giờ VN (mùa đông EST = UTC-5, lệch 12 tiếng)
+        # 1) 2025-01-03 01:00 VN -> VN chưa đóng phiên 03/01 (<= 02/01), Mỹ mới 13:00 ngày 02/01 nên phiên Mỹ 02/01 chưa đóng (<= 01/01)
+        assert get_market_eod_cutoff_date("VNINDEX", "2025-01-03 01:00") == pd.Timestamp("2025-01-02")
+        assert get_market_eod_cutoff_date("SP500", "2025-01-03 01:00") == pd.Timestamp("2025-01-01")
+        # 2) 2025-01-03 05:00 VN -> Mỹ là 17:00 ngày 02/01 (đã đóng phiên 02/01), VN vẫn chưa mở phiên 03/01 (<= 02/01)
+        assert get_market_eod_cutoff_date("VNINDEX", "2025-01-03 05:00") == pd.Timestamp("2025-01-02")
+        assert get_market_eod_cutoff_date("SP500", "2025-01-03 05:00") == pd.Timestamp("2025-01-02")
+        # 3) 2025-01-03 15:00 VN -> VN vừa đóng phiên 03/01, Mỹ mới 03:00 sáng 03/01 (chưa mở phiên 03/01 -> <= 02/01)
+        assert get_market_eod_cutoff_date("VNINDEX", "2025-01-03 15:00") == pd.Timestamp("2025-01-03")
+        assert get_market_eod_cutoff_date("SP500", "2025-01-03 15:00") == pd.Timestamp("2025-01-02")
+        # 4) 2025-01-04 08:30 VN -> cả VN và Mỹ đều đã chốt phiên 03/01
+        assert get_market_eod_cutoff_date("VNINDEX", "2025-01-04 08:30") == pd.Timestamp("2025-01-03")
+        assert get_market_eod_cutoff_date("SP500", "2025-01-04 08:30") == pd.Timestamp("2025-01-03")
+        assert get_market_eod_cutoff_date("USDVND", "2025-01-04 08:30") == pd.Timestamp("2025-01-03")
+
+        # Kiểm tra thực tế step_streaming_replay với target_datetime (cả tiến và lùi riêng từng sàn)
+        buf_path = tmp_path / "replay_buf_dt.parquet"
+        df_buf = pd.DataFrame([
+            {"date": pd.Timestamp("2025-01-02"), "symbol": "VNINDEX", "is_bluechip": False, "sector_name": "Index", "open": 1265.0, "high": 1272.0, "low": 1264.0, "close": 1270.0, "volume": 100},
+            {"date": pd.Timestamp("2025-01-03"), "symbol": "VNINDEX", "is_bluechip": False, "sector_name": "Index", "open": 1270.0, "high": 1275.0, "low": 1268.0, "close": 1273.0, "volume": 110},
+            {"date": pd.Timestamp("2025-01-02"), "symbol": "SP500", "is_bluechip": False, "sector_name": "Macro", "open": 5880.0, "high": 5900.0, "low": 5870.0, "close": 5890.0, "volume": 200},
+            {"date": pd.Timestamp("2025-01-03"), "symbol": "SP500", "is_bluechip": False, "sector_name": "Macro", "open": 5890.0, "high": 5915.0, "low": 5885.0, "close": 5910.0, "volume": 210},
+        ])
+        df_buf.to_parquet(buf_path, index=False)
+
+        pipeline = IncrementalIngestionPipeline(db_path=temp_live_db)
+
+        # Nạp tới 2025-01-03 15:00 VN -> VN=01-03, US=01-02
+        res1 = pipeline.step_streaming_replay(target_datetime="2025-01-03 15:00", target_db_path=temp_live_db, replay_buffer_path=buf_path)
+        assert res1["status"] == "SUCCESS"
+        assert res1["watermark"] == "2025-01-03"
+        assert res1["us_watermark"] == "2025-01-02"
+
+        # Tua tiến tới 2025-01-04 08:30 VN -> VN=01-03, US=01-03
+        res2 = pipeline.step_streaming_replay(target_datetime="2025-01-04 08:30", target_db_path=temp_live_db, replay_buffer_path=buf_path)
+        assert res2["status"] == "SUCCESS"
+        assert res2["watermark"] == "2025-01-03"
+        assert res2["us_watermark"] == "2025-01-03"
+
+        # Tua lùi về 2025-01-03 15:00 VN -> VN giữ nguyên 01-03, chỉ thu hồi US về 01-02
+        res3 = pipeline.step_streaming_replay(target_datetime="2025-01-03 15:00", target_db_path=temp_live_db, replay_buffer_path=buf_path)
+        assert res3["status"] == "SUCCESS"
+        assert res3["sessions_reverted"] is True
+        assert res3["watermark"] == "2025-01-03"
+        assert res3["us_watermark"] == "2025-01-02"
+
     def test_monthly_macro_live_sync_and_retrain(self, temp_live_db):
         """Kiểm tra đồng bộ 5 biến vĩ mô tháng 2025-2026 vào Speed DB và retrain cả monthly_macro / monthly_varx."""
         pipeline = IncrementalIngestionPipeline(db_path=temp_live_db)

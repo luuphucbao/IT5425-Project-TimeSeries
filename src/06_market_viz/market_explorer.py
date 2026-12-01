@@ -692,7 +692,20 @@ def render_market_explorer(
             )
 
             if not df_betas.empty:
-                fig_betas = build_sector_beta_chart(df_betas, height=380, dark_mode=dark_mode)
+                beta_sort_by = st.radio(
+                    "Thứ tự sắp xếp 5 mã (Ordering of Bars):",
+                    options=["beta_vni", "beta_usdvnd", "ticker"],
+                    format_func=lambda k: {
+                        "beta_vni": "Market Beta giảm dần (Xếp hạng mặc định)",
+                        "beta_usdvnd": "FX Beta âm sâu nhất (Cú sốc tỷ giá)",
+                        "ticker": "Cố định theo mã A–Z (Ổn định khi tua thời gian)",
+                    }[k],
+                    horizontal=True,
+                    key="tab1_sector_beta_sort_mode",
+                )
+                fig_betas = build_sector_beta_chart(
+                    df_betas, height=380, dark_mode=dark_mode, sort_by=beta_sort_by
+                )
                 st.plotly_chart(fig_betas, use_container_width=True)
 
                 # 2. Nhận định về Market Beta và Tỷ giá USD/VND đặt ở dưới hai biểu đồ này

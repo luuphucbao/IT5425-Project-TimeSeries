@@ -111,7 +111,7 @@
 \subtitle{Phân Tích Kinh Tế Lượng Đa Biến \& Mô Phỏng Lan Truyền Cú Sốc Vĩ Mô (2015–2026)}
 \author[Lưu Phúc Bảo (Nhóm 8)]{Trình bày chính: \textbf{Lưu Phúc Bảo}\\[2pt]
 {\small Thành viên: Nguyễn Thành Long · Vũ Hoàng Dương · Nguyễn Minh Tuấn · Đỗ Hồng Đức · Trần Quang Huy · Nguyễn Hữu Dũng}}
-\institute[HUST — SOICT]{Học phần IT5425: Quản trị Dữ liệu và Trực quan hóa\\Giảng viên hướng dẫn: TS. Nguyễn Văn Sơn}
+\institute[HUST — SOICT]{Học phần IT5425: Quản trị Dữ liệu và Trực quan hóa\\Giảng viên hướng dẫn: TS. Nguyễn Văn Sơn\\Nhóm 8}
 \date{Kỳ 2026.1 · Hà Nội}
 
 \begin{document}
@@ -126,26 +126,27 @@
 % ==============================================================================
 % SLIDE 1: TỔNG QUAN & PHÂN CÔNG ĐÓNG GÓP
 % ==============================================================================
-\begin{frame}{Slide 1 — Tổng Quan Công Việc \& Tỷ Trọng Đóng Góp (Nhóm 8)}
+\begin{frame}{Tổng Quan Công Việc \& Tỷ Trọng Đóng Góp}
 \begin{columns}[T]
-  \column{0.44\textwidth}
-  \textbf{\textcolor{navyMain}{Ba trụ cột kiến trúc (7 thành viên):}}
+  \column{0.48\textwidth}
+  \textbf{\textcolor{navyMain}{Phân công tổng quan:}}
   \vspace{4pt}
-  {\small
-  \begin{enumerate}\setlength{\itemsep}{5pt}
-    \item \pos{Dữ liệu \& Chất lượng (P1--P2):}
-      11 chuỗi vĩ mô + 5 Bluechips; đồng bộ Lambda 2015--2026 \& kiểm toán Pandera.
-    \item \pos{Phân tích \& Mô hình (P3--P5):}
-      ADF/KPSS, Robust STL, 33 kiểm định Chow, VAR/VARX \& Fan Chart.
-    \item \HL{Trực quan \& Quyết định (P6--P8):}
-      Phân hóa ngành, giả lập \textit{What-if} $<$35ms, mạng lưới PyVis \& Web.
-  \end{enumerate}
+  {\footnotesize
+  \begin{itemize}\setlength{\itemsep}{4.5pt}
+    \item \pos{L. Phúc Bảo (P1, P6):} Hồ dữ liệu Lambda, trực quan thị trường \& điều phối.
+    \item \pos{N. Thành Long (P2):} Quản trị chất lượng dữ liệu, Pandera \& ngoại lai.
+    \item \pos{V. Hoàng Dương (P3):} Biến đổi \& kiểm định tính dừng ADF/KPSS.
+    \item \pos{N. Minh Tuấn (P4):} Phân rã xu thế STL \& điểm gãy Chow Test.
+    \item \pos{Đ. Hồng Đức (P5):} Mô hình VAR/VARX, Fan Chart, Granger \& FEVD.
+    \item \pos{T. Quang Huy (P7):} Mạng lưới rủi ro PyVis \& giả lập \textit{What-if}.
+    \item \pos{N. Hữu Dũng (P8):} Thiết kế \& tích hợp Web Dashboard tập trung.
+  \end{itemize}
   }
-  \vspace{6pt}
-  {\footnotesize\textit{\textcolor{neutral}{Từ kỹ thuật đến người dùng: theo chân anh Minh lúc 8:30 sáng 24/11/2026.}}}
+  \vspace{4pt}
+  {\scriptsize\textit{\textcolor{neutral}{Mạch kể chuyện: theo chân anh Minh lúc 8:30 sáng 24/11/2026.}}}
 
-  \column{0.53\textwidth}
-  \textbf{\textcolor{navyMain}{Tỷ trọng đóng góp (\%) — Chuẩn Zero-baseline:}}
+  \column{0.49\textwidth}
+  \textbf{\textcolor{navyMain}{Tỷ trọng đóng góp (\%):}}
   \vspace{4pt}
   \begin{tikzpicture}
   \begin{axis}[
@@ -166,7 +167,7 @@
       {N. Minh Tuấn (P4)},
       {V. Hoàng Dương (P3)},
       {N. Thành Long (P2)},
-      {Lưu Phúc Bảo (P1,P6)}
+      {L. Phúc Bảo (P1,P6)}
     },
     symbolic y coords={
       {N. Hữu Dũng (P8)},
@@ -175,7 +176,7 @@
       {N. Minh Tuấn (P4)},
       {V. Hoàng Dương (P3)},
       {N. Thành Long (P2)},
-      {Lưu Phúc Bảo (P1,P6)}
+      {L. Phúc Bảo (P1,P6)}
     },
     tick label style={font=\footnotesize},
     nodes near coords={\pgfmathprintnumber\pgfplotspointmeta\%},
@@ -186,16 +187,14 @@
     xmajorgrids=true,
     grid style={dashed, borderSoft}
   ]
-    \addplot[fill=borderSoft!80!navyMain, draw=none] coordinates {
+    \addplot[fill=navyMain!70!white, draw=none] coordinates {
+      (34,{L. Phúc Bảo (P1,P6)})
       (11,{N. Hữu Dũng (P8)})
       (11,{T. Quang Huy (P7)})
       (11,{Đ. Hồng Đức (P5)})
       (11,{N. Minh Tuấn (P4)})
       (11,{V. Hoàng Dương (P3)})
       (11,{N. Thành Long (P2)})
-    };
-    \addplot[fill=navyMain, draw=none] coordinates {
-      (34,{Lưu Phúc Bảo (P1,P6)})
     };
   \end{axis}
   \end{tikzpicture}
@@ -205,14 +204,14 @@
 % ==============================================================================
 % SLIDE 2: HỒI 1.1 — SÁNG 24/11/2026
 % ==============================================================================
-\begin{frame}{S\&P 500 tăng sốc +4.73\% nhờ Nvidia, nhưng FPT mất -16.8\%: Hồi phục thật hay nhiễu?}
+\begin{frame}{S\&P 500 tăng +4.73\% nhưng FPT mất -16.8\%: Hồi phục thật hay nhiễu?}
 \vspace{-4pt}
 \imgslot{anh_2a.png}{\textwidth}{1.5cm}{Ảnh 2A — Dải 4 thẻ KPI Header sáng 24/11/2026}{Nghiệp vụ $\to$ Trang chủ: 4 thẻ KPI (\texttt{VN-Index 1,697.14}, \texttt{USD/VND 25,705}, \texttt{FPT -16.79\%}, \texttt{S\&P 500 +4.73\%})}
 
 \vspace{4pt}
 \begin{columns}[T]
   \column{0.55\textwidth}
-  \textbf{\textcolor{navyMain}{8:30 sáng 24/11/2026 (trước giờ mở cửa 9:00):}}
+  \textbf{\textcolor{navyMain}{8:30 sáng 24/11/2026:}}
   \vspace{4pt}
   {\small
   \begin{itemize}\setlength{\itemsep}{5pt}
@@ -253,7 +252,7 @@
 % ==============================================================================
 % SLIDE 4: HỒI 1.3 — ĐẢO NGÔI FPT VS VIC & CÁI BẪY ĐIỂM NEO
 % ==============================================================================
-\begin{frame}{1 năm qua 4/5 mã đầu ngành tụt lại, riêng VIC bứt +103.4\%; 10 năm thứ hạng đảo chiều}
+\begin{frame}{1 năm: chỉ VIC bứt +103.4\%, 4/5 mã tụt lại; 10 năm đảo chiều}
 \begin{columns}[T]
   \column{0.48\textwidth}
   \imgslot{anh_4a.png}{\textwidth}{4.25cm}{Ảnh 4A — Excess Return 1 năm (1Y)}{Tab 1 $\to$ \texttt{Phân Hóa 5 Ngành} $\to$ \texttt{Excess Return \%}, \texttt{Focus: Tất cả}}
@@ -285,21 +284,11 @@
 % SLIDE 4B [NÓI THÊM]: GIẢI MÃ VIC
 % ==============================================================================
 \begin{frame}{[Nói thêm] Giải mã VIC: Từ đáy gánh vốn VinFast đến nhịp bứt tốc BĐS \& xe điện}
-\begin{columns}[T]
-  \column{0.49\textwidth}
-  \imgslot{anh_4b1.png}{\textwidth}{4.8cm}{Ảnh 4B-1 — Nến tuần VIC 5 năm (OHLCV + Volume)}{Sidebar \texttt{5Y} $\to$ Tab 1 \texttt{OHLCV} $\to$ \texttt{VIC}, nến \texttt{Tuần (W)}, tick \texttt{SMA}}
+\begin{center}
+  \imgslot{anh_4b1.png}{\textwidth}{6.2cm}{Ảnh 4B-1 — Nến tuần VIC 5 năm (OHLCV + Volume)}{Sidebar \texttt{5Y} $\to$ Tab 1 \texttt{OHLCV} $\to$ \texttt{VIC}, nến \texttt{Tuần (W)}, tick \texttt{SMA}}
   \vspace{-4pt}
-  \begin{center}
-    {\scriptsize\textcolor{neutral}{\textbf{Hình 4B-1:} Nến tuần \texttt{VIC} 5 năm (OHLCV + Volume)}}
-  \end{center}
-
-  \column{0.49\textwidth}
-  \imgslot{anh_4b2.png}{\textwidth}{4.8cm}{Ảnh 4B-2 — Focus VIC trên nền xám}{\texttt{Phân Hóa 5 Ngành} $\to$ \texttt{Focus: VIC}}
-  \vspace{-4pt}
-  \begin{center}
-    {\scriptsize\textcolor{neutral}{\textbf{Hình 4B-2:} Sức mạnh tương đối \texttt{VIC} nổi bật trên nền xám (\textit{Focus + Context})}}
-  \end{center}
-\end{columns}
+  {\scriptsize\textcolor{neutral}{\textbf{Hình 4B-1:} Nến tuần \texttt{VIC} 5 năm (OHLCV + Volume) --- Giai đoạn trũng gánh vốn VinFast (2022--2024) và nhịp bứt phá (2025--2026)}}
+\end{center}
 \end{frame}
 
 % ==============================================================================
@@ -334,7 +323,7 @@
 % ==============================================================================
 % SLIDE 5: HỒI 1.4 — ADN RỦI RO 5 NGÀNH & ĐUÔI BÉO
 % ==============================================================================
-\begin{frame}{HPG \& MWG nhạy tỷ giá nhất (-0.39 / -0.38); phân phối 2024--2026 ẩn ``đuôi béo''}
+\begin{frame}{HPG, MWG nhạy tỷ giá nhất (-0.39 / -0.37); 2024--2026 ẩn ``đuôi béo''}
 \imgslot{anh_5a.png}{0.48\textwidth}{2.7cm}{Ảnh 5A — Cột kép Market Beta \& FX Beta 5 ngành (5Y)}{Sidebar \texttt{5Y} $\to$ Tab 1 \texttt{Phân Hóa 5 Ngành} $\to$ Cột kép Market/FX Beta}
 
 \vspace{-4pt}
@@ -350,7 +339,7 @@
 % ==============================================================================
 % SLIDE 6: HỒI 2.1 — XU THẾ THỰC, MÙA VỤ & ĐIỂM GÃY CHOW
 % ==============================================================================
-\begin{frame}{Mùa vụ T11--12 thấp hơn xu thế 40--57 điểm; USD/VND gãy cấu trúc mạnh nhất}
+\begin{frame}{Mùa vụ T11--12 thấp hơn xu thế 40--57đ; USD/VND gãy mạnh nhất}
 \begin{columns}[T]
   \column{0.49\textwidth}
   \imgslot{anh_6a.png}{\textwidth}{3.95cm}{Ảnh 6A — Phân rã Robust STL 4 tầng (VNINDEX)}{Tab 2 $\to$ chọn \texttt{VNINDEX}, \texttt{1. Robust STL 4 panels}}
@@ -368,7 +357,7 @@
   {\footnotesize
   \begin{itemize}\setlength{\itemsep}{2pt}
     \item \con{USD/VND gãy mạnh nhất:} $F=\con{25.53}$ (Fed 03/22) \& $\con{24.29}$ (Bond 10/22), vượt S\&P 500 (\texttt{9.59}).
-    \item \textcolor{navyMain}{\textbf{Cảnh báo:}} Tỷ giá \textbf{25,705đ} là van phát tín hiệu sớm nhất!
+    \item \textcolor{navyMain}{\textbf{Cảnh báo:}} Tỷ giá \textbf{25,705đ} là van phát tín hiệu mạnh nhất!
   \end{itemize}
   }
 \end{columns}
@@ -377,7 +366,7 @@
 % ==============================================================================
 % SLIDE 7: HỒI 2.2 — BẢN ĐỒ QUYỀN LỰC VAR & FEVD
 % ==============================================================================
-\begin{frame}{Ngắn hạn S\&P 500 truyền thẳng sang HOSE (p $<$ 0.001); trung hạn $\sim$42\% từ bên ngoài}
+\begin{frame}{Ngắn hạn S\&P 500 dẫn sóng (p $<$ 0.001); trung hạn 41.8\% từ bên ngoài}
 \imgslot{anh_7a.png}{0.62\textwidth}{2.25cm}{Ảnh 7A — Fan Chart 12 phiên (Daily Market VAR)}{Tab 3 (\texttt{Lambda Live}) $\to$ \texttt{Daily Market VAR}, \texttt{1. Fan Chart}}
 
 \vspace{-6pt}
@@ -405,7 +394,7 @@
 % ==============================================================================
 % SLIDE 8: HỒI 3.1 — MẠNG LƯỚI RỦI RO & PHÒNG THÍ NGHIỆM WHAT-IF
 % ==============================================================================
-\begin{frame}{Khóa van FEDFUNDS (p=0.022): Cú sốc khả thi giảm -7.36\%; quá ngưỡng, bật thẻ vàng}
+\begin{frame}{FEDFUNDS (p=0.022): Cú sốc khả thi -7.36\%; vượt ngưỡng tự bật cảnh báo}
 \begin{columns}[T]
   \column{0.41\textwidth}
   \imgslot{anh_8a.png}{\textwidth}{3.95cm}{Ảnh 8A — Mạng lưới Rủi ro PyVis (p $\le$ 0.05)}{Tab 4 $\to$ \texttt{Mạng lưới rủi ro} (\texttt{16/110} đường; \texttt{FEDFUNDS->VNINDEX p=0.022})}
@@ -453,7 +442,7 @@
   \begin{block}{\small 2. Giảm FX, siết tỷ trọng}
     {\footnotesize
     \begin{itemize}\setlength{\itemsep}{4pt}
-      \item \con{Bán bớt HPG (-0.39), MWG (-0.38)} khi tỷ giá neo cao \texttt{25,705đ}.
+      \item \con{Bán bớt HPG (-0.39), MWG (-0.37)} khi tỷ giá neo cao \texttt{25,705đ}.
       \item Không đẩy tỷ trọng quá cao trước phân phối đuôi béo.
       \item Giữ phòng thủ ở \pos{VCB (Beta 0.69)}.
     \end{itemize}

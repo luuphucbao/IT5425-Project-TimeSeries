@@ -3,7 +3,7 @@
 
 import sys
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time as dt_time, timedelta, timezone
 from pathlib import Path
 from typing import Optional, Dict, Any, List, Union
 try:
@@ -101,6 +101,42 @@ def get_market_today(symbol: str, now_utc: Optional[datetime] = None) -> pd.Time
         ref_utc = now_utc.astimezone(timezone.utc)
     local_dt = ref_utc.astimezone(_get_tzinfo(tz_name))
     return pd.Timestamp(local_dt.date())
+
+
+# Gio chot phien EOD theo gio dia phuong cua tung san giao dich
+# - VN (HOSE): 15:00 Asia/Ho_Chi_Minh
+# - US (NYSE/NASDAQ): 16:00 America/New_York (tuong duong 04:00 sang hom sau gio VN mua dong / 03:00 sang mua he)
+# - UTC (FX 24h nhu USDVND): nen ngay D ket thuc luc 00:00 UTC ngay D+1
+MARKET_CLOSE_LOCAL_TIME = {
+    VN_MARKET_TZ: dt_time(15, 0),
+    US_MARKET_TZ: dt_time(16, 0),
+}
+
+
+def get_market_eod_cutoff_date(
+    symbol: str,
+    as_of_dt: Union[str, datetime, pd.Timestamp],
+    default_tz: str = VN_MARKET_TZ,
+) -> pd.Timestamp:
+    """
+    Tinh ngay chot phien EOD (End-of-Day) moi nhat da hoan tat tai moc thoi gian as_of_dt.
+    Neu as_of_dt la naive (khong co tzinfo), mac dinh hieu theo gio Viet Nam (Asia/Ho_Chi_Minh).
+    """
+    ts = pd.Timestamp(as_of_dt)
+    if ts.tzinfo is None:
+        ts = ts.tz_localize(_get_tzinfo(default_tz))
+    tz_name = get_market_timezone_name(symbol)
+    local_dt = ts.tz_convert(_get_tzinfo(tz_name))
+
+    close_t = MARKET_CLOSE_LOCAL_TIME.get(tz_name)
+    if close_t is None:
+        # Thi truong 24h theo ngay UTC (vd USDVND): ngay D chi hoan tat khi sang ngay D+1 UTC
+        cutoff_date = (local_dt - timedelta(days=1)).date()
+    elif local_dt.time() >= close_t:
+        cutoff_date = local_dt.date()
+    else:
+        cutoff_date = (local_dt - timedelta(days=1)).date()
+    return pd.Timestamp(cutoff_date)
 
 
 def normalize_market_timestamp(ts_val: Any, symbol: str) -> pd.Timestamp:
@@ -832,14 +868,18 @@ class IncrementalIngestionPipeline:
         self,
         n_sessions: Optional[int] = 1,
         target_date: Optional[Union[str, pd.Timestamp, Any]] = None,
+        target_datetime: Optional[Union[str, datetime, pd.Timestamp]] = None,
         target_db_path: Optional[Path] = None,
         replay_buffer_path: Optional[Path] = None,
     ) -> Dict[str, Any]:
         """
         Mo phong phat lai luong (Streaming Replay) cho Speed Layer:
-        - Neu target_date duoc chi dinh: Tua thang/nap vi sai den dung moc ngay do (ho tro ca tua tien va thu hoi lui).
+        - Neu target_datetime duoc chi dinh (mac dinh gio VN Asia/Ho_Chi_Minh neu naive):
+          Tinh moc chot phien EOD rieng cho tung san theo gio dong cua (VN 15:00 ICT, US 16:00 NY, FX 00:00 UTC)
+          va tua tien / thu hoi lui chinh xac tung tai san.
+        - Neu target_date duoc chi dinh (va khong truyen target_datetime): Tua thang/nap vi sai den dung moc ngay do (ho tro ca tua tien va thu hoi lui).
         - Neu n_sessions duoc chi dinh: Day High-Water Mark tien len n_sessions phien tiep theo tu 2025-2026.
-        - Neu n_sessions is None hoac <= 0 (va khong truyen target_date): Keo toan bo phien con lai trong bo dem den phien moi nhat,
+        - Neu n_sessions is None hoac <= 0 (va khong truyen target_date/target_datetime): Keo toan bo phien con lai trong bo dem den phien moi nhat,
           bao gom dong bo bu cac tai san quoc te (vd SP500) dang tre hon VNINDEX do lech mui gio.
         """
         db = Path(target_db_path) if target_db_path else self.db_path
@@ -852,10 +892,24 @@ class IncrementalIngestionPipeline:
         # Loai bo ngay nghi le Tet khong giao dich (2025-01-01 HOSE nghi Tet Duong Lich)
         buf = buf[buf["date"] >= "2025-01-02"]
 
-        # Neu target_date vuot qua moc buffer hien tai, thu dong bo them tu API
-        if target_date is not None:
+        has_target = (target_datetime is not None) or (target_date is not None)
+        if target_datetime is not None:
+            ind_cutoffs = {k: get_market_eod_cutoff_date(k, target_datetime) for k in MARKET_INDICATORS}
+            bc_cutoffs = {t: get_market_eod_cutoff_date(t, target_datetime) for t in VN_BLUECHIPS}
+            max_target_dt = max(list(ind_cutoffs.values()) + list(bc_cutoffs.values()))
+        elif target_date is not None:
             t_dt = pd.to_datetime(target_date).normalize()
-            if t_dt > buf["date"].max():
+            ind_cutoffs = {k: t_dt for k in MARKET_INDICATORS}
+            bc_cutoffs = {t: t_dt for t in VN_BLUECHIPS}
+            max_target_dt = t_dt
+        else:
+            ind_cutoffs = {}
+            bc_cutoffs = {}
+            max_target_dt = None
+
+        # Neu moc dich vuot qua moc buffer hien tai, thu dong bo them tu API
+        if has_target and max_target_dt is not None:
+            if max_target_dt > buf["date"].max():
                 self.sync_online_delta_to_replay_buffer(replay_buffer_path=buf_p)
                 buf = pd.read_parquet(buf_p)
                 buf["date"] = pd.to_datetime(buf["date"]).dt.normalize()
@@ -864,51 +918,81 @@ class IncrementalIngestionPipeline:
         con = duckdb.connect(str(db))
         try:
             curr_wm = self.get_watermark(con, "VNINDEX")
-            curr_wm_dt = pd.to_datetime(curr_wm)
-
-            # 1. Xu ly truong hop nguoi dung chi dinh dich target_date
-            if target_date is not None:
-                t_dt = pd.to_datetime(target_date).normalize()
-                target_key = int(t_dt.strftime("%Y%m%d"))
-                baseline_key = 20241231
-
-                # Truong hop 1A: target_date < curr_wm_dt -> Thu hoi Sandbox lui ve target_date (khong xoa baseline 2024)
-                if t_dt < curr_wm_dt:
-                    clean_target_key = max(target_key, baseline_key)
-                    con.execute("DELETE FROM fact_timeseries WHERE date_key > ? AND date_key > ?", [clean_target_key, baseline_key])
-                    con.execute("DELETE FROM fact_vn_bluechips WHERE date_key > ? AND date_key > ?", [clean_target_key, baseline_key])
-                    con.execute("DELETE FROM dim_date WHERE date_key > ? AND date_key > ?", [clean_target_key, baseline_key])
-
-                    new_wm_actual = self.get_watermark(con, "VNINDEX")
-                    return {
-                        "status": "SUCCESS",
-                        "watermark": new_wm_actual,
-                        "sessions_added": 0,
-                        "sessions_reverted": True,
-                        "indicators_inserted": 0,
-                        "bluechips_inserted": 0,
-                    }
-
             ind_wms = {k: pd.to_datetime(self.get_watermark(con, k)) for k in MARKET_INDICATORS}
             bc_wms = {t: pd.to_datetime(self.get_bluechip_watermark(con, t)) for t in VN_BLUECHIPS}
+            sessions_reverted = False
+
+            # 1. Xu ly thu hoi lui theo tung tai san neu nguoi dung chi dinh target_datetime hoac target_date
+            if has_target:
+                baseline_key = 20241231
+                for key in MARKET_INDICATORS:
+                    sym_cutoff = ind_cutoffs[key]
+                    if ind_wms[key] > sym_cutoff:
+                        clean_k = max(int(sym_cutoff.strftime("%Y%m%d")), baseline_key)
+                        con.execute(
+                            "DELETE FROM fact_timeseries WHERE indicator_key = ? AND date_key > ? AND date_key > ?",
+                            [key, clean_k, baseline_key],
+                        )
+                        sessions_reverted = True
+
+                for t in VN_BLUECHIPS:
+                    sym_cutoff = bc_cutoffs[t]
+                    if bc_wms[t] > sym_cutoff:
+                        clean_k = max(int(sym_cutoff.strftime("%Y%m%d")), baseline_key)
+                        con.execute(
+                            "DELETE FROM fact_vn_bluechips WHERE ticker = ? AND date_key > ? AND date_key > ?",
+                            [t, clean_k, baseline_key],
+                        )
+                        sessions_reverted = True
+
+                # Thu hoi cac chuoi vi mo thang (CPI, FEDFUNDS, INDPRO, VN_CPI, VN_RATE) neu vuot max_target_dt
+                if max_target_dt is not None:
+                    clean_max_k = max(int(max_target_dt.strftime("%Y%m%d")), baseline_key)
+                    extra_cnt = con.execute(
+                        "SELECT COUNT(*) FROM fact_timeseries WHERE indicator_key NOT IN (?, ?, ?, ?, ?, ?) AND date_key > ? AND date_key > ?",
+                        [*MARKET_INDICATORS, clean_max_k, baseline_key],
+                    ).fetchone()[0]
+                    if extra_cnt and extra_cnt > 0:
+                        con.execute(
+                            "DELETE FROM fact_timeseries WHERE indicator_key NOT IN (?, ?, ?, ?, ?, ?) AND date_key > ? AND date_key > ?",
+                            [*MARKET_INDICATORS, clean_max_k, baseline_key],
+                        )
+                        sessions_reverted = True
+
+                if sessions_reverted:
+                    con.execute(
+                        """
+                        DELETE FROM dim_date
+                        WHERE date_key > ?
+                          AND date_key NOT IN (
+                              SELECT DISTINCT date_key FROM fact_timeseries
+                              UNION
+                              SELECT DISTINCT date_key FROM fact_vn_bluechips
+                          )
+                        """,
+                        [baseline_key],
+                    )
+                    curr_wm = self.get_watermark(con, "VNINDEX")
+                    ind_wms = {k: pd.to_datetime(self.get_watermark(con, k)) for k in MARKET_INDICATORS}
+                    bc_wms = {t: pd.to_datetime(self.get_bluechip_watermark(con, t)) for t in VN_BLUECHIPS}
 
             ind_count = 0
             bc_count = 0
             had_future_dates = False
             step_dates: List[pd.Timestamp] = []
 
-            if target_date is not None:
-                t_dt = pd.to_datetime(target_date).normalize()
+            if has_target:
                 merged_dates = set()
 
                 for key in MARKET_INDICATORS:
                     sym_wm = ind_wms[key]
+                    sym_cutoff = ind_cutoffs[key]
                     sym_today = get_market_today(key)
                     sym_buf = buf[(buf["symbol"] == key) & (~buf["is_bluechip"])]
-                    if t_dt == sym_wm and t_dt >= sym_today:
-                        d_ind = sym_buf[sym_buf["date"] == t_dt][["date", "close", "volume"]]
+                    if sym_cutoff == sym_wm and sym_cutoff >= sym_today:
+                        d_ind = sym_buf[sym_buf["date"] == sym_cutoff][["date", "close", "volume"]]
                     else:
-                        d_ind = sym_buf[(sym_buf["date"] > sym_wm) & (sym_buf["date"] <= t_dt)][["date", "close", "volume"]]
+                        d_ind = sym_buf[(sym_buf["date"] > sym_wm) & (sym_buf["date"] <= sym_cutoff)][["date", "close", "volume"]]
                         if not d_ind.empty:
                             had_future_dates = True
                     if not d_ind.empty:
@@ -917,12 +1001,13 @@ class IncrementalIngestionPipeline:
 
                 for t in VN_BLUECHIPS:
                     sym_wm = bc_wms[t]
+                    sym_cutoff = bc_cutoffs[t]
                     sym_today = get_market_today(t)
                     sym_buf = buf[(buf["symbol"] == t) & (buf["is_bluechip"])]
-                    if t_dt == sym_wm and t_dt >= sym_today:
-                        d_bc = sym_buf[sym_buf["date"] == t_dt][["date", "open", "high", "low", "close", "volume"]]
+                    if sym_cutoff == sym_wm and sym_cutoff >= sym_today:
+                        d_bc = sym_buf[sym_buf["date"] == sym_cutoff][["date", "open", "high", "low", "close", "volume"]]
                     else:
-                        d_bc = sym_buf[(sym_buf["date"] > sym_wm) & (sym_buf["date"] <= t_dt)][["date", "open", "high", "low", "close", "volume"]]
+                        d_bc = sym_buf[(sym_buf["date"] > sym_wm) & (sym_buf["date"] <= sym_cutoff)][["date", "open", "high", "low", "close", "volume"]]
                         if not d_bc.empty:
                             had_future_dates = True
                     if not d_bc.empty:
@@ -930,9 +1015,21 @@ class IncrementalIngestionPipeline:
                         bc_count += self.merge_bluechip_delta_into_duckdb(con, t, d_bc)
 
                 if ind_count == 0 and bc_count == 0:
+                    us_wm_now = self.get_watermark(con, "SP500")
+                    if sessions_reverted:
+                        return {
+                            "status": "SUCCESS",
+                            "watermark": curr_wm,
+                            "us_watermark": us_wm_now,
+                            "sessions_added": 0,
+                            "sessions_reverted": True,
+                            "indicators_inserted": 0,
+                            "bluechips_inserted": 0,
+                        }
                     return {
                         "status": "UP_TO_DATE",
                         "watermark": curr_wm,
+                        "us_watermark": us_wm_now,
                         "sessions_added": 0,
                         "indicators_inserted": 0,
                         "bluechips_inserted": 0,
@@ -1008,11 +1105,14 @@ class IncrementalIngestionPipeline:
                     step_dates = sorted(intraday_dates)
 
             new_wm = self.get_watermark(con, "VNINDEX")
+            new_us_wm = self.get_watermark(con, "SP500")
             is_intraday_step = (not had_future_dates) and (ind_count + bc_count > 0)
             return {
                 "status": "INTRADAY_UPDATED" if is_intraday_step else "SUCCESS",
                 "watermark": new_wm,
+                "us_watermark": new_us_wm,
                 "sessions_added": 1 if is_intraday_step else len(step_dates),
+                "sessions_reverted": sessions_reverted,
                 "indicators_inserted": ind_count,
                 "bluechips_inserted": bc_count,
             }

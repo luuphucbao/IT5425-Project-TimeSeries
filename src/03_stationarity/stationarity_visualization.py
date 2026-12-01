@@ -259,7 +259,8 @@ def build_before_after_chart(
         if np.isfinite(center):
             fig.add_hline(y=center, row=2, col=1, line={"color": AMBER, "dash": "dash", "width": 1.5})
 
-    fig.update_yaxes(title_text=unit or "Giá trị gốc", row=1, col=1)
+    clean_unit = "Điểm" if str(unit or "").strip().lower() == "diem" else (unit or "Giá trị gốc")
+    fig.update_yaxes(title_text=clean_unit, row=1, col=1)
     fig.update_yaxes(title_text=transform_name, row=2, col=1)
     fig.update_xaxes(title_text="Ngày quan sát", row=2, col=1)
     _base_layout(fig, f"{indicator_key} · Trước và sau biến đổi", height=680)
@@ -368,8 +369,8 @@ def build_pvalue_heatmap(diagnostics: pd.DataFrame, *, alpha: float = 0.05) -> g
             zmax=2,
             colorscale=[
                 [0.0, "#E2E8F0"], [0.2499, "#E2E8F0"],
-                [0.25, "#F7C4C0"], [0.7499, "#F7C4C0"],
-                [0.75, "#A8DDD4"], [1.0, "#A8DDD4"],
+                [0.25, "#FDBA74"], [0.7499, "#FDBA74"],
+                [0.75, "#7DD3FC"], [1.0, "#7DD3FC"],
             ],
             xgap=4,
             ygap=3,

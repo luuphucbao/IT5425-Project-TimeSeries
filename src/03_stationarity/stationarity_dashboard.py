@@ -181,14 +181,25 @@ def render_stationarity_dashboard(
             )
 
     with tab_heatmap:
-        show_only_selected = st.toggle(
-            "Chỉ hiển thị chỉ số đang chọn",
-            value=False,
-            key="p3_heatmap_only_selected",
+        heatmap_scope = st.radio(
+            "Phạm vi hiển thị ma trận:",
+            options=["selected_p5", "current_indicator", "all"],
+            format_func=lambda k: {
+                "selected_p5": "11 phép biến đổi cuối cùng được chọn (★)",
+                "current_indicator": f"Chỉ chỉ số đang chọn ({indicator_key})",
+                "all": f"Toàn bộ {len(data.diagnostics)} phép thử",
+            }[k],
+            horizontal=True,
+            key="p3_heatmap_scope",
         )
-        visible = (
-            all_candidates if show_only_selected else data.diagnostics
-        )
+        if heatmap_scope == "selected_p5":
+            visible = data.diagnostics.loc[data.diagnostics["selected_for_p5"].astype(bool)]
+            if visible.empty:
+                visible = data.diagnostics
+        elif heatmap_scope == "current_indicator":
+            visible = all_candidates
+        else:
+            visible = data.diagnostics
         st.plotly_chart(
             build_pvalue_heatmap(visible, alpha=alpha),
             **_stretch_kwargs(st.plotly_chart),
@@ -196,8 +207,8 @@ def render_stationarity_dashboard(
             key="p3_pvalue_heatmap",
         )
         st.caption(
-            "Mỗi ô ghi p-value thật: xanh là đạt tiêu chí của phép kiểm định, "
-            "đỏ là chưa đạt, xám là thiếu kết quả. Hai ô xanh trên cùng hàng ủng hộ I(0); "
+            "Mỗi ô ghi p-value thật: xanh dương là đạt tiêu chí của phép kiểm định, "
+            "cam là chưa đạt, xám là thiếu kết quả (bảng màu an toàn mù màu CVD). "
             "★ đánh dấu phép biến đổi bàn giao cho Phần 5. "
             "KPSS có thể báo p = 0.1000 do giới hạn bảng tra của statsmodels."
         )

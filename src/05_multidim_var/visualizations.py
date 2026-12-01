@@ -263,8 +263,17 @@ def build_interactive_fan_chart_plotly(
     fig = go.Figure()
     template = "plotly_dark" if dark_mode else "plotly_white"
     steps = forecast_df["horizon"].to_numpy()
+    max_h = float(steps[-1]) if len(steps) > 0 else 12.0
 
-    # Traces cho Chế độ Level (Traces 0..6)
+    line_color = "#38BDF8" if dark_mode else "#102C57"
+    text_color = "#F1F5F9" if dark_mode else "#0F172A"
+    sub_color = "#94A3B8" if dark_mode else "#475569"
+    risk_color = "#F97316" if dark_mode else "#DC2626"
+    band_rgb = "56, 189, 248" if dark_mode else "16, 44, 87"
+
+    level_annotations: list[dict[str, object]] = []
+
+    # Traces cho Chế độ Level (Traces 0..6) — mode="lines" để xóa sạch 6 hàng chấm tròn Chart Junk
     has_level = "forecast_level" in forecast_df.columns and not forecast_df["forecast_level"].isna().all()
     if has_level:
         if history_level is not None and len(history_level) > 0:
@@ -283,21 +292,61 @@ def build_interactive_fan_chart_plotly(
         low_50 = np.r_[last_lvl, forecast_df["lower_level_50"].to_numpy()]
 
         # 95%
-        fig.add_trace(go.Scatter(x=x_pts, y=up_95, line=dict(width=0), showlegend=False, name="Level Upper 95%"))
-        fig.add_trace(go.Scatter(x=x_pts, y=low_95, fill="tonexty", fillcolor="rgba(16, 44, 87, 0.15)", line=dict(width=0), name="Level CI 95%"))
+        fig.add_trace(go.Scatter(x=x_pts, y=up_95, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip", name="Upper 95%"))
+        fig.add_trace(go.Scatter(x=x_pts, y=low_95, mode="lines", fill="tonexty", fillcolor=f"rgba({band_rgb}, 0.14)", line=dict(width=0), name="CI 95%"))
         # 80%
-        fig.add_trace(go.Scatter(x=x_pts, y=up_80, line=dict(width=0), showlegend=False, name="Level Upper 80%"))
-        fig.add_trace(go.Scatter(x=x_pts, y=low_80, fill="tonexty", fillcolor="rgba(16, 44, 87, 0.25)", line=dict(width=0), name="Level CI 80%"))
+        fig.add_trace(go.Scatter(x=x_pts, y=up_80, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip", name="Upper 80%"))
+        fig.add_trace(go.Scatter(x=x_pts, y=low_80, mode="lines", fill="tonexty", fillcolor=f"rgba({band_rgb}, 0.24)", line=dict(width=0), name="CI 80%"))
         # 50%
-        fig.add_trace(go.Scatter(x=x_pts, y=up_50, line=dict(width=0), showlegend=False, name="Level Upper 50%"))
-        fig.add_trace(go.Scatter(x=x_pts, y=low_50, fill="tonexty", fillcolor="rgba(16, 44, 87, 0.40)", line=dict(width=0), name="Level CI 50%"))
+        fig.add_trace(go.Scatter(x=x_pts, y=up_50, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip", name="Upper 50%"))
+        fig.add_trace(go.Scatter(x=x_pts, y=low_50, mode="lines", fill="tonexty", fillcolor=f"rgba({band_rgb}, 0.38)", line=dict(width=0), name="CI 50%"))
         # Point
-        fig.add_trace(go.Scatter(x=x_pts, y=y_pts, line=dict(color="#102C57", width=2.5), name=f"{indicator_key} Level Forecast"))
+        fig.add_trace(go.Scatter(x=x_pts, y=y_pts, mode="lines", line=dict(color=line_color, width=2.8), name="Dự báo trung tâm"))
+
+        # Direct Labeling tại chân trời cuối (h = max_h) cho 3 mốc trọng tâm: Upper 95%, Trung tâm, Lower 95% (% vs hiện tại)
+        end_up95 = float(up_95[-1])
+        end_mid = float(y_pts[-1])
+        end_low95 = float(low_95[-1])
+        low_pct = ((end_low95 / last_lvl) - 1.0) * 100.0 if last_lvl and last_lvl != 0 else 0.0
+        fmt_val = (lambda v: f"{v:,.0f}") if abs(end_mid) >= 100 else (lambda v: f"{v:,.2f}")
+
+        level_annotations = [
+            dict(
+                x=max_h,
+                y=end_up95,
+                xshift=6,
+                text=f"<b>{fmt_val(end_up95)}</b> (95% trên)",
+                showarrow=False,
+                xanchor="left",
+                yanchor="middle",
+                font=dict(size=11, color=sub_color, family="system-ui, sans-serif"),
+            ),
+            dict(
+                x=max_h,
+                y=end_mid,
+                xshift=6,
+                text=f"<b>{fmt_val(end_mid)}</b> (Trung tâm)",
+                showarrow=False,
+                xanchor="left",
+                yanchor="middle",
+                font=dict(size=11, color=line_color, family="system-ui, sans-serif"),
+            ),
+            dict(
+                x=max_h,
+                y=end_low95,
+                xshift=6,
+                text=f"<b>{fmt_val(end_low95)} ({low_pct:+.1f}%)</b>",
+                showarrow=False,
+                xanchor="left",
+                yanchor="middle",
+                font=dict(size=11, color=risk_color, family="system-ui, sans-serif"),
+            ),
+        ]
     else:
         for _ in range(7):
             fig.add_trace(go.Scatter(visible=False))
 
-    # Traces cho Chế độ Return (Traces 7..13)
+    # Traces cho Chế độ Return (Traces 7..13) — mode="lines"
     last_ret = history_return.iloc[-1] if history_return is not None else 0.0
     x_r = np.r_[0, steps]
     y_r = np.r_[last_ret, forecast_df["point_forecast"].to_numpy()]
@@ -308,13 +357,13 @@ def build_interactive_fan_chart_plotly(
     up_r_50 = np.r_[last_ret, forecast_df["upper_50"].to_numpy()]
     low_r_50 = np.r_[last_ret, forecast_df["lower_50"].to_numpy()]
 
-    fig.add_trace(go.Scatter(x=x_r, y=up_r_95, line=dict(width=0), showlegend=False, visible=not has_level, name="Return Upper 95%"))
-    fig.add_trace(go.Scatter(x=x_r, y=low_r_95, fill="tonexty", fillcolor="rgba(217, 119, 6, 0.15)", line=dict(width=0), visible=not has_level, name="Return CI 95%"))
-    fig.add_trace(go.Scatter(x=x_r, y=up_r_80, line=dict(width=0), showlegend=False, visible=not has_level, name="Return Upper 80%"))
-    fig.add_trace(go.Scatter(x=x_r, y=low_r_80, fill="tonexty", fillcolor="rgba(217, 119, 6, 0.25)", line=dict(width=0), visible=not has_level, name="Return CI 80%"))
-    fig.add_trace(go.Scatter(x=x_r, y=up_r_50, line=dict(width=0), showlegend=False, visible=not has_level, name="Return Upper 50%"))
-    fig.add_trace(go.Scatter(x=x_r, y=low_r_50, fill="tonexty", fillcolor="rgba(217, 119, 6, 0.40)", line=dict(width=0), visible=not has_level, name="Return CI 50%"))
-    fig.add_trace(go.Scatter(x=x_r, y=y_r, line=dict(color="#D97706", width=2.5), visible=not has_level, name=f"{indicator_key} Return Forecast"))
+    fig.add_trace(go.Scatter(x=x_r, y=up_r_95, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip", visible=not has_level, name="Return Upper 95%"))
+    fig.add_trace(go.Scatter(x=x_r, y=low_r_95, mode="lines", fill="tonexty", fillcolor="rgba(217, 119, 6, 0.14)", line=dict(width=0), visible=not has_level, name="CI 95%"))
+    fig.add_trace(go.Scatter(x=x_r, y=up_r_80, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip", visible=not has_level, name="Return Upper 80%"))
+    fig.add_trace(go.Scatter(x=x_r, y=low_r_80, mode="lines", fill="tonexty", fillcolor="rgba(217, 119, 6, 0.24)", line=dict(width=0), visible=not has_level, name="CI 80%"))
+    fig.add_trace(go.Scatter(x=x_r, y=up_r_50, mode="lines", line=dict(width=0), showlegend=False, hoverinfo="skip", visible=not has_level, name="Return Upper 50%"))
+    fig.add_trace(go.Scatter(x=x_r, y=low_r_50, mode="lines", fill="tonexty", fillcolor="rgba(217, 119, 6, 0.38)", line=dict(width=0), visible=not has_level, name="CI 50%"))
+    fig.add_trace(go.Scatter(x=x_r, y=y_r, mode="lines", line=dict(color="#D97706", width=2.8), visible=not has_level, name="Dự báo trung tâm"))
 
     # Nút chuyển đổi Dual-Mode
     updatemenus = [
@@ -322,7 +371,7 @@ def build_interactive_fan_chart_plotly(
             type="buttons",
             direction="left",
             x=0.0,
-            y=1.15,
+            y=1.18,
             xanchor="left",
             yanchor="top",
             buttons=[
@@ -331,7 +380,11 @@ def build_interactive_fan_chart_plotly(
                     method="update",
                     args=[
                         {"visible": [True] * 7 + [False] * 7},
-                        {"title": f"Fan Chart Dự báo {indicator_key}: Mức điểm Chỉ số (Index Level)", "yaxis": {"title": "Mức điểm tuyệt đối"}},
+                        {
+                            "title": f"<b>Fan Chart Dự báo {indicator_key}: Mức điểm Chỉ số (Index Level)</b>",
+                            "yaxis": {"title": "Mức điểm tuyệt đối"},
+                            "annotations": level_annotations,
+                        },
                     ],
                 ),
                 dict(
@@ -339,7 +392,11 @@ def build_interactive_fan_chart_plotly(
                     method="update",
                     args=[
                         {"visible": [False] * 7 + [True] * 7},
-                        {"title": f"Fan Chart Dự báo {indicator_key}: Tỷ suất sinh lời dừng I(0)", "yaxis": {"title": "Lợi suất / Sai phân"}},
+                        {
+                            "title": f"<b>Fan Chart Dự báo {indicator_key}: Tỷ suất sinh lời dừng I(0)</b>",
+                            "yaxis": {"title": "Lợi suất / Sai phân"},
+                            "annotations": [],
+                        },
                     ],
                 ),
             ],
@@ -347,13 +404,230 @@ def build_interactive_fan_chart_plotly(
     ]
 
     fig.update_layout(
-        title=f"Fan Chart Dự báo {indicator_key}: " + ("Mức điểm Chỉ số" if has_level else "Lợi suất dừng"),
-        xaxis=dict(title="Chân trời dự báo h (kỳ)"),
+        title=dict(
+            text=f"<b>Fan Chart Dự báo {indicator_key}: " + ("Mức điểm Chỉ số</b>" if has_level else "Lợi suất dừng</b>"),
+            font=dict(size=13, color=text_color, family="system-ui, sans-serif"),
+            x=0.0,
+            xanchor="left",
+        ),
+        xaxis=dict(
+            title="Chân trời dự báo h (kỳ)",
+            range=[-0.2, max_h * 1.18],
+            dtick=2 if max_h <= 16 else None,
+        ),
         yaxis=dict(title="Mức điểm tuyệt đối" if has_level else "Lợi suất"),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="right",
+            x=1.0,
+            font=dict(size=11, color=text_color),
+            bgcolor="rgba(0,0,0,0)",
+        ),
+        annotations=level_annotations if has_level else [],
         template=template,
         updatemenus=updatemenus if has_level else None,
         hovermode="x unified",
-        margin=dict(l=40, r=40, t=80, b=40),
+        margin=dict(l=48, r=125, t=96, b=44),
+    )
+    return fig
+
+
+_FEVD_VAR_LABELS = {
+    "VNINDEX": "VN-Index",
+    "SP500": "S&P 500",
+    "DXY": "Đồng USD (DXY)",
+    "OIL_WTI": "Giá dầu WTI",
+    "US10Y": "Lợi suất US10Y",
+    "FEDFUNDS": "Lãi suất Fed",
+    "USDVND": "Tỷ giá USD/VND",
+    "CPI": "CPI Mỹ",
+    "VN_CPI": "CPI Việt Nam",
+    "VN_RATE": "Lãi suất VN",
+    "INDPRO": "SX Công nghiệp Mỹ",
+}
+
+
+def build_fevd_bar_chart_plotly(
+    fevd: pd.DataFrame,
+    target_key: str,
+    model_key: str = "monthly_macro",
+    dark_mode: bool = False,
+    top_external: int = 3,
+) -> go.Figure:
+    """
+    Thiet ke lai bieu do FEVD theo chuan L10(1)/L10(2)/L11/L12/L17:
+    - Chuyen tu Stacked Area 11 mau sang Horizontal Bar Chart tai chan troi cuoi (h = max)
+      voi duong co so phang 0% (Zero-baseline).
+    - Gom thanh toi da 5 nhom (chuan 3-5 mau cua L11, an toan CVD):
+      1. Noi tai target_key (Xam nhat — Gray background L17)
+      2. Top 3 cu soc ben ngoai lon nhat (Xanh duong dam, Cam, Xanh ngoc Teal)
+      3. Vi mo khac (Xam dam hon mot bac — gom cac bien nho con lai, co chi tiet trong hover)
+    - Bo Legend roi, gan Direct Labeling (%) ngay dau moi thanh + duong ngoac gom nhom Ngoai noi tai (L17 Slide 56).
+    """
+    text_color = "#F1F5F9" if dark_mode else "#0F172A"
+    sub_color = "#94A3B8" if dark_mode else "#475569"
+    grid_color = "rgba(148, 163, 184, 0.16)" if dark_mode else "rgba(15, 23, 42, 0.08)"
+    own_gray = "#475569" if dark_mode else "#CBD5E1"
+    other_gray = "#64748B" if dark_mode else "#94A3B8"
+    accent_palette = (
+        ["#3B82F6", "#F97316", "#14B8A6"]
+        if dark_mode
+        else ["#1D4ED8", "#EA580C", "#0D9488"]
+    )
+    bracket_color = "#60A5FA" if dark_mode else "#1D4ED8"
+
+    if fevd is None or fevd.empty:
+        fig = go.Figure()
+        fig.update_layout(title=f"Không có dữ liệu FEVD cho {target_key}.")
+        return fig
+
+    max_h = int(fevd["horizon"].max())
+    sub_h = fevd[fevd["horizon"] == max_h].copy()
+    sub_h["pct"] = sub_h["variance_share"].astype(float) * 100.0
+
+    # Tach thanh phan Noi tai va Cac bien ben ngoai
+    own_rows = sub_h[sub_h["shock_key"] == target_key]
+    own_pct = float(own_rows["pct"].sum()) if not own_rows.empty else 0.0
+    ext_df = sub_h[sub_h["shock_key"] != target_key].sort_values("pct", ascending=False).reset_index(drop=True)
+
+    # Xay dung danh sach hang theo thu tu tu TREN XUONG DUOI: Noi tai -> Top 3 ngoai -> Vi mo khac
+    rows_top_down: list[dict[str, object]] = []
+    target_label = _FEVD_VAR_LABELS.get(target_key, target_key)
+    rows_top_down.append({
+        "label": f"Nội tại {target_label}",
+        "pct": own_pct,
+        "color": own_gray,
+        "text_color": sub_color,
+        "is_accent": False,
+        "hover": f"<b>Nội tại {target_label}</b><br>Tỷ trọng phương sai tại h = {max_h}: <b>{own_pct:.2f}%</b>",
+    })
+
+    top_ext = ext_df.head(top_external)
+    rem_ext = ext_df.iloc[top_external:]
+
+    for idx, (_, r) in enumerate(top_ext.iterrows()):
+        sk = str(r["shock_key"])
+        sk_lbl = _FEVD_VAR_LABELS.get(sk, sk)
+        pct_v = float(r["pct"])
+        col = accent_palette[idx % len(accent_palette)]
+        rows_top_down.append({
+            "label": f"<b>{sk_lbl}</b>",
+            "pct": pct_v,
+            "color": col,
+            "text_color": col,
+            "is_accent": True,
+            "hover": f"<b>{sk_lbl} ({sk})</b><br>Đóng góp vào rủi ro {target_label} tại h = {max_h}: <b>{pct_v:.2f}%</b>",
+        })
+
+    if not rem_ext.empty:
+        rem_pct = float(rem_ext["pct"].sum())
+        detail_lines = "<br>".join(
+            f"• {_FEVD_VAR_LABELS.get(str(rr['shock_key']), str(rr['shock_key']))}: {float(rr['pct']):.2f}%"
+            for _, rr in rem_ext.iterrows()
+        )
+        rows_top_down.append({
+            "label": f"Vĩ mô khác ({len(rem_ext)} biến)",
+            "pct": rem_pct,
+            "color": other_gray,
+            "text_color": sub_color,
+            "is_accent": False,
+            "hover": f"<b>Nhóm Vĩ mô khác ({len(rem_ext)} biến): {rem_pct:.2f}%</b><br>{detail_lines}",
+        })
+
+    # Dao nguoc de phan tu dau tien (Noi tai) nam o TREN CUNG trong Plotly horizontal bar
+    rows_bottom_up = list(reversed(rows_top_down))
+    y_labels = [str(r["label"]) for r in rows_bottom_up]
+    x_vals = [float(r["pct"]) for r in rows_bottom_up]
+    colors = [str(r["color"]) for r in rows_bottom_up]
+    txt_colors = [str(r["text_color"]) for r in rows_bottom_up]
+    texts = [
+        f"<b>{r['pct']:.1f}%</b>" if r["is_accent"] else f"{r['pct']:.1f}%"
+        for r in rows_bottom_up
+    ]
+    hovers = [str(r["hover"]) for r in rows_bottom_up]
+
+    max_x = max(x_vals) if x_vals else 100.0
+    unit_label = "tháng" if "month" in str(model_key).lower() else "phiên"
+
+    fig = go.Figure(
+        go.Bar(
+            x=x_vals,
+            y=y_labels,
+            orientation="h",
+            marker=dict(color=colors, line=dict(width=0)),
+            text=texts,
+            textposition="outside",
+            textfont=dict(size=11, color=txt_colors, family="system-ui, sans-serif"),
+            cliponaxis=False,
+            hovertext=hovers,
+            hoverinfo="text",
+            showlegend=False,
+        )
+    )
+
+    # Ve duong ngoac gom nhom "Ngoai noi tai" (L17 Slide 56) om tron cac thanh ben duoi Noi tai
+    n_ext_bars = len(rows_bottom_up) - 1
+    ext_total = float(ext_df["pct"].sum()) if not ext_df.empty else 0.0
+    if n_ext_bars >= 2 and ext_total >= 1.0:
+        max_ext_val = max(x_vals[:-1])
+        x_br = max(max_ext_val + max_x * 0.24, max_x * 0.52)
+        x_tick = max(max_x * 0.022, 1.2)
+        y_low = -0.32
+        y_high = (n_ext_bars - 1) + 0.32
+        y_mid = (y_low + y_high) / 2.0
+
+        fig.add_shape(
+            type="path",
+            path=f"M {x_br - x_tick},{y_high} L {x_br},{y_high} L {x_br},{y_low} L {x_br - x_tick},{y_low}",
+            line=dict(color=bracket_color, width=1.8),
+        )
+        fig.add_annotation(
+            x=x_br + max_x * 0.03,
+            y=y_mid,
+            text=f"<b>Ngoài nội tại<br>{ext_total:.1f}%</b>",
+            showarrow=False,
+            xanchor="left",
+            yanchor="middle",
+            align="left",
+            font=dict(size=11, color=bracket_color, family="system-ui, sans-serif"),
+        )
+        x_upper = max(max_x * 1.18, x_br + max_x * 0.30)
+    else:
+        x_upper = max_x * 1.22
+
+    fig.update_layout(
+        title=dict(
+            text=f"<b>Phân rã Rủi ro (FEVD) của {target_label} tại chân trời h = {max_h} {unit_label}</b>",
+            font=dict(size=13, color=text_color, family="system-ui, sans-serif"),
+            x=0.0,
+            xanchor="left",
+        ),
+        height=360,
+        margin=dict(l=20, r=40, t=52, b=44),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(color=text_color, family="system-ui, sans-serif"),
+        xaxis=dict(
+            title=dict(text="Tỷ trọng phương sai sai số dự báo (%)", font=dict(size=11, color=sub_color)),
+            rangemode="tozero",
+            range=[0, min(115.0, max(x_upper, 20.0))],
+            showgrid=True,
+            gridcolor=grid_color,
+            zeroline=True,
+            zerolinecolor=sub_color,
+            zerolinewidth=1,
+            ticksuffix="%",
+            tickfont=dict(size=11, color=sub_color),
+        ),
+        yaxis=dict(
+            categoryorder="array",
+            categoryarray=y_labels,
+            automargin=True,
+            showgrid=False,
+            tickfont=dict(size=11, color=text_color),
+        ),
     )
     return fig
 
@@ -377,44 +651,44 @@ def build_p5_dashboard_figures(
     # 1. Fan chart
     fan_fig = build_interactive_fan_chart_plotly(None, None, fc, indicator_key=target_key, dark_mode=dark_mode)
 
-    # 2. FEVD 100% Stacked Area Plotly
-    table = fevd.pivot(index="horizon", columns="shock_key", values="variance_share") * 100
-    fevd_fig = go.Figure()
-    for idx, shock in enumerate(table.columns):
-        color = QUALITATIVE[idx % len(QUALITATIVE)]
-        fevd_fig.add_trace(go.Scatter(
-            x=table.index,
-            y=table[shock],
-            mode="lines",
-            stackgroup="one",
-            name=shock,
-            line=dict(width=0.5, color=color),
-        ))
-    fevd_fig.update_layout(
-        title=f"Phân rã Phương sai Sai số Dự báo (FEVD) của {target_key} (100% Stacked Area)",
-        xaxis=dict(title="Chân trời h"),
-        yaxis=dict(title="% Phương sai", range=[0, 100]),
-        template=template,
-        hovermode="x unified",
+    # 2. FEVD Horizontal Bar Chart (Top 5 nhom, Zero-baseline, Direct Labeling + Bracket Ngoai noi tai)
+    fevd_fig = build_fevd_bar_chart_plotly(
+        fevd=fevd,
+        target_key=target_key,
+        model_key=model_key,
+        dark_mode=dark_mode,
     )
 
-    # 3. Granger Heatmap Plotly
+    # 3. Granger Heatmap Plotly (Thong nhat 3 chu so thap phan, doi NaN -> '—', nhan dinh thanh mau '≥ 0.10')
+    z_granger = granger.to_numpy(dtype=float)
+    text_granger = [
+        ["—" if np.isnan(v) else f"{v:.3f}" for v in row]
+        for row in z_granger
+    ]
     granger_fig = go.Figure(data=go.Heatmap(
-        z=granger.to_numpy(),
+        z=z_granger,
         x=granger.columns,
         y=granger.index,
         colorscale="Viridis",
         reversescale=True,
         zmin=0.0,
         zmax=0.10,
-        text=np.round(granger.to_numpy(), 3),
+        text=text_granger,
         texttemplate="%{text}",
+        textfont=dict(size=11, family="system-ui, sans-serif"),
+        colorbar=dict(
+            title=dict(text="p-value"),
+            tickvals=[0.0, 0.02, 0.04, 0.06, 0.08, 0.10],
+            ticktext=["0.00", "0.02", "0.04", "0.06", "0.08", "≥ 0.10"],
+        ),
+        hovertemplate="Nguyên nhân: <b>%{y}</b><br>Tác động lên: <b>%{x}</b><br>p-value: %{text}<extra></extra>",
     ))
     granger_fig.update_layout(
-        title="Ma trận p-value Nhân quả Granger",
+        title="<b>Ma trận p-value Nhân quả Granger</b>",
         xaxis=dict(title="Biến bị tác động (Effect)"),
         yaxis=dict(title="Biến nguyên nhân (Cause)"),
         template=template,
+        margin=dict(l=60, r=40, t=52, b=48),
     )
 
     return {

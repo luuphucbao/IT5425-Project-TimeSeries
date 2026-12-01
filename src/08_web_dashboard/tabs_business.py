@@ -133,7 +133,12 @@ def render_business_storytelling_tabs(
         try:
             # Lazy import ham truc quan hoa Phan 4 voi namespace sach
             _prepare_module_env(P04_DIR, ["visualizations", "data_access", "config_p4", "decomposition"])
-            from visualizations import build_p4_figure_from_duckdb, get_all_p4_figures_for_dashboard
+            from visualizations import (
+                build_p4_figure_from_duckdb,
+                get_all_p4_figures_for_dashboard,
+                build_chow_test_bar_chart,
+                format_chow_event_label,
+            )
 
             col_p4_1, col_p4_2 = st.columns([2, 3])
             with col_p4_1:
@@ -168,24 +173,51 @@ def render_business_storytelling_tabs(
             )
             st.plotly_chart(fig_p4, use_container_width=True)
 
-            # Bang tom tat ket qua kiem dinh Chow test
-            with st.expander("Xem Bảng Tổng Hợp Kiểm Định Điểm Gãy Cấu Trúc Chow Test (3 Sự Kiện Lịch Sử)"):
-                con = backend.get_connection()
-                try:
-                    df_chow = con.execute("""
-                        SELECT 
-                            indicator_key AS 'Chỉ số',
-                            event_key AS 'Mã sự kiện',
-                            event_date AS 'Ngày bẻ gãy',
-                            ROUND(f_stat, 2) AS 'F-Statistic',
-                            ROUND(p_value, 4) AS 'p-value',
-                            CASE WHEN significant_05 THEN '✓ Điểm gãy cấu trúc (p < 0.05)' ELSE 'Không có gãy' END AS 'Kết luận Chow Test'
-                        FROM fact_chow_test
-                        ORDER BY indicator_key, event_date ASC
-                    """).df()
-                    st.dataframe(df_chow, use_container_width=True, hide_index=True)
-                finally:
-                    con.close()
+            # Bieu do Horizontal Bar Chart & bang chi tiet kiem dinh Chow Test
+            st.markdown("#### Kiểm Định Điểm Gãy Cấu Trúc Chow Test (3 Sự Kiện Lịch Sử)")
+            con = backend.get_connection()
+            try:
+                df_chow_raw = con.execute("""
+                    SELECT
+                        indicator_key,
+                        event_key,
+                        CAST(event_date AS VARCHAR) AS event_date,
+                        f_stat,
+                        p_value,
+                        significant_05
+                    FROM fact_chow_test
+                    ORDER BY f_stat DESC
+                """).df()
+            finally:
+                con.close()
+
+            if not df_chow_raw.empty:
+                fig_chow = build_chow_test_bar_chart(
+                    df_chow_raw,
+                    dark_mode=dark_mode,
+                    only_significant=True,
+                    highlight_indicator="USDVND",
+                    height=380,
+                )
+                st.plotly_chart(fig_chow, use_container_width=True)
+
+                with st.expander("Xem bảng số liệu chi tiết Chow Test (Tất cả chỉ số & sự kiện)"):
+                    df_chow_tbl = pd.DataFrame({
+                        "Chỉ số": df_chow_raw["indicator_key"],
+                        "Sự kiện vĩ mô": [
+                            format_chow_event_label(k, d)
+                            for k, d in zip(df_chow_raw["event_key"], df_chow_raw["event_date"])
+                        ],
+                        "Ngày bẻ gãy": df_chow_raw["event_date"].astype(str).str.slice(0, 10),
+                        "F-Statistic": df_chow_raw["f_stat"].map(lambda v: f"{float(v):.2f}"),
+                        "p-value": df_chow_raw["p_value"].map(
+                            lambda v: "< 0.001" if float(v) < 0.001 else f"{float(v):.4f}"
+                        ),
+                        "Kết luận": df_chow_raw["significant_05"].map(
+                            lambda s: "Điểm gãy cấu trúc (p < 0.05)" if bool(s) else "Không có gãy"
+                        ),
+                    })
+                    st.dataframe(df_chow_tbl, use_container_width=True, hide_index=True)
 
         except Exception as e:
             st.error(f"Lỗi khi tải giao diện Phân rã STL & Chow Test (Phần 4): {e}")

@@ -537,11 +537,25 @@ def plot_candlestick(
             COLOR_VOL_BULLISH if c >= o else COLOR_VOL_BEARISH
             for c, o in zip(plot_df["close"], plot_df["open"])
         ]
+        # Kiem tra dot bien khoi luong o phien/tuan cuoi (>= +30% so voi TB 20 ky) de tao Visual Pop-out (L8)
+        vol_ma20 = plot_df["volume"].rolling(20, min_periods=5).mean()
+        last_vol = float(plot_df["volume"].iloc[-1]) if len(plot_df) > 0 and pd.notna(plot_df["volume"].iloc[-1]) else 0.0
+        last_ma20 = float(vol_ma20.iloc[-1]) if len(vol_ma20) > 0 and pd.notna(vol_ma20.iloc[-1]) else 0.0
+        vol_surge_pct = ((last_vol / last_ma20) - 1.0) * 100.0 if last_ma20 > 0 else 0.0
+        has_last_vol_surge = last_vol > 0 and vol_surge_pct >= 30.0
+
+        accent_ring = "#F97316" if dark_mode else "#EA580C"
+        bar_line_widths = [0] * len(plot_df)
+        bar_line_colors = ["rgba(0,0,0,0)"] * len(plot_df)
+        if has_last_vol_surge:
+            bar_line_widths[-1] = 2.0
+            bar_line_colors[-1] = accent_ring
+
         fig.add_trace(
             go.Bar(
                 x=plot_df["date"],
                 y=plot_df["volume"],
-                marker=dict(color=vol_colors, line=dict(width=0)),
+                marker=dict(color=vol_colors, line=dict(color=bar_line_colors, width=bar_line_widths)),
                 name="Khối lượng",
                 hovertemplate="<b>Ngày:</b> %{x|%Y-%m-%d}<br><b>Khối lượng:</b> %{y:,.0f}<extra></extra>",
                 showlegend=False,
@@ -549,6 +563,47 @@ def plot_candlestick(
             row=2,
             col=1,
         )
+
+        if has_last_vol_surge:
+            last_dt = plot_df["date"].iloc[-1]
+            vol_fmt = f"{last_vol / 1e6:.1f}M" if last_vol >= 1e6 else f"{last_vol:,.0f}"
+            tf_unit = "tuần cuối" if timeframe.upper().startswith("W") else ("tháng cuối" if timeframe.upper().startswith("M") else "phiên cuối")
+            fig.add_trace(
+                go.Scatter(
+                    x=[last_dt],
+                    y=[last_vol],
+                    mode="markers",
+                    marker=dict(
+                        symbol="circle-open",
+                        size=18,
+                        color=accent_ring,
+                        line=dict(width=2.2, color=accent_ring),
+                    ),
+                    hoverinfo="skip",
+                    showlegend=False,
+                ),
+                row=2,
+                col=1,
+            )
+            fig.add_annotation(
+                x=last_dt,
+                y=last_vol,
+                text=f"<b>{vol_fmt} ({vol_surge_pct:+.1f}%)</b><br>Đột biến KL {tf_unit}",
+                showarrow=True,
+                arrowhead=2,
+                arrowsize=0.9,
+                arrowwidth=1.6,
+                arrowcolor=accent_ring,
+                ax=-82,
+                ay=-28,
+                font=dict(size=10, color="#F8FAFC" if dark_mode else "#9A3412", family="system-ui, sans-serif"),
+                bgcolor="rgba(30, 41, 59, 0.92)" if dark_mode else "rgba(255, 247, 237, 0.96)",
+                bordercolor=accent_ring,
+                borderwidth=1.2,
+                borderpad=3,
+                row=2,
+                col=1,
+            )
 
     # --------------------------------------------------------------------------
     # 6. CAU HINH LAYOUT, TUFTE RATIO, RANGE SELECTOR VA SLIDER

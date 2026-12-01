@@ -461,6 +461,7 @@ def plot_rolling_correlation_series(
     show_rangeselector: bool = False,
     show_thresholds: bool = True,
     show_direct_label: bool = True,
+    show_event_annotations: bool = True,
     height: int = 550,
     dark_mode: bool = False,
     start_date: Optional[Union[str, pd.Timestamp]] = None,
@@ -590,6 +591,41 @@ def plot_rolling_correlation_series(
                 borderpad=3,
                 opacity=0.95,
             )
+
+        # Message Redundancy (L17 Slide 58): Gan 3 nhan su kien ngay tai cac dinh/day VNINDEX vs SP500
+        if show_event_annotations and {a1.upper(), a2.upper()} == {"VNINDEX", "SP500"}:
+            evt_specs = [
+                ("2022-09-01", "2023-02-28", "min", "Cuối 2022: Trái phiếu", 0, 34),
+                ("2025-03-01", "2025-05-31", "max", "04 & 07/2025: Thuế quan Mỹ", -12, -30),
+                ("2025-10-01", "2026-01-31", "min", "Cuối 2025: Nâng hạng FTSE", 0, 34),
+            ]
+            ann_bg = "rgba(30, 41, 59, 0.92)" if dark_mode else "rgba(255, 255, 255, 0.94)"
+            ann_border = "#F97316" if dark_mode else "#EA580C"
+            ann_text_col = "#F8FAFC" if dark_mode else "#9A3412"
+
+            for d_start, d_end, ext_kind, label_txt, ax_off, ay_off in evt_specs:
+                sub_evt = s_clean.loc[d_start:d_end]
+                if sub_evt.empty:
+                    continue
+                evt_dt = sub_evt.idxmin() if ext_kind == "min" else sub_evt.idxmax()
+                evt_val = float(sub_evt.loc[evt_dt])
+                fig.add_annotation(
+                    x=evt_dt,
+                    y=evt_val,
+                    text=f"<b>{label_txt}</b>",
+                    showarrow=True,
+                    arrowhead=2,
+                    arrowsize=0.85,
+                    arrowwidth=1.2,
+                    arrowcolor=ann_border,
+                    ax=ax_off,
+                    ay=ay_off,
+                    font=dict(size=10, color=ann_text_col, family="system-ui, sans-serif"),
+                    bgcolor=ann_bg,
+                    bordercolor=ann_border,
+                    borderwidth=1,
+                    borderpad=3,
+                )
 
     # 3. Tieu de va bo cuc Layout
     if title is None:
