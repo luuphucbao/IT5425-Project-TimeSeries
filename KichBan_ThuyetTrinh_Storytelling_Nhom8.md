@@ -5,7 +5,7 @@
 > **Đề tài:** *Hệ Thống Quản Trị Hồ Dữ Liệu Đa Tầng & Trực Quan Hóa Chuỗi Thời Gian: Phân Tích Kinh Tế Lượng Đa Biến & Mô Phỏng Lan Truyền Cú Sốc Vĩ Mô – Tài Chính*  
 > **Người thuyết trình chính (Đại diện nhóm):** **Lưu Phúc Bảo** (Nhóm trưởng — MSSV: `202416131`) *(trình bày xuyên suốt từ đầu đến cuối; các thành viên đọc kỹ phần có gắn tên mình dưới từng slide để sẵn sàng trả lời khi Thầy hỏi phản biện)*.  
 > **Cấu trúc buổi bảo vệ:**
-> - **Phần I — Thuyết trình Storytelling with Data (20 phút | 10 Slides chính + 3 Slides Hậu trường Kỹ thuật tùy chọn + Thao tác Web trực tiếp):** Kể một câu chuyện dữ liệu cuốn hút từ góc nhìn người dùng nghiệp vụ (**anh Minh**) để giải đáp một nghịch lý thị trường nóng hổi; **nếu còn thời gian (~2.5–3 phút trước khi chào kết)**, mở thêm góc nhìn hậu trường của người quản trị kỹ thuật (**anh Hiếu**) để lý giải vì sao hệ thống chạy mượt, cập nhật dữ liệu mới và kiểm sạch tự động.
+> - **Phần I — Thuyết trình Storytelling with Data (~22 phút | 11 Slides + Trình diễn Sơ đồ Luồng HTML tương tác):** Kể một câu chuyện dữ liệu cuốn hút từ góc nhìn người dùng nghiệp vụ (**anh Minh**) qua Slide 1–9 để giải đáp nghịch lý thị trường; sau đó mở **Slide 10** gắn sẵn đường link tới **Sơ đồ Luồng Hoạt Động Tương Tác HTML** (chứng minh hệ thống & kiến trúc Medallion/Lambda đã được chuẩn bị bài bản từ trước) và khép lại tại **Slide 11 (Lời cảm ơn & Phản biện)**.
 > - **Phần II — Phản biện Giảng viên (Hỏi – Đáp Kỹ thuật Chuyên sâu):** Tập hợp toàn bộ kiến trúc hệ thống, giải pháp kỹ thuật, bằng chứng thực nghiệm và hồ sơ đóng góp chi tiết của từng thành viên để cả 7 bạn sẵn sàng bảo vệ khi Thầy chất vấn.
 
 ---
@@ -14,7 +14,7 @@
 
 ## 🎯 Bối Cảnh & Sợi Dây Kể Chuyện (Chuẩn L17 — *Data + Visualization + Narrative $\rightarrow$ CHANGE*)
 
-* **Nhân vật chính (Persona):** **Anh Minh** — Giám đốc Quản lý Rủi ro Danh mục tại một Quỹ Đầu tư ở Hà Nội *(kèm góc nhìn phụ trợ hậu trường nếu còn thời gian: **Anh Hiếu** — Kỹ sư Quản trị Dữ liệu & Hệ thống)*.
+* **Nhân vật chính (Persona):** **Anh Minh** — Giám đốc Quản lý Rủi ro Danh mục tại một Quỹ Đầu tư ở Hà Nội.
 * **Thời điểm mở màn:** **8:30 sáng thứ Ba, ngày 24/11/2026** — chỉ còn 30 phút nữa là đến giờ mở cửa sàn HOSE (9:00) và cuộc họp Ủy ban Đầu tư đầu ngày.
 * **Câu hỏi trung tâm (The Dramatic Hook):**
   > *"Trên bề mặt, **VN-Index chốt phiên qua ở `1,697.14` điểm** (`+0.49%`), còn **S&P 500 vừa tăng sốc `+4.73%` lên `7,237.17` điểm rạng sáng nay** nhờ tin bất ngờ Jensen Huang trở lại ghế CEO Nvidia. Nhưng tại sao giữa cú bật bất thường đó, 'con cưng công nghệ' **FPT lại bốc hơi gần 60% từ đỉnh xuống `46,850`đ**, **VCB mất `-17.3%` trong 90 phiên**, trong khi **VIC lại tăng hơn 12 lần lên `245,700`đ**? Khi **tỷ giá USD/VND neo trên `25,700`đ**, **giá dầu WTI giật về `79.86` USD (`-4.91%`)** và Wall Street đảo chiều cực đoan (`-3.70%` rồi `+4.73%`), danh mục của Quỹ đang thực sự khỏe mạnh hay đang rạn nứt ngầm — và anh Minh phải quyết định thế nào trước 9:00 sáng?"*
@@ -24,7 +24,7 @@
   * **Gray + 1 Accent Color:** Đẩy bối cảnh về màu xám trung tính để thông điệp chính tự bật sáng (*Pop-out*).
   * **Tránh *Slideument*:** Slide tối giản chữ, ưu tiên con số khổng lồ (*Simple Text*), biểu đồ sạch nhiễu và chuyển mượt sang màn hình Web Dashboard trực tiếp.
 
-### ⏱️ Bản Đồ Thời Gian 20 Phút (10 Slides chính + 3 Slides Hậu trường Kỹ thuật tùy chọn)
+### ⏱️ Bản Đồ Thời Gian (11 Slides chính + Demo Sơ Đồ Luồng HTML)
 
 | Mốc thời gian | Thời lượng | Slide | Hồi truyện | Điểm nhấn chuyên môn lồng ghép |
 | :---: | :---: | :---: | :--- | :--- |
@@ -38,9 +38,8 @@
 | **11:30 – 14:30** | 3.0 phút | **Slide 7** | Hồi 2 | Bản đồ quyền lực: ~39% rủi ro từ quốc tế (~42% vĩ mô) *(Phần 5)* |
 | **14:30 – 18:00** | 3.5 phút | **Slide 8** | **Hồi 3 (End / Climax)** | Phòng thí nghiệm khủng hoảng What-if & Mạng lưới rủi ro *(Phần 7 + Demo Web)* |
 | **18:00 – 20:00** | 2.0 phút | **Slide 9** | Kết bài (**CHANGE**) | Quyết định 9:00 sáng & Đạo đức dữ liệu *(L17)* |
-| *Tùy chọn (+2.5–3p)* | ~1.0 phút | **Slide 10** | *Hậu trường (Anh Hiếu)* | Để anh Minh chạy mượt: Dual-Mode UX, Caching & Kiến trúc Lambda *(Phần 8 + Phần 1)* |
-| *Tùy chọn* | ~1.0 phút | **Slide 11** | *Hậu trường (Anh Hiếu)* | Kéo dữ liệu mới, đồng bộ lịch & kiểm sạch Pandera / Hampel / Retrain *(Phần 1 + Phần 2)* |
-| *Tùy chọn* | ~0.75 phút | **Slide 12** | *Hậu trường (Anh Hiếu)* | Chốt cửa chống "tương quan giả mạo" ADF/KPSS (`Tab 6`) & Lời kết *(Phần 3)* |
+| **20:00 – 22:30** | ~2.5 phút | **Slide 10** | **Kiến trúc & Luồng** | Mở link Sơ đồ Luồng Hoạt Động Tương Tác HTML (`Live` + 12 nút `Explain`) |
+| **22:30 – 23:00** | ~0.5 phút | **Slide 11** | **Kết thúc & Q&A** | Lời cảm ơn & sẵn sàng phản biện chuyên sâu theo 3 Trụ cột |
 
 ---
 
@@ -307,68 +306,48 @@
 >
 > Thưa Thầy, một biểu đồ đứng một mình không thể tự thuyết phục được phòng họp. Chỉ khi **Dữ liệu trung thực**, **Trực quan sắc bén** và **Mạch kể chuyện hợp lý** hòa làm một, dữ liệu mới thực sự tạo ra sự thay đổi.
 >
-> Phần thuyết trình câu chuyện người dùng nghiệp vụ của Nhóm 8 đến đây là kết thúc. *(Nếu đã hết giờ, đọc ngay câu kết bên dưới; nếu còn ~2.5–3 phút, dùng câu chuyển sang Slide 10–12 để lật mở hậu trường kỹ thuật của **anh Hiếu** trước khi cảm ơn!)*
->
-> **Nhánh A (Hết giờ — kết thúc tại Slide 9):** *"Em và các thành viên trong nhóm xin cảm ơn Thầy và các bạn đã lắng nghe ạ!"*
->
-> **Nhánh B (Còn thời gian — chuyển sang 3 Slide hậu trường anh Hiếu):** *"Đó là trọn vẹn phần của anh Minh ở góc nhìn nghiệp vụ. Nhưng đằng sau bức màn thì chuyện gì xảy ra? Hãy xem **anh Hiếu người quản trị kỹ thuật** đã làm thế nào để toàn bộ hệ thống vừa chạy mượt ở tầng dưới, vừa giữ dữ liệu mới nhất mà vẫn sạch 100%!"*
+> Phần câu chuyện người dùng nghiệp vụ của anh Minh đến đây là khép lại. Tiếp theo, em xin chuyển sang **Slide 10** để mở sơ đồ luồng hoạt động tương tác mà nhóm đã chuẩn bị sẵn, giới thiệu nhanh toàn cảnh kiến trúc phía sau màn hình!"
 
 ---
 
-## Slide 10 *(Tùy chọn — ~1.0 phút nếu còn thời gian)*: Hậu Trường Kỹ Thuật 1 — Để Anh Minh Kéo Mượt Dưới 35ms: Dual-Mode & Kiến Trúc Lambda *(Phần 8 + Phần 1)*
-> 👤 **Thành viên phụ trách chuyên môn (đọc kỹ để sẵn sàng phản biện):** **Nguyễn Hữu Dũng** *(Phần 8 — Dual-Mode UX, Caching đa tầng, Pushdown SQL)* + **Lưu Phúc Bảo** *(Phần 1 — Kiến trúc Lambda: Batch gốc vs. Live Clone)*.
+## Slide 10 (~1.5 phút): Tổng Quan Luồng Hoạt Động 2 Chế Độ (Sơ Đồ Tương Tác HTML)
+> 👤 **Thành viên phụ trách trình bày:** **Lưu Phúc Bảo** *(mở nhanh bộ 2 sơ đồ tương tác gắn trên Slide 10 để giới thiệu tổng quan kiến trúc; chi tiết từng khối đã gắn sẵn thẻ `Explain` và `Verified Source` GitHub để phục vụ phần phản biện)*.  
+> 🖥️ **Bộ 2 sơ đồ liên kết chéo:** `it5425-project-flow.html` *(Chế độ 1: Batch 2015–2024)* $\leftrightarrow$ `it5425-lambda-live.html` *(Chế độ 2: Lambda Live 2025–2026)*
 
-### 🖥️ Chỉ dẫn thiết kế Slide & Chụp hình từ Web
-* **Good Title (đặt trên đỉnh Slide):** *"Tách đôi góc nhìn & Kiến trúc Lambda giúp anh Minh kéo mượt `<35ms` mà không bao giờ làm bẩn dữ liệu gốc"*
-* **Ảnh cần chụp từ Web Dashboard:**
-  1. **Ảnh 10A — Chuyển Sidebar sang `Quản trị Kỹ thuật`:**
-     * *Thao tác trên Web:* Ở Sidebar bấm chọn `Chế độ Khung nhìn: Quản trị Kỹ thuật` $\to$ **Chụp thanh Sidebar bên trái + phần đầu `Tab 5: Hồ Dữ Liệu & Data Health`** *(thấy rõ bộ lọc ngày tự động ẩn đi, lộ ra 2 tabs kiểm toán `Tab 5` & `Tab 6`, cùng phần `Chọn phân vùng dữ liệu hoạt động trên toàn hệ thống`: `Luồng Thời Gian Thực (Lambda Live 2025–2026)` vs. `Chốt Kỳ Báo Cáo Nghiệm Thu (Batch 2015–2024)`)*.
-  2. **Ảnh 10B — Dải 4 thẻ `Quản Trị Vòng Đời Kiến Trúc Lambda` + Cảnh báo Drift (`Tab 5`):**
-     * *Thao tác trên Web:* Giữ chế độ `Luồng Thời Gian Thực (Lambda Live 2025–2026)` ở `Tab 5` $\to$ **Chụp 4 thẻ Watermark** (`Batch Watermark: 2026-11-23`, `Speed Watermark: 2026-11-23`, `Phiên chờ Retrain: 0 phiên`, `Cảnh báo Sốc & Drift: 2 cảnh báo — Đã hấp thụ vào VAR`) và 2 hộp cảnh báo `FPT -30.8%` / `VCB -17.3%`.
-* **Cách dàn lên Slide:** **Ảnh 10A** đặt bên trái (~42%), **Ảnh 10B** đặt bên phải (~58%) với 2 nhãn callout ngắn: *"Batch gốc (2015–2024) bất biến | Live Clone (2025–2026) phục vụ anh Minh"* và *"Cache + tính sẵn trong RAM -> What-if <35ms"*.
+### 🖥️ Thao Tác Nhanh Trên Màn Hình
+* Bấm link trên Slide 10 để mở **Chế độ 1 (`Batch 2015–2024`)**, giữ luồng `Live` chạy chậm 2.5× và lướt nhanh 3 làn.
+* Bấm nút **`Mở Lambda Live`** (góc trên phải) để nhảy sang **Chế độ 2 (`Lambda Live 2025–2026`)**, chỉ nhanh vai trò trung tâm của `Live Sandbox` rồi quay về Slide 11 chào kết.
 
-### 🎙️ Lời thoại thuyết trình (Script)
-> "Bây giờ hãy đứng vào vai của **anh Hiếu — Kỹ sư quản trị kỹ thuật**. Để anh Minh lúc 8:30 sáng chỉ cần bấm chuột là biểu đồ hiện ra ngay, kéo thanh trượt What-if phản hồi trong nháy mắt, anh Hiếu phải giải hai bài toán ngầm phía sau:
-> - **Thứ nhất là 'giấu sự phức tạp đi':** Chỉ với một cú click ở thanh bên trái chuyển từ `Phân tích Nghiệp vụ` sang **`Quản trị Kỹ thuật`**, 4 tab kể chuyện của anh Minh biến mất để nhường chỗ cho **`Tab 5` và `Tab 6`** dành riêng cho anh Hiếu. Anh Minh không bao giờ bấm nhầm vào nút kỹ thuật hay làm hỏng dữ liệu chuẩn.
-> - **Thứ hai là tách luồng theo Kiến trúc Lambda (`Batch` & `Speed`):** Hệ thống luôn giữ **một kho chuẩn gốc (`2015–2024`) bất biến** làm mốc đối chiếu báo cáo và bản sao lưu an toàn; đồng thời mở riêng **một bản chạy thực tế (`Live`)** để hứng phiên mới mỗi ngày, kết hợp bộ nhớ đệm tính sẵn cho web phản hồi ngay lập tức, và chỉ chạy **tái huấn luyện định kỳ (`Retrain`)** trên bản Live này khi cần cập nhật mô hình. Nhờ vậy anh Minh vừa có số liệu mới sáng nay chạy mượt mà, vừa không bao giờ làm hỏng kho chuẩn gốc."
+### 🎙️ Lời Thoại Tổng Quan Ngắn Gọn (Script)
 
----
-
-## Slide 11 *(Tùy chọn — ~1.0 phút nếu còn thời gian)*: Hậu Trường Kỹ Thuật 2 — Dữ Liệu Sáng Nay Được Kéo Về, Đồng Bộ & Kiểm Sạch Ra Sao? *(Phần 1 + Phần 2)*
-> 👤 **Thành viên phụ trách chuyên môn (đọc kỹ để sẵn sàng phản biện):** **Lưu Phúc Bảo** *(Phần 1 — Speed Layer, kéo API, đồng bộ lịch & lỗi nguồn)* + **Nguyễn Thành Long** *(Phần 2 — 7 hợp đồng Pandera, Hampel Filter & Data Health trên Tab 5)* + **Nguyễn Hữu Dũng** *(Phần 8 — `live_stream_engine.py`)*.
-
-### 🖥️ Chỉ dẫn thiết kế Slide & Chụp hình từ Web
-* **Good Title (đặt trên đỉnh Slide):** *"Dữ liệu sáng `24/11/2026` tự động qua 'cổng gác' Pandera 100% sạch và Hampel trước khi tới màn hình anh Minh"*
-* **Ảnh cần chụp từ Web Dashboard (giữ nguyên `Quản trị Kỹ thuật` $\to$ `Tab 5: Hồ Dữ Liệu & Data Health`):**
-  1. **Ảnh 11A — Bảng điều khiển Speed Layer & Tái huấn luyện:**
-     * *Thao tác trên Web:* Ngay dưới 4 thẻ Watermark ở `Tab 5`, mở sẵn expander `Bảng Điều Khiển Speed Layer Thực Nghiệm (Dành cho Kỹ Sư Dữ Liệu P01)` $\to$ **Chụp cụm nút** gồm `Kích hoạt Tái Huấn Luyện Batch (Retrain VAR)`, `Nạp đến ngày này`, `Kéo dữ liệu mới nhất` và `Reset Sandbox về 2024`.
-  2. **Ảnh 11B — Chứng nhận `Data Health` & Biên bản Pandera Contracts:**
-     * *Thao tác trên Web:* Cuộn xuống giữa `Tab 5` $\to$ **Chụp dải 4 thẻ chất lượng dữ liệu** (`100.0% 11/11 Mục tiêu`, `0.00% Null`, `100% Star Schema`, `Xử lý giá dầu WTI âm: +0.01 USD`) cùng **bảng `1. Biên Bản Kiểm Toán Tự Động Pandera Contracts (7 Schemas)`**.
-* **Cách dàn lên Slide:** **Ảnh 11A** đặt bên trái (~45%), **Ảnh 11B** đặt bên phải (~55%), nối bằng mũi tên ở giữa: *"API (`vnstock`, `yfinance`) $\to$ Đồng bộ lệch múi giờ & độ trễ $\to$ Cổng kiểm sạch 100% $\to$ Retrain VAR"*.
-
-### 🎙️ Lời thoại thuyết trình (Script)
-> "Câu hỏi thứ hai của anh Hiếu là: **làm sao lấy được dữ liệu chốt đêm qua của S&P 500 và chiều qua của HOSE đặt cạnh nhau mà không bị 'lệch pha' hay rác số liệu?**
-> - **Ở ảnh bên trái (Speed Layer):** Mỗi khi cần cập nhật phiên mới, anh Hiếu bấm **`Kéo dữ liệu mới nhất`** từ `vnstock` và `yfinance`. Hệ thống tự tách đồng hồ sàn Việt Nam (`UTC+7`) với sàn Mỹ (`New York`); những ngày sàn nghỉ lễ hay số liệu kinh tế công bố trễ hơn vài ngày thì tuyệt đối **không lấy số ngày sau điền ngược về ngày trước** — đảm bảo tại ngày nào anh Minh cũng chỉ nhìn thấy đúng thông tin thực sự đã công bố tới ngày đó. Khi có biến động bất thường vượt ngưỡng (`FPT -30.8%`, `VCB -17.3%`), chỉ một nút **`Retrain VAR`** là toàn bộ dự báo tự cập nhật theo phân phối mới.
-> - **Ở ảnh bên phải (Cổng kiểm toán chất lượng):** Trước khi số liệu lọt ra trang chủ, toàn bộ dữ liệu phải vượt qua **7 bộ hợp đồng kiểm tra tự động Pandera** (`100% Passed`, `0% Null`) và bộ lọc ngoại lai **Hampel** — nhờ đó những ca lỗi đời thật như *`yfinance` nhân vống khối lượng FPT gấp 200 lần*, *lệch ngày chia tách VCB*, hay *giá dầu thô âm `-37.63 USD` thời Covid* đều được giữ vết kiểm toán sạch sẽ thay vì làm sập công thức!"
-
----
-
-## Slide 12 *(Tùy chọn — ~0.75 phút nếu còn thời gian)*: Hậu Trường Kỹ Thuật 3 — Chốt Chặn Cuối Chống "Ảo Giác Tương Quan" & Lời Kết *(Phần 3)*
-> 👤 **Thành viên phụ trách chuyên môn (đọc kỹ để sẵn sàng phản biện):** **Vũ Hoàng Dương** *(Phần 3 — Biến đổi sai phân, kiểm định chéo ADF vs. KPSS & chính sách trung thực `INCONCLUSIVE` trên Tab 6)*.
-
-### 🖥️ Chỉ dẫn thiết kế Slide & Chụp hình từ Web
-* **Good Title (đặt trên đỉnh Slide):** *"Kiểm định chéo ADF & KPSS chạy ngầm đảm bảo mọi chuỗi đầu vào đều dừng — chặn đứng bẫy hồi quy giả mạo"*
-* **Ảnh cần chụp từ Web Dashboard (giữ nguyên `Quản trị Kỹ thuật` $\to$ `Tab 6: Chẩn Đoán Tính Dừng ADF/KPSS` ở chế độ `Lambda Live 2025–2026`):**
-  1. **Ảnh 12A — Biểu đồ `Trước ↔ Sau`:**
-     * *Thao tác trên Web:* `Chỉ số: VNINDEX`, giữ `Phép biến đổi cần xem: log_diff_value` $\to$ mở sub-tab `Trước ↔ Sau` $\to$ **Chụp biểu đồ** *(thấy rõ đường giá gốc có xu hướng đi lên được chuyển thành chuỗi dao động ổn định quanh mốc 0)*.
-  2. **Ảnh 12B — `Ma trận ADF / KPSS`:**
-     * *Thao tác trên Web:* Chuyển sang sub-tab `Ma trận ADF / KPSS` $\to$ tắt toggle `Chỉ hiển thị chỉ số đang chọn` $\to$ **Chụp Heatmap tổng hợp 11 chỉ số** *(thấy rõ toàn bộ chuỗi đầu vào trên bản Live 2026 đều đạt chuẩn dừng `★`, giữ trọn tính nhất quán với mô hình ở Tab 3 & Tab 4)*.
-* **Cách dàn lên Slide:** **Ảnh 12A** bên trái, **Ảnh 12B** bên phải.
-
-### 🎙️ Lời thoại thuyết trình (Script)
-> "Và chốt chặn cuối cùng trước khi dữ liệu bước vào mô hình dự báo của anh Minh nằm ở **`Tab 6 — Kiểm định Tính dừng (Phần 3)`**: hai đường giá đều đi lên theo thời gian rất dễ tạo ra những con số tương quan 'ảo'. Anh Hiếu dùng phép biến đổi sai phân log ở **ảnh bên trái** để đưa mọi chuỗi về trạng thái ổn định quanh mốc 0, rồi bắt buộc từng biến số đi qua **kiểm định chéo hai chiều ADF và KPSS ở bảng nhiệt bên phải** — đảm bảo đầu vào mô hình hoàn toàn sạch nhiễu giả mạo *(kể cả khi trên khung 10 năm cũ có chuỗi bậc thang như lãi suất Fed chưa đồng thuận, hệ thống vẫn ghi nhận cảnh báo trung thực để kỹ sư đối chiếu bằng mô hình ngoại sinh riêng)*.
+#### 1. Chế độ 1 — Batch Baseline (`2015–2024`) *(~45 giây)*
+* `[Thao tác]: Mở it5425-project-flow.html, rê chuột lướt qua 3 làn từ trên xuống dưới.`
+> "Để khép lại bức tranh tổng thể phía sau câu chuyện của anh Minh, em xin điểm nhanh **kiến trúc hệ thống gồm 2 chế độ** mà nhóm đã dựng sẵn trên sơ đồ tương tác này.
 >
-> Như vậy, phía sau 15 phút nhẹ nhàng của anh Minh là cả một guồng máy chạy ngầm gồm **Lambda đa tầng, kiểm toán dữ liệu sạch 100% và kiểm định thống kê chặt chẽ**. Nhóm 8 xin cảm ơn Thầy và các bạn đã lắng nghe, và xin sẵn sàng trả lời mọi câu hỏi phản biện từ Thầy ạ!"
+> Trước hết là **Chế độ 1 — `Batch Baseline (2015–2024)`**, chạy gọn theo 3 Trụ cột:
+> - **Làn 1 (`P1–P2`):** kéo dữ liệu từ 4 nguồn (`vnstock`, `yfinance`, `FRED`, `GSO/SBV`), làm sạch chống nhìn trước tương lai qua **Bronze $\to$ Silver $\to$ Gold DuckDB** (`financial_macro.duckdb`) và kiểm toán tự động bằng **7 hợp đồng Pandera** cùng bộ lọc **Hampel**.
+> - **Làn 2 (`P3–P5`):** kiểm định tính dừng **ADF/KPSS (`P3`)**, phân rã **STL & Chow (`P4`)** và ước lượng **VAR/VARX (`P5`)** — tất cả tính sẵn và ghi ngược vào kho Gold.
+> - **Làn 3 (`P6–P8`):** đưa lên **Market EDA (`P6`)**, phòng giả lập **What-if `<35ms` (`P7`)** và hội tụ vào **Web Dashboard Dual-Mode (`P8`)** tách riêng màn hình nghiệp vụ của anh Minh với màn hình quản trị kỹ thuật chỉ đọc."
+
+#### 2. Chế độ 2 — Lambda Live (`2025–2026`) *(~45 giây)*
+* `[Thao tác]: Nhấn nút "Mở Lambda Live" ở góc trên phải để chuyển sang it5425-lambda-live.html.`
+> "Còn khi chuyển sang **Chế độ 2 — `Lambda Live (2025–2026)`** để phục vụ dữ liệu sáng `24/11/2026` như trong bài thuyết trình:
+> - Hệ thống **không bao giờ ghi đè** lên kho gốc `2015–2024`, mà nhân bản sang **`P1 · Live Sandbox`** (`financial_macro_live.duckdb`), rồi kéo thẳng phiên mới `2025–2026` từ API qua bộ đệm **`stream_replay_buffer.parquet`**.
+> - Lúc này `Live Sandbox` đóng vai trò kho trung tâm: tự động làm mới kiểm định **`P3`**, cập nhật toàn bộ biểu đồ **`P4, P6, P7, P8`** theo dữ liệu mới nhất, đồng thời cho phép kỹ sư theo dõi cảnh báo **`Drift (>2.5σ)`**, bấm **`Retrain VAR`** hoặc **`Reset về 2024`** bất cứ lúc nào.
+> - Trên từng nút của cả 2 sơ đồ nhóm đã gắn sẵn phần **`Explain`** và link **`Verified Source`** trỏ thẳng tới từng dòng code trên GitHub để tiện đối chiếu trong phần hỏi đáp ngay sau đây."
+
+---
+
+## Slide 11 (~0.5 phút): Lời Cảm Ơn & Kết Thúc (Sẵn Sàng Phản Biện)
+> 👤 **Thành viên trình bày:** **Lưu Phúc Bảo** *(cùng cả 7 thành viên đứng lên sẵn sàng trả lời phản biện theo 3 Trụ cột hiển thị trên Slide 11)*.
+
+### 🖥️ Thông tin hiển thị trên Slide 11
+* Lời cảm ơn chính của Nhóm 8 và 3 khối phân công theo **3 Trụ cột** (*Dữ liệu P1–P2*, *Mô hình P3–P5*, *Trực quan P6–P8*) để Thầy dễ gọi tên từng thành viên khi hỏi phản biện.
+
+### 🎙️ Lời thoại kết bài (Script)
+> "Như vậy, từ dữ liệu thô đa nguồn đến quyết định lúc 9:00 sáng của anh Minh là một vòng khép kín minh bạch, có kiểm toán và có thể truy vết tới từng dòng mã nguồn ngay trên sơ đồ này.
+>
+> Em và các thành viên Nhóm 8 xin chân thành cảm ơn Thầy và các bạn đã lắng nghe, và xin sẵn sàng trả lời các câu hỏi phản biện chuyên sâu từ Thầy ạ!"
 
 ---
 ---
@@ -377,7 +356,7 @@
 
 > **Hướng dẫn sử dụng:** Khi TS. Nguyễn Văn Sơn chuyển sang phần hỏi đáp kỹ thuật và chấm điểm từng cá nhân, thành viên phụ trách phần nào sẽ trực tiếp đứng lên bảo vệ phần đó (Lưu Phúc Bảo điều phối và hỗ trợ bọc lót kiến trúc tổng thể). Toàn bộ thông số, tên hàm, tên bảng và kết quả dưới đây đã được đối chiếu trực tiếp với mã nguồn (`src/`), báo cáo (`BaoCao.tex`) và CSDL `financial_macro.duckdb` / `financial_macro_live.duckdb`.
 
-* **Note trong `Slide 2` – `Slide 9` (Phần anh Minh) vs. `Slide 10` – `Slide 12` (Phần anh Hiếu):** Cố ý loại bỏ hoàn toàn mốc kỹ thuật `31/12/2024` khỏi phần kể chuyện nghiệp vụ của anh Minh (`Slide 2 – 9`) để giữ trải nghiệm tự nhiên 100%; toàn bộ cơ chế tách tầng `Batch 2015–2024` vs. `Speed 2025–2026` chỉ được mở ra ở **Slide 10–12 (Hậu trường anh Hiếu nếu còn thời gian)** và chi tiết sâu ở **Mục 2 (Câu 1)** dưới đây.
+* **Note trong `Slide 2` – `Slide 9` (Phần anh Minh) vs. `Slide 10` (Sơ đồ Luồng HTML):** Cố ý loại bỏ hoàn toàn mốc kỹ thuật `31/12/2024` khỏi phần kể chuyện nghiệp vụ của anh Minh (`Slide 2 – 9`) để giữ trải nghiệm tự nhiên 100%; toàn bộ cơ chế tách tầng `Batch 2015–2024` vs. `Speed 2025–2026` được trình bày trực quan ở **Slide 10 (Sơ đồ Luồng Tương Tác HTML)** và chi tiết sâu ở **Mục 2 (Câu 1)** dưới đây.
 
 ---
 
@@ -399,7 +378,7 @@
 
 ### A. Trụ Cột I: Hạ tầng Kiến trúc Lambda & Quản trị Dữ liệu (Phần 1 — Bảo & Phần 2 — Long)
 
-#### Câu 1 (Phần 1 — Bảo): *"Tại sao chứng khoán là thời gian thực mà các em lại không cho mô hình VAR/STL chạy real-time từng giây? Tại sao phải dùng Kiến trúc Lambda?"*
+#### Câu 1 (Phần 1 — Bảo): *"Tại sao chứng khoán là thời gian thực mà các em lại không cho mô hình VAR/STL chạy real-time từng giây?"*
 * **Trả lời:**
   1. **Lệch tần suất kinh tế lượng:** Các chuỗi vĩ mô (`CPI`, `FEDFUNDS`, `INDPRO`, `VN_CPI`, `VN_RATE`) công bố theo **tháng**, không tồn tại ở cấp độ giây/phút để chạy VAR đồng cấp.
   2. **Lỗi biên & thiếu bậc tự do:** Robust STL làm trơn 2 phía sẽ bị *end-point bias* (lệch đường xu thế mỗi khi có nến mới), còn Chow test không đủ quan sát hậu sự kiện để kiểm định tức thời.
@@ -408,12 +387,12 @@
      * **Speed Layer (`financial_macro_live.duckdb` + `stream_replay_buffer.parquet`):** Hấp thụ dữ liệu vi sai `2025–2026` cho cả chuỗi ngày (hiện đến hết phiên `23/11/2026` của VN & Mỹ, `15,374` dòng Bluechips) lẫn 5 chuỗi vĩ mô tháng (`2015–09/2026`, `141` tháng/chuỗi) theo *High-Water Mark* tách riêng múi giờ từng sàn (`Asia/Ho_Chi_Minh` vs. `America/New_York`) và giám sát *Drift* (phát hiện cú sập `FPT -30.8%` và `VCB -17.3%`) mà **không làm ô nhiễm** CSDL Gold gốc.
      * **Serving Layer:** Kết hợp khung nhìn thống nhất; có cơ chế tái huấn luyện khép vòng có kiểm soát qua tham số `db_path` trên bản Live Clone tại Tab 5 cho cả **`daily_market`**, **`monthly_macro`** và **`monthly_varx`** *(Lưu ý khi đối chứng: Báo cáo LaTeX giữ nguyên số liệu chốt kỳ Batch `2015–2024`, còn Slide & Demo trình bày số liệu `Lambda Live` đã Retrain tới cuối `2026`)*.
 
-#### Câu 1B (Phần 1 — Bảo): *"Tại sao phải giữ lõi lịch sử `2015–2024` đóng băng ở một file riêng (`financial_macro.duckdb`) mà không nạp nối và Retrain đè thẳng lên một CSDL duy nhất?"*
-* **Trả lời:**
-  1. **Lý do cốt lõi nhất — Bảo toàn "Bản gốc bất biến đã kiểm toán sạch" (*Immutable Master Dataset*):** Dữ liệu thực tế kéo hàng ngày từ `vnstock`, `yfinance` luôn tiềm ẩn rủi ro lỗi (lệch ngày chia tách `VCB`, volume ảo `FPT`/`MWG`, thiếu nến hoặc API trả sai) và bước `Retrain` cũng có thể gặp sự cố hoặc hấp thụ nhiễu cực đoan. Nếu chỉ dùng một CSDL duy nhất rồi ghi đè trực tiếp, một đợt nạp lỗi sẽ làm **ô nhiễm dây chuyền toàn bộ kho 10 năm**, mất luôn bản sạch để đối chiếu sai lệch và không có đường quay lui.
-  2. **Cách ly sang bản Live Clone + Khôi phục tức thì:** Toàn bộ Speed Layer (`2025–2026`) và `Batch Retraining` chỉ thao tác trên bản sao `financial_macro_live.duckdb`. Bản gốc `financial_macro.duckdb` giữ trạng thái bất biến để vừa bảo đảm tính tái lập 100% cho các bảng trong Báo cáo LaTeX (`BaoCao.tex`), vừa cho phép bấm **`Reset Sandbox về 2024`** để khôi phục nguyên trạng bất cứ lúc nào.
-  3. **Vì sao không phải "Batch Retrain là xong hết":** Retrain chỉ đưa mô hình tới phiên hiện tại, nhưng ngày hôm sau dữ liệu mới lại tiếp tục sinh ra. Thay vì chạy lại toàn bộ 3 mô hình VAR + kiểm định Phần 3 sau mỗi phiên đơn lẻ, **Speed Layer** vẫn chạy hàng ngày để cập nhật giá, thẻ KPI và cảnh báo *Drift* (`> 2.5σ`), còn **`Retrain VAR`** được kích hoạt định kỳ trên bản Live Clone khi đủ phiên chờ hoặc có biến động cấu trúc lớn.
-  4. **Liên hệ thực tế triển khai Production (nếu Thầy hỏi *"Các hệ thống thực tế có copy ra 2 file như vậy không?"*):** Về **nguyên lý kiến trúc** thì hoàn toàn chuẩn công nghiệp — gồm *Immutable Master Dataset*, mẫu *Write–Audit–Publish (WAP)* và *Drift-triggered Retraining*. Còn về **kỹ thuật triển khai**, cơ chế copy sang 2 tệp DuckDB là bản hiện thực tinh gọn phù hợp quy mô đồ án đơn máy (`~25 MB`); khi mở rộng lên hệ thống doanh nghiệp hàng chục TB, thay vì nhân đôi tệp vật lý, cùng nguyên lý này được thay bằng **Zero-copy Branching & Time Travel** trên **Apache Iceberg / Delta Lake** (kết hợp **lakeFS / Project Nessie**) cùng **Model Registry (MLflow)** để quản lý phiên bản mô hình và rollback tức thì.
+#### Câu 1B (Phần 1 — Bảo): *"Tại sao hệ thống phải dùng Kiến trúc Lambda?"*
+* **Trả lời (đi thẳng vào lý do cốt lõi nhất):**
+  * **Lý do cốt lõi duy nhất:** Kiến trúc Lambda giải quyết **xung đột giữa hai yêu cầu trái ngược nhau mà một luồng/CSDL đơn lẻ không thể đáp ứng cùng lúc**:
+    1. **Tính toàn vẹn & tái lập tuyệt đối (`Batch Layer` — `financial_macro.duckdb`):** Dữ liệu thực tế từ `vnstock`/`yfinance` luôn có rủi ro lỗi (lệch ngày chia tách `VCB`, volume ảo `FPT`/`MWG`, thiếu nến). Nếu nạp đè thẳng vào một CSDL duy nhất, chỉ một phiên lỗi sẽ làm **ô nhiễm toàn bộ kho 10 năm** và phá hỏng tính tái lập của các mô hình kinh tế lượng (VAR, STL, Chow) lẫn số liệu báo cáo.
+    2. **Tính kịp thời & chi phí tính toán thấp (`Speed Layer` — `financial_macro_live.duckdb`):** Thị trường sinh phiên mới mỗi ngày; ta cần cập nhật giá, KPI và cảnh báo *Drift* (`> 2.5σ`) ngay lập tức mà **không phải chạy lại toàn bộ pipeline Batch + Retrain 3 mô hình VAR sau từng phiên đơn lẻ**, đồng thời có thể bấm **`Reset Sandbox về 2024`** quay lui tức thì nếu luồng Live gặp sự cố.
+  * *(Mở rộng nếu Thầy hỏi quy mô Production)*: Tách 2 file DuckDB (`~25 MB`) là bản hiện thực tinh gọn của chuẩn *Immutable Master + Write–Audit–Publish*; ở quy mô hàng chục TB, cùng nguyên lý này được triển khai bằng **Zero-copy Branching** trên **Apache Iceberg / Delta Lake** thay vì copy tệp vật lý.
 
 #### Câu 2 (Phần 1 — Bảo): *"Lịch giao dịch Việt Nam (HOSE) nghỉ Tết, Mỹ (NYSE) nghỉ Lễ Tạ ơn, và số liệu vĩ mô tháng công bố trễ. Các em đồng bộ thế nào để không bị Look-ahead Bias (rò rỉ dữ liệu tương lai)?"*
 * **Trả lời:**
@@ -489,12 +468,20 @@
      * **Cách ly Namespace (`_prepare_module_env`):** Dọn sạch các module trùng tên (như `constants.py`, `visualizations.py`) trong `sys.modules` khi Dashboard gọi xen kẽ Phần 4, 5, 6, 7.
   2. **Tách Dual-Mode UX:** Ngăn người dùng nghiệp vụ (Giám đốc quỹ) bấm nhầm vào nút *Retrain VAR* hoặc bị rối mắt bởi bảng kiểm định ADF/KPSS, đồng thời bảo vệ dữ liệu Gold gốc bằng bản sao cô lập khi ở chế độ `Lambda Live` tại Tab 5.
 
+### D. Phản Biện Luồng Hệ Thống (Sơ Đồ Kiến Trúc & Dòng Dữ Liệu)
+
+#### Câu 11 (Luồng hệ thống — Bảo & Long): *"Trên sơ đồ và trong code, tại sao P4, P6, P8 đọc thẳng từ `Gold Batch` qua `DataLoader` chứ không đi xuyên qua `quality_check.py` của P2?"*
+* **Trả lời:**
+  1. **Thiết kế chuẩn tách biệt *Data Plane* và *Audit Plane*:** Trong thực tế (Pandera, Great Expectations, dbt tests), bộ kiểm toán chỉ chạy **1 lần sau khi ETL nạp dữ liệu** để kiểm tra và xuất biên bản chứng nhận (`data_health_report.json` — `100% Pass`), không đứng làm trạm trung chuyển cho mọi lần đọc.
+  2. **Giữ tốc độ & tính tách rời:** Nếu mỗi lần mở Tab 1 hay kéo thanh trượt What-if đều phải chạy lại 7 bộ schema Pandera quét hàng chục nghìn dòng thì Web sẽ bị chậm và các module bị ràng buộc chặt vào nhau.
+  3. **Liên hệ Production:** Ở hệ thống doanh nghiệp lớn, bước kiểm toán P2 gắn vào pipeline theo mẫu **Write–Audit–Publish (WAP)** (nếu fail thì chặn không công bố lên kho Gold chính); còn khi đã đạt chuẩn thì các phân hệ luôn đọc thẳng từ Gold qua `DataLoader` (`read_only=True`).
+
 ---
 
 ## 3. Checklist Chuẩn Bị Trước Giờ Bảo Vệ (Dành Cho Nhóm 8)
 
 1. **Chạy kiểm tra trước ứng dụng:** `python -m streamlit run src/08_web_dashboard/app.py` (đảm bảo ở chế độ **Lambda Live** đang hiển thị phiên chốt mới nhất `23/11/2026` cho cả VN & Mỹ: VN-Index `1,697.14`, S&P 500 `7,237.17 (+4.73%)`, cảnh báo `FPT -16.79% / 30 phiên`).
 2. **Mở sẵn 2 Tab dự phòng trên trình duyệt:**
-   * Tab trình duyệt 1: Giao diện Slide thuyết trình (`10 Slides chính` cho anh Minh + `3 Slides hậu trường` cho anh Hiếu nếu còn thời gian).
-   * Tab trình duyệt 2: Web Dashboard đang chạy sẵn tại Tab 1 và Tab 4 (sẵn sàng chuyển nhanh sang Tab 5 & Tab 6 ở `Quản trị Kỹ thuật` nếu nói Slide 10–12 hoặc khi Thầy yêu cầu kiểm tra).
-3. **Giữ nhịp 20 phút:** Hồi 1 (`7.5 phút` + `1.5 phút` mở đầu = `9 phút`), Hồi 2 (`5.5 phút`), Hồi 3 (`5.5 phút`) — nếu đi nhanh hơn tiến độ còn dư ~2.5–3 phút mới nói thêm Slide 10–12; dừng đúng 2 giây ở những con số trọng tâm (`FPT 45,000đ / -49.1%`, `VIC +103.4%`, `USD/VND F=25.53`, `~39% rủi ro quốc tế / ~42% vĩ mô`, `-7.36% kịch bản Fed + tỷ giá khả thi`) để tạo sức nặng thuyết phục!
+   * Tab trình duyệt 1: Giao diện Slide thuyết trình (`Slide 1–9` câu chuyện anh Minh + `Slide 10` gắn link Sơ đồ Luồng HTML + `Slide 11` Cảm ơn & Q&A).
+   * Tab trình duyệt 2: Sơ đồ Luồng Hoạt Động Tương Tác (`it5425-project-flow.html`) đang bật chế độ `Live` và Web Dashboard chạy sẵn tại Tab 1 và Tab 4 (sẵn sàng chuyển sang Tab 5 & Tab 6 ở `Quản trị Kỹ thuật` khi Thầy yêu cầu kiểm tra).
+3. **Giữ nhịp ~22 phút:** Hồi 1 (`7.5 phút` + `1.5 phút` mở đầu = `9 phút`), Hồi 2 (`5.5 phút`), Hồi 3 (`5.5 phút`), Slide 10 Sơ đồ Luồng (`~2.5 phút`); dừng đúng 2 giây ở những con số trọng tâm (`FPT 45,000đ / -49.1%`, `VIC +103.4%`, `USD/VND F=25.53`, `~39% rủi ro quốc tế / ~42% vĩ mô`, `-7.36% kịch bản Fed + tỷ giá khả thi`) để tạo sức nặng thuyết phục!

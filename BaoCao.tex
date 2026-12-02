@@ -112,7 +112,7 @@
 
 \vspace{0.5cm}
 \begin{tcolorbox}[colback=blue!4!white, colframe=blue!65!black, boxrule=0.8pt, arc=3pt, left=8pt, right=8pt, top=6pt, bottom=6pt]
-\textbf{Lưu ý:} Phần phân công nhiệm vụ, khối lượng thực hiện và sản phẩm bàn giao của từng thành viên được tổng hợp tại Mục~\ref{sec:hoso_dong_gop} (\textit{Hồ sơ đóng góp của từng sinh viên}, trang~\pageref{sec:hoso_dong_gop}).
+\textbf{Lưu ý:} Phần phân công nhiệm vụ, khối lượng thực hiện và sản phẩm bàn giao của từng thành viên được tổng hợp tại Mục~\ref{sec:hoso_dong_gop}, trang~\pageref{sec:hoso_dong_gop}.
 \end{tcolorbox}
 
 \newpage
@@ -183,30 +183,30 @@ Kỹ sư dữ liệu và quản trị viên hồ dữ liệu & Tab 5 (Quản tr�
 
 \section[\texorpdfstring{\textbf{\color{red!70!black}Hồ sơ đóng góp của từng sinh viên\ [Quan trọng]}}{Hồ sơ đóng góp của từng sinh viên}]{Hồ sơ đóng góp của từng sinh viên}
 \label{sec:hoso_dong_gop}
-Mục này tóm tắt phạm vi công việc, các vấn đề kỹ thuật đã xử lý và sản phẩm bàn giao của 7 thành viên trong nhóm. Chi tiết cài đặt và kết quả thực nghiệm của từng mảng được trình bày ở các chương tiếp theo.
+Mục này tóm tắt phạm vi công việc, những đóng góp quan trọng nhất, các vấn đề kỹ thuật đã xử lý và sản phẩm bàn giao của 7 thành viên trong nhóm. Chi tiết cài đặt và kết quả thực nghiệm của từng mảng được trình bày ở các chương tiếp theo.
 
 \subsection{Lưu Phúc Bảo --- 202416131: Điều phối nhóm, Phần 1 \& Phần 6}
 Trong đồ án, em trực tiếp đảm nhận Phần 1 và Phần 6, đồng thời làm nhóm trưởng điều phối kỹ thuật chung cho 7 thành viên.
 
 \subsubsection*{1. Điều phối nhóm và chuẩn hóa báo cáo}
-Em phụ trách định hình bài toán lan truyền vĩ mô -- chứng khoán Việt Nam (2015--2026), tách hệ thống thành 8 module độc lập (\texttt{src/01\_*..08\_*}) và thiết kế sẵn luồng dữ liệu giao tiếp giữa các phần để phân công cân đối. Em cũng đặt quy chuẩn tổ chức mã nguồn, hợp đồng kiểu dữ liệu, kiểm thử bằng \texttt{pytest} và khởi tạo bộ khung báo cáo \LaTeX{} chung để các thành viên viết nối tiếp đồng bộ. Ở giai đoạn cuối, em trực tiếp xây dựng bộ slide Beamer, soạn kịch bản thuyết trình 3 hồi và đại diện nhóm trình bày trước giảng viên.
+Em phụ trách định hình bài toán lan truyền vĩ mô -- chứng khoán Việt Nam (2015--2026), tách hệ thống thành 8 module độc lập (\texttt{src/01\_*..08\_*}) và thiết kế sẵn luồng dữ liệu giao tiếp giữa các phần để phân công cân đối. Em cũng đặt quy chuẩn tổ chức mã nguồn, hợp đồng kiểu dữ liệu, kiểm thử bằng \texttt{pytest} và khởi tạo bộ khung báo cáo \LaTeX{} chung để các thành viên viết nối tiếp đồng bộ. Ở giai đoạn cuối, em trực tiếp rà soát toàn bộ Web Dashboard lần cuối và áp dụng các kỹ thuật trực quan hóa đã học trong học phần vào nhiều biểu đồ trọng tâm của hệ thống. Đồng thời, em xây dựng bộ slide bảo vệ, soạn kịch bản thuyết trình và đại diện nhóm trình bày trước giảng viên.
 
 \subsubsection*{2. Phần 1: Kỹ nghệ dữ liệu và kiến trúc Lambda}
-Phần 1 xây dựng kho dữ liệu cho 11 chuỗi vĩ mô -- tài chính và 5 cổ phiếu trụ cột (\texttt{VCB}, \texttt{FPT}, \texttt{HPG}, \texttt{VIC}, \texttt{MWG}) theo mô hình Medallion 3 tầng (Bronze $\to$ Silver Parquet phân vùng Hive $\to$ Gold DuckDB Star Schema), kết hợp kiến trúc Lambda để tách riêng tập nền 2015--2024 với luồng cập nhật 2025--2026. Các vấn đề kỹ thuật chính đã xử lý gồm:
+Phần 1 xây dựng kho dữ liệu cho 11 chuỗi vĩ mô -- tài chính và 5 cổ phiếu trụ cột (\texttt{VCB}, \texttt{FPT}, \texttt{HPG}, \texttt{VIC}, \texttt{MWG}) theo mô hình Medallion 3 tầng (Bronze $\to$ Silver $\to$ Gold), kết hợp kiến trúc Lambda để tách riêng tập nền 2015--2024 với luồng cập nhật 2025--2026. Các vấn đề kỹ thuật chính đã xử lý gồm:
 \begin{itemize}
+    \item \textit{Thiết kế kiến trúc Lambda 3 tầng tách biệt tập Baseline và luồng cập nhật mới:} \textbf{Batch Layer} đóng băng bất biến 10 năm nền 2015--2024 đã kiểm toán sạch trong \texttt{financial\_\allowbreak macro.duckdb} nhằm bảo đảm tính tái lập và tránh ô nhiễm kho gốc khi API lỗi; \textbf{Speed Layer} cô lập luồng vi sai 2025--2026 vào bản sao \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} cùng bộ đệm \texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet} theo \textit{High-Water Mark} tách riêng múi giờ và giờ chốt phiên từng sàn, hỗ trợ tua tiến/thu hồi theo mốc ngày giờ và cảnh báo \textit{Drift} ($> 2{,}5\sigma$); \textbf{Serving Layer} hợp nhất khung nhìn cho Dashboard, hỗ trợ tái huấn luyện khép vòng có kiểm soát qua tham số \texttt{db\_path} và khôi phục nhanh về mốc 2024 (chi tiết tại Mục~2.3).
+    \item \textit{Thu thập và hợp nhất dữ liệu đa kênh:} Tích hợp 4 nguồn dữ liệu gồm \texttt{vnstock} cho \texttt{VNINDEX} và 5 cổ phiếu Bluechip HOSE; \texttt{yfinance} cho 5 chuỗi ngày toàn cầu và tỷ giá (\texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY}, \texttt{USDVND}) kiêm kênh dự phòng Bluechip; FRED CSV API cho 3 chuỗi vĩ mô tháng Hoa Kỳ (\texttt{CPI}, \texttt{FEDFUNDS}, \texttt{INDPRO}); và bộ dữ liệu chuẩn hóa từ GSO/SBV/IMF cho 2 chuỗi vĩ mô nội địa (\texttt{VN\_CPI}, \texttt{VN\_RATE}) (chi tiết tại Mục~2.1).
     \item \textit{Lệch lịch giao dịch và rò rỉ dữ liệu tương lai:} Chuẩn hóa lịch Mon--Fri trong \texttt{clean\_\allowbreak transform.py}, gắn cờ phiên thực tế \texttt{is\_\allowbreak trading\_\allowbreak day\_\allowbreak vn}, \texttt{is\_\allowbreak trading\_\allowbreak day\_\allowbreak us} trước khi Forward-fill, và xây dựng view \texttt{v\_\allowbreak market\_\allowbreak macro\_\allowbreak asof} dùng \texttt{ASOF LEFT JOIN} theo ngày công bố \texttt{release\_\allowbreak date} đã cộng bù độ trễ 1--16 ngày.
-    \item \textit{Xung đột giữa tập Baseline và luồng cập nhật mới:} Đóng băng dữ liệu 2015--2024 trong \texttt{financial\_macro.duckdb}, cô lập luồng 2025--2026 vào bản sao \texttt{financial\_macro\_live.duckdb} cùng bộ đệm \texttt{stream\_replay\_buffer.parquet} theo High-Water Mark, và hỗ trợ tái huấn luyện có kiểm soát qua tham số \texttt{db\_path} (chi tiết tại Mục~2.3).
     \item \textit{Lỗi dữ liệu thực tế từ API mở (\texttt{vnstock}, \texttt{yfinance}):} Xử lý sự cố \texttt{yfinance} ghi nhận muộn 9 ngày mốc chia tách cổ phiếu \texttt{VCB} (tỷ lệ $1{,}495$ ngày 03/03/2025 nhưng báo vào 12/03/2025, gây cú giảm giả gần $-33\%$); chuẩn hóa đơn vị nghìn đồng của \texttt{vnstock}; và chặn lỗi \texttt{yfinance} nhân khối lượng \texttt{FPT}, \texttt{MWG} lên gấp 200 lần vào các phiên 24/09/2021 và 04/10/2021 (chi tiết tại Mục~2.1.2).
-    \item \textit{Truy xuất dùng chung và hiệu năng OLAP:} Đóng gói SDK \texttt{DataLoader} mặc định \texttt{read\_only=True}, hỗ trợ \texttt{query\_arrow()} không sao chép bộ nhớ, Hive Partition Pruning và SQL Window Functions.
+    \item \textit{Chuẩn hóa giao diện truy xuất dùng chung cho toàn nhóm:} Đóng gói thư viện \texttt{DataLoader} giúp thành viên nhóm lấy dữ liệu qua các hàm thống nhất; mặc định mở kết nối chỉ đọc để tránh xung đột khóa tệp DuckDB khi nhiều module và Web Dashboard cùng truy cập, đồng thời tổ chức phân vùng dữ liệu theo năm giúp truy vấn và hiển thị trên Web phản hồi nhanh (chi tiết tại Mục~2.5).
 \end{itemize}
 Sản phẩm bàn giao gồm CSDL DuckDB Gold và Live Clone, kho Silver Parquet phân vùng Hive, \texttt{stream\_replay\_buffer.parquet}, SDK \texttt{DataLoader}, bộ đo hiệu năng \texttt{benchmark\_olap.py} cùng hai bộ kiểm thử \texttt{tests/test\_data\_engineering.py} và \texttt{tests/test\_lambda\_architecture.py}.
 
 \subsubsection*{3. Phần 6: Giám sát thị trường và phân hóa 5 ngành}
 Phần 6 xây dựng trung tâm quan sát thị trường (\textit{Market Explorer} -- Tab 1) gồm biểu đồ nến OHLCV 2015--2026, so sánh sức mạnh tương đối Base-100/Excess Return, độ nhạy Market/FX Beta, tương quan lăn và phân phối đuôi dày. Ngoài ra, sau khi nhận bàn giao khung Web Streamlit, em trực tiếp tái cấu trúc giao diện tổng thể và nâng cấp Tab 1 cùng Tab 5 cho bản demo web:
 \begin{itemize}
-    \item \textit{Phân quyền lại giao diện và đồng bộ dữ liệu Live:} Trên \texttt{app.py}, \texttt{ui\_components.py} và \texttt{tabs\_business.py}, loại bỏ các nút kỹ thuật (Retrain VAR, điều khiển Speed Layer) khỏi Chế độ Nghiệp vụ; thay thẻ KPI tĩnh bằng truy vấn trực tiếp chỉ số \texttt{S\&P 500} từ DuckDB và gắn làm mới cache theo \texttt{db\_mtime}. Ở Tab 5 (\texttt{tabs\_governance.py}), gom toàn bộ bộ chuyển đổi Lambda Live / Batch Baseline, giám sát Watermark, cảnh báo Drift ($> 2{,}5\sigma$) và thao tác nạp luồng trên \texttt{live\_stream\_engine.py} kèm nút Reset Sandbox về 2024.
-    \item \textit{Xử lý nhiễu ngày nghỉ chéo khi tính tương quan lăn:} Lọc đúng phiên giao dịch HOSE (\texttt{only\_vn\_trading\_days=True}), đặt ngưỡng dung sai 30\% ngày nghỉ lệch pha (\texttt{min\_periods = max(int(window * 0.7), 10)}) trong \texttt{correlation.py}, kèm hàm \texttt{validate\_correlation\_matrix()} kiểm tra tính đối xứng và miền giá trị $[-1, 1]$.
-    \item \textit{Chống đè nhãn và tối ưu trải nghiệm Tab 1:} Xây dựng thuật toán \texttt{\_resolve\_\allowbreak label\_\allowbreak positions()} trong \texttt{sector\_\allowbreak performance.py} để giãn khoảng cách nhãn cuối đường, bọc Sub-tab nến OHLCV trong \texttt{@st.fragment}, bổ sung Lookback Buffer cho tương quan lăn và các hộp nhận định tự động tính từ dữ liệu thật.
+    \item \textit{Tối ưu khả năng đọc biểu đồ và trải nghiệm tương tác tại Tab~1:} Tự động giãn vị trí nhãn cuối đường để tránh đè chữ trên đồ thị 5 ngành; lọc đúng phiên giao dịch HOSE kèm dung sai ngày nghỉ lễ lệch pha VN--Mỹ và dữ liệu đệm đầu kỳ giúp đường tương quan lăn vừa chính xác vừa liền mạch ngay cả ở khung ngắn (1Y); cô lập vùng cập nhật biểu đồ nến giúp bật/tắt chỉ báo kỹ thuật mượt  không phải tải lại cả trang; và tự động sinh các nhận định tóm tắt bám sát số liệu đang hiển thị, áp dụng các kỹ thuật trực quan hóa đã học.
+    \item \textit{Phân quyền lại giao diện và đồng bộ dữ liệu Live:} Trên \texttt{app.py}, \texttt{ui\_components.py} và \texttt{tabs\_business.py}, loại bỏ các nút kỹ thuật khỏi Chế độ Nghiệp vụ; thay dữ liệu web tĩnh thành động từ DuckDB và gắn làm mới cache theo \texttt{db\_mtime}. Ở Tab 5, gom toàn bộ bộ chuyển đổi Lambda Live / Batch Baseline, giám sát Watermark, cảnh báo Drift ($> 2{,}5\sigma$) và thao tác nạp luồng trên \texttt{live\_stream\_engine.py} kèm nút Reset Sandbox về 2024.
 \end{itemize}
 Sản phẩm bàn giao gồm 6 module trực quan hóa trong \texttt{src/06\_market\_viz/}, component \texttt{market\_explorer.py}, các bản nâng cấp giao diện trong \texttt{src/08\_web\_dashboard/} và bộ kiểm thử \texttt{tests/test\_market\_viz.py} (minh họa tại Hình~\ref{fig:p06_excess_return}--\ref{fig:p06_tab5_engineering}).
 
@@ -266,7 +266,7 @@ Hệ thống hiện thu thập và chuẩn hóa 11 chuỗi chỉ số vĩ mô --
 Dữ liệu thô được lấy từ bốn nhóm nguồn độc lập để đảm bảo độ tin cậy của số liệu vĩ mô Việt Nam -- Hoa Kỳ và duy trì khả năng cập nhật giá thị trường hằng ngày:
 \begin{enumerate}
     \item \textit{Nguồn thị trường Việt Nam (\texttt{vnstock} -- VCI):} Dùng giao thức \texttt{Quote(\allowbreak symbol=..., source="VCI").history} trong \texttt{ingest\_raw.py} và \texttt{ingest\_\allowbreak incremental.py} để lấy chỉ số \texttt{VNINDEX} (2,499 phiên giai đoạn \texttt{2015--2024}) và 5 cổ phiếu Bluechip trong pha đồng bộ trực tuyến.
-    \item \textit{Nguồn tài chính toàn cầu (\texttt{yfinance}):} Dùng \texttt{yf.download} thu thập 5 chuỗi ngày quốc tế và tỷ giá (\texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY}, \texttt{USDVND}), đồng thời lấy dữ liệu lịch sử \texttt{\{ticker\}.VN} cho 5 Bluechip khi thiếu tệp CSV gốc và làm kênh dự phòng (fallback) khi \texttt{vnstock} lỗi kết nối.
+    \item \textit{Nguồn tài chính toàn cầu (\texttt{yfinance}):} Dùng \texttt{yf.download} thu thập 5 chuỗi ngày quốc tế và tỷ giá (\texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY}, \texttt{USDVND}), đồng thời lấy dữ liệu lịch sử \texttt{\{ticker\}.VN} cho 5 Bluechip khi thiếu tệp CSV gốc và làm kênh dự phòng khi \texttt{vnstock} lỗi kết nối.
     \item \textit{Nguồn vĩ mô Hoa Kỳ (FRED CSV API):} Truy vấn qua HTTPS CSV endpoint của Cục Dự trữ Liên bang St. Louis bằng \texttt{pd.read\_csv} cho 3 chuỗi tháng \texttt{CPI} (\texttt{CPIAUCSL}), \texttt{FEDFUNDS} và \texttt{INDPRO}, mỗi chuỗi đúng 120 quan sát (\texttt{2015-01-01} đến \texttt{2024-12-01}).
     \item \textit{Nguồn vĩ mô Việt Nam chuẩn hóa (\texttt{seed\_macro\_data.py}):} Hai chỉ số \texttt{VN\_CPI} (Tổng cục Thống kê GSO \& IMF IFS) và \texttt{VN\_RATE} (Ngân hàng Nhà nước VN SBV \& IMF) không có endpoint CSV mở ổn định suốt 10 năm. Vì vậy, module \texttt{seed\_macro\_data.py} lưu sẵn bộ dữ liệu chuẩn 120 tháng (\texttt{SEED\_\allowbreak VN\_\allowbreak CPI\_\allowbreak RECORDS} và \texttt{SEED\_\allowbreak VN\_\allowbreak RATE\_\allowbreak RECORDS}), truy xuất qua \texttt{get\_seed\_macro\_df(key)} để giữ cố định dữ liệu đầu vào trên tầng Batch.
 \end{enumerate}
@@ -306,9 +306,9 @@ Khi kéo dữ liệu thị trường Việt Nam từ \texttt{vnstock} và \textt
 
 Thứ nhất là lỗi đơn vị giá và sai lệch khối lượng. Trong \texttt{sync\_\allowbreak online\_\allowbreak delta\_\allowbreak to\_\allowbreak replay\_\allowbreak buffer}, hệ thống ưu tiên \texttt{vnstock} (\texttt{source="VCI"}) cho \texttt{VNINDEX} và 5 cổ phiếu Bluechip. Vì kênh VCI trả giá cổ phiếu theo đơn vị nghìn đồng, pipeline tự động nhân \texttt{1000} với mọi mức giá nhỏ hơn \texttt{1000}. Kênh \texttt{yfinance} chỉ dùng làm nguồn dự phòng khi VCI gặp lỗi, đi kèm bước kiểm tra đột biến khối lượng để tránh sự cố từng xảy ra vào các ngày \texttt{24/09/2021} và \texttt{04/10/2021}, khi \texttt{yfinance} đẩy khối lượng của \texttt{FPT} và \texttt{MWG} lên gấp 200 lần thực tế (ví dụ \texttt{MWG} lên 438 triệu cổ phiếu/phiên, tương đương gần 60\% lượng cổ phiếu lưu hành thời điểm đó).
 
-Thứ hai là lệch ngày chia tách cổ phiếu. Với mã \texttt{VCB}, ngày giao dịch không hưởng quyền thực tế trên HOSE (tỷ lệ chia \texttt{1.495}) là \texttt{03/03/2025}, nhưng \texttt{yfinance} ghi nhận cờ chia tách muộn 9 ngày vào \texttt{12/03/2025}, gây ra cú giảm giả gần $-33\%$. Danh mục \texttt{CORPORATE\_\allowbreak ACTION\_\allowbreak SPLITS} trong \texttt{ingest\_\allowbreak incremental.py} xử lý tường minh mốc \texttt{2025-03-03} (ngưỡng \texttt{75000.0}), kết hợp cơ chế quét tự động các phiên giảm quá \texttt{-10\%} để điều chỉnh hồi tố chuỗi OHLCV trong cả \texttt{merge\_\allowbreak bluechip\_\allowbreak delta\_\allowbreak into\_\allowbreak duckdb} lẫn luồng trực tuyến.
+Thứ hai là lệch ngày chia tách cổ phiếu. Với mã \texttt{VCB}, ngày giao dịch không hưởng quyền thực tế trên HOSE (tỷ lệ chia \texttt{1.495}) là \texttt{03/03/2025}, nhưng \texttt{yfinance} ghi nhận cờ chia tách muộn 9 ngày vào \texttt{12/03/2025}, gây ra cú giảm giả gần $-33\%$. Danh mục \texttt{CORPORATE\_\allowbreak ACTION\_\allowbreak SPLITS} trong \texttt{ingest\_\allowbreak incremental.py} xử lý tường minh mốc \texttt{2025-03-03}, kết hợp cơ chế quét tự động các phiên giảm quá \texttt{-10\%} để điều chỉnh hồi tố chuỗi OHLCV trong cả \texttt{merge\_\allowbreak bluechip\_\allowbreak delta\_\allowbreak into\_\allowbreak duckdb} lẫn luồng trực tuyến.
 
-Thứ ba là lệch lịch nghỉ lễ giữa HOSE và NYSE (\texttt{2,499} phiên HOSE so với \texttt{2,515} phiên NYSE). Hàm \texttt{build\_\allowbreak aligned\_\allowbreak market\_\allowbreak daily} gióng trục thời gian theo ngày làm việc (\texttt{freq="B"}), giữ nguyên hai cột cờ \texttt{is\_trading\_day\_vn}, \texttt{is\_trading\_day\_us} rồi mới áp dụng phép điền tiến \texttt{ffill} có kiểm soát cho chuỗi mức giá. Cuối cùng, khi người dùng bấm đồng bộ trực tuyến ngay trong ngày trùng với mốc watermark hiện tại, luồng nạp thực hiện ghi đè bản ghi trong phiên (Intraday Upsert) thay vì bỏ qua, giúp bảng giá cập nhật đúng số liệu mới nhất mà không trùng khóa.
+Thứ ba là lệch lịch nghỉ lễ giữa HOSE và NYSE (\texttt{2,499} phiên HOSE so với \texttt{2,515} phiên NYSE). Hàm \texttt{build\_\allowbreak aligned\_\allowbreak market\_\allowbreak daily} gióng trục thời gian theo ngày làm việc (\texttt{freq="B"}), giữ nguyên hai cột cờ \texttt{is\_trading\_day\_vn}, \texttt{is\_trading\_day\_us} rồi mới áp dụng phép điền tiến \texttt{ffill} có kiểm soát cho chuỗi mức giá. Cuối cùng, khi người dùng bấm đồng bộ trực tuyến ngay trong ngày trùng với mốc watermark hiện tại, luồng nạp thực hiện ghi đè bản ghi trong phiên thay vì bỏ qua, giúp bảng giá cập nhật đúng số liệu mới nhất mà không trùng khóa.
 
 % ---------------------------------------------------------------------------
 \section{Chuẩn hóa và giảm nhẹ biến đổi toán học trên chuỗi thời gian}
@@ -326,7 +326,7 @@ Thứ hai, với sự kiện hợp đồng dầu \texttt{OIL\_WTI} đóng cửa 
 
 Nếu chỉ dùng một cơ sở dữ liệu duy nhất, hệ thống gặp ngay hai yêu cầu trái ngược nhau:
 \begin{enumerate}
-    \item Các phân tích kinh tế lượng ở Phần 3--5 (kiểm định ADF/KPSS, phân rã Robust STL, kiểm định Chow, mô hình VAR/VARX) cần một tập nền cố định 10 năm (\texttt{2015--2024}) để đảm bảo tính tái lập của số liệu trong báo cáo.
+    \item Các phân tích kinh tế lượng ở Phần 3--5 (kiểm định ADF/KPSS, phân rã Robust STL, kiểm định Chow, mô hình VAR/VARX) đòi hỏi một \textbf{bản gốc bất biến đã kiểm toán sạch}: dữ liệu kéo trực tuyến từ API mở luôn tiềm ẩn lỗi có thể làm ô nhiễm dây chuyền toàn bộ kho 10 năm nếu ghi đè trực tiếp; đồng thời các biến vĩ mô công bố theo tháng, phân rã Robust STL dễ bị lệch biên khi thêm phiên mới và kiểm định Chow cần đủ quan sát hậu sự kiện, nên không thể chạy cập nhật tức thời mà cần một tập nền ổn định để bảo đảm tính tái lập và khả năng khôi phục khi đối chiếu.
     \item Giao diện Dashboard ở Phần 6--8 (theo dõi thị trường \texttt{2025--2026}, nạp cú sốc thực tế cho kịch bản What-if) lại cần cập nhật dữ liệu mới liên tục. Nếu ghi đè trực tiếp lên kho gốc, các bảng kết quả kinh tế lượng sẽ bị lệch hoặc phải chạy lại mô hình VAR sau mỗi lần nạp, làm chậm phản hồi giao diện vượt quá mục tiêu \texttt{35 ms}.
 \end{enumerate}
 
@@ -371,9 +371,9 @@ Nếu chỉ dùng một cơ sở dữ liệu duy nhất, hệ thống gặp ngay
 \subsection{Cơ chế vận hành chi tiết ba lớp trong kiến trúc Lambda}
 
 \begin{enumerate}
-    \item \textbf{Batch Layer (Kho lưu trữ cố định \texttt{2015--2024}):} Tầng Bronze (\texttt{data/01\_\allowbreak bronze/}) lưu nguyên trạng 16 tệp CSV gốc (\texttt{2,258.2 KB}) gồm 11 chỉ số và 5 cổ phiếu Bluechip. Tầng Silver (\texttt{data/02\_\allowbreak silver/}) gồm 11 tệp Parquet (\texttt{1,947.8 KB}, trong đó có \texttt{market\_\allowbreak daily.parquet} 2,606 dòng, \texttt{macro\_\allowbreak monthly.parquet} 120 dòng, \texttt{aligned\_\allowbreak monthly.parquet} 108 dòng, \texttt{vn\_\allowbreak bluechips\_\allowbreak daily.parquet} 12,911 dòng và bộ đệm phát lại) cùng 110 phân vùng Hive (\texttt{partitioned/\allowbreak indicator=\{key\}/\allowbreak year=\{YYYY\}/\allowbreak data.parquet}, nén Snappy cho 11 chỉ số $\times$ 10 năm). Tầng Gold Baseline (\texttt{data/03\_\allowbreak gold/\allowbreak financial\_\allowbreak macro.duckdb}) là tệp DuckDB chỉ đọc dung lượng \texttt{24.26 MB} (\texttt{24,844.0 KB}), giữ cố định tập \texttt{2015--2024} và các bảng kết quả tính sẵn của Phần 3--5.
+    \item \textbf{Batch Layer (Kho lưu trữ cố định \texttt{2015--2024}):} Tầng Bronze lưu nguyên trạng 16 tệp CSV gốc gồm 11 chỉ số và 5 cổ phiếu Bluechip. Tầng Silver gồm 11 tệp Parquet (\texttt{1,947.8 KB}, trong đó có \texttt{market\_\allowbreak daily.parquet} 2,606 dòng, \texttt{macro\_\allowbreak monthly.parquet} 120 dòng, \texttt{aligned\_\allowbreak monthly.parquet} 108 dòng, \texttt{vn\_\allowbreak bluechips\_\allowbreak daily.parquet} 12,911 dòng và bộ đệm phát lại) cùng 110 phân vùng Hive (\texttt{partitioned/\allowbreak indicator=\{key\}/\allowbreak year=\{YYYY\}/\allowbreak data.parquet}, nén Snappy cho 11 chỉ số $\times$ 10 năm). Tầng Gold Baseline (\texttt{data/03\_\allowbreak gold/\allowbreak financial\_\allowbreak macro.duckdb}) là tệp DuckDB chỉ đọc dung lượng \texttt{24.26 MB} (\texttt{24,844.0 KB}), giữ cố định tập \texttt{2015--2024} và các bảng kết quả tính sẵn của Phần 3--5.
 
-    \item \textbf{Speed Layer (Luồng cập nhật tăng dần \texttt{2025--2026}):} Khi khởi chạy bản Live, \texttt{DashboardBackend} gọi \texttt{ensure\_\allowbreak live\_\allowbreak db\_\allowbreak clone} (và hỗ trợ \texttt{reset\_\allowbreak live\_\allowbreak db\_\allowbreak to\_\allowbreak baseline}) trong \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/\allowbreak data\_\allowbreak backend.py} để tạo bản sao \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} (\texttt{27.51 MB}), đảm bảo mọi thao tác ghi không chạm vào tệp Gold gốc. Dữ liệu tăng dần được quản lý qua bộ đệm \texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet} (5,334 bản ghi, \texttt{170.2 KB}, từ \texttt{2025-01-01} đến \texttt{2026-11-25}) bởi \texttt{IncrementalIngestionPipeline} (\texttt{ingest\_\allowbreak incremental.py}). Cơ chế watermark (\texttt{get\_watermark}, \texttt{get\_\allowbreak bluechip\_\allowbreak watermark}) chỉ cắt phần dữ liệu sau ngày mới nhất, gộp vào DuckDB không sinh trùng bản ghi (idempotent merge) và cho phép tua tiến/lùi phiên (\texttt{step\_\allowbreak streaming\_\allowbreak replay}) để kiểm thử. Song song đó, hàm \texttt{compute\_\allowbreak speed\_\allowbreak layer\_\allowbreak drift} theo dõi sai lệch phân phối so với Baseline. Trên bản Live hiện tại, hệ thống đã đồng bộ và tái huấn luyện tới mốc \texttt{batch\_watermark = 2026-11-23} và \texttt{speed\_watermark = 2026-11-23} (\texttt{pending\_\allowbreak delta\_\allowbreak sessions = 0}), ghi nhận hai cảnh báo đã được hấp thụ vào VAR: \texttt{FPT} mức \texttt{CRITICAL} (drawdown 90 ngày \texttt{-30.8\%}, lợi suất 30 ngày \texttt{-16.79\%}, giá \texttt{46,850}) và \texttt{VCB} mức \texttt{WARNING} (drawdown 90 ngày \texttt{-17.3\%}, lợi suất 30 ngày \texttt{-10.66\%}, giá \texttt{50,300}).
+    \item \textbf{Speed Layer (Luồng cập nhật tăng dần \texttt{2025--2026}):} Khi khởi chạy bản Live, \texttt{DashboardBackend} gọi \texttt{ensure\_\allowbreak live\_\allowbreak db\_\allowbreak clone} trong \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/\allowbreak data\_\allowbreak backend.py} để tạo bản sao \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} (\texttt{27.51 MB}), đảm bảo mọi thao tác ghi không chạm vào tệp Gold gốc. Dữ liệu tăng dần được quản lý qua bộ đệm \texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet} bởi \texttt{IncrementalIngestionPipeline}. Cơ chế watermark chỉ cắt phần dữ liệu sau ngày mới nhất, gộp vào DuckDB không sinh trùng bản ghi và cho phép tua tiến/lùi phiên để kiểm thử. Song song đó, hàm \texttt{compute\_\allowbreak speed\_\allowbreak layer\_\allowbreak drift} theo dõi sai lệch phân phối so với Baseline.
 
     \item \textbf{Serving Layer và tái huấn luyện theo lô (Batch Retraining):} Lớp \texttt{DataLoader} hợp nhất dữ liệu nền với phần cập nhật của Speed Layer. Hàm \texttt{get\_\allowbreak recent\_\allowbreak speed\_\allowbreak shocks(db\_path)} (Phần 7) đọc trực tiếp biến động 30 phiên gần nhất để nạp vào động cơ What-if dưới \texttt{35 ms} mà chưa cần ước lượng lại hệ VAR ngay lập tức. Khi số phiên chờ tích lũy đủ lớn hoặc có cảnh báo Drift, quản trị viên bấm nút \textit{Batch Retraining} ở Tab 5 để gọi \texttt{run\_model(..., db\_path)} (Phần 5) chạy lại mô hình ngay trên \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb}.
 \end{enumerate}
@@ -385,11 +385,11 @@ Cách tách lớp trên mang lại ba lợi ích thực tế. Trước hết, ng
 \section{Thiết kế lược đồ hình sao và đồng bộ chống Look-ahead Bias}
 % ---------------------------------------------------------------------------
 
-Tầng Gold trong \texttt{schema.sql} và \texttt{build\_lakehouse.py} được tổ chức theo lược đồ hình sao (Star Schema) gồm 3 bảng chiều, 2 bảng sự kiện và 6 khung nhìn phân tích (Bảng~\ref{tab:star_schema}).
+Tầng Gold trong \texttt{schema.sql} và \texttt{build\_lakehouse.py} được tổ chức theo lược đồ hình sao gồm 3 bảng chiều, 2 bảng sự kiện và 6 khung nhìn phân tích (Bảng~\ref{tab:star_schema}).
 
 \begin{table}[H]
 \centering
-\caption{Cấu trúc Lược đồ Hình sao (Star Schema) và các Views phân tích tại tầng Gold}
+\caption{Cấu trúc Lược đồ Hình sao và các Views phân tích tại tầng Gold}
 \label{tab:star_schema}
 \footnotesize
 \begin{tabularx}{\textwidth}{l l r >{\raggedright\arraybackslash}X}
@@ -410,7 +410,7 @@ Tầng Gold trong \texttt{schema.sql} và \texttt{build\_lakehouse.py} được 
 \end{tabularx}
 \end{table}
 
-Về cơ chế chống rò rỉ dữ liệu tương lai (Look-ahead Bias), các chỉ số vĩ mô tháng thường công bố muộn hơn ngày kết thúc kỳ thống kê (\texttt{CPI} trễ 15 ngày, \texttt{INDPRO} trễ 16 ngày, \texttt{VN\_CPI} trễ 5 ngày, \texttt{FEDFUNDS} và \texttt{VN\_RATE} trễ 1 ngày). Nếu ghép trực tiếp số liệu tháng vào ngày đầu tháng giao dịch, mô hình sẽ nhìn thấy thông tin chưa tồn tại tại thời điểm đó. View \texttt{v\_\allowbreak market\_\allowbreak macro\_\allowbreak asof} cộng trường \texttt{release\_\allowbreak lag\_\allowbreak days} để xác định ngày công bố thực tế \texttt{release\_date} cho 5 chuỗi vĩ mô, sau đó dùng 5 phép \texttt{ASOF LEFT JOIN} vector hóa trong DuckDB để tại mỗi ngày $t$ chỉ khớp quan sát mới nhất thỏa mãn \texttt{release\_date} $\le t$.
+Về cơ chế chống rò rỉ dữ liệu tương lai, các chỉ số vĩ mô tháng thường công bố muộn hơn ngày kết thúc kỳ thống kê (\texttt{CPI} trễ 15 ngày, \texttt{INDPRO} trễ 16 ngày, \texttt{VN\_CPI} trễ 5 ngày, \texttt{FEDFUNDS} và \texttt{VN\_RATE} trễ 1 ngày). Nếu ghép trực tiếp số liệu tháng vào ngày đầu tháng giao dịch, mô hình sẽ nhìn thấy thông tin chưa tồn tại tại thời điểm đó. View \texttt{v\_\allowbreak market\_\allowbreak macro\_\allowbreak asof} cộng trường \texttt{release\_\allowbreak lag\_\allowbreak days} để xác định ngày công bố thực tế \texttt{release\_date} cho 5 chuỗi vĩ mô, sau đó dùng 5 phép \texttt{ASOF LEFT JOIN} vector hóa trong DuckDB để tại mỗi ngày $t$ chỉ khớp quan sát mới nhất thỏa mãn \texttt{release\_date} $\le t$.
 
 % ---------------------------------------------------------------------------
 \section{Giao diện DataLoader và thực nghiệm hiệu năng OLAP}
@@ -524,13 +524,13 @@ Kết quả thực nghiệm cho thấy sự kết hợp DuckDB và Apache Parque
 
 \subsection{Mở rộng hệ sinh thái tài sản và chuẩn mực thiết kế đồ họa}
 
-So với cấu hình thử nghiệm ban đầu chỉ gồm 8 chuỗi vĩ mô, phiên bản hoàn chỉnh của Phần 6 theo dõi đồng thời 11 chuỗi tài sản giao dịch hằng ngày (\texttt{ALL\_DAILY\_ASSETS}) đọc trực tiếp từ tầng Gold DuckDB. Nhóm dữ liệu này gồm 6 chuỗi thị trường -- vĩ mô (\texttt{DEFAULT\_ASSETS}: \texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY}, \texttt{USDVND}) và 5 cổ phiếu Bluechip đại diện 5 nhóm ngành trên HOSE (\texttt{BLUECHIP\_ASSETS}: \texttt{VCB} -- Ngân hàng, \texttt{FPT} -- Công nghệ, \texttt{HPG} -- Thép và vật liệu, \texttt{VIC} -- Bất động sản, \texttt{MWG} -- Bán lẻ).
+Phiên bản hoàn chỉnh của Phần 6 theo dõi đồng thời 11 chuỗi tài sản giao dịch hằng ngày đọc trực tiếp từ tầng Gold DuckDB. Nhóm dữ liệu này gồm 6 chuỗi thị trường -- vĩ mô (\texttt{DEFAULT\_ASSETS}: \texttt{VNINDEX}, \texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY}, \texttt{USDVND}) và 5 cổ phiếu Bluechip đại diện 5 nhóm ngành trên HOSE (\texttt{BLUECHIP\_ASSETS}: \texttt{VCB} -- Ngân hàng, \texttt{FPT} -- Công nghệ, \texttt{HPG} -- Thép và vật liệu, \texttt{VIC} -- Bất động sản, \texttt{MWG} -- Bán lẻ).
 
 Các biểu đồ Plotly dùng chung bộ tham số thiết kế trong \texttt{constants.py} dựa trên ba nguyên tắc:
 \begin{enumerate}
-    \item \textit{Tối đa hóa tỷ lệ mực dữ liệu (Edward Tufte):} Hàm \texttt{get\_tufte\_layout()} bỏ viền khung 4 cạnh, giảm độ đậm lưới nền xuống \texttt{rgba(0,0,0,0.08)} và gắn nhãn trực tiếp ở cuối đường (\textit{Direct Labeling}) thay cho chú giải rời.
-    \item \textit{Chọn thang màu theo bản chất biến (Claus Wilke):} Heatmap tương quan dùng thang phân kỳ 5 điểm \texttt{COOLWARM\_\allowbreak DIVERGING\_\allowbreak SCALE} (xanh dương cho nghịch pha, trắng ngà tại \texttt{0.0}, đỏ đậm cho đồng pha); biểu đồ nến dùng cặp \texttt{\#00A86B} (tăng) và \texttt{\#D32F2F} (giảm); các đường ngành dùng bảng 12 màu định tính \texttt{QUALITATIVE\_\allowbreak PALETTE}.
-    \item \textit{Phân cấp thông tin từ tổng quan đến chi tiết (Stephen Few và Cole Knaflic):} Giao diện đi từ dải 4 thẻ KPI ở đỉnh trang xuống 3 sub-tab trung tâm và 2 cột phân tích tương quan -- rủi ro đuôi, kết hợp \textit{Brush-and-Link} và khối nhận định tự động (\textit{Dynamic Takeaways}) dưới mỗi biểu đồ.
+    \item \textit{Tối đa hóa tỷ lệ mực dữ liệu:} Hàm \texttt{get\_tufte\_layout()} bỏ viền khung 4 cạnh, giảm độ đậm lưới nền xuống \texttt{rgba(0,0,0,0.08)} và gắn nhãn trực tiếp ở cuối đường (\textit{Direct Labeling}) thay cho chú giải rời.
+    \item \textit{Chọn thang màu theo bản chất biến:} Heatmap tương quan dùng thang phân kỳ 5 điểm \texttt{COOLWARM\_\allowbreak DIVERGING\_\allowbreak SCALE} (xanh dương cho nghịch pha, trắng ngà tại \texttt{0.0}, đỏ đậm cho đồng pha); biểu đồ nến dùng cặp \texttt{\#00A86B} (tăng) và \texttt{\#D32F2F} (giảm); các đường ngành dùng bảng 12 màu định tính \texttt{QUALITATIVE\_\allowbreak PALETTE}.
+    \item \textit{Phân cấp thông tin từ tổng quan đến chi tiết:} Giao diện đi từ dải 4 thẻ KPI ở đỉnh trang xuống 3 sub-tab trung tâm và 2 cột phân tích tương quan -- rủi ro đuôi, kết hợp \textit{Brush-and-Link} và khối nhận định tự động dưới mỗi biểu đồ.
 \end{enumerate}
 
 \subsection{Cấu trúc module \texttt{src/06\_market\_viz/} và nâng cấp hợp nhất Web Dashboard}
@@ -559,16 +559,11 @@ Module \texttt{src/06\_\allowbreak market\_\allowbreak viz/} gồm 9 tệp mã n
 \end{tabularx}
 \end{table}
 
-Cùng với bộ module trên, nhóm đã chỉnh sửa giao diện Web Dashboard trong \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/} (\texttt{app.py}, \texttt{ui\_\allowbreak components.py}, \texttt{tabs\_\allowbreak business.py}, \texttt{tabs\_\allowbreak governance.py}) để giải quyết ba vấn đề khi tích hợp. Thứ nhất, ứng dụng tách riêng Chế độ phân tích nghiệp vụ (4 tab) khỏi Chế độ quản trị kỹ thuật (2 tab), đưa nút \textit{Batch Retraining} và công tắc chuyển Baseline/Live về đúng Tab 5. Thứ hai, các thành phần tĩnh được thay bằng truy vấn trực tiếp từ DuckDB, đồng thời hàm \texttt{\_prepare\_module\_env} trong \texttt{tabs\_business.py} dọn sạch các module trùng tên (\texttt{constants}) trong \texttt{sys.modules} khi nạp đồng thời Phần 4, 5, 6 và 7. Thứ ba, đỉnh trang hiển thị 4 thẻ Executive KPI (\texttt{VN-Index}, \texttt{USD/VND}, cảnh báo cổ phiếu Bluechip và \texttt{S\&P 500}), còn Sub-tab 1 của Tab 1 được bọc trong \texttt{@st.fragment} để bật/tắt SMA, Bollinger hoặc đổi khung nến mà không tải lại toàn trang.
+Cùng với bộ module trên, nhóm đã chỉnh sửa giao diện Web Dashboard trong \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/} (\texttt{app.py}, \texttt{ui\_\allowbreak components.py}, \texttt{tabs\_\allowbreak business.py}, \texttt{tabs\_\allowbreak governance.py}) để giải quyết ba vấn đề khi tích hợp. Thứ nhất, ứng dụng tách riêng Chế độ phân tích nghiệp vụ khỏi Chế độ quản trị kỹ thuật, đưa nút \textit{Batch Retraining} và công tắc chuyển Baseline/Live về đúng Tab 5. Thứ hai, các thành phần tĩnh được thay bằng truy vấn trực tiếp từ DuckDB, đồng thời hàm \texttt{\_prepare\_module\_env} trong \texttt{tabs\_business.py} dọn sạch các module trùng tên trong \texttt{sys.modules} khi nạp đồng thời Phần 4, 5, 6 và 7. Thứ ba, đỉnh trang hiển thị 4 thẻ Executive KPI (\texttt{VN-Index}, \texttt{USD/VND}, cảnh báo cổ phiếu Bluechip và \texttt{S\&P 500}), còn Sub-tab 1 của Tab 1 được bọc trong \texttt{@st.fragment} để bật/tắt SMA, Bollinger hoặc đổi khung nến mà không tải lại toàn trang.
 
 \begin{figure}[H]
 \centering
-\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=10pt, bottom=10pt]
-\centering
-\textbf{[PLACEHOLDER 1 -- TOÀN CẢNH GIAO DIỆN WEB DASHBOARD \& TAB 1]}\\[4pt]
-{\small \textit{Vị trí chụp:} Màn hình chính \texttt{src/08\_web\_dashboard/app.py} ở chế độ Nghiệp vụ, hiển thị Sidebar lọc thời gian, dải 4 thẻ Executive KPI Header và phần đầu Tab 1.\\
-\textit{Tệp ảnh thay thế:} Lưu ảnh chụp thành \texttt{web\_\allowbreak dashboard\_\allowbreak overview.png} trong \texttt{deliverables/\allowbreak figures/\allowbreak 06\_market\_viz/} và thay khung này bằng \texttt{\textbackslash includegraphics}.}
-\end{tcolorbox}
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.95\textwidth]{deliverables/figures/06_market_viz/web_dashboard_overview.png}}}
 \caption{Toàn cảnh giao diện Web Dashboard (Dual-Mode UX, Executive KPI Header và bố cục Tab 1)}
 \label{fig:web_tab1_overview}
 \end{figure}
@@ -581,19 +576,13 @@ Tab 1 (Thị trường và 5 ngành) được chia thành hai tầng: khu vực 
 
 \subsection{Sub-tab 1: Biểu đồ nến kỹ thuật OHLCV, thanh khoản và chỉ báo xu hướng}
 
-Trong \texttt{candlestick.py} và \texttt{market\_explorer.py}, biểu đồ nến hiển thị 4 mức giá Mở -- Cao -- Thấp -- Đóng cùng cột khối lượng giao dịch trên hai tầng dùng chung trục thời gian (70\% chiều cao cho nến, 30\% cho khối lượng). Vì chuỗi ngày hơn 10 năm có nhiều nhiễu ngắn hạn, bộ điều khiển cho phép gộp nến qua \texttt{resample\_ohlcv} theo khung Ngày (D), Tuần (W) hoặc Tháng (M), kèm ba lớp phủ bật/tắt độc lập: đường trung bình động SMA 20 và SMA 50 để xác định xu hướng ngắn -- trung hạn; dải Bollinger Bands ($N=20, K=2\sigma$) phản ánh biên độ dao động; cùng lớp đánh dấu sự kiện vĩ mô và hộp nhận định tự động (\texttt{build\_technical\_narrative}) tóm tắt vị thế giá, thanh khoản so với trung bình 20 phiên và biến động năm hóa 30 phiên.
+Trong \texttt{candlestick.py} và \texttt{market\_explorer.py}, biểu đồ nến hiển thị 4 mức giá Mở -- Cao -- Thấp -- Đóng cùng cột khối lượng giao dịch trên hai tầng dùng chung trục thời gian (70\% chiều cao cho nến, 30\% cho khối lượng). Vì chuỗi ngày hơn 10 năm có nhiều nhiễu ngắn hạn, bộ điều khiển cho phép gộp nến qua \texttt{resample\_ohlcv} theo khung Ngày (D), Tuần (W) hoặc Tháng (M), kèm ba lớp phủ bật/tắt độc lập: đường trung bình động SMA 20 và SMA 50 để xác định xu hướng ngắn -- trung hạn; dải Bollinger Bands ($N=20, K=2\sigma$) phản ánh biên độ dao động; cùng lớp đánh dấu sự kiện vĩ mô và hộp nhận định tự động tóm tắt vị thế giá, thanh khoản so với trung bình 20 phiên và biến động năm hóa 30 phiên.
 
 Khi xem nến tuần của \texttt{VNINDEX} từ năm 2020, các vùng đáy lớn trùng khớp với các mốc vĩ mô chính: cú sập Covid-19 tháng \texttt{03/2020} và vùng đáy quý 4/\texttt{2022} sau các đợt tăng lãi suất điều hành. Nếu chuyển sang mã \texttt{FPT} ở chế độ Lambda Live (\texttt{2025--2026}), biểu đồ thể hiện rõ nhịp điều chỉnh sâu giai đoạn \texttt{2025--2026} sau chu kỳ tăng mạnh trước đó; nhịp giảm này không xuất hiện nếu chỉ xem tập dữ liệu đóng băng \texttt{2015--2024} của Batch Layer.
 
 \begin{figure}[H]
 \centering
-\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=10pt, bottom=10pt]
-\centering
-\textbf{[PLACEHOLDER 2 -- TAB 1 / SUB-TAB 1: BIỂU ĐỒ NẾN KỸ THUẬT OHLCV]}\\[4pt]
-{\small \textit{Vị trí chụp:} \texttt{Tab 1: Thị Trường \& 5 Ngành} $\rightarrow$ Sub-tab \texttt{Diễn Biến Giá \& Nến Kỹ Thuật OHLCV}.\\
-\textit{Thiết lập gợi ý:} Chế độ \textit{Lambda Live}, lọc từ năm 2020 hoặc toàn kỳ, chọn \texttt{VNINDEX} (nến \texttt{Tuần (W)}) hoặc \texttt{FPT}, bật \texttt{SMA}, \texttt{Bollinger}, \texttt{Sự kiện} kèm khối \textit{Nhận định Diễn biến Kỹ thuật}.\\
-\textit{Tệp ảnh thay thế:} \texttt{deliverables/\allowbreak figures/\allowbreak 06\_market\_viz/\allowbreak web\_tab1\_ohlcv.png}.}
-\end{tcolorbox}
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.95\textwidth]{deliverables/figures/06_market_viz/web_tab1_ohlcv.png}}}
 \caption{Biểu đồ nến OHLCV, Volume Subplot, SMA 20/50, Bollinger Bands và Nhận định tự động trên Web (Sub-tab 1)}
 \label{fig:web_tab1_ohlcv}
 \end{figure}
@@ -606,15 +595,16 @@ Một hạn chế cần lưu ý của các thước đo tích lũy là độ nh�
 
 \begin{figure}[H]
 \centering
-\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=10pt, bottom=10pt]
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.95\textwidth]{deliverables/figures/06_market_viz/web_tab1_sector_strength_excess.png}}}
+\caption{Biểu đồ Lợi suất Vượt trội Lũy kế 5 Ngành so với \texttt{VN-Index} (\texttt{Excess Return \%}) trên Web}
+\label{fig:web_tab1_sector_strength_excess}
+\end{figure}
+
+\begin{figure}[H]
 \centering
-\textbf{[PLACEHOLDER 3 -- TAB 1 / SUB-TAB 2A: SỨC MẠNH TƯƠNG ĐỐI 5 NGÀNH]}\\[4pt]
-{\small \textit{Vị trí chụp:} \texttt{Tab 1} $\rightarrow$ Sub-tab \texttt{Phân Hóa Sức Mạnh \& Độ Nhạy Beta 5 Ngành} (nửa trên).\\
-\textit{Thiết lập gợi ý:} Chọn chế độ \texttt{Lợi suất vượt trội lũy kế vs VN-Index (Excess Return \%)} (hoặc chụp song song Base-100), chọn tiêu điểm \texttt{Tất cả} hoặc \texttt{FPT}, chụp kèm hộp nhận định Alpha phía dưới.\\
-\textit{Tệp ảnh thay thế:} \texttt{deliverables/\allowbreak figures/\allowbreak 06\_market\_viz/\allowbreak web\_tab1\_sector\_strength.png}.}
-\end{tcolorbox}
-\caption{Biểu đồ Sức mạnh Tương đối 5 Ngành (Base-100 / Excess Return vs VN-Index) và nhận định Alpha trên Web}
-\label{fig:web_tab1_sector_strength}
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.95\textwidth]{deliverables/figures/06_market_viz/web_tab1_sector_strength_base100.png}}}
+\caption{Biểu đồ Sức mạnh Tương đối 5 Ngành (Chuẩn hóa \texttt{Base-100} / đối chiếu điểm neo thời gian) trên Web}
+\label{fig:web_tab1_sector_strength_base100}
 \end{figure}
 
 \subsection{Sub-tab 2B: Ma trận tương quan vĩ mô và cột Beta kép (Market Beta -- FX Beta)}
@@ -630,13 +620,7 @@ Kết quả ước lượng trên dữ liệu 5 năm gần nhất (\texttt{23/11
 
 \begin{figure}[H]
 \centering
-\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=10pt, bottom=10pt]
-\centering
-\textbf{[PLACEHOLDER 4 -- TAB 1 / SUB-TAB 2B: MA TRẬN TƯƠNG QUAN \& CỘT BETA KÉP]}\\[4pt]
-{\small \textit{Vị trí chụp:} \texttt{Tab 1} $\rightarrow$ Sub-tab \texttt{Phân Hóa Sức Mạnh \& Độ Nhạy Beta 5 Ngành} (nửa dưới).\\
-\textit{Thiết lập gợi ý:} Khung thời gian \texttt{5Y} hoặc \texttt{10Y / Toàn kỳ} trên Sidebar, hiển thị Heatmap tương quan 5 ngành -- vĩ mô, cột kép Market/FX Beta và hộp nhận định Beta.\\
-\textit{Tệp ảnh thay thế:} \texttt{deliverables/\allowbreak figures/\allowbreak 06\_market\_viz/\allowbreak web\_tab1\_sector\_beta.png}.}
-\end{tcolorbox}
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.95\textwidth]{deliverables/figures/06_market_viz/web_tab1_sector_beta.png}}}
 \caption{Ma trận Tương quan Vĩ mô và Cột kép Market Beta -- FX Beta cho 5 ngành trụ cột trên Web}
 \label{fig:web_tab1_sector_beta}
 \end{figure}
@@ -649,13 +633,7 @@ Trên hai biến cố lớn gần đây, kết quả đo được khá chênh l�
 
 \begin{figure}[H]
 \centering
-\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=10pt, bottom=10pt]
-\centering
-\textbf{[PLACEHOLDER 5 -- TAB 1 / SUB-TAB 3: LINKED VIEWS BIẾN CỐ VĨ MÔ]}\\[4pt]
-{\small \textit{Vị trí chụp:} \texttt{Tab 1} $\rightarrow$ Sub-tab \texttt{Phóng To Cửa Sổ Biến Cố Vĩ Mô - Linked Views}.\\
-\textit{Thiết lập gợi ý:} Chọn sự kiện \texttt{23/09/2022 - NHNN tang LS dieu hanh} (hoặc \texttt{11/03/2020 - Covid-19}) với cửa sổ $\pm 14$ ngày, chụp trọn 4 thẻ Metric KPI, 2 tầng Overview + Detail và khối phân tích tác động.\\
-\textit{Tệp ảnh thay thế:} \texttt{deliverables/\allowbreak figures/\allowbreak 06\_market\_viz/\allowbreak web\_tab1\_linked\_events.png}.}
-\end{tcolorbox}
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.95\textwidth]{deliverables/figures/06_market_viz/web_tab1_linked_events.png}}}
 \caption{Khung nhìn Linked Views (Master Overview \& Detail Zoom $\pm 14$ ngày) phân tích biến cố vĩ mô trên Web}
 \label{fig:web_tab1_linked_events}
 \end{figure}
@@ -668,15 +646,16 @@ Dữ liệu giai đoạn cuối năm 2022 minh họa khá rõ sự đổi pha gi
 
 \begin{figure}[H]
 \centering
-\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=10pt, bottom=10pt]
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.92\textwidth]{deliverables/figures/06_market_viz/web_tab1_corr_heatmap.png}}}
+\caption{Heatmap Tương quan Chéo $6\times 6$ giữa các tài sản vĩ mô và thị trường trên Web Dashboard}
+\label{fig:web_tab1_corr_heatmap}
+\end{figure}
+
+\begin{figure}[H]
 \centering
-\textbf{[PLACEHOLDER 6 -- TAB 1 / CỘT CHUYÊN SÂU 1: HEATMAP $6\times 6$ \& TƯƠNG QUAN LĂN]}\\[4pt]
-{\small \textit{Vị trí chụp:} \texttt{Tab 1} $\rightarrow$ Khu vực Chuyên sâu Cột trái \texttt{Tương Quan Đa Tài Sản}.\\
-\textit{Thiết lập gợi ý:} Đặt cửa sổ lăn $W = 60$ (hoặc so sánh $W = 30$ với mốc cuối \texttt{30/11/2022}), chụp Sub-tab \texttt{Heatmap Tương quan Chéo} hoặc Sub-tab \texttt{Tương quan Lăn} cặp \texttt{VNINDEX} -- \texttt{SP500}.\\
-\textit{Tệp ảnh thay thế:} \texttt{deliverables/\allowbreak figures/\allowbreak 06\_market\_viz/\allowbreak web\_tab1\_correlation.png}.}
-\end{tcolorbox}
-\caption{Heatmap Tương quan Chéo $6\times 6$ và Chuỗi Tương quan Lăn Động trên Web Dashboard}
-\label{fig:web_tab1_correlation}
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.95\textwidth]{deliverables/figures/06_market_viz/web_tab1_corr_rolling.png}}}
+\caption{Chuỗi Tương quan Lăn Động (\texttt{VNINDEX} -- \texttt{SP500}, $W=60$) trên Web Dashboard}
+\label{fig:web_tab1_corr_rolling}
 \end{figure}
 
 \subsection{Khu vực chuyên sâu cột 2: Violin Plot 4 chu kỳ, Ridge Plot và thống kê bậc cao}
@@ -710,15 +689,23 @@ Toàn kỳ Live (\texttt{2015--2026}) & 2,967 & +0.04\% & 1.16\% & -0.93 & 5.22 
 
 \begin{figure}[H]
 \centering
-\begin{tcolorbox}[colback=blue!3!white, colframe=blue!55!black, boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=10pt, bottom=10pt]
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.92\textwidth]{deliverables/figures/06_market_viz/web_tab1_dist_violin.png}}}
+\caption{Biểu đồ Violin Plot phân phối lợi suất \texttt{VN-Index} theo 4 chu kỳ kinh tế trên Web Dashboard}
+\label{fig:web_tab1_dist_violin}
+\end{figure}
+
+\begin{figure}[H]
 \centering
-\textbf{[PLACEHOLDER 7 -- TAB 1 / CỘT CHUYÊN SÂU 2: VIOLIN, RIDGE PLOT \& THỐNG KÊ BẬC CAO]}\\[4pt]
-{\small \textit{Vị trí chụp:} \texttt{Tab 1} $\rightarrow$ Khu vực Chuyên sâu Cột phải \texttt{Phân Phối \& Rủi Ro Đuôi}.\\
-\textit{Thiết lập gợi ý:} Chụp Sub-tab \texttt{Violin Chu kỳ} của \texttt{VNINDEX} (kèm chế độ so sánh \texttt{Ridge Plot} và \texttt{Bảng Thống kê Bậc cao} có Skewness, Kurtosis, VaR/CVaR 95\%).\\
-\textit{Tệp ảnh thay thế:} \texttt{deliverables/\allowbreak figures/\allowbreak 06\_market\_viz/\allowbreak web\_tab1\_distribution.png}.}
-\end{tcolorbox}
-\caption{Phân phối lợi suất đa chu kỳ bằng Violin Plot, Ridge Plot và Bảng Thống kê Bậc cao trên Web Dashboard}
-\label{fig:web_tab1_distribution}
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.92\textwidth]{deliverables/figures/06_market_viz/web_tab1_dist_ridge.png}}}
+\caption{Biểu đồ Ridge Plot (Joyplot) mật độ phân phối lợi suất \texttt{VN-Index} theo từng năm trên Web Dashboard}
+\label{fig:web_tab1_dist_ridge}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+{\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.92\textwidth]{deliverables/figures/06_market_viz/web_tab1_dist_stats.png}}}
+\caption{Bảng Thống kê Bậc cao và Rủi ro Đuôi (\texttt{Skewness}, \texttt{Kurtosis}, \texttt{VaR/CVaR 95\%}) trên Web Dashboard}
+\label{fig:web_tab1_dist_stats}
 \end{figure}
 
 % ---------------------------------------------------------------------------

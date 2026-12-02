@@ -472,103 +472,68 @@
 \end{frame}
 
 % ==============================================================================
-% APPENDIX: HẬU TRƯỜNG KỸ THUẬT (ANH HIẾU) + TÀI LIỆU THAM KHẢO + Q&A
+% SLIDE 10: SƠ ĐỒ LUỒNG HOẠT ĐỘNG TƯƠNG TÁC 2 CHẾ ĐỘ (BATCH & LAMBDA LIVE)
 % ==============================================================================
-\appendix
-
-\begin{frame}[plain]
-  \begin{center}
-    \vspace{1.2cm}
-    {\Large\bfseries\textcolor{navyMain}{Hậu Trường Quản Trị Kỹ Thuật}}\\[8pt]
-    \begin{tikzpicture}
-      \node[draw=positive, rounded corners=4pt, fill=positive!8!white, inner sep=8pt]
-        {\small Kiến trúc Lambda $\longrightarrow$ Speed Layer \& Kiểm sạch 100\% $\longrightarrow$ Chẩn đoán Tính dừng};
-    \end{tikzpicture}
-  \end{center}
-\end{frame}
-
-% ==============================================================================
-% SLIDE 10 [TÙY CHỌN]: DUAL-MODE UX & KIẾN TRÚC LAMBDA
-% ==============================================================================
-\begin{frame}{[Hậu trường 1] Tách đôi góc nhìn \& Kiến trúc Lambda: Giữ kho gốc bất biến, chạy Live mượt}
-\begin{columns}[T]
-  \column{0.49\textwidth}
-  \imgslot{anh_10a.png}{\textwidth}{3.45cm}{Ảnh 10A — Dual-Mode Sidebar (Quản trị Kỹ thuật)}{Sidebar chọn \texttt{Quản trị Kỹ thuật} $\to$ lộ \texttt{Tab 5 \& Tab 6}, ẩn lọc ngày}
-  \vspace{2pt}
-  {\footnotesize
-  \begin{itemize}\setlength{\itemsep}{2pt}
-    \item \pos{Giấu sự phức tạp:} 1 click tách 4 Tab nghiệp vụ khỏi 2 Tab kỹ thuật.
-  \end{itemize}
-  }
-
-  \column{0.49\textwidth}
-  \imgslot{anh_10b.png}{\textwidth}{3.45cm}{Ảnh 10B — 4 thẻ Watermark \& Drift (Tab 5)}{\texttt{Lambda Live 2025--2026}: \texttt{Batch/Speed 2026-11-23}, \texttt{2} Drift}
-  \vspace{2pt}
-  \begin{center}
-  \begin{tikzpicture}[>=Stealth]
-    \node[draw=navyMain, fill=navyMain!8!white, rounded corners=3pt, text width=2.45cm, align=center, font=\scriptsize, inner sep=3pt] (batch)
-      {\textbf{Kho Chuẩn (2015--2024)}\\Bất biến -- Đối chiếu};
-    \node[draw=positive, fill=positive!8!white, rounded corners=3pt, right=18pt of batch, text width=2.45cm, align=center, font=\scriptsize, inner sep=3pt] (live)
-      {\textbf{Bản Live (2025--2026)}\\Phiên mới + Retrain};
-    \draw[->, thick, neutral] (batch) -- node[above=2pt, font=\tiny]{Sao lưu} (live);
-  \end{tikzpicture}
-  \end{center}
-\end{columns}
-\end{frame}
-
-% ==============================================================================
-% SLIDE 11 [TÙY CHỌN]: SPEED LAYER & CỔNG KIỂM SẠCH PANDERA/HAMPEL
-% ==============================================================================
-\begin{frame}{[Hậu trường 2] Dữ liệu sáng nay qua cổng gác Pandera 100\% sạch trước khi tới tay anh Minh}
-\begin{columns}[T]
-  \column{0.49\textwidth}
-  \imgslot{anh_11a.png}{\textwidth}{3.65cm}{Ảnh 11A — Speed Layer \& Retrain VAR (Tab 5)}{Expander Speed Layer: \texttt{Kéo dữ liệu mới}, \texttt{Retrain VAR}, \texttt{Reset 2024}}
-  \vspace{3pt}
-  {\footnotesize
-  \begin{itemize}\setlength{\itemsep}{2pt}
-    \item Tách đồng hồ \texttt{UTC+7} vs \texttt{New York}; \textbf{không lấy số ngày sau điền ngược về ngày trước}.
-    \item Khi sốc \texttt{$>$2.5$\sigma$} (\texttt{FPT}, \texttt{VCB}), bấm \pos{Retrain VAR} cập nhật mô hình.
-  \end{itemize}
-  }
-
-  \column{0.49\textwidth}
-  \imgslot{anh_11b.png}{\textwidth}{3.65cm}{Ảnh 11B — 4 thẻ Data Health \& Pandera (Tab 5)}{4 thẻ (\texttt{100.0\%}, \texttt{0.00\% Null}, \texttt{100\% Star Schema}, \texttt{+0.01 USD})}
-  \vspace{3pt}
-  {\footnotesize
-  \begin{itemize}\setlength{\itemsep}{2pt}
-    \item \HL{7 hợp đồng Pandera:} \texttt{100\% Passed}, \texttt{0\% Null}.
-    \item \con{Xử lý lỗi thực:} Chia tách \texttt{VCB}, volume \texttt{FPT} gấp 200x, dầu âm \texttt{-37.63 USD} giữ mức sàn \texttt{+0.01 USD}.
-  \end{itemize}
-  }
-\end{columns}
-\end{frame}
-
-% ==============================================================================
-% SLIDE 12 [TÙY CHỌN]: TAB 6 ADF/KPSS & LỜI KẾT CHUNG
-% ==============================================================================
-\begin{frame}{[Hậu trường 3] Kiểm định chéo ADF \& KPSS chặn bẫy tương quan giả mạo (Tab 6)}
-\begin{columns}[T]
-  \column{0.48\textwidth}
-  \imgslot{anh_12a.png}{\textwidth}{3.7cm}{Ảnh 12A — Chuẩn hóa Trước <-> Sau (Tab 6)}{\texttt{Quản trị Kỹ thuật} $\to$ Tab 6 (\texttt{Lambda Live}) $\to$ \texttt{VNINDEX}}
-
-  \column{0.48\textwidth}
-  \imgslot{anh_12b.png}{\textwidth}{3.7cm}{Ảnh 12B — Ma trận đối chiếu ADF / KPSS}{Sub-tab \texttt{Ma trận ADF / KPSS}, tắt \texttt{Chỉ hiển thị chỉ số đang chọn}}
-\end{columns}
-
-\vspace{4pt}
-{\footnotesize
-\begin{itemize}\setlength{\itemsep}{2pt}
-  \item \pos{Biến đổi dừng:} Đưa chuỗi giá có xu hướng về dao động quanh mốc \texttt{0}, xóa tương quan giả mạo.
-  \item \HL{Kiểm định chéo 2 chiều:} Đồng thời xét \texttt{ADF} \& \texttt{KPSS} (cảnh báo trung thực nếu chưa đồng thuận ở khung 10 năm).
-\end{itemize}
-}
+\begin{frame}{Tổng Quan Kiến Trúc \& Luồng Hoạt Động 2 Chế Độ (Tương Tác HTML)}
 \begin{center}
-  {\small\textcolor{navyMain}{\textbf{Lambda đa tầng + Dữ liệu sạch 100\% + Thống kê chuẩn $\longrightarrow$ Nền tảng vững cho mọi quyết định.}}}
+  \begin{tikzpicture}
+    \node[
+      draw=navyMain,
+      line width=1pt,
+      rounded corners=5pt,
+      fill=navyMain!6!white,
+      text width=0.94\textwidth,
+      inner sep=4pt,
+      align=center
+    ] {
+      {\small\bfseries\textcolor{navyMain}{Demo Trực Tiếp: Bộ 2 Sơ Đồ Luồng Tương Tác Liên Kết Chéo (Archify HTML)}}\\[2pt]
+      {\scriptsize\textcolor{neutral}{Mỗi nút gắn sẵn thẻ \texttt{Explain} (3 ý) và link \texttt{Verified Source} trỏ thẳng tới từng dòng mã nguồn trên GitHub:}}\\[4pt]
+      \href{run:.archify/workflow-it5425-project-flow-20261202-090600/it5425-project-flow.html}{%
+        \fcolorbox{positive}{positive!10!white}{%
+          \parbox{0.90\textwidth}{\centering\scriptsize\ttfamily\bfseries\color{positive}%
+            [1. Batch 2015--2024] .archify/workflow-it5425-project-flow-20261202-090600/it5425-project-flow.html%
+          }%
+        }%
+      }\\[2pt]
+      \href{run:.archify/workflow-it5425-project-flow-20261202-090600/it5425-lambda-live.html}{%
+        \fcolorbox{emphasis}{emphasis!10!white}{%
+          \parbox{0.90\textwidth}{\centering\scriptsize\ttfamily\bfseries\color{emphasis}%
+            [2. Lambda Live 2025--2026] .archify/workflow-it5425-project-flow-20261202-090600/it5425-lambda-live.html%
+          }%
+        }%
+      }
+    };
+  \end{tikzpicture}
 \end{center}
+
+\vspace{0pt}
+\begin{columns}[T]
+  \column{0.48\textwidth}
+  \begin{block}{\footnotesize Chế Độ 1: Batch Baseline (2015--2024)}
+    {\scriptsize
+    \begin{itemize}\setlength{\itemsep}{2pt}
+      \item \textbf{P1--P2:} 4 nguồn mở $\to$ \texttt{Bronze--Silver} (\texttt{ffill}) $\to$ \texttt{Gold Batch} bất biến $\to$ kiểm toán \pos{Pandera \& Hampel}.
+      \item \textbf{P3--P5:} \texttt{ADF/KPSS}, \texttt{STL \& Chow}, \texttt{VAR/VARX} tính sẵn và ghi ngược vào \texttt{Gold DuckDB}.
+      \item \textbf{P6--P8:} \texttt{Market EDA}, \texttt{What-if $<$35ms} và Web \pos{Dual-Mode} (Tab 5--6 khóa chỉ đọc).
+    \end{itemize}
+    }
+  \end{block}
+
+  \column{0.48\textwidth}
+  \begin{exampleblock}{\footnotesize Chế Độ 2: Lambda Live (2025--2026)}
+    {\scriptsize
+    \begin{itemize}\setlength{\itemsep}{2pt}
+      \item \textbf{Live Sandbox:} Nhân bản \texttt{Gold Batch} + kéo \texttt{delta} API qua \texttt{stream\_replay\_buffer.parquet}, không đè kho gốc.
+      \item \textbf{Phục vụ toàn hệ thống:} \texttt{Live DB} tự làm mới \texttt{P3} và cấp dữ liệu \texttt{2015--2026} cho cả \texttt{P4, P6, P7, P8}.
+      \item \textbf{Quản trị an toàn:} Cảnh báo \con{Drift ($>$2.5$\sigma$)}, bấm \HL{Retrain VAR} trên bản Live hoặc \HL{Reset về 2024}.
+    \end{itemize}
+    }
+  \end{exampleblock}
+\end{columns}
 \end{frame}
 
 % ==============================================================================
-% THANK YOU & Q&A SLIDE
+% SLIDE 11: LỜI CẢM ƠN & PHẢN BIỆN CHUYÊN SÂU
 % ==============================================================================
 \begin{frame}{Trân Trọng Cảm Ơn \& Phản Biện Chuyên Sâu}
 \begin{center}
