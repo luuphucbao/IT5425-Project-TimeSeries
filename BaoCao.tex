@@ -235,7 +235,26 @@ Sản phẩm bàn giao gồm 6 module trực quan hóa trong \texttt{src/06\_mar
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 2.)}
 
 \subsection{Vũ Hoàng Dương --- 202416175: Phần 3 (Biến đổi \& Chẩn đoán Dừng)}
-\textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 3.)}
+Trong đồ án, em trực tiếp phụ trách Phần 3, xây dựng quy trình biến đổi dữ liệu và kiểm định tính dừng trước khi đưa các chuỗi vĩ mô -- tài chính vào mô hình VAR/VARX ở Phần 5. Phân hệ được triển khai tại \texttt{src/03\_\allowbreak stationarity/}, hỗ trợ 11 chỉ số gồm 6 chuỗi ngày và 5 chuỗi tháng trên tập nền 2015--2024. Những đóng góp quan trọng nhất của em gồm:
+
+\subsubsection*{1. Xây dựng chính sách biến đổi và kiểm định chéo ADF--KPSS}
+Em cài đặt các phép biến đổi logarit, sai phân thường và sai phân logarit bậc 1, bậc 2; lựa chọn theo bản chất kinh tế của từng biến thay vì áp dụng chung một công thức. Các chuỗi giá, tỷ giá và chỉ số dương sử dụng sai phân logarit khi đạt kiểm định; các chuỗi lãi suất sử dụng sai phân theo đơn vị gốc để giữ ý nghĩa thay đổi điểm phần trăm. Những trường hợp cần xử lý riêng gồm:
+\begin{itemize}
+    \item \textit{\texttt{CPI} và \texttt{INDPRO}:} Bổ sung ứng viên sai phân logarit bậc 2 cho \texttt{CPI}; ưu tiên tốc độ tăng trưởng \texttt{log\_diff\_value} cho \texttt{INDPRO} khi đã đạt kiểm định, tránh chọn mức chỉ số gốc chỉ vì ADF cho kết quả thuận lợi.
+    \item \textit{\texttt{OIL\_WTI}:} Kế thừa giá đã được Phần 1 cắt sàn dương kỹ thuật tại phiên dầu âm ngày 20/04/2020; kiểm tra phép biến đổi không sinh giá trị vô hạn và không làm mất dấu vết cú sốc. Các giá trị thiếu tất yếu ở đầu chuỗi sau sai phân được giữ nguyên, không điền tiến vào dữ liệu biến đổi.
+\end{itemize}
+
+Em triển khai kiểm định đối ứng ở mức ý nghĩa 5\%: chỉ xác nhận chuỗi dừng khi \textbf{ADF có $p < 0.05$ và KPSS có $p \ge 0.05$}. Kết quả chưa đồng thuận được gắn nhãn \texttt{inconclusive}, không tự động coi là đầu vào dừng. Trường hợp tiêu biểu là \texttt{FEDFUNDS}: sau sai phân bậc 1 vẫn chưa đủ bằng chứng kết luận dừng nên không được chọn bàn giao như một chuỗi $I(0)$ cho Phần 5. Đây là cơ chế kiểm soát đầu vào nhằm giảm nguy cơ hồi quy giả mạo (chi tiết tại Chương~4).
+
+\subsubsection*{2. Phát triển bộ trực quan hóa chẩn đoán tính dừng}
+Em xây dựng ba nhóm biểu đồ bằng Plotly và đóng gói giao diện Streamlit để tích hợp vào \textbf{Tab 6} của Web Dashboard: so sánh chuỗi trước và sau biến đổi; Correlogram ACF/PACF; và ma trận nhiệt $p$-value ADF--KPSS. Biểu đồ trước/sau dùng chung trục thời gian nhưng giữ riêng trục giá trị; Heatmap thể hiện đúng chiều kết luận trái ngược của hai kiểm định và đánh dấu phép biến đổi được chọn.
+
+Với ACF/PACF, em bổ sung dải tham chiếu tiệm cận 95\% $\pm 1.96/\sqrt{T}$, tô nổi bật các độ trễ vượt ngưỡng và ẩn độ trễ $k=0$ để dễ quan sát cấu trúc phụ thuộc theo thời gian. Dải này hỗ trợ chẩn đoán tự tương quan và tham khảo cấu trúc độ trễ, không thay thế kết luận ADF/KPSS. Đồng thời, em xây dựng chức năng xuất ảnh tĩnh \textbf{300 DPI} phục vụ báo cáo, gồm 10 biểu đồ ACF/PACF, một biểu đồ tổng hợp trước/sau và một Heatmap kiểm định.
+
+\subsubsection*{3. Tích hợp DuckDB Gold, bàn giao dữ liệu và kiểm thử}
+Em xây dựng pipeline tự động đọc dữ liệu Gold, tính biến đổi, chạy kiểm định và cập nhật \texttt{diff\_value}, \texttt{stationary\_value} trong \texttt{fact\_timeseries}, đồng thời giữ nguyên dữ liệu gốc. Hai bảng \texttt{p3\_\allowbreak stationarity\_\allowbreak diagnostics} và \texttt{p3\_acf\_pacf} lưu phép biến đổi, cỡ mẫu, thống kê kiểm định, $p$-value, trạng thái lựa chọn và hệ số tự tương quan để truy vết kết quả. Phần 5 lấy chuỗi đã được xác nhận qua \texttt{DataLoader.get\_\allowbreak stationary\_\allowbreak series()}, còn Phần 8 sử dụng thành phần chẩn đoán để hiển thị trên Dashboard.
+
+Để kiểm chứng phân hệ, em xây dựng \textbf{12 ca kiểm thử} trong hai tệp \texttt{tests/test\_\allowbreak stationarity.py} và \texttt{tests/test\_\allowbreak stationarity\_\allowbreak visualization.py}, bao phủ phép biến đổi, phân biệt nhiễu trắng với bước ngẫu nhiên, chặn chuỗi chưa đạt chuẩn, xử lý WTI, tính nhất quán khi đọc DuckDB và các biểu đồ bàn giao. Sản phẩm gồm mã nguồn pipeline, chính sách biến đổi, dữ liệu và bảng chẩn đoán Gold, bộ 12 hình tĩnh, giao diện tương tác cùng tài liệu hướng dẫn sử dụng. Chi tiết cài đặt, kết quả thực nghiệm và phạm vi kiểm thử được trình bày tại Chương~4, Bảng~\ref{tab:p03_files} và Bảng~\ref{tab:p03_pytest}.
 
 \subsection{Nguyễn Minh Tuấn --- 20232356: Phần 4 (Phân rã Dữ liệu \& Mùa vụ)}
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 4.)}
