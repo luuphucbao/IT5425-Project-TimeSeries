@@ -5,8 +5,8 @@
 > **Đề tài:** *Hệ Thống Quản Trị Hồ Dữ Liệu Đa Tầng & Trực Quan Hóa Chuỗi Thời Gian: Phân Tích Kinh Tế Lượng Đa Biến & Mô Phỏng Lan Truyền Cú Sốc Vĩ Mô – Tài Chính*  
 > **Người thuyết trình chính (Đại diện nhóm):** **Lưu Phúc Bảo** (Nhóm trưởng — MSSV: `202416131`) *(trình bày xuyên suốt từ đầu đến cuối; các thành viên đọc kỹ phần có gắn tên mình dưới từng slide để sẵn sàng trả lời khi Thầy hỏi phản biện)*.  
 > **Cấu trúc buổi bảo vệ:**
-> - **Phần I — Thuyết trình Storytelling with Data (~22 phút | 11 Slides + Trình diễn Sơ đồ Luồng HTML tương tác):** Kể một câu chuyện dữ liệu cuốn hút từ góc nhìn người dùng nghiệp vụ (**anh Minh**) qua Slide 1–9 để giải đáp nghịch lý thị trường; sau đó mở **Slide 10** gắn sẵn đường link tới **Sơ đồ Luồng Hoạt Động Tương Tác HTML** (chứng minh hệ thống & kiến trúc Medallion/Lambda đã được chuẩn bị bài bản từ trước) và khép lại tại **Slide 11 (Lời cảm ơn & Phản biện)**.
-> - **Phần II — Phản biện Giảng viên (Hỏi – Đáp Kỹ thuật Chuyên sâu):** Tập hợp toàn bộ kiến trúc hệ thống, giải pháp kỹ thuật, bằng chứng thực nghiệm và hồ sơ đóng góp chi tiết của từng thành viên để cả 7 bạn sẵn sàng bảo vệ khi Thầy chất vấn.
+> - **Phần I — Thuyết trình Storytelling with Data (~20 phút | 10 Slides):** Kể một câu chuyện dữ liệu cuốn hút từ góc nhìn người dùng nghiệp vụ (**anh Minh**) qua Slide 1–9 để giải đáp nghịch lý thị trường, và khép lại phần thuyết trình tại **Slide 10 (Lời Cảm Ơn & Kết Thúc)**.
+> - **Phần II — Phản biện Giảng viên (Mở đầu bằng Slide 11 — Sơ đồ Luồng HTML + Hỏi – Đáp Kỹ thuật Chuyên sâu):** Trước khi đi vào hỏi – đáp, đại diện nhóm mở **Slide 11** gắn sẵn đường link tới **Bộ 2 Sơ đồ Luồng Hoạt Động Tương Tác HTML** để trình bày mạch kiến trúc hệ thống và ý nghĩa từng nút; sau đó cả 7 bạn sẵn sàng trả lời chất vấn chuyên sâu theo 3 Trụ cột.
 
 ---
 
@@ -24,7 +24,7 @@
   * **Gray + 1 Accent Color:** Đẩy bối cảnh về màu xám trung tính để thông điệp chính tự bật sáng (*Pop-out*).
   * **Tránh *Slideument*:** Slide tối giản chữ, ưu tiên con số khổng lồ (*Simple Text*), biểu đồ sạch nhiễu và chuyển mượt sang màn hình Web Dashboard trực tiếp.
 
-### ⏱️ Bản Đồ Thời Gian (11 Slides chính + Demo Sơ Đồ Luồng HTML)
+### ⏱️ Bản Đồ Thời Gian (10 Slides Thuyết Trình + Slide 11 Mở Đầu Phản Biện)
 
 | Mốc thời gian | Thời lượng | Slide | Hồi truyện | Điểm nhấn chuyên môn lồng ghép |
 | :---: | :---: | :---: | :--- | :--- |
@@ -32,14 +32,13 @@
 | **01:30 – 03:30** | 2.0 phút | **Slide 2** | **Hồi 1 (Beginning)** | Cú sốc sáng 24/11/2026 & Giá trị dữ liệu hợp nhất đa nguồn *(Nhấn Phần 1)* |
 | **03:30 – 04:45** | 1.25 phút | **Slide 3** | Hồi 1 | Giải mã cú sập `FPT`: Điều chỉnh nhẹ hay bán tháo thật? *(Phần 2)* |
 | **04:45 – 06:15** | 1.5 phút | **Slide 4** | Hồi 1 | Cuộc đảo ngôi `FPT` vs. `VIC` & Cái bẫy điểm neo *(Nhấn Phần 6)* |
-| **06:15 – 07:00** | 0.75 phút | **Slide 4B** | *Nói thêm* | Giải mã riêng cú lội ngược dòng của `VIC` (Vingroup) *(Nhấn Phần 6)* |
 | **07:00 – 09:00** | 2.0 phút | **Slide 5** | Hồi 1 | ADN rủi ro 5 ngành & Ảo tưởng bình quân *(Nhấn Phần 6)* |
 | **09:00 – 11:30** | 2.5 phút | **Slide 6** | **Hồi 2 (Middle)** | Xu thế thực vs. Mùa vụ & Điểm gãy cấu trúc tỷ giá *(Phần 4)* |
 | **11:30 – 14:30** | 3.0 phút | **Slide 7** | Hồi 2 | Bản đồ quyền lực: ~39% rủi ro từ quốc tế (~42% vĩ mô) *(Phần 5)* |
 | **14:30 – 18:00** | 3.5 phút | **Slide 8** | **Hồi 3 (End / Climax)** | Phòng thí nghiệm khủng hoảng What-if & Mạng lưới rủi ro *(Phần 7 + Demo Web)* |
 | **18:00 – 20:00** | 2.0 phút | **Slide 9** | Kết bài (**CHANGE**) | Quyết định 9:00 sáng & Đạo đức dữ liệu *(L17)* |
-| **20:00 – 22:30** | ~2.5 phút | **Slide 10** | **Kiến trúc & Luồng** | Mở link Sơ đồ Luồng Hoạt Động Tương Tác HTML (`Live` + 12 nút `Explain`) |
-| **22:30 – 23:00** | ~0.5 phút | **Slide 11** | **Kết thúc & Q&A** | Lời cảm ơn & sẵn sàng phản biện chuyên sâu theo 3 Trụ cột |
+| **20:00 – 20:30** | ~0.5 phút | **Slide 10** | **Kết thúc thuyết trình** | Lời cảm ơn & sẵn sàng bước vào phần phản biện theo 3 Trụ cột |
+| **Đầu Phản biện** | ~2.0–2.5 phút | **Slide 11** | **Mở đầu Phản biện** | Mạch kiến trúc hệ thống 2 chế độ qua Sơ đồ HTML (giải thích từng nút, không cần mở `Explain`) |
 
 ---
 
@@ -142,26 +141,7 @@
 
 ---
 
-## Slide 4B — Phần Nói Thêm Trước Khi Tiếp Tục (06:15 – 07:00 | 0.75 phút): Giải Mã Cú Lội Ngược Dòng Của `VIC` (Vingroup)
-> 👤 **Thành viên phụ trách chuyên môn (đọc kỹ để sẵn sàng phản biện):** **Lưu Phúc Bảo** *(Phần 6 — Nến tuần `VIC` & kỹ thuật Focus + Context trên Tab 1)*.
-
-### 🖥️ Chỉ dẫn thiết kế Slide & Chụp hình từ Web
-* **Good Title (đặt trên đỉnh Slide):** *"Sau nhiều năm đi ngang vì gánh vốn cho VinFast, `VIC` bứt tốc nhờ các đại dự án bất động sản và xe điện khởi sắc"*
-* **Ảnh cần chụp từ Web Dashboard (ngay tại `Phân tích Nghiệp vụ` $\to$ `Tab 1: Thị Trường & 5 Ngành`):**
-  1. **Ảnh 4B-1 — Nến Tuần `VIC` trong 5 năm (`Diễn Biến Giá & Nến Kỹ Thuật OHLCV`):**
-     * *Thao tác trên Web:* Sidebar chọn `5 Năm (5Y)` $\to$ `Tab 1` $\to$ sub-tab `Diễn Biến Giá & Nến Kỹ Thuật OHLCV` $\to$ `Chọn tài sản khảo sát: VIC`, `Độ phân giải nến: Tuần (W)` $\to$ tick chọn `SMA` $\to$ **Chụp biểu đồ nến + Volume** *(thấy rõ giai đoạn trũng thấp kéo dài trước đây và nhịp bứt phá dựng đứng giai đoạn 2025–2026)*.
-  2. **Ảnh 4B-2 — Đường `VIC` nổi bật trên nền xám (`Focus + Context`):**
-     * *Thao tác trên Web:* Giữ khung `5 Năm (5Y)` $\to$ vào sub-tab `Phân Hóa Sức Mạnh & Độ Nhạy Beta 5 Ngành` $\to$ tại `Tiêu điểm phân tích (Focus)` bấm chọn **`VIC`** $\to$ **Chụp nhanh biểu đồ** *(các mã còn lại tự động chuyển xám, chỉ duy nhất đường `VIC` bật đỏ nổi bật)*.
-* **Cách dàn lên Slide:** Đặt **Ảnh 4B-1** (bên trái) và **Ảnh 4B-2** (bên phải) song song ngang nhau với kích thước lớn (~49% mỗi bên, không chèn thêm chữ thừa trên slide); phần giải thích nguyên nhân (giai đoạn trũng gánh vốn VinFast và nhịp bứt phá nhờ xe điện + đại dự án BĐS) được truyền đạt trực tiếp qua lời thoại.
-
-### 🎙️ Lời thoại thuyết trình (Script)
-> "Trước khi đi tiếp sang phần phân tích rủi ro, có một điểm khá thú vị mình muốn nói thêm về **`VIC`** — tại sao cổ phiếu này lại lội ngược dòng mạnh như vậy trong khi nhiều mã lớn khác đi xuống?
->
-> Nhìn lên biểu đồ 5 năm của `VIC`, anh Minh thấy ngay hai giai đoạn trái ngược hẳn nhau. Mấy năm trước, `VIC` từng đi ngang và chịu áp lực rất nặng ở vùng đáy vì cả tập đoàn phải dồn vốn gánh lỗ cho mảng xe điện VinFast trong giai đoạn đầu tốn kém. Nhưng bước sang giai đoạn gần đây, mọi thứ đảo chiều nhờ hai động lực: doanh số xe điện VinFast bán tốt hơn giúp thị trường bớt lo gánh nặng vốn cho công ty mẹ, đồng thời các đại dự án bất động sản như Ocean Park 2, Ocean Park 3, Global Gate bàn giao mang về lãi lớn."
-
----
-
-## Slide Phụ (Nói thêm ~30 giây sau Slide 4B): Góc Nhìn Kinh Tế — Vì Sao Vingroup Dồn Toàn Lực Cho VinFast?
+## Slide Phụ (Nói thêm ~30 giây sau Slide 4): Góc Nhìn Kinh Tế — Vì Sao Vingroup Dồn Toàn Lực Cho VinFast?
 > 👤 **Thành viên phụ trách chuyên môn:** **Lưu Phúc Bảo** *(Storytelling mở rộng ngoài lề)*.
 
 ### 🖥️ Chỉ dẫn thiết kế Slide (Slide minh họa ngoài lề — không cần chụp từ Web)
@@ -298,7 +278,7 @@
 
 ### 🎙️ Lời thoại thuyết trình (Script)
 > "Với bức tranh đầy đủ chỉ sau **15 phút** nhìn xuyên suốt từ Dashboard, đúng **9:00 sáng**, anh Minh bước vào phòng họp Ủy ban Đầu tư — không còn mơ hồ trước bảng điện xanh đỏ, mà chốt **ba quyết định hành động dứt khoát (`CHANGE`)**:
-> 1. **Không mua đuổi nếu sáng nay HOSE bật xanh theo cú giật `+4.73%` của S&P 500:** Nền `1,697` điểm đang được giữ chủ yếu bởi đầu tàu `VIC`, trong khi nội tại phân hóa mạnh. Thay vì giải ngân theo tin, tận dụng nhịp hồi kỹ thuật để **hạ bớt tỷ trọng `FPT`** sau cú bán tháo bất thường `-16.8%` vừa qua nếu chưa thấy lực cầu tạo đáy.
+> 1. **Không vội mua nếu sáng nay `VN-Index` bật tăng theo cú nhảy `+4.73%` của chứng khoán Mỹ:** Đêm qua Mỹ tăng mạnh nên sáng nay thị trường Việt Nam rất dễ hưng phấn đầu phiên. Nhưng thực tế mốc `1,697` điểm lúc này chủ yếu nhờ một mình `VIC` nâng đỡ, còn đa số mã đầu ngành vẫn đang đi xuống. Thay vì vội rót tiền theo sóng Mỹ, anh Minh tận dụng lúc giá hồi nhẹ để **giảm bớt cổ phiếu `FPT`** sau cú giảm bất thường `-16.8%` vừa rồi, chờ đến khi thấy lực mua thực sự quay trở lại.
 > 2. **Hạ tỷ trọng nhóm nhạy tỷ giá (`HPG`, `MWG`) và giữ hạn mức cổ phiếu an toàn:** Khi `USD/VND` vẫn neo ở `25,705` đồng và thị trường đang có phân phối 'đuôi béo' dễ giật sốc, chủ động **bán bớt nhóm Thép – Bán lẻ**, không nâng tỷ trọng cổ phiếu quá cao và giữ phần phòng thủ ở nhóm ít biến động như `VCB`.
 > 3. **Nâng tỷ trọng tiền mặt lên mức an toàn để đề phòng kịch bản giảm `~7%`:** Dựa trên biên dưới `1,585` điểm ngắn hạn và bài test What-if `-7.36%` nếu Fed cùng tỷ giá căng lên, Quỹ giữ sẵn tiền mặt để vừa hạn chế lỗ vừa chủ động sức mua — đồng thời gắn cảm biến vào bộ ba **`S&P 500`, `Lãi suất Fed` và `Tỷ giá`** để kiểm tra sức chịu đựng trước mọi quyết định rót vốn mới.
 >
@@ -306,48 +286,77 @@
 >
 > Thưa Thầy, một biểu đồ đứng một mình không thể tự thuyết phục được phòng họp. Chỉ khi **Dữ liệu trung thực**, **Trực quan sắc bén** và **Mạch kể chuyện hợp lý** hòa làm một, dữ liệu mới thực sự tạo ra sự thay đổi.
 >
-> Phần câu chuyện người dùng nghiệp vụ của anh Minh đến đây là khép lại. Tiếp theo, em xin chuyển sang **Slide 10** để mở sơ đồ luồng hoạt động tương tác mà nhóm đã chuẩn bị sẵn, giới thiệu nhanh toàn cảnh kiến trúc phía sau màn hình!"
+> Phần câu chuyện người dùng nghiệp vụ của anh Minh đến đây là khép lại. Em xin phép chuyển sang **Slide 10** để gửi lời cảm ơn tới Thầy và các bạn."
 
 ---
 
-## Slide 10 (~1.5 phút): Tổng Quan Luồng Hoạt Động 2 Chế Độ (Sơ Đồ Tương Tác HTML)
-> 👤 **Thành viên phụ trách trình bày:** **Lưu Phúc Bảo** *(mở nhanh bộ 2 sơ đồ tương tác gắn trên Slide 10 để giới thiệu tổng quan kiến trúc; chi tiết từng khối đã gắn sẵn thẻ `Explain` và `Verified Source` GitHub để phục vụ phần phản biện)*.  
-> 🖥️ **Bộ 2 sơ đồ liên kết chéo:** `it5425-project-flow.html` *(Chế độ 1: Batch 2015–2024)* $\leftrightarrow$ `it5425-lambda-live.html` *(Chế độ 2: Lambda Live 2025–2026)*
+## Slide 10 (~0.5 phút): Lời Cảm Ơn & Kết Thúc (Sẵn Sàng Phản Biện)
+> 👤 **Thành viên trình bày:** **Lưu Phúc Bảo** *(cùng cả 7 thành viên đứng lên cảm ơn, sẵn sàng bước vào phần phản biện theo 3 Trụ cột hiển thị trên Slide 10)*.
 
-### 🖥️ Thao Tác Nhanh Trên Màn Hình
-* Bấm link trên Slide 10 để mở **Chế độ 1 (`Batch 2015–2024`)**, giữ luồng `Live` chạy chậm 2.5× và lướt nhanh 3 làn.
-* Bấm nút **`Mở Lambda Live`** (góc trên phải) để nhảy sang **Chế độ 2 (`Lambda Live 2025–2026`)**, chỉ nhanh vai trò trung tâm của `Live Sandbox` rồi quay về Slide 11 chào kết.
-
-### 🎙️ Lời Thoại Tổng Quan Ngắn Gọn (Script)
-
-#### 1. Chế độ 1 — Batch Baseline (`2015–2024`) *(~45 giây)*
-* `[Thao tác]: Mở it5425-project-flow.html, rê chuột lướt qua 3 làn từ trên xuống dưới.`
-> "Để khép lại bức tranh tổng thể phía sau câu chuyện của anh Minh, em xin điểm nhanh **kiến trúc hệ thống gồm 2 chế độ** mà nhóm đã dựng sẵn trên sơ đồ tương tác này.
->
-> Trước hết là **Chế độ 1 — `Batch Baseline (2015–2024)`**, chạy gọn theo 3 Trụ cột:
-> - **Làn 1 (`P1–P2`):** kéo dữ liệu từ 4 nguồn (`vnstock`, `yfinance`, `FRED`, `GSO/SBV`), làm sạch chống nhìn trước tương lai qua **Bronze $\to$ Silver $\to$ Gold DuckDB** (`financial_macro.duckdb`) và kiểm toán tự động bằng **7 hợp đồng Pandera** cùng bộ lọc **Hampel**.
-> - **Làn 2 (`P3–P5`):** kiểm định tính dừng **ADF/KPSS (`P3`)**, phân rã **STL & Chow (`P4`)** và ước lượng **VAR/VARX (`P5`)** — tất cả tính sẵn và ghi ngược vào kho Gold.
-> - **Làn 3 (`P6–P8`):** đưa lên **Market EDA (`P6`)**, phòng giả lập **What-if `<35ms` (`P7`)** và hội tụ vào **Web Dashboard Dual-Mode (`P8`)** tách riêng màn hình nghiệp vụ của anh Minh với màn hình quản trị kỹ thuật chỉ đọc."
-
-#### 2. Chế độ 2 — Lambda Live (`2025–2026`) *(~45 giây)*
-* `[Thao tác]: Nhấn nút "Mở Lambda Live" ở góc trên phải để chuyển sang it5425-lambda-live.html.`
-> "Còn khi chuyển sang **Chế độ 2 — `Lambda Live (2025–2026)`** để phục vụ dữ liệu sáng `24/11/2026` như trong bài thuyết trình:
-> - Hệ thống **không bao giờ ghi đè** lên kho gốc `2015–2024`, mà nhân bản sang **`P1 · Live Sandbox`** (`financial_macro_live.duckdb`), rồi kéo thẳng phiên mới `2025–2026` từ API qua bộ đệm **`stream_replay_buffer.parquet`**.
-> - Lúc này `Live Sandbox` đóng vai trò kho trung tâm: tự động làm mới kiểm định **`P3`**, cập nhật toàn bộ biểu đồ **`P4, P6, P7, P8`** theo dữ liệu mới nhất, đồng thời cho phép kỹ sư theo dõi cảnh báo **`Drift (>2.5σ)`**, bấm **`Retrain VAR`** hoặc **`Reset về 2024`** bất cứ lúc nào.
-> - Trên từng nút của cả 2 sơ đồ nhóm đã gắn sẵn phần **`Explain`** và link **`Verified Source`** trỏ thẳng tới từng dòng code trên GitHub để tiện đối chiếu trong phần hỏi đáp ngay sau đây."
-
----
-
-## Slide 11 (~0.5 phút): Lời Cảm Ơn & Kết Thúc (Sẵn Sàng Phản Biện)
-> 👤 **Thành viên trình bày:** **Lưu Phúc Bảo** *(cùng cả 7 thành viên đứng lên sẵn sàng trả lời phản biện theo 3 Trụ cột hiển thị trên Slide 11)*.
-
-### 🖥️ Thông tin hiển thị trên Slide 11
+### 🖥️ Thông tin hiển thị trên Slide 10
 * Lời cảm ơn chính của Nhóm 8 và 3 khối phân công theo **3 Trụ cột** (*Dữ liệu P1–P2*, *Mô hình P3–P5*, *Trực quan P6–P8*) để Thầy dễ gọi tên từng thành viên khi hỏi phản biện.
 
 ### 🎙️ Lời thoại kết bài (Script)
-> "Như vậy, từ dữ liệu thô đa nguồn đến quyết định lúc 9:00 sáng của anh Minh là một vòng khép kín minh bạch, có kiểm toán và có thể truy vết tới từng dòng mã nguồn ngay trên sơ đồ này.
+> "Như vậy, từ dữ liệu thô đa nguồn đến ba quyết định lúc 9:00 sáng của anh Minh là một vòng khép kín minh bạch, có kiểm toán và có cơ sở định lượng rõ ràng.
 >
-> Em và các thành viên Nhóm 8 xin chân thành cảm ơn Thầy và các bạn đã lắng nghe, và xin sẵn sàng trả lời các câu hỏi phản biện chuyên sâu từ Thầy ạ!"
+> Em và các thành viên Nhóm 8 xin chân thành cảm ơn Thầy và các bạn đã lắng nghe bài thuyết trình, và xin sẵn sàng bước vào phần phản biện chuyên sâu từ Thầy ạ!"
+
+---
+
+## Slide 11 (Mở Đầu Phản Biện | ~2.0–2.5 phút): Mạch Kiến Trúc Hệ Thống & Luồng Hoạt Động 2 Chế Độ (Sơ Đồ Tương Tác HTML)
+> 👤 **Thành viên phụ trách trình bày:** **Lưu Phúc Bảo** *(dùng ngay đầu phần phản biện trước khi Thầy đặt câu hỏi chi tiết; rê chuột đi qua từng nút để thuyết minh trực tiếp ý nghĩa từng khối, **không cần bấm mở thẻ `Explain`** — chỉ mở `Explain` hoặc `Verified Source` GitHub khi Thầy yêu cầu đối chiếu sâu vào một nút cụ thể)*.  
+> 🖥️ **Bộ 2 sơ đồ liên kết chéo:** `it5425-project-flow.html` *(Chế độ 1: Batch 2015–2024 — 12 nút)* $\leftrightarrow$ `it5425-lambda-live.html` *(Chế độ 2: Lambda Live 2025–2026 — 10 nút)*
+
+### 🖥️ Thao Tác Nhanh Trên Màn Hình (Không Mở Panel `Explain`)
+* Bấm link trên Slide 11 để mở **Chế độ 1 (`Batch 2015–2024`)**, giữ luồng chạy và đưa con trỏ đi lần lượt qua từng nút trên 3 làn (Làn 1 $\to$ Làn 2 $\to$ Làn 3).
+* Bấm trực tiếp nút **`Mở Lambda Live`** (góc trên bên phải) để chuyển sang **Chế độ 2 (`Lambda Live 2025–2026`)**, tiếp tục chỉ rõ vai trò từng nút xoay quanh **`P1 · Live Sandbox`**, sau đó mời Thầy đặt câu hỏi phản biện.
+
+### 🎙️ Lời Thoại Mở Đầu Phản Biện — Giải Thích Cụ Thể Từng Nút (Script)
+
+#### Mở ý chuyển vào Phản biện
+> "Dạ, để bước vào phần phản biện, trước đó em xin phép nói nhanh về **mạch kiến trúc hệ thống của nhóm** qua bộ 2 sơ đồ luồng tương tác này, để Thầy có bức tranh tổng thể về vai trò từng khối và cách dữ liệu chảy giữa các phân hệ ạ."
+
+#### 1. Chế độ 1 — Batch Baseline (`2015–2024`) *(~1.25 phút — đi đủ 12 nút theo 3 làn)*
+* `[Thao tác]: Mở it5425-project-flow.html, di chuột lần lượt qua từng nút trên Làn 1 → Làn 2 → Làn 3 (không bấm mở Explain).`
+> "Trước hết là **Chế độ 1 — `Batch Baseline (2015–2024)`**, đây là luồng nền đóng băng bất biến 10 năm dùng cho toàn bộ số liệu trong Báo cáo LaTeX, chia làm 3 làn tương ứng với 3 Trụ cột:
+>
+> **Ở Làn 1 — Trụ cột Dữ liệu Batch (`P1–P2`):**
+> - **`Nguồn Dữ Liệu`:** điểm đầu vào kéo 11 chỉ số vĩ mô–thị trường cùng 5 mã Bluechips trụ cột HOSE từ 4 nguồn mở (`vnstock`, `yfinance`, `FRED` và `GSO/SBV`).
+> - **`P1 · Bronze–Silver`:** lưu nguyên bản CSV thô ở tầng Bronze để kiểm toán, rồi làm sạch sang Silver — xử lý phiên dầu WTI âm lịch sử về mức sàn `+0.01 USD`, đồng bộ lịch giao dịch VN–Mỹ bằng `forward-fill` để tuyệt đối không nhìn trước tương lai, và nén Parquet theo năm.
+> - **`P1 · Gold Batch`:** kho nền bất biến `financial_macro.duckdb` tổ chức theo Star Schema, dùng `ASOF JOIN` ghép số liệu vĩ mô đúng ngày công bố thực tế và mở cho các phần sau đọc qua `DataLoader` (`read_only` + Zero-copy Arrow).
+> - **`P2 · Quản Trị`:** trạm kiểm toán chất lượng chạy 7 hợp đồng **Pandera** (`100% Pass`, `0% Null`) và bộ lọc **Rolling Hampel (`3×MAD`)**, tuân thủ nguyên tắc gắn cờ `outlier_flag` thay vì xóa cú sốc lịch sử.
+> - **`P8 · Quản Trị`:** giao diện kỹ thuật Tab 5–6 hiển thị Data Health và ma trận kiểm định; ở chế độ Batch nút này **khóa chỉ đọc**, tự ẩn hết thao tác kéo API hay Retrain để bảo vệ kho 2015–2024.
+>
+> **Xuống Làn 2 — Trụ cột Kinh tế lượng (`P3–P5`), tất cả đều tính sẵn và ghi ngược kết quả vào Gold:**
+> - **`P4 · STL & Chow`:** đọc chuỗi từ Gold để phân rã **Robust STL** thành Xu thế – Mùa vụ – Nhiễu và chạy **33 kiểm định điểm gãy Chow Test**, ghi bảng `fact_decomposition` và `fact_chow_test` phục vụ Tab 2.
+> - **`P3 · Tính Dừng`:** biến đổi chuỗi giá thành lợi suất/sai phân dừng $I(0)$ và kiểm định chéo **ADF & KPSS** kèm dải Bartlett, ghi bảng `p3_*` để chặn hồi quy giả mạo trước khi bàn giao cho mô hình.
+> - **`P5 · VAR / VARX`:** nhận chuỗi dừng $I(0)$ từ P3 để ước lượng đồng bộ 3 cấu hình VAR/VARX ngày (6 biến) và tháng (11 biến), tính sẵn nhân quả **Granger**, phản ứng xung **IRF**, phân rã rủi ro **FEVD** và **Fan Chart**, rồi ghi ngược các bảng `fact_var_*` vào Gold.
+>
+> **Cuối cùng ở Làn 3 — Trụ cột Trực quan & Web (`P6–P8`):**
+> - **`P6 · Market EDA`:** đọc OHLCV và sự kiện từ Gold để dựng biểu đồ nến, Base-100/Excess Return, Market/FX Beta, tương quan lăn 60 phiên và Violin cho Tab 1.
+> - **`P7 · What-if Sim`:** nhận sẵn ma trận IRF, FEVD và Granger từ P5 để chạy động cơ giả lập **What-if dưới `35ms`** ngay trên RAM, kèm mạng lưới rủi ro PyVis và dòng phương sai Sankey cho Tab 4.
+> - **`P8 · Nghiệp Vụ`:** màn hình hội tụ 4 thẻ Executive KPI và 4 Tab kể chuyện của anh Minh, có Caching đa tầng + SQL Pushdown và tách biệt Dual-Mode để ẩn toàn bộ nút kỹ thuật.
+> - Và nút **`Mở Lambda Live`** ở góc trên bên phải là cầu nối chuyển thẳng sang Chế độ 2."
+
+#### 2. Chế độ 2 — Lambda Live (`2025–2026`) *(~1.0 phút — đi đủ 10 nút xoay quanh Live Sandbox)*
+* `[Thao tác]: Nhấn nút "Mở Lambda Live" để chuyển sang it5425-lambda-live.html, tiếp tục chỉ lần lượt từng nút (không bấm mở Explain).`
+> "Sang **Chế độ 2 — `Lambda Live (2025–2026)`**, đây chính là luồng vận hành thực tế phục vụ dữ liệu sáng `24/11/2026` trong câu chuyện anh Minh vừa rồi:
+>
+> **Ở Làn 1 — Speed Layer (`2025–2026`):**
+> - **`API & Replay Buffer`:** kéo dữ liệu vi sai `2025–2026` từ `vnstock`/`yfinance` theo mốc *High-Water Mark* tách riêng múi giờ VN–Mỹ, đồng thời lưu vào `stream_replay_buffer.parquet` để tua phát lại theo ngày hoặc dự phòng mất mạng.
+> - **`P1 · Gold Batch`:** kho gốc `2015–2024` vẫn đứng bất biến làm nguồn nhân bản sang Live và làm điểm khôi phục tức thì khi bấm Reset *(bấm nút này cũng quay lại sơ đồ Chế độ 1)*.
+> - **`P1 · Live Sandbox`:** đây là **kho trung tâm** (`financial_macro_live.duckdb`) nhận bản clone từ Gold Batch cộng thêm delta từ API, tự làm sạch đường nhanh (như xử lý chia tách cổ phiếu `VCB 03/03/2025`) và cấp dữ liệu `2015–2026` cho toàn bộ hệ thống mà **tuyệt đối không ghi đè kho gốc**.
+> - **`P3 · Tính Dừng`:** tự động làm mới (*Auto-refresh*) kiểm định ADF/KPSS ngay trên Live DB mỗi khi nạp phiên mới để cập nhật `nobs` ở Tab 6 và giữ đầu vào $I(0)$ sạch.
+> - **`P8 · Quản Trị`:** bảng điều khiển vòng đời Lambda trên Tab 5–6 giúp kỹ sư theo dõi Watermark, cảnh báo **Drift `>2.5σ`** (như `FPT`, `VCB`), tua ngày nạp luồng, bấm **`Retrain VAR`** trực tiếp trên Live DB hoặc **`Reset Sandbox về 2024`**.
+>
+> **Ở Làn 2 — Kinh tế lượng bản Live:**
+> - **`P4 · STL & Chow`:** đọc chuỗi mở rộng từ Live Sandbox (chỉ đọc) để hiển thị phân rã STL và 33 điểm gãy Chow trên Tab 2.
+> - **`P5 · VAR / VARX`:** khi kỹ sư bấm **`Retrain VAR`** ở Tab 5, khối này nhận chuỗi dừng mới từ `P3` để tái huấn luyện cả 3 hệ VAR/VARX trên dữ liệu `2015–2026` và ghi ngược `fact_var_*` mới vào Live DB (sinh ra Fan Chart 12 phiên, 16 cạnh Granger và FEVD `~41.8%` vĩ mô).
+>
+> **Và Làn 3 — Web bản Live:**
+> - **`P6 · Market EDA`**, **`P7 · What-if Sim`** và **`P8 · Nghiệp Vụ`** lúc này đều đọc thẳng từ `Live Sandbox` và ma trận sau Retrain — làm mới cache tự động theo `db_mtime` để hiển thị trọn vẹn 4 thẻ KPI sáng `24/11/2026`, nến tuần `FPT` và kịch bản What-if `-7.36%` cho anh Minh.
+>
+> Trên từng nút bọn em cũng đã gắn sẵn thẻ `Explain` và link `Verified Source` trỏ thẳng tới từng dòng code trên GitHub; nếu trong phần hỏi đáp Thầy muốn kiểm tra sâu vào bất kỳ khối nào, em có thể bấm mở ngay lập tức. Em xin mời Thầy đặt câu hỏi phản biện cho nhóm ạ!"
 
 ---
 ---
@@ -356,7 +365,7 @@
 
 > **Hướng dẫn sử dụng:** Khi TS. Nguyễn Văn Sơn chuyển sang phần hỏi đáp kỹ thuật và chấm điểm từng cá nhân, thành viên phụ trách phần nào sẽ trực tiếp đứng lên bảo vệ phần đó (Lưu Phúc Bảo điều phối và hỗ trợ bọc lót kiến trúc tổng thể). Toàn bộ thông số, tên hàm, tên bảng và kết quả dưới đây đã được đối chiếu trực tiếp với mã nguồn (`src/`), báo cáo (`BaoCao.tex`) và CSDL `financial_macro.duckdb` / `financial_macro_live.duckdb`.
 
-* **Note trong `Slide 2` – `Slide 9` (Phần anh Minh) vs. `Slide 10` (Sơ đồ Luồng HTML):** Cố ý loại bỏ hoàn toàn mốc kỹ thuật `31/12/2024` khỏi phần kể chuyện nghiệp vụ của anh Minh (`Slide 2 – 9`) để giữ trải nghiệm tự nhiên 100%; toàn bộ cơ chế tách tầng `Batch 2015–2024` vs. `Speed 2025–2026` được trình bày trực quan ở **Slide 10 (Sơ đồ Luồng Tương Tác HTML)** và chi tiết sâu ở **Mục 2 (Câu 1)** dưới đây.
+* **Note trong `Slide 2` – `Slide 9` (Phần anh Minh) vs. `Slide 11` (Mở đầu Phản biện — Sơ đồ Luồng HTML):** Cố ý loại bỏ hoàn toàn mốc kỹ thuật `31/12/2024` khỏi phần kể chuyện nghiệp vụ của anh Minh (`Slide 2 – 9`) để giữ trải nghiệm tự nhiên 100%; toàn bộ cơ chế tách tầng `Batch 2015–2024` vs. `Speed 2025–2026` được trình bày trực quan ngay đầu phần phản biện ở **Slide 11 (Sơ đồ Luồng Tương Tác HTML)** và chi tiết sâu ở **Mục 2 (Câu 1)** dưới đây.
 
 ---
 
@@ -482,6 +491,6 @@
 
 1. **Chạy kiểm tra trước ứng dụng:** `python -m streamlit run src/08_web_dashboard/app.py` (đảm bảo ở chế độ **Lambda Live** đang hiển thị phiên chốt mới nhất `23/11/2026` cho cả VN & Mỹ: VN-Index `1,697.14`, S&P 500 `7,237.17 (+4.73%)`, cảnh báo `FPT -16.79% / 30 phiên`).
 2. **Mở sẵn 2 Tab dự phòng trên trình duyệt:**
-   * Tab trình duyệt 1: Giao diện Slide thuyết trình (`Slide 1–9` câu chuyện anh Minh + `Slide 10` gắn link Sơ đồ Luồng HTML + `Slide 11` Cảm ơn & Q&A).
-   * Tab trình duyệt 2: Sơ đồ Luồng Hoạt Động Tương Tác (`it5425-project-flow.html`) đang bật chế độ `Live` và Web Dashboard chạy sẵn tại Tab 1 và Tab 4 (sẵn sàng chuyển sang Tab 5 & Tab 6 ở `Quản trị Kỹ thuật` khi Thầy yêu cầu kiểm tra).
-3. **Giữ nhịp ~22 phút:** Hồi 1 (`7.5 phút` + `1.5 phút` mở đầu = `9 phút`), Hồi 2 (`5.5 phút`), Hồi 3 (`5.5 phút`), Slide 10 Sơ đồ Luồng (`~2.5 phút`); dừng đúng 2 giây ở những con số trọng tâm (`FPT 45,000đ / -49.1%`, `VIC +103.4%`, `USD/VND F=25.53`, `~39% rủi ro quốc tế / ~42% vĩ mô`, `-7.36% kịch bản Fed + tỷ giá khả thi`) để tạo sức nặng thuyết phục!
+   * Tab trình duyệt 1: Giao diện Slide thuyết trình (`Slide 1–9` câu chuyện anh Minh + `Slide 10` Cảm ơn & Kết thúc + `Slide 11` Mở đầu Phản biện gắn link Sơ đồ Luồng HTML).
+   * Tab trình duyệt 2: Sơ đồ Luồng Hoạt Động Tương Tác (`it5425-project-flow.html`) đang bật sẵn và Web Dashboard chạy sẵn tại Tab 1 và Tab 4 (sẵn sàng chuyển sang Tab 5 & Tab 6 ở `Quản trị Kỹ thuật` khi Thầy yêu cầu kiểm tra).
+3. **Giữ nhịp ~20 phút thuyết trình (+ ~2.0–2.5 phút Slide 11 đầu phần Phản biện):** Hồi 1 (`7.5 phút` + `1.5 phút` mở đầu = `9 phút`), Hồi 2 (`5.5 phút`), Hồi 3 (`5.5 phút`), Slide 10 Cảm ơn (`~0.5 phút`); dừng đúng 2 giây ở những con số trọng tâm (`FPT 45,000đ / -49.1%`, `VIC +103.4%`, `USD/VND F=25.53`, `~39% rủi ro quốc tế / ~42% vĩ mô`, `-7.36% kịch bản Fed + tỷ giá khả thi`) để tạo sức nặng thuyết phục!

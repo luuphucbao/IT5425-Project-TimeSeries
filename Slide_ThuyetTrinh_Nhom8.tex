@@ -188,13 +188,13 @@
     grid style={dashed, borderSoft}
   ]
     \addplot[fill=navyMain!70!white, draw=none] coordinates {
-      (34,{L. Phúc Bảo (P1,P6)})
-      (11,{N. Hữu Dũng (P8)})
-      (11,{T. Quang Huy (P7)})
-      (11,{Đ. Hồng Đức (P5)})
-      (11,{N. Minh Tuấn (P4)})
-      (11,{V. Hoàng Dương (P3)})
-      (11,{N. Thành Long (P2)})
+      (28,{L. Phúc Bảo (P1,P6)})
+      (12,{N. Hữu Dũng (P8)})
+      (12,{T. Quang Huy (P7)})
+      (12,{Đ. Hồng Đức (P5)})
+      (12,{N. Minh Tuấn (P4)})
+      (12,{V. Hoàng Dương (P3)})
+      (12,{N. Thành Long (P2)})
     };
   \end{axis}
   \end{tikzpicture}
@@ -278,17 +278,6 @@
   \end{itemize}
   }
 \end{columns}
-\end{frame}
-
-% ==============================================================================
-% SLIDE 4B [NÓI THÊM]: GIẢI MÃ VIC
-% ==============================================================================
-\begin{frame}{[Nói thêm] Giải mã VIC: Từ đáy gánh vốn VinFast đến nhịp bứt tốc BĐS \& xe điện}
-\begin{center}
-  \imgslot{anh_4b1.png}{\textwidth}{6.2cm}{Ảnh 4B-1 — Nến tuần VIC 5 năm (OHLCV + Volume)}{Sidebar \texttt{5Y} $\to$ Tab 1 \texttt{OHLCV} $\to$ \texttt{VIC}, nến \texttt{Tuần (W)}, tick \texttt{SMA}}
-  \vspace{-4pt}
-  {\scriptsize\textcolor{neutral}{\textbf{Hình 4B-1:} Nến tuần \texttt{VIC} 5 năm (OHLCV + Volume) --- Giai đoạn trũng gánh vốn VinFast (2022--2024) và nhịp bứt phá (2025--2026)}}
-\end{center}
 \end{frame}
 
 % ==============================================================================
@@ -472,9 +461,53 @@
 \end{frame}
 
 % ==============================================================================
-% SLIDE 10: SƠ ĐỒ LUỒNG HOẠT ĐỘNG TƯƠNG TÁC 2 CHẾ ĐỘ (BATCH & LAMBDA LIVE)
+% SLIDE 10: LỜI CẢM ƠN & KẾT THÚC (SẴN SÀNG PHẢN BIỆN)
 % ==============================================================================
-\begin{frame}{Tổng Quan Kiến Trúc \& Luồng Hoạt Động 2 Chế Độ (Tương Tác HTML)}
+\begin{frame}{Trân Trọng Cảm Ơn \& Phản Biện Chuyên Sâu}
+\begin{center}
+  {\Large\bfseries\textcolor{navyMain}{Nhóm 8 xin chân thành cảm ơn Thầy và các bạn đã lắng nghe!}}\\[6pt]
+  {\small\textcolor{neutral}{Sẵn sàng lắng nghe câu hỏi phản biện kỹ thuật \& kinh tế lượng theo 3 trụ cột:}}
+\end{center}
+\vspace{6pt}
+\begin{columns}[T]
+  \column{0.31\textwidth}
+  \begin{block}{Trụ cột I: Dữ liệu}
+    {\footnotesize
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item \textbf{P1 (Bảo):} Kiến trúc Lambda, \texttt{ASOF JOIN}, xử lý lỗi API.
+      \item \textbf{P2 (Long):} DAMA, Pandera 7 schemas, Hampel Filter.
+    \end{itemize}
+    }
+  \end{block}
+
+  \column{0.31\textwidth}
+  \begin{block}{Trụ cột II: Mô hình}
+    {\footnotesize
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item \textbf{P3 (Dương):} ADF vs KPSS, Bartlett.
+      \item \textbf{P4 (Tuấn):} Robust STL, Chow test.
+      \item \textbf{P5 (Đức):} VAR/VARX, FEVD, Fan Chart.
+    \end{itemize}
+    }
+  \end{block}
+
+  \column{0.31\textwidth}
+  \begin{block}{Trụ cột III: Trực quan}
+    {\footnotesize
+    \begin{itemize}\setlength{\itemsep}{3pt}
+      \item \textbf{P6 (Bảo):} Market/FX Beta, Tương quan lăn, Violin.
+      \item \textbf{P7 (Huy):} What-if $<$35ms, PyVis, Sankey.
+      \item \textbf{P8 (Dũng):} Dual-Mode Web, Caching.
+    \end{itemize}
+    }
+  \end{block}
+\end{columns}
+\end{frame}
+
+% ==============================================================================
+% SLIDE 11 (MỞ ĐẦU PHẢN BIỆN): MẠCH KIẾN TRÚC & LUỒNG HOẠT ĐỘNG 2 CHẾ ĐỘ (HTML)
+% ==============================================================================
+\begin{frame}{[Phản Biện] Mạch Kiến Trúc \& Luồng Hoạt Động 2 Chế Độ (HTML)}
 \begin{center}
   \begin{tikzpicture}
     \node[
@@ -486,8 +519,8 @@
       inner sep=4pt,
       align=center
     ] {
-      {\small\bfseries\textcolor{navyMain}{Demo Trực Tiếp: Bộ 2 Sơ Đồ Luồng Tương Tác Liên Kết Chéo (Archify HTML)}}\\[2pt]
-      {\scriptsize\textcolor{neutral}{Mỗi nút gắn sẵn thẻ \texttt{Explain} (3 ý) và link \texttt{Verified Source} trỏ thẳng tới từng dòng mã nguồn trên GitHub:}}\\[4pt]
+      {\small\bfseries\textcolor{navyMain}{Mở Đầu Phản Biện: Bộ 2 Sơ Đồ Luồng Tương Tác Liên Kết Chéo (Archify HTML)}}\\[2pt]
+      {\scriptsize\textcolor{neutral}{Rê chuột qua từng nút để trình bày mạch hệ thống; gắn sẵn \texttt{Explain} \& \texttt{Verified Source} GitHub khi cần đối chiếu sâu:}}\\[4pt]
       \href{run:.archify/workflow-it5425-project-flow-20261202-090600/it5425-project-flow.html}{%
         \fcolorbox{positive}{positive!10!white}{%
           \parbox{0.90\textwidth}{\centering\scriptsize\ttfamily\bfseries\color{positive}%
@@ -529,50 +562,6 @@
     \end{itemize}
     }
   \end{exampleblock}
-\end{columns}
-\end{frame}
-
-% ==============================================================================
-% SLIDE 11: LỜI CẢM ƠN & PHẢN BIỆN CHUYÊN SÂU
-% ==============================================================================
-\begin{frame}{Trân Trọng Cảm Ơn \& Phản Biện Chuyên Sâu}
-\begin{center}
-  {\Large\bfseries\textcolor{navyMain}{Nhóm 8 xin chân thành cảm ơn Thầy và các bạn đã lắng nghe!}}\\[6pt]
-  {\small\textcolor{neutral}{Sẵn sàng lắng nghe câu hỏi phản biện kỹ thuật \& kinh tế lượng theo 3 trụ cột:}}
-\end{center}
-\vspace{6pt}
-\begin{columns}[T]
-  \column{0.31\textwidth}
-  \begin{block}{Trụ cột I: Dữ liệu}
-    {\footnotesize
-    \begin{itemize}\setlength{\itemsep}{3pt}
-      \item \textbf{P1 (Bảo):} Kiến trúc Lambda, \texttt{ASOF JOIN}, xử lý lỗi API.
-      \item \textbf{P2 (Long):} DAMA, Pandera 7 schemas, Hampel Filter.
-    \end{itemize}
-    }
-  \end{block}
-
-  \column{0.31\textwidth}
-  \begin{block}{Trụ cột II: Mô hình}
-    {\footnotesize
-    \begin{itemize}\setlength{\itemsep}{3pt}
-      \item \textbf{P3 (Dương):} ADF vs KPSS, Bartlett.
-      \item \textbf{P4 (Tuấn):} Robust STL, Chow test.
-      \item \textbf{P5 (Đức):} VAR/VARX, FEVD, Fan Chart.
-    \end{itemize}
-    }
-  \end{block}
-
-  \column{0.31\textwidth}
-  \begin{block}{Trụ cột III: Trực quan}
-    {\footnotesize
-    \begin{itemize}\setlength{\itemsep}{3pt}
-      \item \textbf{P6 (Bảo):} Market/FX Beta, Tương quan lăn, Violin.
-      \item \textbf{P7 (Huy):} What-if $<$35ms, PyVis, Sankey.
-      \item \textbf{P8 (Dũng):} Dual-Mode Web, Caching.
-    \end{itemize}
-    }
-  \end{block}
 \end{columns}
 \end{frame}
 
