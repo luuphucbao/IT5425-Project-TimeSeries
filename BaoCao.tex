@@ -263,25 +263,32 @@ Em xây dựng pipeline tự động đọc dữ liệu Gold, tính biến đổ
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 5.)}
 
 \subsection{Trần Quang Huy --- 20235112: Phần 7 (What-if Engine \& Mạng lưới Rủi ro)}
-Trong đồ án, em phụ trách Phần 7: biến kết quả mô hình VAR của Phần 5 thành công cụ giả lập kịch bản ``Nếu \ldots{} thì sao'' trên Tab~4 của Web Dashboard, kèm mạng lưới lan truyền rủi ro và sơ đồ dòng phân rã phương sai. Trước khi nhóm thống nhất dùng khung mã nguồn chung, em đã xây dựng một phiên bản độc lập của phân hệ; các giải pháp chính của phiên bản đó (giải hệ tam giác cho nhiều cú sốc, thời gian hấp thụ, cảnh báo cú sốc ngoài vùng dữ liệu) được em đưa vào khung chung như mô tả dưới đây.
+Phần 7 trả lời câu hỏi mà một nhà quản lý quỹ thực sự cần trước giờ họp: \textit{``Nếu Fed tăng lãi suất và đồng USD mạnh lên, VN-Index sẽ đi về đâu trong 12 tháng tới?''}. Trên Tab~4, chỉ cần kéo thanh trượt là có ngay quỹ đạo dự báo, thời gian thị trường hấp thụ cú sốc, mạng lưới lan truyền rủi ro và dòng phân rã phương sai. Em không ước lượng lại mô hình mà tận dụng ma trận phản ứng xung Phần 5 đã lưu sẵn, nên mỗi kịch bản chỉ tốn một phép nhân ma trận.
 
-\subsubsection*{1. Động cơ giả lập What-if}
-Động cơ trong \texttt{whatif\_\allowbreak engine.py} dùng sẵn ma trận phản ứng xung trực giao $\boldsymbol{\Theta}_h$ trong bảng \texttt{fact\_\allowbreak irf}, nên mỗi lần kéo thanh trượt chỉ cần một phép nhân ma trận, không phải ước lượng lại mô hình (khoảng 1,5~ms cho phần tính toán). Các vấn đề kỹ thuật chính đã xử lý:
-\begin{itemize}
-    \item \textit{Sai đơn vị khi quy đổi cú sốc:} Bản khung ban đầu chỉ chia cho 100 khi giá trị lớn hơn 1, nên các mức $0{,}5\%$, $1\%$, $-1\%$ bị hiểu thành $50\%$, $100\%$, $-100\%$ (riêng $-1\%$ dẫn tới $\ln 0$). Em thống nhất quy đổi $\ln(1 + x/100)$ cho mọi biến dạng log-return và lấy danh sách các biến này trực tiếp từ cấu hình Phần 5 để hai phần không lệch nhau; nhờ vậy CPI, INDPRO, VN\_CPI cũng được tính đúng theo \%.
-    \item \textit{Nhiều cú sốc cùng lúc:} Cộng đơn thuần từng cú sốc làm biến đứng sau trong thứ tự Cholesky lệch khỏi giá trị người dùng chọn, vì nó nhận thêm phần lan truyền từ biến đứng trước ngay kỳ đầu. Em giải hệ tam giác $\boldsymbol{\Theta}_0[S,S]\,\boldsymbol{\varepsilon}_S = \mathbf{d}_S$ để mỗi thanh trượt giữ đúng con số đã kéo.
-    \item \textit{Lỗi bị che giấu và kịch bản thiếu cú sốc:} Bỏ khối \texttt{except Exception: continue} vốn âm thầm bỏ qua cú sốc lỗi; giữ lại các cú sốc của kịch bản mẫu không có thanh trượt riêng (ví dụ S\&P 500 $-20\%$ của kịch bản Covid-19); giới hạn kỳ hạn mô phỏng tối đa 12 tháng, đúng với bảng IRF và dự báo.
-    \item \textit{Giới hạn của mô hình tuyến tính:} Thêm cảnh báo khi cú sốc vượt 3 lần độ lệch chuẩn phần dư một tháng $\sqrt{(\boldsymbol{\Sigma}_u)_{jj}}$ (ví dụ FEDFUNDS $+1$ điểm \% gấp khoảng 10,4 lần), để người dùng không đọc con số ở vùng cực đoan như một dự báo.
-\end{itemize}
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+{\Large\textbf{$\sim$1,5 ms}} & {\Large\textbf{10,4 lần}} & {\Large\textbf{19/110}} & {\Large\textbf{42}} \\
+tính xong một kịch bản & cú sốc Fed $+1$ điểm \% so với mức bất ngờ thường gặp: hệ thống tự cảnh báo & đường dẫn rủi ro có ý nghĩa ($p \le 0{,}05$) & hàm kiểm thử tự động \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-\subsubsection*{2. Trực quan hóa trên Tab 4}
-\begin{itemize}
-    \item \textit{Bố cục và chỉ số đọc nhanh:} Đưa bảng điều khiển cú sốc vào ngay trong Tab~4 thay vì thanh bên dùng chung cho mọi tab; thay các thẻ KPI bằng tác động cuối kỳ, lệch mạnh nhất, thời gian hấp thụ cú sốc và mức dự báo; ghi ``Kịch bản tùy chỉnh'' khi người dùng tự chỉnh thanh trượt và ghi đúng đơn vị VND/USD cho tỷ giá.
-    \item \textit{Mạng lưới Granger bằng PyVis:} Căn lại đồ thị khi mở tab con đang ẩn, nhúng thư viện vào HTML để chạy được không cần mạng, lấy màu cạnh theo dấu tổng IRF các kỳ trễ và lọc theo ngưỡng $p$ (từ 110 cặp còn 19 cạnh ở $p \le 0{,}05$) để tránh hiện tượng ``mớ bòng bong''.
-    \item \textit{Sơ đồ Sankey FEVD:} Tách nút nguồn và nút đích để các biến vừa là nguồn vừa là đích (VN-Index, S\&P 500, USD/VND) không còn tạo vòng lặp trên sơ đồ.
-    \item \textit{Hiệu năng:} Lưu đệm biểu đồ đối chiếu kịch bản và HTML mạng lưới vì chúng không phụ thuộc thanh trượt, tránh mất khoảng 350~ms và 70~ms mỗi lần trang chạy lại.
-\end{itemize}
-Sản phẩm bàn giao gồm các module trong \texttt{src/07\_\allowbreak scenario\_\allowbreak sim\_\allowbreak viz/}, component \texttt{Scenario\allowbreak Simulator\allowbreak Component} cho Tab~4, 5 hình xuất bằng \texttt{export\_\allowbreak figures.py}, tài liệu bàn giao \texttt{deliverables/\allowbreak docs/\allowbreak 07\_\allowbreak p07/\allowbreak README.md} và bộ kiểm thử \texttt{tests/\allowbreak test\_\allowbreak simulation.py} (42 hàm kiểm thử, gồm kiểm thử giao diện Tab~4 trên CSDL Gold giả lập). Kết quả thực nghiệm chi tiết được trình bày ở chương Phần 7.
+\subsubsection*{Điểm nhấn 1: Cú sốc 1\% suýt thành 100\%}
+Khi rà soát khung mã nguồn chung, em phát hiện một dòng quy đổi khiến kéo DXY lên $+1\%$ lại cho tác động lớn hơn cả $+10\%$, còn $-1\%$ làm phép tính ra âm vô cùng. Em sửa tận gốc cho mọi biến và khóa lại bằng kiểm thử để lỗi không quay lại.
+
+\subsubsection*{Điểm nhấn 2: Hai thanh trượt kéo cùng lúc không còn ``cãi nhau''}
+Cộng các cú sốc lại với nhau tưởng là hiển nhiên, nhưng lại sai: thanh trượt thứ hai không còn đúng con số người dùng đã chọn. Em thay phép cộng bằng việc giải một hệ phương trình tam giác nhỏ, để mỗi con số trên màn hình đúng là con số người dùng đặt.
+
+\subsubsection*{Điểm nhấn 3: Mô hình biết khi nào không nên tin chính mình}
+Kịch bản ``Fed diều hâu'' cho VN-Index giảm $25{,}77\%$, một con số rất dễ gây sốc. Tab~4 không đưa con số đó ra như một dự báo mà tự bật cảnh báo, vì cú sốc Fed $+1$ điểm \% dồn vào một tháng lớn gấp 10,4 lần mức bất ngờ thường gặp.
+
+\subsubsection*{Điểm nhấn 4: Nghịch lý S\&P 500}
+Trên mạng lưới rủi ro, S\&P 500 không có mũi tên nào chỉ tới VN-Index. Nhưng trên sơ đồ Sankey, nó lại là nguồn bên ngoài lớn nhất, chiếm 20\% biến động dự báo của VN-Index sau 12 tháng. Hai biểu đồ không mâu thuẫn nhau, và lời giải nằm ở cách mỗi phương pháp nhìn vào thời gian.
+
+Phía sau giao diện là bộ kiểm thử 42 hàm (gồm kiểm thử Tab~4 trên CSDL Gold giả lập) và phần lưu đệm giúp mỗi lần kéo thanh trượt bớt khoảng 350~ms vẽ lại. Sản phẩm bàn giao gồm các module \texttt{src/07\_\allowbreak scenario\_\allowbreak sim\_\allowbreak viz/}, component Tab~4, 5 hình cho báo cáo, tài liệu bàn giao và bộ kiểm thử \texttt{tests/\allowbreak test\_\allowbreak simulation.py}; chi tiết tại Chương~8 (Bảng~\ref{tab:p07_scenarios}, Hình~\ref{fig:p07_whatif} và Hình~\ref{fig:p07_graph_sankey}).
 
 \subsection{Nguyễn Hữu Dũng --- 20235052: Phần 8 (Central Dashboard \& Storytelling)}
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 8.)}
