@@ -235,26 +235,43 @@ Sản phẩm bàn giao gồm 6 module trực quan hóa trong \texttt{src/06\_mar
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 2.)}
 
 \subsection{Vũ Hoàng Dương --- 202416175: Phần 3 (Biến đổi \& Chẩn đoán Dừng)}
-Trong đồ án, em trực tiếp phụ trách Phần 3, xây dựng quy trình biến đổi dữ liệu và kiểm định tính dừng trước khi đưa các chuỗi vĩ mô -- tài chính vào mô hình VAR/VARX ở Phần 5. Phân hệ được triển khai tại \texttt{src/03\_\allowbreak stationarity/}, hỗ trợ 11 chỉ số gồm 6 chuỗi ngày và 5 chuỗi tháng trên tập nền 2015--2024. Những đóng góp quan trọng nhất của em gồm:
+Em phụ trách khâu chọn và kiểm tra dữ liệu đầu vào cho mô hình VAR/VARX ở Phần 5. Nếu hai chỉ số cùng tăng trong nhiều năm, mô hình có thể thấy chúng liên hệ chặt chẽ dù cả hai chỉ đang đi theo xu hướng riêng. Để giảm rủi ro đó, em xây dựng quy trình thử các cách biến đổi, chạy kiểm định và ghi lại lựa chọn cho từng chỉ số. Trên dữ liệu 2015--2024, em kiểm tra \textbf{32 phương án cho 11 chỉ số} và chọn được chuỗi để bàn giao cho \textbf{10 trong số 11 chỉ số}. Hình~\ref{fig:p03_contribution_before_after} cho thấy dữ liệu thay đổi ra sao qua hai ví dụ.
 
-\subsubsection*{1. Xây dựng chính sách biến đổi và kiểm định chéo ADF--KPSS}
-Em cài đặt các phép biến đổi logarit, sai phân thường và sai phân logarit bậc 1, bậc 2; lựa chọn theo bản chất kinh tế của từng biến thay vì áp dụng chung một công thức. Các chuỗi giá, tỷ giá và chỉ số dương sử dụng sai phân logarit khi đạt kiểm định; các chuỗi lãi suất sử dụng sai phân theo đơn vị gốc để giữ ý nghĩa thay đổi điểm phần trăm. Những trường hợp cần xử lý riêng gồm:
-\begin{itemize}
-    \item \textit{\texttt{CPI} và \texttt{INDPRO}:} Bổ sung ứng viên sai phân logarit bậc 2 cho \texttt{CPI}; ưu tiên tốc độ tăng trưởng \texttt{log\_diff\_value} cho \texttt{INDPRO} khi đã đạt kiểm định, tránh chọn mức chỉ số gốc chỉ vì ADF cho kết quả thuận lợi.
-    \item \textit{\texttt{OIL\_WTI}:} Kế thừa giá đã được Phần 1 cắt sàn dương kỹ thuật tại phiên dầu âm ngày 20/04/2020; kiểm tra phép biến đổi không sinh giá trị vô hạn và không làm mất dấu vết cú sốc. Các giá trị thiếu tất yếu ở đầu chuỗi sau sai phân được giữ nguyên, không điền tiến vào dữ liệu biến đổi.
-\end{itemize}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.485\textwidth,viewport=0 484 502 723,clip]{deliverables/figures/03_stationarity/p3_before_after_comparison.png}
+\hfill
+\includegraphics[width=0.485\textwidth,viewport=0 245 502 478,clip]{deliverables/figures/03_stationarity/p3_before_after_comparison.png}
+\caption{VN-Index và dầu WTI trước và sau biến đổi. Đường xanh đậm là giá trị trong bộ dữ liệu ban đầu. Đường xanh lục là chuỗi đã biến đổi và được bàn giao.}
+\label{fig:p03_contribution_before_after}
+\end{figure}
 
-Em triển khai kiểm định đối ứng ở mức ý nghĩa 5\%: chỉ xác nhận chuỗi dừng khi \textbf{ADF có $p < 0.05$ và KPSS có $p \ge 0.05$}. Kết quả chưa đồng thuận được gắn nhãn \texttt{inconclusive}, không tự động coi là đầu vào dừng. Trường hợp tiêu biểu là \texttt{FEDFUNDS}: sau sai phân bậc 1 vẫn chưa đủ bằng chứng kết luận dừng nên không được chọn bàn giao như một chuỗi $I(0)$ cho Phần 5. Đây là cơ chế kiểm soát đầu vào nhằm giảm nguy cơ hồi quy giả mạo (chi tiết tại Chương~4).
+{\clubpenalty=10000
+Em dùng ADF và KPSS vì hai phép kiểm định nhìn tính dừng từ hai giả thuyết khác nhau. Một chuỗi chỉ đủ điều kiện bàn giao khi đáp ứng cả hai tiêu chí. Với sản xuất công nghiệp Mỹ (INDPRO), cả mức chỉ số và tốc độ tăng đều đạt. Em chọn tốc độ tăng để khi đọc kết quả, nhóm biết cú sốc tác động thế nào đến đà tăng của sản xuất. Với CPI, em giữ mức tăng giá theo tháng cho Việt Nam, còn CPI Mỹ phải biến đổi thêm một bước để đo xem đà tăng giá đang nhanh lên hay chậm lại.\par}
 
-\subsubsection*{2. Phát triển bộ trực quan hóa chẩn đoán tính dừng}
-Em xây dựng ba nhóm biểu đồ bằng Plotly và đóng gói giao diện Streamlit để tích hợp vào \textbf{Tab 6} của Web Dashboard: so sánh chuỗi trước và sau biến đổi; Correlogram ACF/PACF; và ma trận nhiệt $p$-value ADF--KPSS. Biểu đồ trước/sau dùng chung trục thời gian nhưng giữ riêng trục giá trị; Heatmap thể hiện đúng chiều kết luận trái ngược của hai kiểm định và đánh dấu phép biến đổi được chọn.
+Lãi suất Fed là trường hợp em chủ động để ngoài danh sách bàn giao mặc định. Chuỗi đi ngang trong nhiều tháng rồi thay đổi theo các đợt điều chỉnh chính sách. Sau khi lấy chênh lệch giữa hai tháng liên tiếp, hai kiểm định vẫn cho kết quả khác nhau nên em ghi \textbf{chưa kết luận}. Phần 5 có thể nạp riêng chuỗi này khi cấu hình mô hình tháng cần đến, và kết quả kiểm định ban đầu vẫn còn để đối chiếu.
 
-Với ACF/PACF, em bổ sung dải tham chiếu tiệm cận 95\% $\pm 1.96/\sqrt{T}$, tô nổi bật các độ trễ vượt ngưỡng và ẩn độ trễ $k=0$ để dễ quan sát cấu trúc phụ thuộc theo thời gian. Dải này hỗ trợ chẩn đoán tự tương quan và tham khảo cấu trúc độ trễ, không thay thế kết luận ADF/KPSS. Đồng thời, em xây dựng chức năng xuất ảnh tĩnh \textbf{300 DPI} phục vụ báo cáo, gồm 10 biểu đồ ACF/PACF, một biểu đồ tổng hợp trước/sau và một Heatmap kiểm định.
+\begin{figure}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{0.95\textwidth}{@{}l >{\raggedright\arraybackslash}X cc@{}}
+\toprule
+\textbf{Chỉ số} & \textbf{Dạng đem kiểm tra} & \textbf{ADF} & \textbf{KPSS} \\
+\midrule
+CPI Mỹ & Mức tăng giá theo tháng & \colorbox{orange!17}{\strut Chưa đạt} & \colorbox{orange!17}{\strut Chưa đạt} \\
+CPI Mỹ & Thay đổi của mức tăng giá & \colorbox{teal!16}{\strut Đạt} & \colorbox{teal!16}{\strut Đạt} \\
+INDPRO & Tốc độ tăng sản xuất & \colorbox{teal!16}{\strut Đạt} & \colorbox{teal!16}{\strut Đạt} \\
+Lãi suất Fed & Mức thay đổi so với tháng trước & \colorbox{orange!17}{\strut Chưa đạt} & \colorbox{teal!16}{\strut Đạt} \\
+\bottomrule
+\end{tabularx}
+\caption{Trích kết quả kiểm định trên Tab~6. CPI Mỹ đạt sau khi biến đổi thêm một bước. Lãi suất Fed chỉ đạt một trong hai tiêu chí.}
+\label{fig:p03_contribution_decisions}
+\end{figure}
 
-\subsubsection*{3. Tích hợp DuckDB Gold, bàn giao dữ liệu và kiểm thử}
-Em xây dựng pipeline tự động đọc dữ liệu Gold, tính biến đổi, chạy kiểm định và cập nhật \texttt{diff\_value}, \texttt{stationary\_value} trong \texttt{fact\_timeseries}, đồng thời giữ nguyên dữ liệu gốc. Hai bảng \texttt{p3\_\allowbreak stationarity\_\allowbreak diagnostics} và \texttt{p3\_acf\_pacf} lưu phép biến đổi, cỡ mẫu, thống kê kiểm định, $p$-value, trạng thái lựa chọn và hệ số tự tương quan để truy vết kết quả. Phần 5 lấy chuỗi đã được xác nhận qua \texttt{DataLoader.get\_\allowbreak stationary\_\allowbreak series()}, còn Phần 8 sử dụng thành phần chẩn đoán để hiển thị trên Dashboard.
+Em lưu vào DuckDB cả chuỗi được chọn, phép biến đổi, khoảng dữ liệu đã kiểm tra và kết quả của từng phương án. Nhờ vậy, Phần 5 có thể đọc trực tiếp đầu vào, còn người xem Tab~6 có thể tra lại vì sao một chuỗi được chọn, như ở Hình~\ref{fig:p03_contribution_decisions}. Em viết \textbf{12 ca kiểm thử} để kiểm tra cả lúc ghi vào kho và lúc đọc ra. Trong đó có ca kiểm tra chuỗi chưa được xác nhận bị loại đúng theo quy tắc và ca kiểm tra phép biến đổi trên dữ liệu dầu WTI sau phiên giá âm ngày 20/04/2020.
 
-Để kiểm chứng phân hệ, em xây dựng \textbf{12 ca kiểm thử} trong hai tệp \texttt{tests/test\_\allowbreak stationarity.py} và \texttt{tests/test\_\allowbreak stationarity\_\allowbreak visualization.py}, bao phủ phép biến đổi, phân biệt nhiễu trắng với bước ngẫu nhiên, chặn chuỗi chưa đạt chuẩn, xử lý WTI, tính nhất quán khi đọc DuckDB và các biểu đồ bàn giao. Sản phẩm gồm mã nguồn pipeline, chính sách biến đổi, dữ liệu và bảng chẩn đoán Gold, bộ 12 hình tĩnh, giao diện tương tác cùng tài liệu hướng dẫn sử dụng. Chi tiết cài đặt, kết quả thực nghiệm và phạm vi kiểm thử được trình bày tại Chương~4, Bảng~\ref{tab:p03_files} và Bảng~\ref{tab:p03_pytest}.
+Nếu dùng hệ thống lâu dài, em vẫn giữ hai phép kiểm định này để sàng lọc. Em sẽ lưu phép biến đổi theo từng phiên bản mô hình và xem lại những chuỗi đổi kết luận khi cập nhật dữ liệu, nhất là khi mẫu ngắn hoặc thị trường đổi trạng thái. Với WTI, em sẽ thử thêm cách tính mức thay đổi theo USD/thùng trên chuỗi giữ nguyên giá âm, vì mức sàn dùng trong đồ án có thể làm cú sốc trông lớn hơn. Cách kiểm định và các ca kiểm thử được trình bày chi tiết ở Chương~4, Bảng~\ref{tab:p03_results} và Bảng~\ref{tab:p03_pytest}.
 
 \subsection{Nguyễn Minh Tuấn --- 20232356: Phần 4 (Phân rã Dữ liệu \& Mùa vụ)}
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 4.)}
