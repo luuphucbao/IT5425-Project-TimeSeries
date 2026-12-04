@@ -1,3 +1,9 @@
+# ==============================================================================
+# TỆP: src/05_multidim_var/gold_writer.py
+# PHÂN HỆ: Phần 5 — Mô hình Kinh tế lượng Đa biến VAR/VARX
+# PHỤ TRÁCH: Đỗ Hồng Đức (20235040) | Nhóm 8 — IT5425
+# VAI TRÒ: Ghi nguyên tử (atomic) 4 bảng fact_var_* vào DuckDB Gold hoặc Live Clone.
+# ==============================================================================
 """Quản lý lược đồ và ghi kết quả Phần 5 vào DuckDB Gold.
 
 Ghi idempotent: xóa các dòng của model_key đang chạy rồi chèn lại, không động
@@ -95,6 +101,7 @@ def ensure_schema(connection) -> None:
 
 
 def replace_model_rows(connection, table: str, model_key: str, frame: pd.DataFrame) -> int:
+    """Xóa các dòng cũ của model_key rồi chèn lại toàn bộ DataFrame mới vào bảng Gold."""
     if table not in P5_TABLES:
         raise ValueError(f"Phần 5 không được ghi vào bảng: {table}")
     connection.execute(f"DELETE FROM {table} WHERE model_key = ?", [model_key])
@@ -107,6 +114,7 @@ def replace_model_rows(connection, table: str, model_key: str, frame: pd.DataFra
 
 
 def write_outputs(outputs: dict[str, pd.DataFrame], model_key: str, db_path=None) -> dict[str, int]:
+    """Ghi nguyên tử 4 bảng kết quả VAR vào DuckDB trong một transaction có rollback khi lỗi."""
     if DataLoader is None:
         raise RuntimeError("Không tìm thấy DataLoader để kết nối DuckDB")
     with DataLoader(db_path=db_path, read_only=False) as loader:

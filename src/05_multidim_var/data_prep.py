@@ -1,3 +1,11 @@
+# ==============================================================================
+# TỆP: src/05_multidim_var/data_prep.py
+# PHÂN HỆ: Phần 5 — Mô hình Kinh tế lượng Đa biến VAR/VARX
+# PHỤ TRÁCH: Đỗ Hồng Đức (20235040) | Nhóm 8 — IT5425
+# VAI TRÒ: Chuẩn bị ma trận chuỗi dừng I(0) giao ngày giao dịch (không ffill lợi suất) và biến giả Chow.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P5-NO-FFILL-RET] Lọc giao ngày giao dịch cho VAR (không ffill lợi suất)
+# ==============================================================================
 """Chuẩn bị ma trận đầu vào VAR từ DataLoader (Phần 1) và chuỗi I(0) của Phần 3.
 
 Nguyên tắc:
@@ -41,6 +49,7 @@ def to_month_start(dates: pd.Series) -> pd.Series:
     return pd.to_datetime(dates).dt.to_period("M").dt.to_timestamp()
 
 
+# [P5-NO-FFILL-RET] Lọc giao ngày giao dịch cho VAR (không ffill lợi suất)
 def load_stationary_matrix(
     indicator_keys: list[str],
     frequency: str,

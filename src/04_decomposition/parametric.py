@@ -1,10 +1,17 @@
+# ==============================================================================
+# TỆP: src/04_decomposition/parametric.py
+# PHÂN HỆ: Phần 4 — Phân rã Xu thế, Mùa vụ & Điểm gãy
+# PHỤ TRÁCH: Nguyễn Minh Tuấn (20232356) | Nhóm 8 — IT5425
+# VAI TRÒ: Đối chứng độ nhạy tham số phân rã STL trên các chu kỳ ngày/tháng.
+# ==============================================================================
 import numpy as np
 import pandas as pd
 import scipy._lib._util
 
-# Compatibility fix for SciPy >= 1.15 where _lazywhere was relocated
+# Bản vá tương thích cho SciPy >= 1.15 khi hàm _lazywhere bị di dời vị trí
 if not hasattr(scipy._lib._util, "_lazywhere"):
     def _lazywhere(cond, arrays, f, fillvalue=None, f2=None):
+        """Đánh giá có điều kiện các mảng NumPy để tương thích ngược với SciPy cũ."""
         arrays = np.broadcast_arrays(*arrays)
         cond = np.broadcast_to(cond, arrays[0].shape)
         out = np.empty(arrays[0].shape, dtype=float)
@@ -25,6 +32,10 @@ def polynomial_seasonal_dummy(
     value_col: str = "raw_value",
     degree: int = 2,
 ) -> pd.DataFrame:
+    """Ước lượng mô hình tham số đối chứng kết hợp xu thế đa thức và biến giả mùa vụ bằng OLS.
+
+    Trả về các thành phần xu thế, mùa vụ, phần dư và giá trị khớp tham số để đối chiếu với Robust STL.
+    """
     required = {"date_key", "indicator_key", value_col}
     missing_columns = required - set(df.columns)
     if missing_columns:
@@ -53,7 +64,7 @@ def polynomial_seasonal_dummy(
         X[f"t_pow_{d}"] = t ** d
 
     if period == 252:
-        # Month-of-year dummies avoid a 251-column daily design matrix.
+        # Dùng biến giả theo tháng trong năm để tránh ma trận thiết kế 251 cột theo ngày.
         months = work["date_key"].dt.month
         for m in range(2, 13):
             X[f"month_{m}"] = (months == m).astype(float)

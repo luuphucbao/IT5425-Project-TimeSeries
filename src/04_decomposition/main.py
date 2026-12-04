@@ -1,3 +1,9 @@
+# ==============================================================================
+# TỆP: src/04_decomposition/main.py
+# PHÂN HỆ: Phần 4 — Phân rã Xu thế, Mùa vụ & Điểm gãy
+# PHỤ TRÁCH: Nguyễn Minh Tuấn (20232356) | Nhóm 8 — IT5425
+# VAI TRÒ: Điều phối chạy toàn bộ pipeline Phần 4 và ghi bảng fact_decomposition, fact_chow_test.
+# ==============================================================================
 from __future__ import annotations
 
 import sys
@@ -73,7 +79,7 @@ CHOW_COLUMNS = [
 
 
 def infer_frequency(df: pd.DataFrame) -> str:
-    """Infer the two frequencies supported by the Phase 4 contract."""
+    """Suy luận hai tần suất thời gian (ngày hoặc tháng) được hỗ trợ trong hợp đồng Phần 4."""
     dates = pd.to_datetime(df["date_key"], errors="raise").sort_values()
     diffs = dates.drop_duplicates().diff().dropna().dt.days
     if diffs.empty:
@@ -88,7 +94,7 @@ def infer_frequency(df: pd.DataFrame) -> str:
 
 
 def choose_period(indicator_key: str, frequency: str, mode: str = "annual") -> int:
-    """Return the established seasonal period while preserving the public API."""
+    """Trả về chu kỳ mùa vụ tiêu chuẩn theo tần suất chuỗi trong khi vẫn giữ nguyên giao diện API."""
     del indicator_key
     if frequency == "monthly":
         return 12
@@ -100,7 +106,7 @@ def choose_period(indicator_key: str, frequency: str, mode: str = "annual") -> i
 
 
 def select_chow_target(df: pd.DataFrame, frequency: str) -> tuple[str, str]:
-    """Prefer stationary return series and retain the existing DB target labels."""
+    """Ưu tiên chọn chuỗi lợi suất dừng cho Chow Test và giữ nguyên nhãn mục tiêu lưu vào DuckDB."""
     if "daily_return" in df and df["daily_return"].notna().sum() > 50:
         display_target = "monthly_return" if frequency == "monthly" else "daily_return"
         return "daily_return", display_target
@@ -110,6 +116,7 @@ def select_chow_target(df: pd.DataFrame, frequency: str) -> tuple[str, str]:
 
 
 def ensure_output_tables(repo: GoldRepository) -> None:
+    """Khởi tạo hai bảng đầu ra fact_decomposition và fact_chow_test trong DuckDB nếu chưa tồn tại."""
     repo.execute_ddl(
         """
         CREATE TABLE IF NOT EXISTS fact_decomposition (
@@ -158,6 +165,7 @@ def _prepare_decomposition_rows(
     frequency: str,
     period: int,
 ) -> pd.DataFrame:
+    """Chuẩn hóa bảng kết quả Robust STL về đúng lược đồ cột của bảng fact_decomposition."""
     rows = result[
         [
             "date_key",
@@ -184,6 +192,7 @@ def _calculate_chow_rows(
     frequency: str,
     events: pd.DataFrame,
 ) -> list[dict[str, Any]]:
+    """Chạy kiểm định Chow Test AR(1) trên toàn bộ sự kiện lịch sử cho một chỉ số."""
     target_col, display_target = select_chow_target(df, frequency)
     records: list[dict[str, Any]] = []
 
@@ -210,7 +219,7 @@ def persist_results(
     decomposition_df: pd.DataFrame,
     chow_df: pd.DataFrame,
 ) -> None:
-    """Replace Phase 4-owned rows in one transaction to prevent stale output."""
+    """Thay thế toàn bộ dòng đầu ra Phần 4 trong cùng một giao dịch để tránh tồn dư dữ liệu cũ."""
     if decomposition_df.empty:
         raise ValueError("Refusing to replace Phase 4 tables with no decomposition rows.")
 
@@ -252,6 +261,7 @@ def persist_results(
 
 
 def _atomic_write_text(path: Path, content: str) -> None:
+    """Ghi nội dung văn bản UTF-8 qua tệp tạm rồi thay thế nguyên tử để tránh tệp bị cắt dở."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_suffix(f"{path.suffix}.tmp")
     try:
@@ -263,7 +273,7 @@ def _atomic_write_text(path: Path, content: str) -> None:
 
 
 def _replace_file(source: Path, destination: Path, attempts: int = 4) -> None:
-    """Handle short-lived Windows file locks without hiding persistent errors."""
+    """Thay thế tệp có thử lại để vượt qua khóa ngắn hạn trên Windows mà không che giấu lỗi kéo dài."""
     for attempt in range(attempts):
         try:
             source.replace(destination)
@@ -275,10 +285,12 @@ def _replace_file(source: Path, destination: Path, attempts: int = 4) -> None:
 
 
 def _write_plotly_runtime() -> None:
+    """Xuất tệp thư viện plotly.min.js dùng chung cho các biểu đồ HTML ngoại tuyến Phần 4."""
     _atomic_write_text(FIGURE_DIR / "plotly.min.js", get_plotlyjs())
 
 
 def _write_figure_html(figure, path: Path, div_id: str) -> None:
+    """Xuất một biểu đồ Plotly ra tệp HTML dùng chung runtime cục bộ theo cơ chế ghi nguyên tử."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = path.with_suffix(".html.tmp")
     try:
@@ -302,6 +314,7 @@ def export_indicator_figures(
     events: pd.DataFrame,
     chow_rows: list[dict[str, Any]],
 ) -> None:
+    """Tạo và lưu bốn biểu đồ HTML phân rã, mùa vụ và xu thế sự kiện cho một chỉ số."""
     output_dir = FIGURE_DIR / indicator_key
     figures = {
         "stl_4panel": plot_stl_4panel(result, indicator_key),
@@ -323,6 +336,7 @@ def build_coverage_table(
     metrics_df: pd.DataFrame,
     skipped: dict[str, str],
 ) -> pd.DataFrame:
+    """Tổng hợp bảng độ phủ xử lý của toàn bộ chỉ số kỳ vọng so với dữ liệu hiện có tầng Gold."""
     processed = set(metrics_df["Indicator"]) if not metrics_df.empty else set()
     ordered_keys = list(EXPECTED_INDICATOR_KEYS)
     ordered_keys.extend(sorted(available_keys - set(ordered_keys)))
@@ -368,6 +382,7 @@ def build_markdown_report(
     chow_df: pd.DataFrame,
     coverage_df: pd.DataFrame,
 ) -> str:
+    """Sinh nội dung báo cáo triển khai Markdown tổng hợp độ phủ, sai số phân rã và Chow Test."""
     missing = coverage_df.loc[
         coverage_df["Status"] != "PROCESSED", "Indicator"
     ].tolist()
@@ -441,6 +456,7 @@ khi không có chuỗi lợi suất phù hợp.
 
 
 def _latex_code(value: str) -> str:
+    """Định dạng chuỗi mã định danh sang lệnh \\texttt của LaTeX kèm thoát dấu gạch dưới."""
     return r"\texttt{" + value.replace("_", r"\_") + "}"
 
 
@@ -449,6 +465,7 @@ def build_latex_chapter(
     chow_df: pd.DataFrame,
     coverage_df: pd.DataFrame,
 ) -> str:
+    """Sinh nội dung chương LaTeX Phần 4 kèm bảng kết quả Robust STL và kiểm định Chow Test."""
     missing = coverage_df.loc[
         coverage_df["Status"] != "PROCESSED", "Indicator"
     ].tolist()
@@ -560,6 +577,10 @@ Mỗi chỉ số có bốn biểu đồ HTML tương tác tại \texttt{{deliver
 
 
 def main() -> dict[str, Any]:
+    """Điều phối chạy toàn bộ pipeline Phần 4: phân rã Robust STL, Chow Test, lưu DuckDB và xuất báo cáo.
+
+    Trả về từ điển tóm tắt trạng thái độ phủ, danh sách chỉ số đã xử lý và số dòng ghi vào tầng Gold.
+    """
     if not DEFAULT_DB_PATH.is_file():
         raise FileNotFoundError(
             f"Gold database not found: {DEFAULT_DB_PATH}. Build the upstream lakehouse first."
@@ -646,7 +667,7 @@ def main() -> dict[str, Any]:
         build_latex_chapter(metrics_df, chow_df, coverage_df),
     )
 
-    # Generate static 300 DPI figures for report embedding
+    # Xuất các biểu đồ tĩnh 300 DPI phục vụ chèn vào báo cáo
     try:
         export_static_publication_figures(DEFAULT_DB_PATH, FIGURE_DIR)
     except Exception as exc:

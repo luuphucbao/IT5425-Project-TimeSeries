@@ -1,14 +1,27 @@
+# ==============================================================================
+# TỆP: src/04_decomposition/decomposition.py
+# PHÂN HỆ: Phần 4 — Phân rã Xu thế, Mùa vụ & Điểm gãy
+# PHỤ TRÁCH: Nguyễn Minh Tuấn (20232356) | Nhóm 8 — IT5425
+# VAI TRÒ: Phân rã chuỗi thời gian bằng Robust STL (trọng số bisquare chống ngoại lai).
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P4-ROBUST-STL] Phân rã Robust STL (trọng số bisquare chống ngoại lai)
+# ==============================================================================
 import numpy as np
 import pandas as pd
 from statsmodels.tsa.seasonal import STL
 
 
+# [P4-ROBUST-STL] Phân rã Robust STL (trọng số bisquare chống ngoại lai)
+# [P4-ROBUST-STL] Phân rã Robust STL (trọng số bisquare chống ngoại lai)
 def robust_stl(
     df: pd.DataFrame,
     period: int,
     value_col: str = "raw_value",
 ) -> pd.DataFrame:
-    """Standard additive Robust STL decomposition satisfying the exact reconstruction contract."""
+    """Phân rã chuỗi thời gian bằng Robust STL dạng cộng thỏa mãn đẳng thức tái tạo chính xác.
+
+    Trả về các thành phần xu thế, mùa vụ, phần dư, chuỗi đã điều chỉnh mùa vụ và sai số tái tạo.
+    """
     required = {"date_key", "indicator_key", value_col}
     missing_columns = required - set(df.columns)
     if missing_columns:
@@ -65,12 +78,10 @@ def robust_stl_log(
     period: int,
     value_col: str = "raw_value",
 ) -> pd.DataFrame:
-    """Multiplicative Robust STL via logarithmic space: ln(Y_t) = Trend + Seasonal + Residual.
+    """Phân rã Robust STL dạng nhân trong không gian logarit: ln(Y_t) = Trend + Seasonal + Residual.
 
-    For exponentially growing financial series (e.g. VNINDEX, SP500, CPI), additive seasonal
-    amplitude on raw prices falsely expands with index level. In log space, seasonal fluctuations
-    represent constant percentage swings:
-        seasonally_adjusted = exp(log(Y_t) - seasonal_log) = Y_t / exp(seasonal_log)
+    Phù hợp với chuỗi tài chính tăng trưởng theo hàm mũ để biên độ mùa vụ giữ nguyên theo tỷ lệ phần trăm,
+    rồi quy đổi ngược thành phần xu thế, mùa vụ và điều chỉnh mùa vụ về thang đo gốc.
     """
     required = {"date_key", "indicator_key", value_col}
     missing_columns = required - set(df.columns)
@@ -93,7 +104,7 @@ def robust_stl_log(
             "resolve them before STL."
         )
 
-    # Floor at 0.01 if any non-positive values exist (e.g. WTI 2020-04-20)
+    # Chặn sàn ở mức 0.01 nếu tồn tại giá trị không dương (ví dụ dầu WTI ngày 2020-04-20)
     raw_positive = np.clip(numeric_values.to_numpy(dtype=float), a_min=0.01, a_max=None)
     log_y = np.log(raw_positive)
 
@@ -112,14 +123,14 @@ def robust_stl_log(
     out["log_seasonal"] = result.seasonal
     out["log_residual"] = result.resid
 
-    # Exact log-space reconstruction
+    # Sai số tái tạo chính xác trong không gian logarit
     out["log_reconstruction_error"] = log_y - (result.trend + result.seasonal + result.resid)
 
-    # Multiplicative seasonal adjustment on original level scale
+    # Điều chỉnh mùa vụ dạng nhân trên thang đo mức gốc
     out["seasonal_factor"] = np.exp(result.seasonal)
     out["seasonally_adjusted"] = raw_positive / out["seasonal_factor"]
 
-    # Level-scale components
+    # Các thành phần quy đổi về thang đo mức gốc
     out["trend_component"] = np.exp(result.trend)
     out["seasonal_component"] = raw_positive - out["seasonally_adjusted"]
     out["residual_component"] = raw_positive - out["trend_component"] - out["seasonal_component"]
@@ -135,11 +146,11 @@ def compare_additive_vs_multiplicative_stl(
     period: int,
     value_col: str = "raw_value",
 ) -> dict[str, float]:
-    """Compare additive vs log-multiplicative STL decomposition characteristics."""
+    """So sánh đặc trưng tái tạo, biên độ mùa vụ và phần dư giữa STL dạng cộng và dạng nhân log."""
     add_res = robust_stl(df, period=period, value_col=value_col)
     mul_res = robust_stl_log(df, period=period, value_col=value_col)
 
-    # Seasonal amplitude variation across time (CV of seasonal peaks across years)
+    # Đánh giá độ biến thiên biên độ mùa vụ theo thời gian giữa hai dạng phân rã
     add_seas = add_res["seasonal_component"].to_numpy()
     mul_factor = mul_res["seasonal_factor"].to_numpy()
 
@@ -154,6 +165,7 @@ def compare_additive_vs_multiplicative_stl(
 
 
 def decomposition_metrics(df: pd.DataFrame) -> dict[str, float]:
+    """Tính các chỉ số sai số tái tạo (RMSE, MAE, sai số tuyệt đối lớn nhất) và thống kê phần dư."""
     e = df["reconstruction_error"].to_numpy(dtype=float)
 
     return {

@@ -1,3 +1,9 @@
+# ==============================================================================
+# TỆP: src/05_multidim_var/visualizations.py
+# PHÂN HỆ: Phần 5 — Mô hình Kinh tế lượng Đa biến VAR/VARX
+# PHỤ TRÁCH: Đỗ Hồng Đức (20235040) | Nhóm 8 — IT5425
+# VAI TRÒ: Dựng Fan Chart, Heatmap Granger (Viridis) và biểu đồ FEVD 5 nhóm cho Tab 3.
+# ==============================================================================
 """Biểu đồ Phần 5 (matplotlib, PNG 300 DPI và Plotly tương tác) theo chuẩn Tufte/Wilke: luôn hiển thị bất định."""
 
 from __future__ import annotations
@@ -38,6 +44,7 @@ LABEL_GAP = 4
 
 
 def _tufte(ax) -> None:
+    """Áp dụng phong cách tối giản Tufte: ẩn khung trên/phải, bật lưới mờ và ẩn vạch chia."""
     ax.spines[["top", "right"]].set_visible(False)
     ax.grid(alpha=0.2, linewidth=0.6)
     ax.tick_params(length=0)
@@ -456,15 +463,14 @@ def build_fevd_bar_chart_plotly(
     dark_mode: bool = False,
     top_external: int = 3,
 ) -> go.Figure:
-    """
-    Thiet ke lai bieu do FEVD theo chuan L10(1)/L10(2)/L11/L12/L17:
-    - Chuyen tu Stacked Area 11 mau sang Horizontal Bar Chart tai chan troi cuoi (h = max)
-      voi duong co so phang 0% (Zero-baseline).
-    - Gom thanh toi da 5 nhom (chuan 3-5 mau cua L11, an toan CVD):
-      1. Noi tai target_key (Xam nhat — Gray background L17)
-      2. Top 3 cu soc ben ngoai lon nhat (Xanh duong dam, Cam, Xanh ngoc Teal)
-      3. Vi mo khac (Xam dam hon mot bac — gom cac bien nho con lai, co chi tiet trong hover)
-    - Bo Legend roi, gan Direct Labeling (%) ngay dau moi thanh + duong ngoac gom nhom Ngoai noi tai (L17 Slide 56).
+    """Thiết kế lại biểu đồ FEVD theo chuẩn L10(1)/L10(2)/L11/L12/L17:
+    - Chuyển từ Stacked Area 11 màu sang Horizontal Bar Chart tại chân trời cuối (h = max)
+      với đường cơ sở phẳng 0% (Zero-baseline).
+    - Gom thành tối đa 5 nhóm (chuẩn 3–5 màu của L11, an toàn CVD):
+      1. Nội tại target_key (Xám nhạt — Gray background L17)
+      2. Top 3 cú sốc bên ngoài lớn nhất (Xanh dương đậm, Cam, Xanh ngọc Teal)
+      3. Vĩ mô khác (Xám đậm hơn một bậc — gom các biến nhỏ còn lại, có chi tiết trong hover)
+    - Bỏ Legend rời, gắn Direct Labeling (%) ngay đầu mỗi thanh + đường ngoặc gom nhóm Ngoài nội tại (L17 Slide 56).
     """
     text_color = "#F1F5F9" if dark_mode else "#0F172A"
     sub_color = "#94A3B8" if dark_mode else "#475569"
@@ -487,12 +493,12 @@ def build_fevd_bar_chart_plotly(
     sub_h = fevd[fevd["horizon"] == max_h].copy()
     sub_h["pct"] = sub_h["variance_share"].astype(float) * 100.0
 
-    # Tach thanh phan Noi tai va Cac bien ben ngoai
+    # Tách thành phần Nội tại và Các biến bên ngoài
     own_rows = sub_h[sub_h["shock_key"] == target_key]
     own_pct = float(own_rows["pct"].sum()) if not own_rows.empty else 0.0
     ext_df = sub_h[sub_h["shock_key"] != target_key].sort_values("pct", ascending=False).reset_index(drop=True)
 
-    # Xay dung danh sach hang theo thu tu tu TREN XUONG DUOI: Noi tai -> Top 3 ngoai -> Vi mo khac
+    # Xây dựng danh sách hàng theo thứ tự từ TRÊN XUỐNG DƯỚI: Nội tại -> Top 3 ngoài -> Vĩ mô khác
     rows_top_down: list[dict[str, object]] = []
     target_label = _FEVD_VAR_LABELS.get(target_key, target_key)
     rows_top_down.append({
@@ -536,7 +542,7 @@ def build_fevd_bar_chart_plotly(
             "hover": f"<b>Nhóm Vĩ mô khác ({len(rem_ext)} biến): {rem_pct:.2f}%</b><br>{detail_lines}",
         })
 
-    # Dao nguoc de phan tu dau tien (Noi tai) nam o TREN CUNG trong Plotly horizontal bar
+    # Đảo ngược để phần tử đầu tiên (Nội tại) nằm ở TRÊN CÙNG trong Plotly horizontal bar
     rows_bottom_up = list(reversed(rows_top_down))
     y_labels = [str(r["label"]) for r in rows_bottom_up]
     x_vals = [float(r["pct"]) for r in rows_bottom_up]
@@ -567,7 +573,7 @@ def build_fevd_bar_chart_plotly(
         )
     )
 
-    # Ve duong ngoac gom nhom "Ngoai noi tai" (L17 Slide 56) om tron cac thanh ben duoi Noi tai
+    # Vẽ đường ngoặc gom nhóm "Ngoài nội tại" (L17 Slide 56) ôm trọn các thanh bên dưới Nội tại
     n_ext_bars = len(rows_bottom_up) - 1
     ext_total = float(ext_df["pct"].sum()) if not ext_df.empty else 0.0
     if n_ext_bars >= 2 and ext_total >= 1.0:
@@ -651,7 +657,7 @@ def build_p5_dashboard_figures(
     # 1. Fan chart
     fan_fig = build_interactive_fan_chart_plotly(None, None, fc, indicator_key=target_key, dark_mode=dark_mode)
 
-    # 2. FEVD Horizontal Bar Chart (Top 5 nhom, Zero-baseline, Direct Labeling + Bracket Ngoai noi tai)
+    # 2. FEVD Horizontal Bar Chart (Top 5 nhóm, Zero-baseline, Direct Labeling + Bracket Ngoài nội tại)
     fevd_fig = build_fevd_bar_chart_plotly(
         fevd=fevd,
         target_key=target_key,
@@ -659,7 +665,7 @@ def build_p5_dashboard_figures(
         dark_mode=dark_mode,
     )
 
-    # 3. Granger Heatmap Plotly (Thong nhat 3 chu so thap phan, doi NaN -> '—', nhan dinh thanh mau '≥ 0.10')
+    # 3. Granger Heatmap Plotly (Thống nhất 3 chữ số thập phân, đổi NaN -> '—', nhãn đỉnh thanh màu '≥ 0.10')
     z_granger = granger.to_numpy(dtype=float)
     text_granger = [
         ["—" if np.isnan(v) else f"{v:.3f}" for v in row]

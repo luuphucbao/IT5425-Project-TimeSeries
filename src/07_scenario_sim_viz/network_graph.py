@@ -1,7 +1,15 @@
-# network_graph.py - Do thi Mang luoi Tuong tac PyVis & NetworkX Lan truyen Rui ro
-# Phan 7: Truc quan hoa Mo phong Kich ban Chinh sach (What-if Engine) & Mang luoi Rui ro Lan truyen
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nguyen ly thi giac: Chuong 7 IT5425 (Graph/Network Visualization), Edward Tufte
+# ==============================================================================
+# TỆP: src/07_scenario_sim_viz/network_graph.py
+# PHÂN HỆ: Phần 7 — Giả lập Kịch bản What-if & Mạng lưới Rủi ro
+# PHỤ TRÁCH: Trần Quang Huy (20235112) | Nhóm 8 — IT5425
+# VAI TRÒ: Dựng mạng lưới lan truyền rủi ro PyVis Force-Directed (lọc p-value chống Hairball).
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P7-PYVIS-FILTER] Mạng lưới rủi ro PyVis lọc p-value chống Hairball & sinh HTML in-memory
+# ==============================================================================
+# network_graph.py - Đồ thị Mạng lưới Tương tác PyVis & NetworkX Lan truyền Rủi ro
+# Phần 7: Trực quan hóa Mô phỏng Kịch bản Chính sách (What-if Engine) & Mạng lưới Rủi ro Lan truyền
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nguyên lý thị giác: Chương 7 IT5425 (Graph/Network Visualization), Edward Tufte
 
 import re
 import sys
@@ -43,7 +51,7 @@ except ImportError:
 
 
 # ------------------------------------------------------------------------------
-# 1. XAY DUNG NETWORKX DIGRAPH & TINH TOAN HE SO TRUNG TAM (CENTRALITY)
+# 1. XÂY DỰNG NETWORKX DIGRAPH & TÍNH TOÁN HỆ SỐ TRUNG TÂM (CENTRALITY)
 # ------------------------------------------------------------------------------
 def build_networkx_graph(
     df_granger: pd.DataFrame,
@@ -52,21 +60,8 @@ def build_networkx_graph(
     **kwargs,
 ) -> nx.DiGraph:
     """
-    Chuyen doi ma tran quan he nhan qua Granger sang do thi co huong networkx.DiGraph.
-    
-    Parameters
-    ----------
-    df_granger : pd.DataFrame
-        DataFrame chua cac cot: source, target, f_stat, p_value.
-    p_threshold : float
-        Nguong loc y nghia thong ke p-value (mac dinh 0.05).
-    df_irf : pd.DataFrame, optional
-        DataFrame xung luc IRF de xac dinh chieu tac dong (+/-).
-
-    Returns
-    -------
-    nx.DiGraph
-        Do thi co huong voi day du thuoc tinh nut va canh.
+    Chuyển đổi ma trận quan hệ nhân quả Granger sang đồ thị có hướng networkx.DiGraph.
+    Lọc cạnh theo ngưỡng p-value, gắn chiều tác động IRF và tính các chỉ số độ trung tâm.
     """
     G = nx.DiGraph()
     if "p_value_threshold" in kwargs:
@@ -74,7 +69,7 @@ def build_networkx_graph(
     if "p_val_thresh" in kwargs:
         p_threshold = kwargs["p_val_thresh"]
 
-    # 1. Them tat ca 11 nut he thong
+    # 1. Thêm tất cả 11 nút hệ thống
     for var in SYSTEM_VARIABLES_11:
         cat = VARIABLE_CATEGORIES.get(var, "Market")
         color = COLOR_MACRO_NODE if cat == "Macro" else COLOR_MARKET_NODE
@@ -87,13 +82,13 @@ def build_networkx_graph(
             color=color,
         )
 
-    # 2. Dau tac dong cua moi cap: tong IRF cac ky tre (h >= 1), de khop voi tac dong luy ke ma app hien thi
+    # 2. Dấu tác động của mỗi cặp: tổng IRF các kỳ trễ (h >= 1), để khớp với tác động lũy kế mà app hiển thị
     irf_sign_map = {}
     if df_irf is not None and not df_irf.empty:
         lagged = df_irf[df_irf["horizon"] >= 1]
         irf_sign_map = lagged.groupby(["impulse_var", "response_var"])["irf_value"].sum().to_dict()
 
-    # 3. Them cac canh thoa man nguong p-value (chong Hairball)
+    # 3. Thêm các cạnh thỏa mãn ngưỡng p-value (chống Hairball)
     if not df_granger.empty:
         filtered_edges = df_granger[df_granger["p_value"] <= p_threshold].copy()
         for _, row in filtered_edges.iterrows():
@@ -105,7 +100,7 @@ def build_networkx_graph(
             f_stat = float(row.get("f_stat", 1.0))
             p_val = float(row.get("p_value", 0.05))
 
-            # Xac dinh mau canh theo chieu tac dong IRF
+            # Xác định màu cạnh theo chiều tác động IRF
             irf_val = irf_sign_map.get((src, tgt), None)
             if irf_val is not None:
                 edge_color = COLOR_EDGE_POSITIVE if irf_val >= 0 else COLOR_EDGE_NEGATIVE
@@ -114,7 +109,7 @@ def build_networkx_graph(
                 edge_color = COLOR_EDGE_NEUTRAL
                 impact_type = "Không xác định"
 
-            # Do day net canh ti le thuan voi F-stat va ti le nghich voi p-value
+            # Độ dày nét cạnh tỷ lệ thuận với F-stat và tỷ lệ nghịch với p-value
             weight = float(np.clip(1.0 + np.log1p(f_stat) * 0.8, 1.0, 6.0))
 
             G.add_edge(
@@ -128,7 +123,7 @@ def build_networkx_graph(
                 title=f"{src} ➔ {tgt} (F={f_stat:.2f}, p={p_val:.4f})",
             )
 
-    # 4. Tinh toan he so trung tam (Centrality)
+    # 4. Tính toán hệ số trung tâm (Centrality)
     out_degrees = dict(G.out_degree())
     in_degrees = dict(G.in_degree())
     try:
@@ -143,7 +138,7 @@ def build_networkx_graph(
         in_d = in_degrees.get(node, 0)
         bw = betweenness.get(node, 0.0)
 
-        # Kich thuoc nut ti le thuan voi muc do phat tan rui ro (Out-degree)
+        # Kích thước nút tỷ lệ thuận với mức độ phát tán rủi ro (Out-degree)
         size = 18 + int(22 * (out_d / max_out))
 
         G.nodes[node]["out_degree"] = out_d
@@ -162,9 +157,9 @@ def build_networkx_graph(
 
 
 # ------------------------------------------------------------------------------
-# 2. XAY DUNG DO THI PYVIS INTERACTIVE VA SINH HTML TRONG RAM (ZERO DISK I/O)
+# 2. XÂY DỰNG ĐỒ THỊ PYVIS INTERACTIVE VÀ SINH HTML TRONG RAM (ZERO DISK I/O)
 # ------------------------------------------------------------------------------
-# Streamlit dung do thi trong tab con dang an (khung rong 0): can lai khi tab duoc mo
+# Streamlit dựng đồ thị trong tab con đang ẩn (khung rộng 0): căn lại khi tab được mở
 FIT_ON_RESIZE_JS = """
 <script>
 (function () {
@@ -178,6 +173,7 @@ FIT_ON_RESIZE_JS = """
 """
 
 
+# [P7-PYVIS-FILTER] Mạng lưới rủi ro PyVis lọc p-value chống Hairball & sinh HTML in-memory
 def build_pyvis_network_html(
     df_granger: pd.DataFrame,
     df_irf: Optional[pd.DataFrame] = None,
@@ -190,8 +186,8 @@ def build_pyvis_network_html(
     **kwargs,
 ) -> str:
     """
-    Sinh ma HTML tuong tac cua do thi mang luoi PyVis truc tiep trong RAM qua net.generate_html().
-    Tuyet doi khong ghi file tam ra dia cung, toi uu hoa toc do phan hoi tren Streamlit.
+    Sinh mã HTML tương tác của đồ thị mạng lưới PyVis trực tiếp trong RAM qua net.generate_html().
+    Tuyệt đối không ghi tệp tạm ra đĩa cứng, tối ưu hóa tốc độ phản hồi trên Streamlit.
     """
     if "p_value_threshold" in kwargs:
         p_threshold = kwargs["p_value_threshold"]
@@ -210,7 +206,7 @@ def build_pyvis_network_html(
 
     G = build_networkx_graph(df_granger=df_granger, p_threshold=p_threshold, df_irf=df_irf)
 
-    # Khoi tao PyVis Network
+    # Khởi tạo PyVis Network
     net = pvnet.Network(
         height=height,
         width=width,
@@ -220,7 +216,7 @@ def build_pyvis_network_html(
         cdn_resources="in_line",
     )
 
-    # Cau hinh thuat toan Force-Directed Barnes-Hut
+    # Cấu hình thuật toán Force-Directed Barnes-Hut
     physics_options = {
         "physics": {
             "enabled": physics,
@@ -258,7 +254,7 @@ def build_pyvis_network_html(
     import json
     net.set_options(json.dumps(physics_options))
 
-    # Nap cac nut tu NetworkX vao PyVis
+    # Nạp các nút từ NetworkX vào PyVis
     for node, attrs in G.nodes(data=True):
         net.add_node(
             node,
@@ -270,7 +266,7 @@ def build_pyvis_network_html(
             borderWidthSelected=3.0,
         )
 
-    # Nap cac canh
+    # Nạp các cạnh
     for u, v, attrs in G.edges(data=True):
         f_val = attrs.get("f_stat", 0.0)
         p_val = attrs.get("p_value", 0.05)
@@ -286,16 +282,16 @@ def build_pyvis_network_html(
             arrowStrikethrough=False,
         )
 
-    # Sinh HTML truc tiep trong RAM
+    # Sinh HTML trực tiếp trong RAM
     html_str = net.generate_html()
-    # Bo Bootstrap tu CDN (chi dung cho template mac dinh) de chay duoc offline khi bao ve
+    # Bỏ Bootstrap từ CDN (chỉ dùng cho template mặc định) để chạy được offline khi bảo vệ
     html_str = re.sub(r'<link[^>]+bootstrap[^>]*>\s*', "", html_str)
     html_str = re.sub(r'<script[^>]+bootstrap[^>]*>\s*</script>\s*', "", html_str)
     return html_str.replace("</body>", FIT_ON_RESIZE_JS + "</body>", 1)
 
 
 # ------------------------------------------------------------------------------
-# 3. VE DO THI MANG LUOI TINH XUAT BAN (MATPLOTLIB / 300 DPI)
+# 3. VẼ ĐỒ THỊ MẠNG LƯỚI TĨNH XUẤT BẢN (MATPLOTLIB / 300 DPI)
 # ------------------------------------------------------------------------------
 def plot_static_network_graph(
     df_granger: pd.DataFrame,
@@ -305,9 +301,7 @@ def plot_static_network_graph(
     output_path: Optional[Union[str, Path]] = None,
     **kwargs,
 ) -> plt.Figure:
-    """
-    Ve bieu do mang luoi tinh do phan giai cao phuc vu chen vao bao cao LaTeX.
-    """
+    """Vẽ biểu đồ mạng lưới tĩnh độ phân giải cao phục vụ chèn vào báo cáo LaTeX."""
     if "p_value_threshold" in kwargs:
         p_threshold = kwargs["p_value_threshold"]
     if "p_val_thresh" in kwargs:
@@ -318,17 +312,17 @@ def plot_static_network_graph(
     fig.patch.set_facecolor("#FFFFFF")
     ax.set_facecolor("#FFFFFF")
 
-    # Anh tinh cho bao cao dung bo cuc vong tron de cac nut va nhan khong de len nhau
+    # Ảnh tĩnh cho báo cáo dùng bố cục vòng tròn để các nút và nhãn không đè lên nhau
     pos = nx.circular_layout(G)
 
-    # Tach nut theo phan cum
+    # Tách nút theo phân cụm
     macro_nodes = [n for n, d in G.nodes(data=True) if d.get("category") == "Macro"]
     market_nodes = [n for n, d in G.nodes(data=True) if d.get("category") == "Market"]
 
     macro_sizes = [G.nodes[n].get("size", 20) * 45 for n in macro_nodes]
     market_sizes = [G.nodes[n].get("size", 20) * 45 for n in market_nodes]
 
-    # Ve cac nut
+    # Vẽ các nút
     nx.draw_networkx_nodes(
         G, pos, nodelist=macro_nodes, node_color=COLOR_MACRO_NODE,
         node_size=macro_sizes, alpha=0.92, ax=ax, label="Biến số Vĩ mô & Chính sách"
@@ -338,7 +332,7 @@ def plot_static_network_graph(
         node_size=market_sizes, alpha=0.92, ax=ax, label="Tài sản Thị trường & Tỷ giá"
     )
 
-    # Ve cac canh co huong
+    # Vẽ các cạnh có hướng
     edges = list(G.edges(data=True))
     edge_colors = [d.get("color", COLOR_EDGE_NEUTRAL) for _, _, d in edges]
     edge_widths = [d.get("weight", 1.5) for _, _, d in edges]
@@ -352,7 +346,7 @@ def plot_static_network_graph(
         connectionstyle="arc3,rad=0.12", alpha=0.75, ax=ax
     )
 
-    # Ve nhan ben ngoai vong tron: ten bien dai hon duong kinh nut nen dat trong nut se bi cat chu
+    # Vẽ nhãn bên ngoài vòng tròn: tên biến dài hơn đường kính nút nên đặt trong nút sẽ bị cắt chữ
     labels = {n: f"{n}\n({G.nodes[n].get('out_degree', 0)} out)" for n in G.nodes()}
     label_pos = {n: (x * 1.2, y * 1.2) for n, (x, y) in pos.items()}
     nx.draw_networkx_labels(

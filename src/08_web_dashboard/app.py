@@ -1,7 +1,15 @@
-# app.py - Diem vao ung dung Web Dashboard tap trung 6 Tabs (Streamlit Multi-Mode)
-# Phan 8: Kien truc Web Dashboard Tap trung, Toi uu Caching & Ke chuyen Du lieu (Data Storytelling)
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nghiem ngat nguyen ly Stephen Few, Edward Tufte, Claus Wilke, Cole Knaflic
+# ==============================================================================
+# TỆP: src/08_web_dashboard/app.py
+# PHÂN HỆ: Phần 8 — Kiến trúc Web Dashboard Tập trung
+# PHỤ TRÁCH: Nguyễn Hữu Dũng (20235052) | Tích hợp Lambda: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Điểm khởi chạy Streamlit Dashboard Dual-Mode (Nghiệp vụ vs. Quản trị Kỹ thuật).
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P8-DUAL-MODE] Phân tách Dual-Mode UX (Nghiệp vụ vs. Quản trị Kỹ thuật)
+# ==============================================================================
+# app.py - Điểm vào ứng dụng Web Dashboard tập trung 6 Tabs (Streamlit Multi-Mode)
+# Phần 8: Kiến trúc Web Dashboard Tập trung, Tối ưu Caching & Kể chuyện Dữ liệu (Data Storytelling)
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nghiêm ngặt nguyên lý Stephen Few, Edward Tufte, Claus Wilke, Cole Knaflic
 
 import sys
 from pathlib import Path
@@ -10,14 +18,14 @@ from typing import Optional
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 P08_DIR = PROJECT_ROOT / "src" / "08_web_dashboard"
 
-# Always ensure P08_DIR is top priority in sys.path
+# Luôn đảm bảo P08_DIR có độ ưu tiên cao nhất trong sys.path
 for p in [str(PROJECT_ROOT), str(P08_DIR)]:
     if p in sys.path:
         sys.path.remove(p)
 sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(P08_DIR))
 
-# Clear any foreign constants from sys.modules during Streamlit hot-reloading
+# Xóa các module constants ngoại lai trong sys.modules khi Streamlit hot-reload
 if "constants" in sys.modules and getattr(sys.modules["constants"], "__file__", "") != str(P08_DIR / "constants.py"):
     del sys.modules["constants"]
 
@@ -59,40 +67,41 @@ except (ImportError, AttributeError):
 
 
 # ------------------------------------------------------------------------------
-# 1. HAM CACHE BACKEND DUCKDB DUY NHAT
+# 1. HÀM CACHE BACKEND DUCKDB DUY NHẤT
 # ------------------------------------------------------------------------------
 if HAS_STREAMLIT:
     @st.cache_resource(show_spinner=False)
     def get_cached_backend(db_path_str: Optional[str] = None, live_mode: bool = False) -> DashboardBackend:
-        """Khoi tao va cache doi tuong DashboardBackend xuyen suot session."""
+        """Khởi tạo và lưu Cache đối tượng DashboardBackend xuyên suốt phiên làm việc."""
         return DashboardBackend(db_path=db_path_str, live_mode=live_mode)
 
 
 # ------------------------------------------------------------------------------
-# 2. HAM RENDER TOAN BO DASHBOARD CHINH
+# 2. HÀM RENDER TOÀN BỘ DASHBOARD CHÍNH
 # ------------------------------------------------------------------------------
+# [P8-DUAL-MODE] Phân tách Dual-Mode UX (Nghiệp vụ vs. Quản trị Kỹ thuật)
 def render_main_dashboard(db_path: Optional[str] = None) -> None:
-    """Dieu phoi va render toan bo ung dung Dashboard tap trung 6 Tabs."""
+    """Điều phối và hiển thị toàn bộ ứng dụng Web Dashboard tập trung 6 Tabs."""
     if not HAS_STREAMLIT:
         print("[INFO] Streamlit chua duoc cai dat hoac dang chay o che do CLI.")
         return
 
-    # Kiem tra che do timeline Lambda (mac dinh la luong truc tiep moi nhat)
+    # Kiểm tra chế độ timeline Lambda (mặc định là luồng trực tiếp mới nhất)
     if "timeline_mode" not in st.session_state:
         st.session_state["timeline_mode"] = "lambda_live"
     current_tl = st.session_state["timeline_mode"]
     is_live = (current_tl == "lambda_live")
 
-    # Khoi tao backend
+    # Khởi tạo backend
     backend = get_cached_backend(db_path, live_mode=is_live)
     date_bounds = backend.get_dataset_date_bounds()
 
-    # 1. Sidebar Controls (Dual-Mode UX, Quick range, Theme, Lambda Speed Layer)
+    # 1. Bộ điều khiển Sidebar (Dual-Mode UX, lọc nhanh ngày, giao diện, Lambda Speed Layer)
     controls = render_sidebar_controls(date_bounds, backend=backend)
     mode = controls.get("mode", "business")
     dark_mode = controls.get("dark_mode", False)
 
-    # 2. Page Header
+    # 2. Tiêu đề trang (Page Header)
     st.markdown(
         """
         <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px;">
@@ -109,7 +118,7 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
         unsafe_allow_html=True,
     )
 
-    # 3. Top-Level Executive KPI Cards (Stephen Few)
+    # 3. Thẻ KPI điều hành cấp cao (Stephen Few)
     kpis = backend.get_executive_kpis()
     render_executive_kpi_header(kpis, dark_mode=dark_mode)
 
@@ -126,7 +135,7 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
             dark_mode=dark_mode,
         )
 
-    # 5. Dashboard Footer
+    # 5. Chân trang Dashboard (Footer)
     st.markdown("---")
     st.markdown(
         """
@@ -140,10 +149,10 @@ def render_main_dashboard(db_path: Optional[str] = None) -> None:
 
 
 # ------------------------------------------------------------------------------
-# 3. ENTRY POINT KHI CHAY BANG STREAMLIT RUN APP.PY
+# 3. ĐIỂM VÀO CHƯƠNG TRÌNH KHI CHẠY BẰNG STREAMLIT RUN APP.PY
 # ------------------------------------------------------------------------------
 def main():
-    """Entry point khi khoi chay ung dung Streamlit."""
+    """Điểm khởi chạy chính khi vận hành ứng dụng Streamlit."""
     if HAS_STREAMLIT:
         try:
             st.set_page_config(

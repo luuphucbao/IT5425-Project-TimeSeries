@@ -1,6 +1,12 @@
-# live_stream_engine.py - Bo dieu khien Speed Layer, Stream Replay & Incremental Pull cho Web Dashboard
-# Phan 8: Kien truc Web Dashboard Tap trung, Toi uu Caching & Kien truc Lambda
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
+# ==============================================================================
+# TỆP: src/08_web_dashboard/live_stream_engine.py
+# PHÂN HỆ: Phần 8 — Kiến trúc Web Dashboard Tập trung
+# PHỤ TRÁCH: Nguyễn Hữu Dũng (20235052) | Tích hợp Lambda: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Bảng điều khiển Speed Layer thực nghiệm (nạp API, tua Replay Buffer, Reset Sandbox).
+# ==============================================================================
+# live_stream_engine.py - Bộ điều khiển Speed Layer, Stream Replay & Incremental Pull cho Web Dashboard
+# Phần 8: Kiến trúc Web Dashboard Tập trung, Tối ưu Caching & Kiến trúc Lambda
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
 
 import sys
 import time
@@ -40,7 +46,7 @@ except ImportError:
 
 
 def _refresh_part3_stationarity(db_path: Any) -> None:
-    """Cap nhat bang kiem dinh Phan 3 khop voi du lieu Fact hien tai (tranh lech nobs o Tab 6)."""
+    """Cập nhật bảng kiểm định Phần 3 khớp với dữ liệu Fact hiện tại (tránh lệch nobs ở Tab 6)."""
     try:
         P03_DIR = PROJECT_ROOT / "src" / "03_stationarity"
         if str(P03_DIR) not in sys.path:
@@ -53,17 +59,15 @@ def _refresh_part3_stationarity(db_path: Any) -> None:
 
 def render_speed_layer_controls(backend: Any) -> None:
     """
-    Render bo dieu khien Speed Layer truc tiep tren Dashboard:
-    - Xem High-Water Mark thuc te va trang thai phien cho Retrain.
-    - Keo dong bo toan bo vi sai delta tu API moi nhat den hien tai.
-    - Khoi phuc CSDL Sandbox Live ve vach xuat phat Baseline 2015-2024.
+    Hiển thị bộ điều khiển Speed Layer trực tiếp trên Web Dashboard: xem Watermark,
+    tua nhanh/lùi dữ liệu vi sai theo mốc giờ VN, kéo đồng bộ API và khôi phục Sandbox 2024.
     """
     if not HAS_STREAMLIT:
         return
 
     st.markdown("##### Điều Khiển Speed Layer (Real-time Stream)")
     
-    # 1. Hien thi Watermark hien tai
+    # 1. Hiển thị Watermark hiện tại
     lambda_status = backend.get_lambda_status_summary()
     speed_wm = lambda_status.get("speed_watermark", "2024-12-31")
     us_wm = lambda_status.get("us_watermark", speed_wm)
@@ -87,7 +91,7 @@ def render_speed_layer_controls(backend: Any) -> None:
 
     pipeline = IncrementalIngestionPipeline(db_path=backend.db_path)
 
-    # 2. Tua nhanh den moc ngay gio su kien (Seek / Step to Date & Time, gio VN UTC+7)
+    # 2. Tua nhanh đến mốc ngày giờ sự kiện (Seek / Step to Date & Time, giờ VN UTC+7)
     st.markdown("###### Nạp Vi Sai Đến Mốc Ngày & Giờ (VN)")
     today_date = pd.to_datetime(datetime.now().strftime("%Y-%m-%d")).date()
     default_seek_date = min(pd.to_datetime("2026-11-24").date(), today_date)
@@ -143,7 +147,7 @@ def render_speed_layer_controls(backend: Any) -> None:
 
     st.markdown("---")
 
-    # 3. Thao tac toan phan (Full-scale actions)
+    # 3. Thao tác toàn phần (Full-scale actions)
     st.markdown("###### Thao Tác Toàn Phần")
     col_pull, col_reset = st.columns(2)
     with col_pull:
@@ -163,7 +167,7 @@ def render_speed_layer_controls(backend: Any) -> None:
                     pass
                 _refresh_part3_stationarity(backend.db_path)
 
-            # Luu ket qua vao session_state de van hien thi sau st.rerun()
+            # Lưu kết quả vào session_state để vẫn hiển thị sau st.rerun()
             st.session_state["last_pull_report"] = {
                 "added_api": added_api,
                 "api_errors": api_errors,
@@ -188,7 +192,7 @@ def render_speed_layer_controls(backend: Any) -> None:
                 st.cache_resource.clear()
                 st.rerun()
 
-    # Bao cao trang thai lan keo gan nhat
+    # Báo cáo trạng thái lần kéo dữ liệu gần nhất
     report = st.session_state.get("last_pull_report")
     if report:
         if report["api_errors"]:

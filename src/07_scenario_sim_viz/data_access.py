@@ -1,6 +1,12 @@
-# data_access.py - Tang truy xuat du lieu DuckDB Gold phuc vu Mo phong & Mang luoi
-# Phan 7: Truc quan hoa Mo phong Kich ban Chinh sach (What-if Engine) & Mang luoi Rui ro Lan truyen
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
+# ==============================================================================
+# TỆP: src/07_scenario_sim_viz/data_access.py
+# PHÂN HỆ: Phần 7 — Giả lập Kịch bản What-if & Mạng lưới Rủi ro
+# PHỤ TRÁCH: Trần Quang Huy (20235112) | Nhóm 8 — IT5425
+# VAI TRÒ: Đọc bảng kết quả VAR từ DuckDB và nạp cú sốc thực tế 30 phiên từ Speed Layer.
+# ==============================================================================
+# data_access.py - Tầng truy xuất dữ liệu DuckDB Gold phục vụ Mô phỏng & Mạng lưới
+# Phần 7: Trực quan hóa Mô phỏng Kịch bản Chính sách (What-if Engine) & Mạng lưới Rủi ro Lan truyền
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
 
 import sys
 from pathlib import Path
@@ -26,7 +32,7 @@ try:
 except ImportError:
     from .var_service import VARAnalyticsService
 
-# Fallback export GoldRepository de tranh xung dot namespace data_access voi Phan 4
+# Dự phòng xuất GoldRepository để tránh xung đột namespace data_access với Phần 4
 try:
     _p4_da_file = PROJECT_ROOT / "src" / "04_decomposition" / "data_access.py"
     if _p4_da_file.exists():
@@ -43,22 +49,24 @@ except ImportError:
 
 class ScenarioDataAccessor:
     """
-    Lop truy xuat du lieu tap trung cho Phan 7 tu DuckDB Gold Lakehouse.
-    Trich xuat cac bang:
-    - fact_granger_causality: Quan he nhan qua Granger
-    - fact_fevd: Phan ra phuong sai sai so du bao
-    - fact_irf: Phan ung xung luc Cholesky
-    - fact_var_forecast: Du bao Fan Chart duong co so
-    - fact_chow_test: Diem gay cau truc tuong ung cac su kien lich su
+    Lớp truy xuất dữ liệu tập trung cho Phần 7 từ DuckDB Gold Lakehouse.
+    Trích xuất các bảng:
+    - fact_granger_causality: Quan hệ nhân quả Granger
+    - fact_fevd: Phân rã phương sai sai số dự báo
+    - fact_irf: Phản ứng xung lực Cholesky
+    - fact_var_forecast: Dự báo Fan Chart đường cơ sở
+    - fact_chow_test: Điểm gãy cấu trúc tương ứng các sự kiện lịch sử
     """
 
     def __init__(self, db_path: Optional[Union[str, Path]] = None):
+        """Khởi tạo bộ truy xuất dữ liệu với đường dẫn tệp DuckDB Gold."""
         if db_path is None:
             db_path = PROJECT_ROOT / "data" / "03_gold" / "financial_macro.duckdb"
         self.db_path = Path(db_path)
         self._var_service_cache: Dict[str, Any] = {}
 
     def _get_connection(self) -> duckdb.DuckDBPyConnection:
+        """Mở kết nối chỉ đọc tới cơ sở dữ liệu DuckDB Gold."""
         if not self.db_path.exists():
             raise FileNotFoundError(f"CSDL DuckDB Gold khong ton tai tai: {self.db_path}")
         return duckdb.connect(str(self.db_path), read_only=True)
@@ -69,8 +77,8 @@ class ScenarioDataAccessor:
         max_p_value: float = 0.05,
     ) -> pd.DataFrame:
         """
-        Truy van ma tran quan he nhan qua Granger da kiem dinh tu DuckDB Gold.
-        Chuan hoa cot thanh source (cause_key) va target (effect_key).
+        Truy vấn ma trận quan hệ nhân quả Granger đã kiểm định từ DuckDB Gold.
+        Chuẩn hóa cột thành source (cause_key) và target (effect_key).
         """
         con = self._get_connection()
         try:
@@ -100,8 +108,8 @@ class ScenarioDataAccessor:
         horizon: int = 12,
     ) -> pd.DataFrame:
         """
-        Truy van ma tran ty le phan ra phuong sai sai so du bao (FEVD) tai ky han horizon.
-        Chuan hoa cot thanh source (shock_key) va target (target_key).
+        Truy vấn ma trận tỷ lệ phân rã phương sai sai số dự báo (FEVD) tại kỳ hạn horizon.
+        Chuẩn hóa cột thành source (shock_key) và target (target_key).
         """
         con = self._get_connection()
         try:
@@ -129,9 +137,7 @@ class ScenarioDataAccessor:
         response_var: Optional[str] = None,
         impulse_var: Optional[str] = None,
     ) -> pd.DataFrame:
-        """
-        Truy van duong phan ung xung luc (IRF) tu DuckDB Gold.
-        """
+        """Truy vấn đường phản ứng xung lực (IRF) từ DuckDB Gold."""
         con = self._get_connection()
         try:
             clauses = ["UPPER(model_frequency) = ?"]
@@ -166,7 +172,7 @@ class ScenarioDataAccessor:
 
     def load_historical_breaks(self) -> pd.DataFrame:
         """
-        Truy van ket qua kiem dinh Chow test diem gay cau truc lien ket voi dim_historical_events.
+        Truy vấn kết quả kiểm định Chow test điểm gãy cấu trúc liên kết với dim_historical_events.
         """
         con = self._get_connection()
         try:
@@ -197,8 +203,8 @@ class ScenarioDataAccessor:
 
     def get_var_service(self, model_key: str = "monthly_macro", frequency: Optional[str] = None) -> Any:
         """
-        Khoi tao va nap san du lieu cho VARAnalyticsService tu CSDL DuckDB Gold.
-        Ho tro bo dem RAM de tranh nap lai nhieu lan.
+        Khởi tạo và nạp sẵn dữ liệu cho VARAnalyticsService từ CSDL DuckDB Gold.
+        Hỗ trợ bộ đệm Cache trên RAM để tránh nạp lại nhiều lần.
         """
         if frequency is not None:
             model_key = frequency
@@ -213,16 +219,20 @@ class ScenarioDataAccessor:
         self._var_service_cache[normalized_key] = service
         return service
 
-    # Cac phuong thuc alias linh hoat
+    # Các phương thức bí danh (alias) linh hoạt
     def get_granger_causality(self, frequency: str = "MONTHLY", p_value_max: float = 0.05, **kwargs) -> pd.DataFrame:
+        """Phương thức bí danh truy vấn bảng quan hệ nhân quả Granger."""
         p_val = kwargs.get("max_p_value", p_value_max)
         return self.load_granger_causality(model_frequency=frequency, max_p_value=p_val)
 
     def get_fevd(self, frequency: str = "MONTHLY", horizon: int = 12, **kwargs) -> pd.DataFrame:
+        """Phương thức bí danh truy vấn ma trận phân rã phương sai FEVD."""
         return self.load_fevd_matrix(model_frequency=frequency, horizon=horizon)
 
     def get_chow_tests(self) -> pd.DataFrame:
+        """Phương thức bí danh truy vấn bảng điểm gãy cấu trúc Chow test."""
         return self.load_historical_breaks()
 
     def get_irf(self, frequency: str = "MONTHLY", response_var: Optional[str] = None, impulse_var: Optional[str] = None) -> pd.DataFrame:
+        """Phương thức bí danh truy vấn đường phản ứng xung lực IRF."""
         return self.load_irf_curves(model_frequency=frequency, response_var=response_var, impulse_var=impulse_var)

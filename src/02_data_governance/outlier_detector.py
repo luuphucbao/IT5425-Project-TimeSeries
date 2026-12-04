@@ -1,22 +1,31 @@
-# outlier_detector.py - Module phat hien ngoai lai dong bang Rolling Hampel Filter
-# Nhom 7 (Nhom 8 cu) - IT5425 | Nguyen Thanh Long (20235142)
+# ==============================================================================
+# TỆP: src/02_data_governance/outlier_detector.py
+# PHÂN HỆ: Phần 2 — Quản trị Chất lượng Dữ liệu
+# PHỤ TRÁCH: Nguyễn Thành Long (20235142) | Nhóm 8 — IT5425
+# VAI TRÒ: Phát hiện ngoại lai bền vững bằng Rolling Hampel Filter (3×MAD, Breakdown Point 50%).
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P2-HAMPEL-MAD] Bộ lọc ngoại lai Rolling Hampel Filter (3×MAD, Breakdown Point 50%)
+#   - [P2-WTI-FLOOR] Phân loại & gắn cờ ngoại lai lịch sử (dầu WTI âm 20/04/2020)
+# ==============================================================================
+# outlier_detector.py - Module phát hiện ngoại lai động bằng Rolling Hampel Filter
+# Nhóm 8 - IT5425 | Nguyễn Thành Long (20235142)
 #
-# LY DO KY THUAT & TOAN HOC:
-# 1. Tai sao khong dung Z-score 3-sigma truyen thong?
-#    - Z-score co dien su dung Trung binh (Mean) va Do lech chuan (Std). Trong chuoi tai chinh,
-#      khi xay ra cu soc (black swan), chinh gia tri ngoai lai se keo lech Mean va lam phinh to Std
-#      (hieu ung Masking / Swamping). Dieu nay lam nguong 3-sigma bi gian rong nhan tao, bo sot
-#      cac diem bat thuong khac.
-# 2. Uu the vuot troi cua Rolling Hampel Filter (Robust Statistics):
-#    - Thay the Mean bang Trung vi truot (Rolling Median - \tilde{x}_t) va Std bang Do lech tuyet doi
-#      trung vi (MAD_t = 1.4826 * median(|x_i - \tilde{x}_t|)).
-#    - Co diem do vo (Breakdown Point) dat 50% (so voi 0% cua Z-score), giup khang nhieu cuc tot.
-#    - He so 1.4826 = 1 / Phi^{-1}(0.75) dam bao tinh nhat quan voi phan phoi chuan N(0, 1).
-# 3. Triet ly xu ly du lieu (Khong xoa ngoai lai - Chi gan co):
-#    - Cac cu soc kinh te thuc te nhu gia Dau WTI am thang 4/2020 hay loi suat US10Y tang vot thang 3/2020
-#      la thong tin lich su song con cua thi truong.
-#    - Ta chi gan co OutlierFlag = 1 ma khong xoa bo, nham phuc vu kiem dinh diem gay cau truc
-#      (Chow test o Phan 4) va danh gia rui ro duoi day (VaR / CVaR o Phan 5).
+# LÝ DO KỸ THUẬT & TOÁN HỌC:
+# 1. Tại sao không dùng Z-score 3-sigma truyền thống?
+#    - Z-score cổ điển sử dụng Trung bình (Mean) và Độ lệch chuẩn (Std). Trong chuỗi tài chính,
+#      khi xảy ra cú sốc (black swan), chính giá trị ngoại lai sẽ kéo lệch Mean và làm phình to Std
+#      (hiệu ứng Masking / Swamping). Điều này làm ngưỡng 3-sigma bị giãn rộng nhân tạo, bỏ sót
+#      các điểm bất thường khác.
+# 2. Ưu thế vượt trội của Rolling Hampel Filter (Robust Statistics):
+#    - Thay thế Mean bằng Trung vị trượt (Rolling Median - \tilde{x}_t) và Std bằng Độ lệch tuyệt đối
+#      trung vị (MAD_t = 1.4826 * median(|x_i - \tilde{x}_t|)).
+#    - Có điểm đổ vỡ (Breakdown Point) đạt 50% (so với 0% của Z-score), giúp kháng nhiễu cực tốt.
+#    - Hệ số 1.4826 = 1 / Phi^{-1}(0.75) đảm bảo tính nhất quán với phân phối chuẩn N(0, 1).
+# 3. Triết lý xử lý dữ liệu (Không xóa ngoại lai - Chỉ gắn cờ):
+#    - Các cú sốc kinh tế thực tế như giá Dầu WTI âm tháng 4/2020 hay lợi suất US10Y tăng vọt tháng 3/2020
+#      là thông tin lịch sử sống còn của thị trường.
+#    - Ta chỉ gắn cờ OutlierFlag = 1 mà không xóa bỏ, nhằm phục vụ kiểm định điểm gãy cấu trúc
+#      (Chow Test ở Phần 4) và đánh giá rủi ro đuôi dày (VaR / CVaR ở Phần 5).
 
 import os
 import sys
@@ -26,12 +35,13 @@ from typing import Dict, List, Optional, Tuple, Union
 import numpy as np
 import pandas as pd
 
-# Thiet lap duong dan import
+# Thiết lập đường dẫn import
 CURRENT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = CURRENT_DIR.parents[1]
 SILVER_DIR = PROJECT_ROOT / "data" / "02_silver"
 
 
+# [P2-HAMPEL-MAD] Bộ lọc ngoại lai Rolling Hampel Filter (3×MAD, Breakdown Point 50%)
 def rolling_hampel_filter(
     series: pd.Series,
     window: int = 30,
@@ -40,41 +50,41 @@ def rolling_hampel_filter(
     min_periods: int = 5
 ) -> pd.DataFrame:
     r"""
-    Cai dat thuat toan Rolling Hampel Filter phat hien ngoai lai chuoi thoi gian.
+    Cài đặt thuật toán Rolling Hampel Filter phát hiện ngoại lai chuỗi thời gian.
 
-    Tham so:
-        series: pd.Series gia tri can kiem dinh (vi du log_return).
-        window: Do rong cua so truot (mac dinh 30 phien giao dich ~ 1.5 thang).
-        n_sigmas: He so nguong do lech MAD (mac dinh 3.0 tuong duong 99.7% do tin cay).
-        center: True neu lay cua so can doi hai ben (t-k .. t+k), giup xac dinh dinh shock chuan xac.
-        min_periods: So luong mau toi thieu de tinh toan o bien.
+    Tham số:
+        series: pd.Series giá trị cần kiểm định (ví dụ log_return).
+        window: Độ rộng cửa sổ trượt (mặc định 30 phiên giao dịch ~ 1.5 tháng).
+        n_sigmas: Hệ số ngưỡng độ lệch MAD (mặc định 3.0 tương đương 99.7% độ tin cậy).
+        center: True nếu lấy cửa sổ cân đối hai bên (t-k .. t+k), giúp xác định đỉnh sốc chuẩn xác.
+        min_periods: Số lượng mẫu tối thiểu để tính toán ở biên.
 
-    Cong thuc:
+    Công thức:
         \tilde{x}_t = median(x_{t-k ... t+k})
         MAD_t = 1.4826 * median(|x_{t-k ... t+k} - \tilde{x}_t|)
         Lower_Bound_t = \tilde{x}_t - n_sigmas * MAD_t
         Upper_Bound_t = \tilde{x}_t + n_sigmas * MAD_t
         is_outlier = (x_t < Lower_Bound_t) | (x_t > Upper_Bound_t)
     """
-    # 1. Tinh Trung vi truot (Rolling Median)
+    # 1. Tính Trung vị trượt (Rolling Median)
     rolling_median = series.rolling(window=window, center=center, min_periods=min_periods).median()
 
-    # 2. Tinh Do lech tuyet doi so voi trung vi
+    # 2. Tính Độ lệch tuyệt đối so với trung vị
     absolute_deviation = (series - rolling_median).abs()
 
-    # 3. Tinh MAD va hieu chinh ty le theo phan phoi chuan (Factor 1.4826)
+    # 3. Tính MAD và hiệu chỉnh tỷ lệ theo phân phối chuẩn (hệ số 1.4826)
     rolling_mad = absolute_deviation.rolling(
         window=window, center=center, min_periods=min_periods
     ).median() * 1.4826
 
-    # 4. Xu ly bien: Tranh chia cho 0 hoac nguong triet tieu neu chuoi di ngang (flat line)
+    # 4. Xử lý biên: Tránh chia cho 0 hoặc ngưỡng triệt tiêu nếu chuỗi đi ngang (flat line)
     rolling_mad = rolling_mad.replace(0, 1e-6)
 
-    # 5. Xac dinh dai bien dong an toan dong (Dynamic Confidence Bounds)
+    # 5. Xác định dải biến động an toàn động (Dynamic Confidence Bounds)
     lower_bound = rolling_median - n_sigmas * rolling_mad
     upper_bound = rolling_median + n_sigmas * rolling_mad
 
-    # 6. Phat hien ngoai lai
+    # 6. Phát hiện ngoại lai
     is_outlier = (series < lower_bound) | (series > upper_bound)
 
     return pd.DataFrame({
@@ -95,9 +105,9 @@ def rolling_zscore_filter(
     min_periods: int = 5
 ) -> pd.DataFrame:
     r"""
-    Cai dat Moving Z-score truyen thong de doi chieu (Benchmark) voi Hampel Filter.
+    Cài đặt Moving Z-score truyền thống để đối chiếu (Benchmark) với Rolling Hampel Filter.
 
-    Cong thuc:
+    Công thức:
         \mu_t = mean(x_{t-k ... t+k})
         \sigma_t = std(x_{t-k ... t+k})
         Z_t = (x_t - \mu_t) / \sigma_t
@@ -121,30 +131,25 @@ def rolling_zscore_filter(
     })
 
 
+# [P2-WTI-FLOOR] Phân loại & gắn cờ ngoại lai lịch sử (dầu WTI âm 20/04/2020)
 def classify_anomaly_reason(date: pd.Timestamp, symbol: str, return_val: float) -> str:
     """
-    Phan loai nguyen nhan ngoai lai: Cu soc kinh te (Economic Shock) vs Can thiep ky thuat (Technical Flooring).
-    Cac su kien lich su trong giai doan 2015 - 2024 da duoc doi chieu voi tin tuc tai chinh thuc te:
-      - 2020-04-20 (OIL_WTI): Covid-19 Shock toan cau & Can thiep san duong ky thuat gia Dau WTI (+0.01 USD).
-      - 2020-04-21 (OIL_WTI): Nhip hoi phuc ky thuat cua gia Dau WTI sau phien am lich su.
-      - 2020-03 den 2020-04: Covid-19 Financial Shock toan cau.
-      - 2022-02 den 2022-03: Xung dot Nga - Ukraine lam gia nang luong bien dong cuc dai.
-      - 2022-04 den 2022-11: Fed nang lai suat manh me, thi truong trai phieu My va ty gia USD bien dong manh.
-      - 2022-10 den 2022-11: NHNN noi bien do ty gia USD/VND tu +-3% len +-5%.
-      - 2018-02, 2018-10, 2018-12: Chien tranh thuong mai My - Trung & Chung khoan toan cau ban thao.
+    Phân loại nguyên nhân ngoại lai: Cú sốc kinh tế (Economic Shock) hay Can thiệp kỹ thuật (Technical Flooring).
+    Các sự kiện lịch sử giai đoạn 2015 - 2024 được đối chiếu với diễn biến tài chính thực tế
+    (dầu WTI âm 20/04/2020, Covid-19, xung đột Nga - Ukraine, Fed tăng lãi suất, NHNN nới biên độ tỷ giá).
     """
     date_dt = pd.to_datetime(date)
     date_str_exact = date_dt.strftime("%Y-%m-%d")
     date_str = date_dt.strftime("%Y-%m")
 
-    # Truong hop dac biet cua gia Dau WTI ngay 20/04 va 21/04/2020
+    # Trường hợp đặc biệt của giá dầu WTI ngày 20/04 và 21/04/2020
     if symbol == "OIL_WTI":
         if date_str_exact == "2020-04-20":
             return "WTI Crude Historic Negative Price Shock (Technical Floor at $0.01)"
         elif date_str_exact == "2020-04-21":
             return "WTI Technical Price Rebound Post-Negative Contract Expiry"
 
-    # Truong hop ty gia USD/VND
+    # Trường hợp tỷ giá USD/VND
     if symbol == "USDVND":
         if date_str in ["2022-10", "2022-11"]:
             return "SBV Widens USD/VND Trading Band (+-5%) & FX Intervention"
@@ -171,7 +176,7 @@ def detect_series_outliers(
     n_sigmas: float = 3.0
 ) -> pd.DataFrame:
     """
-    Ap dung Hampel Filter len DataFrame va gan nhan OutlierFlag phuc vu phan tich downstream.
+    Áp dụng Rolling Hampel Filter lên DataFrame và gắn nhãn OutlierFlag phục vụ phân tích hạ nguồn.
     """
     clean_series = df[column].dropna()
     hampel_res = rolling_hampel_filter(clean_series, window=window, n_sigmas=n_sigmas)
@@ -182,7 +187,7 @@ def detect_series_outliers(
     df_out["hampel_upper"] = hampel_res["upper_bound"]
     df_out["OutlierFlag"] = hampel_res["is_outlier"].astype(int)
 
-    # Phan loai ly do cho cac diem ngoai lai
+    # Phân loại lý do cho các điểm ngoại lai
     df_out["shock_category"] = None
     outlier_idx = df_out[df_out["OutlierFlag"] == 1].index
     for idx in outlier_idx:
@@ -195,7 +200,7 @@ def detect_series_outliers(
 
 def audit_all_market_outliers(silver_dir: Path = SILVER_DIR) -> Dict[str, Dict]:
     """
-    Quet toan bo 6 chuoi tai chinh Silver (bao gom USDVND), tinh toan ngoai lai va nhan dien cu soc.
+    Quét toàn bộ 6 chuỗi tài chính tầng Silver (bao gồm USDVND), tính toán ngoại lai và nhận diện cú sốc.
     """
     symbols = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
     summary = {}
@@ -217,7 +222,7 @@ def audit_all_market_outliers(silver_dir: Path = SILVER_DIR) -> Dict[str, Dict]:
         outliers_count = int(analyzed_df["OutlierFlag"].sum())
         outlier_rate = outliers_count / total_rows if total_rows > 0 else 0.0
 
-        # Trich xuat top 3 bien dong manh nhat bi gan co
+        # Trích xuất top 3 biến động mạnh nhất bị gắn cờ
         outliers = analyzed_df[analyzed_df["OutlierFlag"] == 1]
         top_shocks = []
         if not outliers.empty:
@@ -248,7 +253,7 @@ def audit_all_market_outliers(silver_dir: Path = SILVER_DIR) -> Dict[str, Dict]:
 
 def audit_bluechips_outliers(silver_dir: Path = SILVER_DIR) -> Dict[str, Dict]:
     """
-    Quet ngoai lai bang Rolling Hampel Filter tren ro 5 co phieu Bluechips Viet Nam.
+    Quét ngoại lai bằng Rolling Hampel Filter trên rổ 5 cổ phiếu Bluechips Việt Nam.
     """
     bc_path = silver_dir / "vn_bluechips_daily.parquet"
     if not bc_path.exists():

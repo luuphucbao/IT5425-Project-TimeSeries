@@ -1,7 +1,13 @@
-# events_linked.py - Tich hop loc lien ket Linked Views va chu thich su kien vi mo
-# Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nghiem ngat nguyen ly thi giac: Claus Wilke, Edward Tufte, Stephen Few
+# ==============================================================================
+# TỆP: src/06_market_viz/events_linked.py
+# PHÂN HỆ: Phần 6 — Giám sát Thị trường & Phân hóa 5 Ngành
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Biểu đồ gắn sự kiện vĩ mô liên kết đa tài sản theo trục thời gian.
+# ==============================================================================
+# events_linked.py - Tích hợp lọc liên kết Linked Views và chú thích sự kiện vĩ mô
+# Phần 6: Trực quan hóa Khám phá (EDA) & Giám sát Thị trường Tài chính - Vĩ mô
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nghiêm ngặt nguyên lý thị giác: Claus Wilke, Edward Tufte, Stephen Few
 
 import sys
 import datetime
@@ -13,7 +19,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 # ------------------------------------------------------------------------------
-# 1. NAP CAU HINH VA KET NOI SDK DATALOADER
+# 1. NẠP CẤU HÌNH VÀ KẾT NỐI SDK DATALOADER
 # ------------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DE_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
@@ -36,7 +42,7 @@ except ImportError:
     else:
         DataLoader = None
 
-# Nap Design Tokens va Layout Template
+# Nạp Design Tokens và Layout Template
 try:
     from .constants import (
         KEY_HISTORICAL_EVENTS,
@@ -84,28 +90,28 @@ except (ImportError, ValueError):
 
 
 # ------------------------------------------------------------------------------
-# 2. TRUY VAN VA HOP NHAT DANH MUC SU KIEN VI MO
+# 2. TRUY VẤN VÀ HỢP NHẤT DANH MỤC SỰ KIỆN VĨ MÔ
 # ------------------------------------------------------------------------------
 def load_macro_events(loader: Optional[Any] = None) -> pd.DataFrame:
     """
-    Truy van danh muc su kien tu bang dim_events trong DuckDB Lakehouse,
-    ket hop bo sung cac moc buoc ngoat then chot tu KEY_HISTORICAL_EVENTS.
+    Truy vấn danh mục sự kiện từ bảng dim_events trong DuckDB Lakehouse,
+    kết hợp bổ sung các mốc bước ngoặt then chốt từ KEY_HISTORICAL_EVENTS.
 
-    Mau sac duoc ma hoa theo muc do tac dong (Impact Level):
-    - Severe / Critical: Do tham (#DC2626)
-    - High: Cam ho phach (#F59E0B)
-    - Medium / Policy Shock: Xanh duong (#2563EB)
-    - Default: Xam trung tinh (#64748B)
+    Màu sắc được mã hóa theo mức độ tác động (Impact Level):
+    - Severe / Critical: Đỏ thẫm (#DC2626)
+    - High: Cam hổ phách (#F59E0B)
+    - Medium / Policy Shock: Xanh dương (#2563EB)
+    - Default: Xám trung tính (#64748B)
 
     Parameters
     ----------
     loader : DataLoader, optional
-        Doi tuong DataLoader tai su dung; neu None se tu khoi tao.
+        Đối tượng DataLoader tái sử dụng; nếu None sẽ tự khởi tạo.
 
     Returns
     -------
     pd.DataFrame
-        DataFrame chua cac cot: event_key, event_date, event_name, category, impact_level, description, color.
+        DataFrame chứa các cột: event_key, event_date, event_name, category, impact_level, description, color.
     """
     owns_loader = False
     events_list = []
@@ -160,7 +166,7 @@ def load_macro_events(loader: Optional[Any] = None) -> pd.DataFrame:
 
     df_out = pd.DataFrame(events_list)
     if df_out.empty:
-        # Fallback mac dinh neu khong co gi
+        # Fallback mặc định nếu không có dữ liệu
         df_out = pd.DataFrame([
             {
                 "event_key": "EVT_COVID19",
@@ -176,24 +182,25 @@ def load_macro_events(loader: Optional[Any] = None) -> pd.DataFrame:
     df_out["event_date"] = pd.to_datetime(df_out["event_date"])
     df_out = df_out.sort_values("event_date").reset_index(drop=True)
 
-    # Gan mau sac theo muc do tac dong (Design Tokens)
+    # Gán màu sắc theo mức độ tác động (Design Tokens)
     def assign_color(level: str) -> str:
+        """Ánh xạ mức độ tác động sự kiện sang mã màu cảnh báo tương ứng."""
         lvl = level.lower().strip()
         if lvl in ("severe", "critical"):
-            return "#DC2626"  # Do canh bao khung hoang
+            return "#DC2626"  # Đỏ cảnh báo khủng hoảng
         elif lvl in ("high", "policy shock"):
-            return "#F59E0B"  # Cam bien dong manh
+            return "#F59E0B"  # Cam biến động mạnh
         elif lvl in ("medium", "moderate"):
             return "#2563EB"  # Xanh royal
         else:
-            return "#64748B"  # Xam trung tinh
+            return "#64748B"  # Xám trung tính
 
     df_out["color"] = df_out["impact_level"].apply(assign_color)
     return df_out
 
 
 # ------------------------------------------------------------------------------
-# 3. TINH TOAN THONG KE CUA SO TAC DONG SU KIEN (EVENT WINDOW IMPACT)
+# 3. TÍNH TOÁN THỐNG KÊ CỬA SỔ TÁC ĐỘNG SỰ KIỆN (EVENT WINDOW IMPACT)
 # ------------------------------------------------------------------------------
 def calculate_event_window_metrics(
     df: pd.DataFrame,
@@ -201,28 +208,28 @@ def calculate_event_window_metrics(
     window_days: int = 7,
 ) -> Dict[str, Any]:
     """
-    Tinh toan nhanh cac dac trung kinh te luong trong cua so su kien: [T - window_days, T + window_days].
+    Tính toán nhanh các đặc trưng kinh tế lượng trong cửa sổ sự kiện: [T - window_days, T + window_days].
 
-    Cac chi so tinh toan:
-    - Cumulative Return (%): Loi suat tich luy toan bo cua so su kien.
-    - Pre-event Return vs Post-event Return: Loi suat truoc va sau su kien.
-    - Realized Volatility (%): Do bien dong thuong nien hoa trong cua so.
-    - Max Drawdown (%): Muc sut giam toi da tu dinh xuong day trong cua so.
-    - Volume Surge Ratio: Ty le thanh khoan giao dich so voi trung binh 30 phien truoc do.
+    Các chỉ số tính toán:
+    - Cumulative Return (%): Lợi suất tích lũy toàn bộ cửa sổ sự kiện.
+    - Pre-event Return vs Post-event Return: Lợi suất trước và sau sự kiện.
+    - Realized Volatility (%): Độ biến động thường niên hóa trong cửa sổ.
+    - Max Drawdown (%): Mức sụt giảm tối đa từ đỉnh xuống đáy trong cửa sổ.
+    - Volume Surge Ratio: Tỷ lệ thanh khoản giao dịch so với trung bình 30 phiên trước đó.
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame chua du lieu gia co cac cot: date, close, open, volume, log_return (hoac daily_return).
+        DataFrame chứa dữ liệu giá có các cột: date, close, open, volume, log_return (hoặc daily_return).
     event_date : str or pd.Timestamp
-        Ngay dien ra su kien (Moc T).
+        Ngày diễn ra sự kiện (Mốc T).
     window_days : int
-        So ngay truoc va sau su kien de khoanh vung cua so (mac dinh 7 ngay = 1 tuan).
+        Số ngày trước và sau sự kiện để khoanh vùng cửa sổ (mặc định 7 ngày = 1 tuần).
 
     Returns
     -------
     Dict[str, Any]
-        Tu dien chua toan bo cac chi so do luong tac dong cua su kien.
+        Từ điển chứa toàn bộ các chỉ số đo lường tác động của sự kiện.
     """
     work_df = df.copy()
     work_df["date"] = pd.to_datetime(work_df["date"]).dt.tz_localize(None)
@@ -232,7 +239,7 @@ def calculate_event_window_metrics(
     start_dt = evt_dt - datetime.timedelta(days=int(window_days))
     end_dt = evt_dt + datetime.timedelta(days=int(window_days))
 
-    # 1. Trich xuat cac phan doan
+    # 1. Trích xuất các phân đoạn
     full_win = work_df[(work_df["date"] >= start_dt) & (work_df["date"] <= end_dt)]
     pre_win = work_df[(work_df["date"] >= start_dt) & (work_df["date"] < evt_dt)]
     post_win = work_df[(work_df["date"] >= evt_dt) & (work_df["date"] <= end_dt)]
@@ -249,7 +256,7 @@ def calculate_event_window_metrics(
             "volume_surge": 1.0,
         }
 
-    # 2. Tinh toan loi suat
+    # 2. Tính toán lợi suất
     p_start = float(full_win.iloc[0]["close"])
     p_end = float(full_win.iloc[-1]["close"])
     cum_ret = ((p_end - p_start) / p_start) if p_start != 0 else 0.0
@@ -260,20 +267,20 @@ def calculate_event_window_metrics(
         p_post_end = float(post_win.iloc[-1]["close"])
         post_ret = ((p_post_end - p_t0) / p_t0) if p_t0 != 0 else 0.0
 
-    # 3. Tinh do bien dong thuong nien hoa (Realized Volatility)
+    # 3. Tính độ biến động thường niên hóa (Realized Volatility)
     ret_col = "log_return" if "log_return" in full_win.columns else "daily_return"
     if ret_col in full_win.columns and len(full_win[ret_col].dropna()) >= 2:
         vol_ann = float(full_win[ret_col].dropna().std() * np.sqrt(252))
     else:
         vol_ann = 0.0
 
-    # 4. Tinh Max Drawdown trong cua so
+    # 4. Tính Max Drawdown trong cửa sổ
     close_series = full_win["close"].values
     running_max = np.maximum.accumulate(close_series)
     drawdowns = (close_series - running_max) / running_max
     max_dd = float(np.min(drawdowns)) if len(drawdowns) > 0 else 0.0
 
-    # 5. Tinh Volume Surge (so voi 30 phien truoc do)
+    # 5. Tính Volume Surge (so với 30 phiên trước đó)
     vol_surge = 1.0
     if "volume" in work_df.columns:
         baseline_df = work_df[(work_df["date"] < start_dt) & (work_df["date"] >= start_dt - datetime.timedelta(days=45))]
@@ -306,21 +313,21 @@ def calculate_all_events_impact(
     window_days: int = 7,
 ) -> pd.DataFrame:
     """
-    Tong hop va so sanh tac dong dinh luong cua TOAN BO cac su kien vi mo len tai san.
+    Tổng hợp và so sánh tác động định lượng của TOÀN BỘ các sự kiện vĩ mô lên tài sản.
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame chuoi gia tai san.
+        DataFrame chuỗi giá tài sản.
     events_df : pd.DataFrame, optional
-        Danh muc su kien (neu None se tu dong goi load_macro_events).
+        Danh mục sự kiện (nếu None sẽ tự động gọi load_macro_events).
     window_days : int
-        Do rong cua so (mac dinh 7 ngay).
+        Độ rộng cửa sổ (mặc định 7 ngày).
 
     Returns
     -------
     pd.DataFrame
-        Bang tong hop cac chi so tac dong cua tung su kien.
+        Bảng tổng hợp các chỉ số tác động của từng sự kiện.
     """
     if events_df is None:
         events_df = load_macro_events()
@@ -347,7 +354,7 @@ def calculate_all_events_impact(
 
 
 # ------------------------------------------------------------------------------
-# 4. CHU THICH SU KIEN TRUC TIEP TREN BIEU DO NEN (DIRECT EVENT ANNOTATIONS)
+# 4. CHÚ THÍCH SỰ KIỆN TRỰC TIẾP TREN BIỂU ĐỒ NẾN (DIRECT EVENT ANNOTATIONS)
 # ------------------------------------------------------------------------------
 def add_event_annotations_to_figure(
     fig: go.Figure,
@@ -356,26 +363,26 @@ def add_event_annotations_to_figure(
     col: int = 1,
 ) -> go.Figure:
     """
-    Them cac duong thang dung dut net (Vertical Dashed Lines) va the ghi chu (Badge Annotations)
-    truc tiep tren bieu do nen ky thuat tai cac moc su kien vi mo.
+    Thêm các đường thẳng đứng đứt nét (Vertical Dashed Lines) và thẻ ghi chú (Badge Annotations)
+    trực tiếp trên biểu đồ nến kỹ thuật tại các mốc sự kiện vĩ mô.
 
-    Cac the ghi chu duoc xep so le (staggered) de chong de net chu len nhau khi 2 su kien sat nhau.
+    Các thẻ ghi chú được xếp so le (staggered) để chống đè nét chữ lên nhau khi 2 sự kiện sát nhau.
 
     Parameters
     ----------
     fig : plotly.graph_objects.Figure
-        Figure Plotly da tao san (vi du tu candlestick.py).
+        Figure Plotly đã tạo sẵn (ví dụ từ candlestick.py).
     events : pd.DataFrame or List[Dict], optional
-        Danh sach su kien can chu thich.
+        Danh sách sự kiện cần chú thích.
     row : int
-        Chi so hang cua subplot (mac dinh: 1).
+        Chỉ số hàng của subplot (mặc định: 1).
     col : int
-        Chi so cot cua subplot (mac dinh: 1).
+        Chỉ số cột của subplot (mặc định: 1).
 
     Returns
     -------
     plotly.graph_objects.Figure
-        Figure da duoc tich hop annotations.
+        Figure đã được tích hợp annotations.
     """
     if events is None:
         events_df = load_macro_events()
@@ -387,7 +394,7 @@ def add_event_annotations_to_figure(
     events_df["event_date"] = pd.to_datetime(events_df["event_date"])
     events_df = events_df.sort_values("event_date").reset_index(drop=True)
 
-    # Gioi han su kien nam trong khoang thoi gian thuc te cua Figure de tranh add_vline keo lech truc X
+    # Giới hạn sự kiện nằm trong khoảng thời gian thực tế của Figure để tránh add_vline kéo lệch trục X
     fig_dates = None
     for tr in getattr(fig, "data", []):
         if hasattr(tr, "x") and tr.x is not None and len(tr.x) > 0:
@@ -413,7 +420,7 @@ def add_event_annotations_to_figure(
         color = row_data.get("color", "#DC2626")
         level = str(row_data.get("impact_level", row_data.get("level", "High")))
 
-        # 1. Duong thang dung dut net xuyen suot bieu do
+        # 1. Đường thẳng đứng đứt nét xuyên suốt biểu đồ
         grid_kwargs = {"row": row, "col": col} if getattr(fig, "_grid_ref", None) is not None else {}
         fig.add_vline(
             x=dt,
@@ -424,7 +431,7 @@ def add_event_annotations_to_figure(
             **grid_kwargs,
         )
 
-        # 2. Loc chong de chu tren khung dai: Uu tien Critical/Severe hoac cach >= 150 ngay
+        # 2. Lọc chống đè chữ trên khung dài: Ưu tiên Critical/Severe hoặc cách >= 150 ngày
         is_major = level.lower() in ("critical", "severe")
         is_spaced = (last_annotated_date is None) or ((dt - last_annotated_date).days >= 150)
 
@@ -459,7 +466,7 @@ def add_event_annotations_to_figure(
 
 
 # ------------------------------------------------------------------------------
-# 5. TRUC QUAN HOA: LINKED VIEWS (BRUSH-AND-LINK MASTER/DETAIL DASHBOARD)
+# 5. TRỰC QUAN HÓA: LINKED VIEWS (BRUSH-AND-LINK MASTER/DETAIL DASHBOARD)
 # ------------------------------------------------------------------------------
 def plot_linked_event_view(
     df: pd.DataFrame,
@@ -470,40 +477,40 @@ def plot_linked_event_view(
     dark_mode: bool = False,
 ) -> go.Figure:
     """
-    Xay dung bieu do lien ket Linked Views (Brush-and-Link) chuan Stephen Few & Claus Wilke:
-    - Tang 1 (Master / Overview - 55% chieu cao):
-      * Toan canh chuoi thoi gian 10 nam (2015 – 2024) voi tat ca cac moc bien co vi mo.
-      * Cua so su kien duoc chon duoc dong bo to bong noi bat (add_vrect) kem nhan dinh vi.
-    - Tang 2 (Detail / Zoom View - 45% chieu cao):
-      * Phong to chi tiet cac cay nen OHLCV va khoi luong trong cua so tac dong [T - k, T + k].
-      * Nhung truc tiep cac the KPI do luong tac dong: Cumulative Return, Volatility, Max Drawdown.
+    Xây dựng biểu đồ liên kết Linked Views (Brush-and-Link) chuẩn Stephen Few & Claus Wilke:
+    - Tầng 1 (Master / Overview - 55% chiều cao):
+      * Toàn cảnh chuỗi thời gian 10 năm (2015 – 2024) với tất cả các mốc biến cố vĩ mô.
+      * Cửa sổ sự kiện được chọn được đồng bộ tô bóng nổi bật (add_vrect) kèm nhãn định vị.
+    - Tầng 2 (Detail / Zoom View - 45% chiều cao):
+      * Phóng to chi tiết các cây nến OHLCV và khối lượng trong cửa sổ tác động [T - k, T + k].
+      * Nhúng trực tiếp các thẻ KPI đo lường tác động: Cumulative Return, Volatility, Max Drawdown.
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame chuoi gia OHLCV (date, open, high, low, close, volume).
+        DataFrame chuỗi giá OHLCV (date, open, high, low, close, volume).
     event_key : str, optional
-        Ma su kien muon phong to chi tiet; neu None se mac dinh lay su kien Covid-19 dau tien.
+        Mã sự kiện muốn phóng to chi tiết; nếu None sẽ mặc định lấy sự kiện Covid-19 đầu tiên.
     window_days : int
-        Do rong cua so phong to chi tiet (+- k ngay; mac dinh 14 ngay).
+        Độ rộng cửa sổ phóng to chi tiết (+- k ngày; mặc định 14 ngày).
     indicator_key : str
-        Ma tai san dang phan tich.
+        Mã tài sản đang phân tích.
     height : int
-        Chieu cao tong the cua figure (pixels).
+        Chiều cao tổng thể của figure (pixels).
 
     Returns
     -------
     plotly.graph_objects.Figure
-        Figure Plotly tuong tac hoan chinh.
+        Figure Plotly tương tác hoàn chỉnh.
     """
     work_df = df.copy()
     work_df["date"] = pd.to_datetime(work_df["date"]).dt.tz_localize(None)
     work_df = work_df.sort_values("date").reset_index(drop=True)
 
-    # 1. Lay danh sach su kien
+    # 1. Lấy danh sách sự kiện
     events_df = load_macro_events()
 
-    # Xac dinh su kien duoc chon
+    # Xác định sự kiện được chọn
     if event_key is not None:
         sel_matches = events_df[events_df["event_key"] == event_key]
         if not sel_matches.empty:
@@ -511,7 +518,7 @@ def plot_linked_event_view(
         else:
             sel_event = events_df.iloc[0]
     else:
-        # Mac dinh chon Covid-19 Crash neu co
+        # Mặc định chọn Covid-19 Crash nếu có
         covid_matches = events_df[events_df["event_key"].str.contains("COVID", case=False, na=False)]
         sel_event = covid_matches.iloc[0] if not covid_matches.empty else events_df.iloc[0]
 
@@ -519,19 +526,19 @@ def plot_linked_event_view(
     sel_name = sel_event["event_name"]
     sel_color = sel_event["color"]
 
-    # 2. Tinh toan thong so tac dong trong cua so
+    # 2. Tính toán thông số tác động trong cửa sổ
     metrics = calculate_event_window_metrics(work_df, sel_date, window_days=window_days)
 
-    # 3. Trich xuat du lieu phong to (Detail window)
+    # 3. Trích xuất dữ liệu phóng to (Detail window)
     start_dt = sel_date - datetime.timedelta(days=int(window_days))
     end_dt = sel_date + datetime.timedelta(days=int(window_days))
     detail_df = work_df[(work_df["date"] >= start_dt) & (work_df["date"] <= end_dt)].reset_index(drop=True)
 
-    # Metadata tai san
+    # Metadata tài sản
     meta = get_asset_metadata(indicator_key)
     asset_name = meta.get("name", indicator_key)
 
-    # Khoi tao Subplots 2 tang lien ket
+    # Khởi tạo Subplots 2 tầng liên kết
     fig = make_subplots(
         rows=2,
         cols=1,
@@ -545,9 +552,9 @@ def plot_linked_event_view(
     )
 
     # --------------------------------------------------------------------------
-    # TANG 1: TOAN CANH MASTER (OVERVIEW) KEM CHU THICH SU KIEN
+    # TẦNG 1: TOÀN CẢNH MASTER (OVERVIEW) KÈM CHÚ THÍCH SỰ KIỆN
     # --------------------------------------------------------------------------
-    # Duong gia dong cua 10 nam
+    # Đường giá đóng cửa 10 năm
     fig.add_trace(
         go.Scatter(
             x=work_df["date"],
@@ -561,7 +568,7 @@ def plot_linked_event_view(
         col=1,
     )
 
-    # Vung bong to noi bat cho cua so duoc chon tren Master View
+    # Vùng bóng tô nổi bật cho cửa sổ được chọn trên Master View
     fig.add_vrect(
         x0=start_dt,
         x1=end_dt,
@@ -575,7 +582,7 @@ def plot_linked_event_view(
         col=1,
     )
 
-    # Ve cac moc su kien tren Tang 1
+    # Vẽ các mốc sự kiện trên Tầng 1
     for idx, evt in events_df.iterrows():
         e_dt = evt["event_date"]
         e_title = evt["event_name"]
@@ -592,7 +599,7 @@ def plot_linked_event_view(
             col=1,
         )
 
-        # Chi ve hop chu chu thich cho dung su kien duoc chon de tranh de chu tren Master View
+        # Chỉ vẽ hộp chữ chú thích cho đúng sự kiện được chọn để tránh đè chữ trên Master View
         if is_selected:
             fig.add_annotation(
                 x=e_dt,
@@ -616,10 +623,10 @@ def plot_linked_event_view(
             )
 
     # --------------------------------------------------------------------------
-    # TANG 2: CHI TIET DETAIL (ZOOM VIEW) TRONG CUA SO SU KIEN
+    # TẦNG 2: CHI TIẾT DETAIL (ZOOM VIEW) TRONG CỬA SỔ SỰ KIỆN
     # --------------------------------------------------------------------------
     if not detail_df.empty:
-        # Nen Candlestick phong to
+        # Nến Candlestick phóng to
         fig.add_trace(
             go.Candlestick(
                 x=detail_df["date"],
@@ -638,7 +645,7 @@ def plot_linked_event_view(
             col=1,
         )
 
-        # Moc chinh xac ngay dien ra su kien o Tang 2
+        # Mốc chính xác ngày diễn ra sự kiện ở Tầng 2
         fig.add_vline(
             x=sel_date,
             line_dash="dash",
@@ -648,7 +655,7 @@ def plot_linked_event_view(
             col=1,
         )
 
-        # KPI Callout Badge nhung tren goc phai tren cua Tang 2 (tranh de len cay nen)
+        # KPI Callout Badge nhúng trên góc phải trên của Tầng 2 (tránh đè lên cây nến)
         cum_ret = metrics["cumulative_return"]
         sign = "+" if cum_ret >= 0 else ""
         badge_text = (
@@ -678,7 +685,7 @@ def plot_linked_event_view(
         )
 
     # --------------------------------------------------------------------------
-    # CAU HINH LAYOUT, TUFTE RATIO VA AXES
+    # CẤU HÌNH LAYOUT, TUFTE RATIO VÀ AXES
     # --------------------------------------------------------------------------
     title = (
         f"<b>Trực quan hóa Lọc Liên kết (Linked Views / Brush-and-Link)</b><br>"
@@ -694,7 +701,7 @@ def plot_linked_event_view(
     grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
     line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
 
-    # X-axis tang 1
+    # X-axis tầng 1
     fig.update_xaxes(
         showgrid=True,
         gridcolor=grid_color,
@@ -717,7 +724,7 @@ def plot_linked_event_view(
         col=1,
     )
 
-    # X-axis tang 2
+    # X-axis tầng 2
     fig.update_xaxes(
         title=dict(text="<b>Thời gian Cửa sổ Sự kiện</b>", font=dict(size=11, color=text_color)),
         showgrid=True,
@@ -742,7 +749,7 @@ def plot_linked_event_view(
         col=1,
     )
 
-    # Cap nhat mau chu cho cac subplot titles
+    # Cập nhật màu chữ cho các subplot titles
     for annot in fig["layout"]["annotations"]:
         if "1. Toàn cảnh" in annot["text"] or "2. Phóng to" in annot["text"]:
             annot["font"] = dict(size=13, color=text_color, family="system-ui, sans-serif")
@@ -756,7 +763,7 @@ def plot_linked_event_view(
 
 
 # ------------------------------------------------------------------------------
-# 6. HAM HO TRO DONG BO CALLBACK CHO STREAMLIT / WEB DASHBOARD
+# 6. HÀM HỖ TRỢ ĐỒNG BỘ CALLBACK CHO STREAMLIT / WEB DASHBOARD
 # ------------------------------------------------------------------------------
 def filter_event_window(
     df: pd.DataFrame,
@@ -764,23 +771,23 @@ def filter_event_window(
     window_days: int = 7,
 ) -> Tuple[pd.DataFrame, Dict[str, Any]]:
     """
-    Ham callback dong bo phuc vu tich hop truc tiep vao Streamlit / Web Dashboard o Commit 6:
-    Khi nguoi dung nhap chon 1 su kien hoac quet vung thoi gian, he thong goi ham nay
-    de lay nhanh DataFrame cua so va tu dien thong ke loi suat / do bien dong.
+    Hàm callback đồng bộ phục vụ tích hợp trực tiếp vào Streamlit / Web Dashboard ở Commit 6:
+    Khi người dùng nhấp chọn 1 sự kiện hoặc quét vùng thời gian, hệ thống gọi hàm này
+    để lấy nhanh DataFrame cửa sổ và từ điển thống kê lợi suất / độ biến động.
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame chuoi thoi gian tai san.
+        DataFrame chuỗi thời gian tài sản.
     event_key_or_date : str or pd.Timestamp
-        Ma su kien (vi du 'EVT_COVID19_CRASH') hoac chuoi ngay ('2020-03-11').
+        Mã sự kiện (ví dụ 'EVT_COVID19_CRASH') hoặc chuỗi ngày ('2020-03-11').
     window_days : int
-        So ngay truoc va sau su kien.
+        Số ngày trước và sau sự kiện.
 
     Returns
     -------
     Tuple[pd.DataFrame, Dict[str, Any]]
-        (DataFrame cua so da loc, Tu dien thong ke tac dong).
+        (DataFrame cửa sổ đã lọc, Từ điển thống kê tác động).
     """
     work_df = df.copy()
     work_df["date"] = pd.to_datetime(work_df["date"]).dt.tz_localize(None)
@@ -803,7 +810,7 @@ def filter_event_window(
 
 
 # ------------------------------------------------------------------------------
-# 7. CHAY THU NGHIEM STANDALONE (CLI)
+# 7. CHẠY THỬ NGHIỆM STANDALONE (CLI)
 # ------------------------------------------------------------------------------
 if __name__ == "__main__":
     import argparse
@@ -844,14 +851,14 @@ if __name__ == "__main__":
     print("KIEM TRA MODULE EVENTS & LINKED VIEWS (COMMIT 5 - PHAN 6)")
     print("=" * 75)
 
-    # 1. Truy van danh muc su kien tu DuckDB Lakehouse va Domain Catalog
+    # 1. Truy vấn danh mục sự kiện từ DuckDB Lakehouse và Domain Catalog
     print("\n[1] Truy van danh muc su kien vi mo tu DuckDB Lakehouse & Domain Catalog:")
     events_df = load_macro_events()
     print(f"   -> Lay duoc {len(events_df)} su kien vi mo then chot:")
     for _, e in events_df.iterrows():
         print(f"      * [{e['event_date'].strftime('%Y-%m-%d')}] {e['event_key']:<24s}: {e['event_name']} ({e['impact_level']})")
 
-    # 2. Nap du lieu chuoi gia tai san
+    # 2. Nạp dữ liệu chuỗi giá tài sản
     sel_asset = args.asset.upper().strip()
     print(f"\n[2] Nap du lieu lich su cho tai san: {sel_asset}:")
     loader = DataLoader() if DataLoader is not None else None
@@ -861,7 +868,7 @@ if __name__ == "__main__":
 
     print(f"   -> Lay duoc {len(df_market)} phien giao dich.")
 
-    # 3. Tinh toan bang so sanh tac dong cua toan bo cac su kien
+    # 3. Tính toán bảng so sánh tác động của toàn bộ các sự kiện
     print(f"\n[3] Bang tong hop tac dong kinh te luong cua cac su kien (Cua so +- {args.window} ngay):")
     summary_df = calculate_all_events_impact(df_market, events_df=events_df, window_days=args.window)
     disp_cols = ["event_date", "event_name", "impact_level", "cumulative_return", "volatility", "max_drawdown"]
@@ -871,13 +878,13 @@ if __name__ == "__main__":
     formatted_summary["max_drawdown"] = formatted_summary["max_drawdown"].apply(lambda v: f"{v:.2%}")
     print(formatted_summary.to_string(index=False))
 
-    # 4. Khoi tao bieu do Linked Views (Master/Detail)
+    # 4. Khởi tạo biểu đồ Linked Views (Master/Detail)
     print(f"\n[4] Khoi tao bieu do Linked Views (Brush-and-Link) voi su kien: {args.event}:")
     fig_linked = plot_linked_event_view(df_market, event_key=args.event, window_days=args.window, indicator_key=sel_asset)
     print(f"   -> Subplots count: {len(fig_linked.layout.annotations)} chu thich layout.")
     print(f"   -> Traces count: {len(fig_linked.data)}")
 
-    # 5. Mo trinh duyet neu co co --show
+    # 5. Mở trình duyệt nếu có cờ --show
     if args.show:
         print("\n[5] Dang mo bieu do Linked Views tren trinh duyet...")
         fig_linked.show()
@@ -893,9 +900,9 @@ def load_multi_asset_prices(
     loader: Optional[Any] = None,
 ) -> pd.DataFrame:
     """
-    Nap dong thoi chuoi gia dong cua va khoi luong cua ca chi so (fact_timeseries)
-    lan 5 co phieu dau nganh (fact_vn_bluechips) de phuc vu so sanh da khung nhin
-    trong cua so bien co [T - k, T + k].
+    Nạp đồng thời chuỗi giá đóng cửa và khối lượng của cả chỉ số (fact_timeseries)
+    lẫn 5 cổ phiếu đầu ngành (fact_vn_bluechips) để phục vụ so sánh đa khung nhìn
+    trong cửa sổ biến cố [T - k, T + k].
     """
     if indicators is None:
         indicators = ["VNINDEX", "SP500", "USDVND", "VCB", "FPT", "HPG", "VIC", "MWG"]

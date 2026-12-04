@@ -1,6 +1,12 @@
-# tabs_business.py - Che do 1: Phan tich Nghiep vu & Luong Ke chuyen Du lieu 3 hoi (Cole Knaflic)
-# Phan 8: Kien truc Web Dashboard Tap trung, Toi uu Caching & Ke chuyen Du lieu (Data Storytelling)
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
+# ==============================================================================
+# TỆP: src/08_web_dashboard/tabs_business.py
+# PHÂN HỆ: Phần 8 — Kiến trúc Web Dashboard Tập trung
+# PHỤ TRÁCH: Nguyễn Hữu Dũng (20235052) | Tích hợp Lambda: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Luồng 4 Tab Chế độ Nghiệp vụ kể chuyện dữ liệu (Tab 1–4).
+# ==============================================================================
+# tabs_business.py - Chế độ 1: Phân tích Nghiệp vụ & Luồng Kể chuyện Dữ liệu 3 hồi (Cole Knaflic)
+# Phần 8: Kiến trúc Web Dashboard Tập trung, Tối ưu Caching & Kể chuyện Dữ liệu (Data Storytelling)
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
 
 import sys
 from pathlib import Path
@@ -52,7 +58,7 @@ except ImportError:
 
 
 def _prepare_module_env(target_dir: Path, conflict_modules: list) -> None:
-    """Xoa cac module trung ten (constants, visualizations, data_access) trong sys.modules de cach ly namespace."""
+    """Xóa các module trùng tên (constants, visualizations, data_access) trong sys.modules để cách ly namespace."""
     for mod in conflict_modules:
         if mod in sys.modules:
             del sys.modules[mod]
@@ -68,11 +74,8 @@ def render_business_storytelling_tabs(
     date_range: Optional[Tuple[pd.Timestamp, pd.Timestamp]] = None,
 ) -> None:
     """
-    Render 4 Tabs Chuyen sau thuoc Che do Nghiep vu theo dung luong Visual Storytelling 3 hoi:
-    - Tab 1: Thi truong, Ty gia USD/VND & Phan hoa 5 Nganh Bluechips (Hoi 1).
-    - Tab 2: Phan ra Xu huong, Mua vu Robust STL & Diem gay Lich su Chow test (Hoi 2).
-    - Tab 3: Mo hinh VAR/VARX Da bien, Du bao Fan Chart & Phan ra FEVD (Hoi 3A).
-    - Tab 4: Gia lap Kich ban Chinh sach What-if & Mang luoi Rui ro PyVis (Hoi 3B).
+    Hiển thị 4 Tab chuyên sâu thuộc Chế độ Nghiệp vụ theo luồng Visual Storytelling 3 hồi:
+    Tab 1 (Thị trường & 5 Ngành), Tab 2 (Phân rã STL & Chow test), Tab 3 (VAR & Fan Chart) và Tab 4 (What-if & PyVis).
     """
     if not HAS_STREAMLIT:
         return
@@ -87,7 +90,7 @@ def render_business_storytelling_tabs(
     template_str = "plotly_dark" if dark_mode else "plotly_white"
 
     # ==========================================================================
-    # TAB 1: THI TRUONG, TY GIA USD/VND & PHAN HOA 5 NGANH
+    # TAB 1: THỊ TRƯỜNG, TỶ GIÁ USD/VND & PHÂN HÓA 5 NGÀNH
     # ==========================================================================
     with tab1:
         st.markdown(
@@ -101,7 +104,7 @@ def render_business_storytelling_tabs(
         )
 
         try:
-            # Lazy import component Phan 6 voi moi truong namespace sach
+            # Lazy import component Phần 6 với môi trường namespace sạch
             _prepare_module_env(
                 P06_DIR,
                 ["constants", "market_explorer", "candlestick", "correlation", "distribution", "events_linked", "sector_performance"],
@@ -117,7 +120,7 @@ def render_business_storytelling_tabs(
             st.error(f"Lỗi khi tải giao diện Market Explorer (Phần 6): {e}")
 
     # ==========================================================================
-    # TAB 2: PHAN RA ROBUST STL & DIEM GAY CHOW TEST
+    # TAB 2: PHÂN RÃ ROBUST STL & ĐIỂM GÃY CHOW TEST
     # ==========================================================================
     with tab2:
         st.markdown(
@@ -131,7 +134,7 @@ def render_business_storytelling_tabs(
         )
 
         try:
-            # Lazy import ham truc quan hoa Phan 4 voi namespace sach
+            # Lazy import hàm trực quan hóa Phần 4 với namespace sạch
             _prepare_module_env(P04_DIR, ["visualizations", "data_access", "config_p4", "decomposition"])
             from visualizations import (
                 build_p4_figure_from_duckdb,
@@ -164,7 +167,7 @@ def render_business_storytelling_tabs(
                     key="p4_tab_chart_select",
                 )
 
-            # Render Plotly Figure truc tiep tu DuckDB
+            # Render biểu đồ Plotly trực tiếp từ DuckDB
             fig_p4 = build_p4_figure_from_duckdb(
                 indicator_key=selected_ind,
                 chart_type=selected_chart_type,
@@ -173,7 +176,7 @@ def render_business_storytelling_tabs(
             )
             st.plotly_chart(fig_p4, use_container_width=True)
 
-            # Bieu do Horizontal Bar Chart & bang chi tiet kiem dinh Chow Test
+            # Biểu đồ cột ngang và bảng chi tiết kiểm định Chow test
             st.markdown("#### Kiểm Định Điểm Gãy Cấu Trúc Chow Test (3 Sự Kiện Lịch Sử)")
             con = backend.get_connection()
             try:
@@ -223,7 +226,7 @@ def render_business_storytelling_tabs(
             st.error(f"Lỗi khi tải giao diện Phân rã STL & Chow Test (Phần 4): {e}")
 
     # ==========================================================================
-    # TAB 3: MO HINH VAR/VARX DA BIEN & FAN CHART
+    # TAB 3: MÔ HÌNH VAR/VARX ĐA BIẾN & FAN CHART
     # ==========================================================================
     with tab3:
         st.markdown(
@@ -237,7 +240,7 @@ def render_business_storytelling_tabs(
         )
 
         try:
-            # Lazy import ham truc quan hoa Phan 5 voi namespace sach
+            # Lazy import hàm trực quan hóa Phần 5 với namespace sạch
             _prepare_module_env(P05_DIR, ["visualizations", "data_access", "var_service"])
             from visualizations import build_p5_dashboard_figures
 
@@ -258,7 +261,7 @@ def render_business_storytelling_tabs(
                     key="p5_tab_target_var",
                 )
 
-            # Sinh tron bo bieu do P05 tu CSDL DuckDB
+            # Sinh trọn bộ biểu đồ Phần 5 từ CSDL DuckDB
             p5_figs = build_p5_dashboard_figures(
                 model_key=model_freq_choice,
                 target_key=selected_var_target,
@@ -266,12 +269,12 @@ def render_business_storytelling_tabs(
                 dark_mode=dark_mode,
             )
 
-            # Fan chart
+            # Biểu đồ Fan Chart dự báo đa biến
             st.markdown(f"##### 1. Fan Chart Dự Báo Đa Biến 12 Tháng của {selected_var_target}")
             st.caption("Dải bóng mờ tin cậy lồng nhau 80% và 95% chuẩn mực dựa trên ma trận phương sai sai số tích lũy.")
             st.plotly_chart(p5_figs["fan_chart"], use_container_width=True)
 
-            # FEVD & Granger
+            # Biểu đồ phân rã phương sai FEVD và ma trận nhân quả Granger
             col_fevd, col_granger = st.columns(2)
             with col_fevd:
                 st.markdown("##### 2. Phân Rã Phương Sai Sai Số Dự Báo (FEVD)")
@@ -291,7 +294,7 @@ def render_business_storytelling_tabs(
             st.error(f"Lỗi khi tải giao diện Mô hình VAR/VARX (Phần 5): {e}")
 
     # ==========================================================================
-    # TAB 4: GIA LAP WHAT-IF & MANG LUOI PYVIS NETWORK
+    # TAB 4: GIẢ LẬP WHAT-IF & MẠNG LƯỚI PYVIS NETWORK
     # ==========================================================================
     with tab4:
         st.markdown(
@@ -305,7 +308,7 @@ def render_business_storytelling_tabs(
         )
 
         try:
-            # Lazy import component Phan 7 voi namespace sach
+            # Lazy import component Phần 7 với namespace sạch
             _prepare_module_env(
                 P07_DIR,
                 ["constants", "data_access", "scenario_simulator", "network_graph", "whatif_engine", "sankey_diagram"],

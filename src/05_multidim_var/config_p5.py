@@ -1,3 +1,9 @@
+# ==============================================================================
+# TỆP: src/05_multidim_var/config_p5.py
+# PHÂN HỆ: Phần 5 — Mô hình Kinh tế lượng Đa biến VAR/VARX
+# PHỤ TRÁCH: Đỗ Hồng Đức (20235040) | Nhóm 8 — IT5425
+# VAI TRÒ: Cấu hình 3 hệ VAR/VARX (daily_market, monthly_macro, monthly_varx) và thứ tự Cholesky.
+# ==============================================================================
 """Cấu hình Phần 5: đường dẫn, cấu hình mô hình VAR và tham số trực quan hóa.
 
 Chỉ chứa tham số thiết kế (danh sách biến, thứ tự Cholesky, chân trời dự báo...),

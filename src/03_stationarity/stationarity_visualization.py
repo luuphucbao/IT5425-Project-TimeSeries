@@ -1,4 +1,10 @@
-"""Interactive Plotly views for the Part 3 stationarity diagnostics."""
+# ==============================================================================
+# TỆP: src/03_stationarity/stationarity_visualization.py
+# PHÂN HỆ: Phần 3 — Biến đổi & Chẩn đoán Tính dừng
+# PHỤ TRÁCH: Vũ Hoàng Dương (202416175) | Nhóm 8 — IT5425
+# VAI TRÒ: Dựng biểu đồ so sánh trước/sau biến đổi và Correlogram kèm dải Bartlett.
+# ==============================================================================
+"""Các biểu đồ Plotly tương tác phục vụ chẩn đoán tính dừng Phần 3."""
 
 from __future__ import annotations
 
@@ -44,13 +50,18 @@ TRANSFORM_ORDER = {name: index for index, name in enumerate(TRANSFORM_LABELS)}
 
 @dataclass
 class StationarityDashboardData:
+    """Gói dữ liệu đầu vào gồm chuỗi thời gian, bảng chẩn đoán và hệ số ACF/PACF."""
+
     series: pd.DataFrame
     diagnostics: pd.DataFrame
     acf_pacf: pd.DataFrame
 
 
 def load_dashboard_data(db_path: str | Path | None = None) -> StationarityDashboardData:
-    """Read only the Part 3 handoff and Fact observations through DataLoader."""
+    """Đọc dữ liệu bàn giao Phần 3 và quan sát bảng Fact thông qua DataLoader.
+
+    Hàm kiểm tra tính đầy đủ của bảng, cột và độ mới của kết quả kiểm định trước khi trả về.
+    """
 
     with DataLoader(db_path=db_path) as loader:
         if not loader.db_path.exists():
@@ -142,7 +153,10 @@ def prepare_comparison_data(
     *,
     use_persisted_stationary: bool = False,
 ) -> pd.DataFrame:
-    """Align raw and transformed values on their original observation dates."""
+    """Căn chỉnh chuỗi giá trị gốc và chuỗi sau biến đổi theo đúng ngày quan sát.
+
+    Hỗ trợ dùng trực tiếp cột stationary_value đã lưu trong bảng Fact khi được yêu cầu.
+    """
 
     group = source.loc[source["indicator_key"] == indicator_key].sort_values("date")
     if group.empty:
@@ -174,7 +188,7 @@ def prepare_correlogram_data(
     transform_name: str,
     max_lags: int,
 ) -> pd.DataFrame:
-    """Use persisted ACF/PACF when complete, otherwise calculate this candidate."""
+    """Lấy hệ số ACF/PACF đã lưu nếu đầy đủ, ngược lại tính mới cho phép biến đổi hiện tại."""
 
     if max_lags < 1:
         raise ValueError("Số độ trễ phải lớn hơn hoặc bằng 1.")
@@ -195,6 +209,7 @@ def prepare_correlogram_data(
 
 
 def _base_layout(fig: go.Figure, title: str, height: int) -> None:
+    """Áp dụng bố cục, phông chữ và lưới tọa độ chuẩn cho biểu đồ Plotly."""
     fig.update_layout(
         title={"text": f"<b>{title}</b>", "x": 0.02, "xanchor": "left"},
         template="plotly_white",
@@ -217,7 +232,10 @@ def build_before_after_chart(
     *,
     unit: str = "",
 ) -> go.Figure:
-    """Two linked time axes; the panels retain their distinct original units."""
+    """Dựng biểu đồ hai khung liên kết trục thời gian so sánh trước và sau biến đổi.
+
+    Mỗi khung giữ nguyên đơn vị trục tung riêng và bổ sung đường tham chiếu 0 hoặc trung bình.
+    """
 
     if comparison.empty:
         raise ValueError("Không có chuỗi để vẽ biểu đồ trước/sau.")
@@ -272,7 +290,7 @@ def build_correlogram_chart(
     indicator_key: str,
     transform_name: str,
 ) -> go.Figure:
-    """ACF/PACF with a translucent reference band and dashed Bartlett limits."""
+    """Dựng biểu đồ ACF/PACF kèm vùng mờ tham chiếu và hai đường giới hạn Bartlett."""
 
     required = {"lag", "nobs", "acf_value", "pacf_value", "bartlett_lower", "bartlett_upper"}
     if coefficients.empty or not required.issubset(coefficients.columns):
@@ -317,6 +335,7 @@ def build_correlogram_chart(
 
 
 def _format_pvalue(value: object) -> str:
+    """Định dạng p-value thành chuỗi hiển thị gọn trên ô heatmap."""
     if pd.isna(value):
         return "—"
     number = float(value)
@@ -324,7 +343,10 @@ def _format_pvalue(value: object) -> str:
 
 
 def build_pvalue_heatmap(diagnostics: pd.DataFrame, *, alpha: float = 0.05) -> go.Figure:
-    """Annotate true p-values; color reflects each test's opposite null hypothesis."""
+    """Dựng ma trận nhiệt p-value cho cặp kiểm định ADF và KPSS.
+
+    Mỗi ô hiển thị p-value thực tế và tô màu theo tiêu chí ngược chiều của hai giả thuyết H0.
+    """
 
     if diagnostics.empty:
         raise ValueError("Không có kết quả ADF/KPSS để vẽ.")

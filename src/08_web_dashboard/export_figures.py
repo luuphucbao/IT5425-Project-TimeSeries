@@ -1,7 +1,13 @@
-# export_figures.py - Xuat tron bo 5 bieu do mau 300 DPI dai dien cho Kien truc Web Dashboard
-# Phan 8: Kien truc Web Dashboard Tap trung, Toi uu Caching & Ke chuyen Du lieu (Data Storytelling)
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nguyen ly thi giac: Edward Tufte, Stephen Few va Cole Knaflic
+# ==============================================================================
+# TỆP: src/08_web_dashboard/export_figures.py
+# PHÂN HỆ: Phần 8 — Kiến trúc Web Dashboard Tập trung
+# PHỤ TRÁCH: Nguyễn Hữu Dũng (20235052) | Tích hợp Lambda: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Xuất hình minh họa kiến trúc và giao diện Web Dashboard cho Báo cáo.
+# ==============================================================================
+# export_figures.py - Xuất trọn bộ 5 biểu đồ mẫu 300 DPI đại diện cho Kiến trúc Web Dashboard
+# Phần 8: Kiến trúc Web Dashboard Tập trung, Tối ưu Caching & Kể chuyện Dữ liệu (Data Storytelling)
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nguyên lý thị giác: Edward Tufte, Stephen Few và Cole Knaflic
 
 import sys
 import os
@@ -39,7 +45,7 @@ from data_backend import DashboardBackend
 
 
 def export_figure_1_executive_overview(backend: DashboardBackend, output_path: Path) -> Path:
-    """Hinh 1: Khung nhin toan canh Executive Dashboard voi 4 the KPI Stephen Few & Bo cuc luoi."""
+    """Xuất Hình 1: Khung nhìn toàn cảnh Executive Dashboard với 4 thẻ KPI Stephen Few & bố cục lưới."""
     kpis = backend.get_executive_kpis()
     vn = kpis["vnindex"]
     fx = kpis["usdvnd"]
@@ -49,11 +55,11 @@ def export_figure_1_executive_overview(backend: DashboardBackend, output_path: P
     fig.patch.set_facecolor("#FFFFFF")
     ax.set_facecolor("#FAFAFC")
 
-    # Tieu de tong quan Header
-    ax.text(0.03, 0.95, "HỆ THỐNG WEB DASHBOARD TẬP TRUNG (IT5425 - NHÓM 7)", fontsize=15, fontweight="bold", color=COLOR_PRIMARY)
+    # Tiêu đề tổng quan Header
+    ax.text(0.03, 0.95, "HỆ THỐNG WEB DASHBOARD TẬP TRUNG (IT5425 - NHÓM 8)", fontsize=15, fontweight="bold", color=COLOR_PRIMARY)
     ax.text(0.03, 0.90, "Kiến trúc Giao diện Phân cấp Thị giác Stephen Few · Dual-Mode UX (4 Tabs Nghiệp vụ + 2 Tabs Quản trị)", fontsize=10, color=COLOR_SUBTEXT)
 
-    # Ve 4 the KPI Cards
+    # Vẽ 4 thẻ KPI Cards
     cards_meta = [
         {"title": "THỊ TRƯỜNG VIỆT NAM", "val": f"VN-INDEX {vn['current']:,.2f}", "sub": f"- {abs(vn['delta_points']):.2f} pts ({vn['delta_pct']:.2f}%)", "color": COLOR_BEARISH, "box": (0.03, 0.68, 0.21, 0.18)},
         {"title": "TỶ GIÁ HỐI ĐOÁI", "val": f"USD/VND {fx['current']:,.0f}", "sub": f"+{fx['ytd_pct']:.2f}% (Từ đầu năm)", "color": COLOR_ACCENT, "box": (0.27, 0.68, 0.21, 0.18)},
@@ -69,11 +75,11 @@ def export_figure_1_executive_overview(backend: DashboardBackend, output_path: P
         ax.text(bx + 0.015, by + bh - 0.09, c["val"], fontsize=12, fontweight="bold", color=COLOR_PRIMARY)
         ax.text(bx + 0.015, by + 0.035, c["sub"], fontsize=9.5, fontweight="bold", color=c["color"])
 
-    # Khung mo phong giao dien Dashboard chinh ben duoi
+    # Khung mô phỏng giao diện Dashboard chính bên dưới
     main_rect = patches.FancyBboxPatch((0.03, 0.06), 0.94, 0.56, boxstyle="round,pad=0.015", edgecolor="#CBD5E1", facecolor="#FFFFFF", linewidth=1.5)
     ax.add_patch(main_rect)
 
-    # Sidebar mo phong
+    # Thanh bên (Sidebar) mô phỏng
     sb_rect = patches.Rectangle((0.03, 0.06), 0.20, 0.56, facecolor="#F8FAFC", edgecolor="#E2E8F0", linewidth=1)
     ax.add_patch(sb_rect)
     ax.text(0.045, 0.58, "CHẾ ĐỘ KHUNG NHÌN", fontsize=8, fontweight="bold", color=COLOR_PRIMARY)
@@ -86,7 +92,7 @@ def export_figure_1_executive_overview(backend: DashboardBackend, output_path: P
     ax.text(0.045, 0.17, "DAMA DATA HEALTH", fontsize=8, fontweight="bold", color=COLOR_BULLISH)
     ax.text(0.045, 0.12, "100% Passed (11/11 Series)", fontsize=7, color=COLOR_BULLISH)
 
-    # 4 Tabs mo phong trong khu vuc chinh
+    # 4 Tabs mô phỏng trong khu vực chính
     tabs_x = 0.25
     tab_labels = ["Tab 1: Thị Trường", "Tab 2: Phân Rã STL", "Tab 3: Mô Hình VAR", "Tab 4: What-if Simulation"]
     for i, t_lbl in enumerate(tab_labels):
@@ -98,10 +104,10 @@ def export_figure_1_executive_overview(backend: DashboardBackend, output_path: P
         ax.add_patch(t_rect)
         ax.text(tabs_x + i * 0.175 + 0.015, 0.575, t_lbl, fontsize=7.5, fontweight="bold", color=t_text_color)
 
-    # Mo phong bieu do nến & tuong quan ben trong Tab 1
+    # Mô phỏng biểu đồ nến & tương quan bên trong Tab 1
     ax.text(0.26, 0.50, "Biểu đồ Nến OHLCV & Khối lượng Giao dịch (VN-Index 2015-2024)", fontsize=10, fontweight="bold", color=COLOR_PRIMARY)
     
-    # Ve random walk mo phong chuoi gia
+    # Vẽ bước đi ngẫu nhiên mô phỏng chuỗi giá
     np.random.seed(42)
     x_synth = np.linspace(0.26, 0.94, 150)
     y_synth = 0.20 + np.cumsum(np.random.normal(0.001, 0.015, 150)) * 0.15
@@ -120,7 +126,7 @@ def export_figure_1_executive_overview(backend: DashboardBackend, output_path: P
 
 
 def export_figure_2_storytelling_architecture(output_path: Path) -> Path:
-    """Hinh 2: So do kien truc luong ke chuyen du lieu 3 hoi (Cole Knaflic) va Dual-Mode UX."""
+    """Xuất Hình 2: Sơ đồ kiến trúc luồng kể chuyện dữ liệu 3 hồi (Cole Knaflic) và Dual-Mode UX."""
     fig, ax = plt.subplots(figsize=(13, 7.5), dpi=300)
     fig.patch.set_facecolor("#FFFFFF")
     ax.set_facecolor("#FFFFFF")
@@ -128,7 +134,7 @@ def export_figure_2_storytelling_architecture(output_path: Path) -> Path:
     ax.text(0.05, 0.94, "KIẾN TRÚC KỂ CHUYỆN DỮ LIỆU 3 HỒI & DUAL-MODE UX (COLE KNAFLIC)", fontsize=14, fontweight="bold", color=COLOR_PRIMARY)
     ax.text(0.05, 0.89, "Mô hình luồng thông tin phân tách rõ ràng giữa Phân tích Nghiệp vụ và Quản trị Kỹ thuật", fontsize=10, color=COLOR_SUBTEXT)
 
-    # 3 Khung the hien 3 Hoi
+    # 3 khung thể hiện 3 Hồi kể chuyện dữ liệu
     acts = [
         {
             "act": "HỒI 1: BỐI CẢNH BÌNH THƯỜNG MỚI",
@@ -157,10 +163,10 @@ def export_figure_2_storytelling_architecture(output_path: Path) -> Path:
     ]
 
     for a in acts:
-        # Khung
+        # Khung nội dung
         rect = patches.FancyBboxPatch((a["x"], 0.44), 0.26, 0.38, boxstyle="round,pad=0.02", edgecolor=a["color"], facecolor="#F8FAFC", linewidth=2.0)
         ax.add_patch(rect)
-        # Header the
+        # Tiêu đề thẻ
         hdr = patches.Rectangle((a["x"] - 0.015, 0.74), 0.29, 0.08, facecolor=a["color"], edgecolor=a["color"])
         ax.add_patch(hdr)
         ax.text(a["x"] + 0.01, 0.78, a["act"], fontsize=9.5, fontweight="bold", color="#FFFFFF")
@@ -169,11 +175,11 @@ def export_figure_2_storytelling_architecture(output_path: Path) -> Path:
         ax.text(a["x"] + 0.01, 0.70, f"Component: {a['comp']}", fontsize=8.5, fontweight="bold", color=COLOR_PRIMARY)
         ax.text(a["x"] + 0.01, 0.48, a["desc"], fontsize=8.5, color=COLOR_TEXT, linespacing=1.6)
 
-    # Mui ten noi giua cac Hoi
+    # Mũi tên nối giữa các Hồi
     ax.annotate("", xy=(0.35, 0.63), xytext=(0.32, 0.63), arrowprops=dict(arrowstyle="->", lw=2.5, color=COLOR_SECONDARY))
     ax.annotate("", xy=(0.67, 0.63), xytext=(0.64, 0.63), arrowprops=dict(arrowstyle="->", lw=2.5, color=COLOR_SECONDARY))
 
-    # Khung ben duoi: Che do Quan tri Ky thuat (Governance Mode)
+    # Khung bên dưới: Chế độ Quản trị Kỹ thuật (Governance Mode)
     gov_rect = patches.FancyBboxPatch((0.05, 0.08), 0.90, 0.28, boxstyle="round,pad=0.02", edgecolor="#64748B", facecolor="#F1F5F9", linewidth=1.5, linestyle="--")
     ax.add_patch(gov_rect)
     ax.text(0.08, 0.31, "CHẾ ĐỘ QUẢN TRỊ KỸ THUẬT & KIỂM ĐỊNH THỐNG KÊ (TECHNICAL GOVERNANCE MODE - TÁCH BIỆT TRÊN SIDEBAR)", fontsize=11, fontweight="bold", color=COLOR_PRIMARY)
@@ -199,7 +205,7 @@ def export_figure_2_storytelling_architecture(output_path: Path) -> Path:
 
 
 def export_figure_3_caching_latency(output_path: Path) -> Path:
-    """Hinh 3: Bieu do thuc nghiem do tre Caching da tang va Lazy Loading (< 0.3s)."""
+    """Xuất Hình 3: Biểu đồ thực nghiệm độ trễ Caching đa tầng và Lazy Loading (< 0.3s)."""
     fig, ax = plt.subplots(figsize=(12, 6.5), dpi=300)
     fig.patch.set_facecolor("#FFFFFF")
     ax.set_facecolor("#FFFFFF")
@@ -213,8 +219,8 @@ def export_figure_3_caching_latency(output_path: Path) -> Path:
         "Tab 6: Tính Dừng\n(ADF/KPSS Heatmap)",
     ]
 
-    # So lieu thuc nghiem (ms)
-    cold_start_latencies = [2850, 3120, 3450, 4200, 2600, 2400]   # Chua co Caching / Tinh toan lai toan bo
+    # Số liệu thực nghiệm (ms)
+    cold_start_latencies = [2850, 3120, 3450, 4200, 2600, 2400]   # Chưa có Caching / Tính toán lại toàn bộ
     cached_latencies = [185, 210, 240, 290, 140, 160]             # @st.cache_resource + @st.cache_data + Lazy Loading
 
     x = np.arange(len(tabs))
@@ -223,10 +229,10 @@ def export_figure_3_caching_latency(output_path: Path) -> Path:
     rects1 = ax.bar(x - width/2, cold_start_latencies, width, label="Không áp dụng Caching (Tải lại từ đầu)", color="#CBD5E1", edgecolor="#94A3B8")
     rects2 = ax.bar(x + width/2, cached_latencies, width, label="Hạ tầng Caching đa tầng & Lazy Loading", color=COLOR_BULLISH, edgecolor="#047857")
 
-    # Duong nguong Stephen Few 500ms
+    # Đường ngưỡng Stephen Few 500ms
     ax.axhline(500, color=COLOR_BEARISH, linestyle="--", linewidth=1.5, label="Ngưỡng phản hồi tức thì (< 0.5s)")
 
-    # Direct data labels
+    # Nhãn dữ liệu trực tiếp trên đỉnh cột
     for rect in rects2:
         h = rect.get_height()
         ax.annotate(f"{int(h)} ms",
@@ -240,7 +246,7 @@ def export_figure_3_caching_latency(output_path: Path) -> Path:
     ax.set_xticklabels(tabs, fontsize=9.5)
     ax.set_ylim(0, 4800)
 
-    # Styling Tufte
+    # Định dạng tối giản theo nguyên lý Tufte
     ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
     ax.spines["left"].set_color("#CBD5E1")
@@ -259,7 +265,7 @@ def export_figure_3_caching_latency(output_path: Path) -> Path:
 
 
 def export_figure_4_market_tab_view(backend: DashboardBackend, output_path: Path) -> Path:
-    """Hinh 4: Khung nhin Tab 1 Giam sat Thi truong & Phan hoa 5 Nganh Bluechips."""
+    """Xuất Hình 4: Khung nhìn Tab 1 Giám sát Thị trường & Phân hóa 5 Ngành Bluechips."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6.5), dpi=300, gridspec_kw={"width_ratios": [1.4, 1.0]})
     fig.patch.set_facecolor("#FFFFFF")
     ax1.set_facecolor("#FFFFFF")
@@ -315,13 +321,13 @@ def export_figure_4_market_tab_view(backend: DashboardBackend, output_path: Path
 
 
 def export_figure_5_governance_tab_view(backend: DashboardBackend, output_path: Path) -> Path:
-    """Hinh 5: Khung nhin Che do Quan tri Ky thuat (Tab 5 Lakehouse & Tab 6 Tinh dung)."""
+    """Xuất Hình 5: Khung nhìn Chế độ Quản trị Kỹ thuật (Tab 5 Lakehouse & Tab 6 Tính dừng)."""
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14, 6.5), dpi=300)
     fig.patch.set_facecolor("#FFFFFF")
     ax1.set_facecolor("#FFFFFF")
     ax2.set_facecolor("#FFFFFF")
 
-    # Subplot 1: Bang tong hop 10 bang Star Schema DuckDB Gold
+    # Biểu đồ con 1: Bảng tổng hợp 10 bảng Star Schema DuckDB Gold
     df_stats = backend.get_gold_table_statistics().head(8)
     table_data = []
     for _, row in df_stats.iterrows():
@@ -340,7 +346,7 @@ def export_figure_5_governance_tab_view(backend: DashboardBackend, output_path: 
     table.set_fontsize(9)
     table.scale(1.0, 1.8)
 
-    # Style header text
+    # Định dạng chữ cho dòng tiêu đề bảng
     for (row_idx, col_idx), cell in table.get_celld().items():
         if row_idx == 0:
             cell.get_text().set_color("#FFFFFF")
@@ -350,10 +356,10 @@ def export_figure_5_governance_tab_view(backend: DashboardBackend, output_path: 
 
     ax1.set_title("A. Quản Trị Hồ Dữ Liệu: Thống Kê 10 Bảng Medallion Gold", fontsize=11, fontweight="bold", pad=14, color=COLOR_PRIMARY)
 
-    # Subplot 2: Ma tran doi chieu kiem dinh tinh dung ADF vs KPSS (Phan 3)
+    # Biểu đồ con 2: Ma trận đối chiếu kiểm định tính dừng ADF vs KPSS (Phần 3)
     indicators = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND", "CPI", "FEDFUNDS", "VN_CPI", "VN_RATE"]
-    adf_status = [1] * 10    # 1: Bac bo H0 -> Chuoi sai phan dung I(0)
-    kpss_status = [1] * 10   # 1: Khong bac bo H0 -> Chuoi dung
+    adf_status = [1] * 10    # 1: Bác bỏ H0 -> Chuỗi sai phân dừng I(0)
+    kpss_status = [1] * 10   # 1: Không bác bỏ H0 -> Chuỗi dừng
 
     matrix = np.array([adf_status, kpss_status])
     im = ax2.imshow(matrix, cmap="Greens", aspect="auto", vmin=0, vmax=1)
@@ -381,6 +387,7 @@ def export_figure_5_governance_tab_view(backend: DashboardBackend, output_path: 
 
 
 def main():
+    """Chạy tuần tự quá trình xuất toàn bộ 5 biểu đồ minh chứng 300 DPI cho Phần 8."""
     print("=" * 80)
     print("XUAT TOAN BO 5 BIEU DO MAU 300 DPI CHO PHAN 8 (WEB DASHBOARD & STORYTELLING)")
     print(f"Thu muc xuat ban: {OUTPUT_DIR}")

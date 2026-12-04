@@ -1,4 +1,10 @@
-"""Standalone Streamlit dashboard and reusable Part 3 visualization component."""
+# ==============================================================================
+# TỆP: src/03_stationarity/stationarity_dashboard.py
+# PHÂN HỆ: Phần 3 — Biến đổi & Chẩn đoán Tính dừng
+# PHỤ TRÁCH: Vũ Hoàng Dương (202416175) | Nhóm 8 — IT5425
+# VAI TRÒ: Giao diện Tab 6 chẩn đoán tính dừng ADF/KPSS và biểu đồ ACF/PACF.
+# ==============================================================================
+"""Dashboard Streamlit độc lập và thành phần trực quan hóa tái sử dụng cho Phần 3."""
 
 from __future__ import annotations
 
@@ -25,6 +31,7 @@ from stationarity_visualization import (  # noqa: E402
 
 
 def _p_label(value: object) -> str:
+    """Định dạng giá trị p-value để hiển thị trên thẻ chỉ số."""
     if pd.isna(value):
         return "Không có"
     number = float(value)
@@ -32,7 +39,7 @@ def _p_label(value: object) -> str:
 
 
 def _stretch_kwargs(component) -> dict[str, object]:
-    """Support both current Streamlit and the project's minimum 1.35 release."""
+    """Trả về tham số giãn rộng tương thích giữa Streamlit mới và bản tối thiểu 1.35."""
 
     if "width" in inspect.signature(component).parameters:
         return {"width": "stretch"}
@@ -41,6 +48,7 @@ def _stretch_kwargs(component) -> dict[str, object]:
 
 @st.cache_data(show_spinner=False)
 def _cached_load_dashboard_data(db_path_str: str | None):
+    """Tải dữ liệu dashboard Phần 3 từ DuckDB kèm bộ nhớ đệm Streamlit."""
     return load_dashboard_data(db_path=db_path_str)
 
 
@@ -49,7 +57,10 @@ def render_stationarity_dashboard(
     *,
     db_path: str | Path | None = None,
 ) -> None:
-    """Render the three Part 3 charts; callable from the Part 8 dashboard."""
+    """Hiển thị ba biểu đồ chẩn đoán tính dừng Phần 3 trong Streamlit.
+
+    Hàm có thể chạy độc lập hoặc được nhúng trực tiếp vào dashboard Phần 8.
+    """
 
     if in_tab:
         st.subheader("Kiểm định tính dừng · Phần 3")
@@ -233,16 +244,19 @@ def render_stationarity_dashboard(
 
 
 class StationarityDashboardComponent:
-    """A small adapter for embedding the page inside Part 8."""
+    """Lớp bao bọc gọn nhẹ để nhúng giao diện Phần 3 vào dashboard Phần 8."""
 
     def __init__(self, db_path: str | Path | None = None):
+        """Khởi tạo thành phần dashboard với đường dẫn cơ sở dữ liệu tùy chọn."""
         self.db_path = db_path
 
     def render(self) -> None:
+        """Kết xuất giao diện chẩn đoán tính dừng trong ngữ cảnh tab."""
         render_stationarity_dashboard(in_tab=True, db_path=self.db_path)
 
 
 def main() -> None:
+    """Khởi chạy ứng dụng Streamlit độc lập cho phòng thí nghiệm tính dừng Phần 3."""
     st.set_page_config(
         page_title="Stationarity Lab | IT5425",
         layout="wide",

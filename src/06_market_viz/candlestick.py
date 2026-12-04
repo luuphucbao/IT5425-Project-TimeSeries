@@ -1,7 +1,13 @@
-# candlestick.py - Bieu do nen ky thuat OHLCV va Volume Subplot da khung thoi gian
-# Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nghiem ngat nguyen ly thi giac: Claus Wilke, Edward Tufte, Stephen Few
+# ==============================================================================
+# TỆP: src/06_market_viz/candlestick.py
+# PHÂN HỆ: Phần 6 — Giám sát Thị trường & Phân hóa 5 Ngành
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Tổng hợp nến OHLCV (Ngày/Tuần/Tháng), SMA, Bollinger Bands và biểu đồ kỹ thuật.
+# ==============================================================================
+# candlestick.py - Biểu đồ nến kỹ thuật OHLCV và Volume Subplot đa khung thời gian
+# Phần 6: Trực quan hóa Khám phá (EDA) & Giám sát Thị trường Tài chính - Vĩ mô
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nghiêm ngặt nguyên lý thị giác: Claus Wilke, Edward Tufte, Stephen Few
 
 import sys
 from pathlib import Path
@@ -12,7 +18,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 # ------------------------------------------------------------------------------
-# 1. NAP CAU HINH VA KET NOI SDK DATALOADER
+# 1. NẠP CẤU HÌNH VÀ KẾT NỐI SDK DATALOADER
 # ------------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DE_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
@@ -35,7 +41,7 @@ except ImportError:
     else:
         DataLoader = None
 
-# Nap Design Tokens va Layout Template
+# Nạp Design Tokens và Layout Template
 try:
     from .constants import (
         COLOR_BULLISH,
@@ -91,34 +97,34 @@ except (ImportError, ValueError):
 
 
 # ------------------------------------------------------------------------------
-# 2. HAM RESAMPLING GOM NEN DA KHUNG THOI GIAN (DAILY -> WEEKLY / MONTHLY)
+# 2. HÀM RESAMPLING GỘP NẾN ĐA KHUNG THỜI GIAN (DAILY -> WEEKLY / MONTHLY)
 # ------------------------------------------------------------------------------
 def resample_ohlcv(df: pd.DataFrame, timeframe: str = "W") -> pd.DataFrame:
     """
-    Gop nen OHLCV tu khung thoi gian Ngay (Daily) sang Tuan (Weekly) hoac Thang (Monthly).
-    
-    Quy tac tong hop chuan tai chinh:
-    - Open: Gia mo cua cua phien dau tien trong chu ky.
-    - High: Gia cao nhat trong toan bo chu ky.
-    - Low: Gia thap nhat trong toan bo chu ky.
-    - Close: Gia dong cua cua phien cuoi cung trong chu ky.
-    - Volume: Tong khoi luong giao dich trong chu ky.
-    - Returns: Tinh lai loi suat chu ky (period return) va log return.
+    Gộp nến OHLCV từ khung thời gian Ngày (Daily) sang Tuần (Weekly) hoặc Tháng (Monthly).
+
+    Quy tắc tổng hợp chuẩn tài chính:
+    - Open: Giá mở cửa của phiên đầu tiên trong chu kỳ.
+    - High: Giá cao nhất trong toàn bộ chu kỳ.
+    - Low: Giá thấp nhất trong toàn bộ chu kỳ.
+    - Close: Giá đóng cửa của phiên cuối cùng trong chu kỳ.
+    - Volume: Tổng khối lượng giao dịch trong chu kỳ.
+    - Returns: Tính lại lợi suất chu kỳ (period return) và log return.
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame chua cac cot bat buoc: date, open, high, low, close, volume.
+        DataFrame chứa các cột bắt buộc: date, open, high, low, close, volume.
     timeframe : str
-        Khung thoi gian can gop:
-        - 'D', 'DAILY', '1D': Giu nguyen khung ngay.
-        - 'W', 'WEEKLY', '1W': Gop thanh nen tuan (ket thuc vao Thu Sau).
-        - 'M', 'MONTHLY', '1M': Gop thanh nen thang (ket thuc cuoi thang).
+        Khung thời gian cần gộp:
+        - 'D', 'DAILY', '1D': Giữ nguyên khung ngày.
+        - 'W', 'WEEKLY', '1W': Gộp thành nến tuần (kết thúc vào Thứ Sáu).
+        - 'M', 'MONTHLY', '1M': Gộp thành nến tháng (kết thúc cuối tháng).
 
     Returns
     -------
     pd.DataFrame
-        DataFrame da duoc resample voi day du cac cot OHLCV va returns chu ky.
+        DataFrame đã được resample với đầy đủ các cột OHLCV và returns chu kỳ.
     """
     tf = timeframe.upper().strip()
     if tf in ("D", "DAILY", "1D"):
@@ -135,11 +141,11 @@ def resample_ohlcv(df: pd.DataFrame, timeframe: str = "W") -> pd.DataFrame:
     work_df["date"] = pd.to_datetime(work_df["date"])
     work_df = work_df.sort_values("date").set_index("date")
 
-    # Xac dinh quy tac resample
+    # Xác định quy tắc resample
     if tf in ("W", "WEEKLY", "1W"):
         rule = "W-FRI"
     elif tf in ("M", "MONTHLY", "1M"):
-        # Su dung 'ME' (Month End) tuong thich pandas >= 2.2, fallback sang 'M' neu can
+        # Sử dụng 'ME' (Month End) tương thích pandas >= 2.2, fallback sang 'M' nếu cần
         rule = "ME"
     else:
         raise ValueError(f"Timeframe khong hop le: {timeframe}. Ho tro: 'D', 'W', 'M'.")
@@ -156,7 +162,7 @@ def resample_ohlcv(df: pd.DataFrame, timeframe: str = "W") -> pd.DataFrame:
                 "volume": "sum",
             })
     except ValueError:
-        # Fallback cho phien ban pandas cu hon neu 'ME' chua duoc ho tro
+        # Fallback cho phiên bản pandas cũ hơn nếu 'ME' chưa được hỗ trợ
         if rule == "ME":
             resampled = work_df.resample("M").agg({
                 "open": "first",
@@ -168,10 +174,10 @@ def resample_ohlcv(df: pd.DataFrame, timeframe: str = "W") -> pd.DataFrame:
         else:
             raise
 
-    # Loai bo cac chu ky khong co giao dich (dong trong)
+    # Loại bỏ các chu kỳ không có giao dịch (dòng trống)
     resampled = resampled.dropna(subset=["close"]).reset_index()
 
-    # Tinh toan lai loi suat cho chu ky moi
+    # Tính toán lại lợi suất cho chu kỳ mới
     resampled["daily_return"] = resampled["close"].pct_change()
     resampled["log_return"] = np.log(resampled["close"] / resampled["close"].shift(1))
 
@@ -179,7 +185,7 @@ def resample_ohlcv(df: pd.DataFrame, timeframe: str = "W") -> pd.DataFrame:
 
 
 # ------------------------------------------------------------------------------
-# 3. TINH TOAN CHI BAO KY THUAT (SMA & BOLLINGER BANDS)
+# 3. TÍNH TOÁN CHỈ BÁO KỸ THUẬT (SMA & BOLLINGER BANDS)
 # ------------------------------------------------------------------------------
 def calculate_technical_indicators(
     df: pd.DataFrame,
@@ -188,36 +194,36 @@ def calculate_technical_indicators(
     bb_std: float = 2.0,
 ) -> pd.DataFrame:
     """
-    Tinh toan cac chi bao xu huong va bien dong ky thuat tren chuoi gia Close:
-    - Duong trung binh dong gian don (SMA 20, SMA 50).
-    - Dai bien dong Bollinger Bands (Middle = SMA 20, Upper/Lower = Mid +- 2 * Std).
+    Tính toán các chỉ báo xu hướng và biến động kỹ thuật trên chuỗi giá Close:
+    - Đường trung bình động giản đơn (SMA 20, SMA 50).
+    - Dải biến động Bollinger Bands (Middle = SMA 20, Upper/Lower = Mid +- 2 * Std).
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame chua cot 'close'.
+        DataFrame chứa cột 'close'.
     sma_periods : Tuple[int, ...]
-        Cac chu ky SMA can tinh, mac dinh (20, 50).
+        Các chu kỳ SMA cần tính, mặc định (20, 50).
     bb_period : int
-        Chu ky tinh Bollinger Bands, mac dinh 20 phien.
+        Chu kỳ tính Bollinger Bands, mặc định 20 phiên.
     bb_std : float
-        So do lech chuan (sigma) cua dai bien dong, mac dinh 2.0.
+        Số độ lệch chuẩn (sigma) của dải biến động, mặc định 2.0.
 
     Returns
     -------
     pd.DataFrame
-        DataFrame goc duoc bo sung cac cot: sma_20, sma_50, bb_mid, bb_upper, bb_lower.
+        DataFrame gốc được bổ sung các cột: sma_20, sma_50, bb_mid, bb_upper, bb_lower.
     """
     if "close" not in df.columns:
         raise ValueError("DataFrame phai co cot 'close' de tinh chi bao ky thuat.")
 
     out = df.copy()
 
-    # 1. Tinh cac duong SMA
+    # 1. Tính các đường SMA
     for period in sma_periods:
         out[f"sma_{period}"] = out["close"].rolling(window=period).mean()
 
-    # 2. Tinh Bollinger Bands
+    # 2. Tính Bollinger Bands
     bb_mid = out["close"].rolling(window=bb_period).mean()
     bb_sigma = out["close"].rolling(window=bb_period).std()
     out["bb_mid"] = bb_mid
@@ -228,7 +234,7 @@ def calculate_technical_indicators(
 
 
 # ------------------------------------------------------------------------------
-# 4. TRUY XUAT VA DONG GOI DU LIEU QUA DATALOADER SDK
+# 4. TRUY XUẤT VÀ ĐÓNG GÓI DỮ LIỆU QUA DATALOADER SDK
 # ------------------------------------------------------------------------------
 def load_candlestick_data(
     indicator_key: str = "VNINDEX",
@@ -242,33 +248,33 @@ def load_candlestick_data(
     bb_std: float = 2.0,
 ) -> pd.DataFrame:
     """
-    Nap du lieu OHLCV sach tu DataLoader SDK, ho tro resample va tinh toan chi bao.
+    Nạp dữ liệu OHLCV sạch từ DataLoader SDK, hỗ trợ resample và tính toán chỉ báo.
 
     Parameters
     ----------
     indicator_key : str
-        Ma chi so can lay (VNINDEX, SP500, OIL_WTI, US10Y, DXY).
+        Mã chỉ số cần lấy (VNINDEX, SP500, OIL_WTI, US10Y, DXY).
     start : str or pd.Timestamp, optional
-        Ngay bat dau lay du lieu (vi du: '2020-01-01').
+        Ngày bắt đầu lấy dữ liệu (ví dụ: '2020-01-01').
     end : str or pd.Timestamp, optional
-        Ngay ket thuc lay du lieu.
+        Ngày kết thúc lấy dữ liệu.
     timeframe : str
-        Khung thoi gian: 'D' (Ngay), 'W' (Tuan), 'M' (Thang).
+        Khung thời gian: 'D' (Ngày), 'W' (Tuần), 'M' (Tháng).
     loader : DataLoader, optional
-        Doi tuong DataLoader tai su dung; neu None se tu khoi tao.
+        Đối tượng DataLoader tái sử dụng; nếu None sẽ tự khởi tạo.
     compute_ta : bool
-        Tu dong tinh SMA va Bollinger Bands hay khong.
+        Tự động tính SMA và Bollinger Bands hay không.
     sma_periods : Tuple[int, ...]
-        Cac chu ky SMA (mac dinh 20, 50).
+        Các chu kỳ SMA (mặc định 20, 50).
     bb_period : int
-        Chu ky Bollinger Bands (mac dinh 20).
+        Chu kỳ Bollinger Bands (mặc định 20).
     bb_std : float
-        Do lech chuan Bollinger Bands (mac dinh 2.0).
+        Độ lệch chuẩn Bollinger Bands (mặc định 2.0).
 
     Returns
     -------
     pd.DataFrame
-        DataFrame du lieu da qua xu ly san sang truc quan hoa.
+        DataFrame dữ liệu đã qua xử lý sẵn sàng trực quan hóa.
     """
     key = indicator_key.upper().strip()
     owns_loader = False
@@ -293,16 +299,16 @@ def load_candlestick_data(
     if raw_df.empty:
         return raw_df
 
-    # Dam bao dinh dang datetime
+    # Đảm bảo định dạng datetime
     raw_df["date"] = pd.to_datetime(raw_df["date"])
 
-    # 1. Gop nen da khung thoi gian neu can
+    # 1. Gộp nến đa khung thời gian nếu cần
     if timeframe.upper().strip() not in ("D", "DAILY", "1D"):
         df = resample_ohlcv(raw_df, timeframe=timeframe)
     else:
         df = raw_df.sort_values("date").reset_index(drop=True)
 
-    # 2. Tinh toan chi bao ky thuat
+    # 2. Tính toán chỉ báo kỹ thuật
     if compute_ta:
         df = calculate_technical_indicators(
             df,
@@ -315,7 +321,7 @@ def load_candlestick_data(
 
 
 # ------------------------------------------------------------------------------
-# 5. XAY DUNG BIEU DO NEN TUONG TAC OHLCV & VOLUME SUBPLOT
+# 5. XÂY DỰNG BIỂU ĐỒ NẾN TƯƠNG TÁC OHLCV & VOLUME SUBPLOT
 # ------------------------------------------------------------------------------
 def plot_candlestick(
     df: pd.DataFrame,
@@ -333,47 +339,47 @@ def plot_candlestick(
     dark_mode: bool = False,
 ) -> go.Figure:
     """
-    Tao bieu do nen tuong tac 2 tang chia se truc X (Shared X-axis) bang Plotly Graph Objects.
+    Tạo biểu đồ nến tương tác 2 tầng chia sẻ trục X (Shared X-axis) bằng Plotly Graph Objects.
 
-    Bieu do gom:
-    - Tang 1 (70% chieu cao):
-      * Nen Nhat ban (Candlestick) voi mau sac chuan Claus Wilke: Bullish (#00A86B), Bearish (#D32F2F).
-      * Dai bien dong Bollinger Bands (vung phu mo mo fillcolor).
-      * Duong trung binh dong SMA 20 (Cam) va SMA 50 (Xanh royal).
-      * Direct Labeling: The gia dong cua phien moi nhat tai mep phai.
-    - Tang 2 (30% chieu cao):
-      * Cot Volume Bar ma hoa mau theo phien tang (xanh) hoac giam (do).
-    - Tich hop thanh truot thoi gian (Range Slider) va nut chon nhanh (1M, 6M, 1Y, 5Y, ALL).
+    Biểu đồ gồm:
+    - Tầng 1 (70% chiều cao):
+      * Nến Nhật Bản (Candlestick) với màu sắc chuẩn Claus Wilke: Bullish (#00A86B), Bearish (#D32F2F).
+      * Dải biến động Bollinger Bands (vùng phủ mờ fillcolor).
+      * Đường trung bình động SMA 20 (Cam) và SMA 50 (Xanh royal).
+      * Direct Labeling: Thẻ giá đóng cửa phiên mới nhất tại mép phải.
+    - Tầng 2 (30% chiều cao):
+      * Cột Volume Bar mã hóa màu theo phiên tăng (xanh) hoặc giảm (đỏ).
+    - Tích hợp thanh trượt thời gian (Range Slider) và nút chọn nhanh (1M, 6M, 1Y, 5Y, ALL).
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame chua du lieu OHLCV va cac chi bao.
+        DataFrame chứa dữ liệu OHLCV và các chỉ báo.
     title : str, optional
-        Tieu de bieu do. Neu None se tu tao tieu de chuan nghiep vu.
+        Tiêu đề biểu đồ. Nếu None sẽ tự tạo tiêu đề chuẩn nghiệp vụ.
     indicator_key : str
-        Ma chi so de tra cuu metadata (ten day du, don vi do).
+        Mã chỉ số để tra cứu metadata (tên đầy đủ, đơn vị đo).
     timeframe : str
-        Khung thoi gian dang hien thi ('D', 'W', 'M').
+        Khung thời gian đang hiển thị ('D', 'W', 'M').
     show_sma : bool
-        Hien thi cac duong SMA 20 va SMA 50.
+        Hiển thị các đường SMA 20 và SMA 50.
     show_bollinger : bool
-        Hien thi dai bien dong Bollinger Bands.
+        Hiển thị dải biến động Bollinger Bands.
     show_volume : bool
-        Hien thi subplot khoi luong giao dich tang 2.
+        Hiển thị subplot khối lượng giao dịch tầng 2.
     show_slider : bool
-        Hien thi thanh truot thoi gian Range Slider.
+        Hiển thị thanh trượt thời gian Range Slider.
     show_rangeselector : bool
-        Hien thi cac nut loc nhanh (1M, 6M, 1Y, 5Y, ALL).
+        Hiển thị các nút lọc nhanh (1M, 6M, 1Y, 5Y, ALL).
     exclude_weekends : bool, optional
-        Loai bo khoang trong Thu Bay & Chu Nhat tren truc X (chi ap dung cho khung Ngay).
+        Loại bỏ khoảng trống Thứ Bảy & Chủ Nhật trên trục X (chỉ áp dụng cho khung Ngày).
     height : int
-        Chieu cao tong the cua bieu do (pixels).
+        Chiều cao tổng thể của biểu đồ (pixels).
 
     Returns
     -------
     plotly.graph_objects.Figure
-        Doi tuong do hoa tuong tac Plotly san sang render hoac nhung vao Streamlit.
+        Đối tượng đồ họa tương tác Plotly sẵn sàng render hoặc nhúng vào Streamlit.
     """
     if df.empty:
         raise ValueError("DataFrame truyen vao plot_candlestick khong chua du lieu.")
@@ -381,7 +387,7 @@ def plot_candlestick(
     plot_df = df.copy()
     plot_df["date"] = pd.to_datetime(plot_df["date"])
 
-    # Tu dong bo sung cac chi bao neu chua co trong DataFrame
+    # Tự động bổ sung các chỉ báo nếu chưa có trong DataFrame
     needed_indicators = False
     if show_sma and ("sma_20" not in plot_df.columns or "sma_50" not in plot_df.columns):
         needed_indicators = True
@@ -391,13 +397,13 @@ def plot_candlestick(
     if needed_indicators:
         plot_df = calculate_technical_indicators(plot_df)
 
-    # Lay metadata chi so dong tu Lakehouse / dim_indicator
+    # Lấy metadata chỉ số động từ Lakehouse / dim_indicator
     key_upper = indicator_key.upper().strip()
     meta = get_asset_metadata(key_upper)
     asset_name = meta.get("name", key_upper)
     unit = meta.get("unit", "Diem")
 
-    # Thiet lap Subplot 2 tang chia se truc X
+    # Thiết lập Subplot 2 tầng chia sẻ trục X
     if show_volume and "volume" in plot_df.columns:
         fig = make_subplots(
             rows=2,
@@ -411,12 +417,12 @@ def plot_candlestick(
         show_volume = False
 
     # --------------------------------------------------------------------------
-    # TANG 1: BOLLINGER BANDS, DUONG SMA VA NEN CANDLESTICK
+    # TẦNG 1: BOLLINGER BANDS, ĐƯỜNG SMA VÀ NẾN CANDLESTICK
     # --------------------------------------------------------------------------
 
-    # 1. Dai Bollinger Bands (Ve truoc de nen va duong SMA noi len tren)
+    # 1. Dải Bollinger Bands (Vẽ trước để nến và đường SMA nổi lên trên)
     if show_bollinger and "bb_upper" in plot_df.columns and "bb_lower" in plot_df.columns:
-        # Duong bien tren (+2 std)
+        # Đường biên trên (+2 std)
         fig.add_trace(
             go.Scatter(
                 x=plot_df["date"],
@@ -429,7 +435,7 @@ def plot_candlestick(
             row=1,
             col=1,
         )
-        # Duong bien duoi (-2 std) kem vung phu mo mo (tonexty)
+        # Đường biên dưới (-2 std) kèm vùng phủ mờ (tonexty)
         fig.add_trace(
             go.Scatter(
                 x=plot_df["date"],
@@ -445,7 +451,7 @@ def plot_candlestick(
             col=1,
         )
 
-    # 2. Duong trung binh dong SMA 20 va SMA 50
+    # 2. Đường trung bình động SMA 20 và SMA 50
     if show_sma:
         if "sma_20" in plot_df.columns:
             fig.add_trace(
@@ -472,7 +478,7 @@ def plot_candlestick(
                 col=1,
             )
 
-    # 3. Bieu do nen Candlestick (Claus Wilke tokens)
+    # 3. Biểu đồ nến Candlestick (Claus Wilke tokens)
     fig.add_trace(
         go.Candlestick(
             x=plot_df["date"],
@@ -491,7 +497,7 @@ def plot_candlestick(
         col=1,
     )
 
-    # 4. Direct Labeling: Nhan gia dong cua moi nhat tai phien giao dich cuoi cung
+    # 4. Direct Labeling: Nhãn giá đóng cửa mới nhất tại phiên giao dịch cuối cùng
     if show_direct_label and len(plot_df) > 0:
         valid_df = plot_df.dropna(subset=["close"])
         if not valid_df.empty:
@@ -530,14 +536,14 @@ def plot_candlestick(
             )
 
     # --------------------------------------------------------------------------
-    # TANG 2: VOLUME SUBPLOT MA HOA MAU THEO PHIEN TANG / GIAM
+    # TẦNG 2: VOLUME SUBPLOT MÃ HÓA MÀU THEO PHIÊN TĂNG / GIẢM
     # --------------------------------------------------------------------------
     if show_volume:
         vol_colors = [
             COLOR_VOL_BULLISH if c >= o else COLOR_VOL_BEARISH
             for c, o in zip(plot_df["close"], plot_df["open"])
         ]
-        # Kiem tra dot bien khoi luong o phien/tuan cuoi (>= +30% so voi TB 20 ky) de tao Visual Pop-out (L8)
+        # Kiểm tra đột biến khối lượng ở phiên/tuần cuối (>= +30% so với TB 20 kỳ) để tạo Visual Pop-out (L8)
         vol_ma20 = plot_df["volume"].rolling(20, min_periods=5).mean()
         last_vol = float(plot_df["volume"].iloc[-1]) if len(plot_df) > 0 and pd.notna(plot_df["volume"].iloc[-1]) else 0.0
         last_ma20 = float(vol_ma20.iloc[-1]) if len(vol_ma20) > 0 and pd.notna(vol_ma20.iloc[-1]) else 0.0
@@ -606,10 +612,10 @@ def plot_candlestick(
             )
 
     # --------------------------------------------------------------------------
-    # 6. CAU HINH LAYOUT, TUFTE RATIO, RANGE SELECTOR VA SLIDER
+    # 6. CẤU HÌNH LAYOUT, TUFTE RATIO, RANGE SELECTOR VÀ SLIDER
     # --------------------------------------------------------------------------
 
-    # Tieu de bieu do
+    # Tiêu đề biểu đồ
     if title is None:
         tf_name_map = {"D": "Ngày (Daily)", "W": "Tuần (Weekly)", "M": "Tháng (Monthly)"}
         tf_label = tf_name_map.get(timeframe.upper()[:1], timeframe)
@@ -621,7 +627,7 @@ def plot_candlestick(
     base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout, uirevision=f"candle_{key_upper}")
 
-    # Nut chon nhanh thoi gian (Range Selector Buttons)
+    # Nút chọn nhanh thời gian (Range Selector Buttons)
     rangeselector_buttons = [
         dict(count=1, label="1M", step="month", stepmode="backward"),
         dict(count=6, label="6M", step="month", stepmode="backward"),
@@ -630,7 +636,7 @@ def plot_candlestick(
         dict(step="all", label="ALL"),
     ]
 
-    # Duong nguong tam ly (Psychological Levels) - Dat o top left de khong che khuat the gia o mep phai
+    # Đường ngưỡng tâm lý (Psychological Levels) - Đặt ở top left để không che khuất thẻ giá ở mép phải
     if key_upper in PSYCHOLOGICAL_LEVELS and len(plot_df) > 0:
         min_p = float(plot_df["low"].min()) if "low" in plot_df.columns else float(plot_df["close"].min())
         max_p = float(plot_df["high"].max()) if "high" in plot_df.columns else float(plot_df["close"].max())
@@ -652,7 +658,7 @@ def plot_candlestick(
     grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
     line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
 
-    # Cau hinh truc Y tang 1 (Gia)
+    # Cấu hình trục Y tầng 1 (Giá)
     fig.update_yaxes(
         title=dict(text=f"Giá ({unit})", font=dict(size=12, color=text_color)),
         showgrid=True,
@@ -665,7 +671,7 @@ def plot_candlestick(
         col=1,
     )
 
-    # Cau hinh truc X tang 1
+    # Cấu hình trục X tầng 1
     if show_rangeselector:
         bg_rs = "rgba(30, 41, 59, 0.85)" if dark_mode else "rgba(241, 245, 249, 0.85)"
         active_rs = "#475569" if dark_mode else "#CBD5E1"
@@ -701,7 +707,7 @@ def plot_candlestick(
             col=1,
         )
 
-    # Cau hinh tang 2 (neu co Volume)
+    # Cấu hình tầng 2 (nếu có Volume)
     if show_volume:
         fig.update_yaxes(
             title=dict(text="Khối lượng", font=dict(size=11, color=text_color)),
@@ -724,7 +730,7 @@ def plot_candlestick(
             row=2,
             col=1,
         )
-        # Range slider dat o tang 2 (day bieu do)
+        # Range slider đặt ở tầng 2 (đáy biểu đồ)
         fig.update_layout(
             xaxis_rangeslider_visible=False,
             xaxis2_rangeslider_visible=show_slider,
@@ -736,20 +742,20 @@ def plot_candlestick(
             xaxis_rangeslider_thickness=0.05,
         )
 
-    # Loai bo khoang trong cuoi tuan neu la du lieu hang ngay
+    # Loại bỏ khoảng trống cuối tuần nếu là dữ liệu hàng ngày
     if exclude_weekends is None:
         exclude_weekends = (timeframe.upper().strip() in ("D", "DAILY", "1D"))
 
     if exclude_weekends:
         fig.update_xaxes(rangebreaks=[dict(bounds=["sat", "mon"])])
 
-    # Khoa truc X vua khit theo tap nen hien thi, giup nen luon trai deu 100% chieu ngang
+    # Khóa trục X vừa khít theo tập nến hiển thị, giúp nến luôn trải đều 100% chiều ngang
     if len(plot_df) > 0 and "date" in plot_df.columns:
         x_min = plot_df["date"].min()
         x_max = plot_df["date"].max()
         fig.update_xaxes(range=[x_min, x_max])
 
-    # Toi uu hoa vi tri chu thich (Legend) va margin chong de chu
+    # Tối ưu hóa vị trí chú thích (Legend) và margin chống đè chữ
     fig.update_layout(
         legend=dict(
             orientation="h",
@@ -766,12 +772,12 @@ def plot_candlestick(
     return fig
 
 
-# Alias phuc vu dong nhat ten goi
+# Alias phục vụ đồng nhất tên gọi
 create_candlestick_chart = plot_candlestick
 
 
 # ------------------------------------------------------------------------------
-# 7. CHAY THU NGHIEM STANDALONE
+# 7. CHẠY THỬ NGHIỆM STANDALONE
 # ------------------------------------------------------------------------------
 if __name__ == "__main__":
     import argparse
@@ -812,7 +818,7 @@ if __name__ == "__main__":
     print("KIEM TRA MODULE CANDLESTICK & VOLUME SUBPLOT (COMMIT 2 - PHAN 6)")
     print("=" * 75)
 
-    # 1. Kiem tra danh muc tai san (tu dong nhan dien tu Lakehouse)
+    # 1. Kiểm tra danh mục tài sản (tự động nhận diện từ Lakehouse)
     print(f"\n[1] Tu dong nhan dien {len(available_assets)} tai san co san tu Lakehouse / Silver Parquet:")
     target_assets = available_assets if args.all else available_assets
 
@@ -823,7 +829,7 @@ if __name__ == "__main__":
         full_name = meta.get("full_name", key)
         print(f"   [OK] {key:8s} ({full_name:<42s}) -> {len(df_test):4d} nens, {len(fig_test.data)} traces")
 
-    # 2. Chi tiet ve tai san duoc chon
+    # 2. Chi tiết về tài sản được chọn
     selected = args.asset.upper().strip()
     meta_selected = get_asset_metadata(selected)
     full_name_sel = meta_selected.get("full_name", selected)
@@ -833,14 +839,14 @@ if __name__ == "__main__":
     print(f"   -> Cac cot: {list(df_selected.columns)}")
     print(df_selected[["date", "close", "open", "volume", "sma_20", "sma_50", "bb_upper", "bb_lower"]].tail(2))
 
-    # 3. Kiem tra Resampling
+    # 3. Kiểm tra Resampling
     if args.timeframe == "D":
         print(f"\n[3] Kiem tra Resampling da khung thoi gian cho {selected}:")
         df_w = resample_ohlcv(df_selected, timeframe="W")
         df_m = resample_ohlcv(df_selected, timeframe="M")
         print(f"   -> Tu {len(df_selected)} phien Ngay (Daily) => {len(df_w)} nens Tuan (Weekly) => {len(df_m)} nens Thang (Monthly)")
 
-    # 4. Khoi tao Figure Plotly
+    # 4. Khởi tạo Figure Plotly
     fig = plot_candlestick(df_selected, indicator_key=selected, timeframe=args.timeframe)
     print(f"\n[4] Khoi tao Figure Plotly cho {selected}:")
     print(f"   -> So luong traces: {len(fig.data)}")
@@ -849,7 +855,7 @@ if __name__ == "__main__":
     print(f"   -> Rangeslider visible tren xaxis2: {fig.layout.xaxis2.rangeslider.visible}")
     print(f"   -> Annotations count (Direct Labeling): {len(fig.layout.annotations)}")
 
-    # 5. Mo trinh duyet neu co co --show
+    # 5. Mở trình duyệt nếu có cờ --show
     if args.show:
         print(f"\n[5] Dang mo bieu do tuong tac cua {selected} tren trinh duyet...")
         fig.show()

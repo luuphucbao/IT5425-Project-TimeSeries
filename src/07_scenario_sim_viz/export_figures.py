@@ -1,7 +1,13 @@
-# export_figures.py - Xuat ban bo anh do hoa 300 DPI phuc vu bao cao LaTeX
-# Phan 7: Truc quan hoa Mo phong Kich ban Chinh sach (What-if Engine) & Mang luoi Rui ro Lan truyen
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nguyen ly thi giac: Claus Wilke, Edward Tufte, Stephen Few
+# ==============================================================================
+# TỆP: src/07_scenario_sim_viz/export_figures.py
+# PHÂN HỆ: Phần 7 — Giả lập Kịch bản What-if & Mạng lưới Rủi ro
+# PHỤ TRÁCH: Trần Quang Huy (20235112) | Nhóm 8 — IT5425
+# VAI TRÒ: Xuất biểu đồ tĩnh What-if, PyVis và Sankey cho Báo cáo LaTeX Phần 7.
+# ==============================================================================
+# export_figures.py - Xuất bản bộ ảnh đồ họa 300 DPI phục vụ báo cáo LaTeX
+# Phần 7: Trực quan hóa Mô phỏng Kịch bản Chính sách (What-if Engine) & Mạng lưới Rủi ro Lan truyền
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nguyên lý thị giác: Claus Wilke, Edward Tufte, Stephen Few
 
 import sys
 from pathlib import Path
@@ -31,7 +37,7 @@ from whatif_engine import (
 
 
 def export_granger_network_figure(accessor: ScenarioDataAccessor, output_dir: Path = OUTPUT_DIR) -> Path:
-    """Xuat bieu do 1: Do thi mang luoi quan he nhan qua Granger 300 DPI."""
+    """Xuất biểu đồ 1: Đồ thị mạng lưới quan hệ nhân quả Granger 300 DPI."""
     out_path = output_dir / "p07_granger_risk_network.png"
     print(f"-> Dang sinh do thi mang luoi Granger Network: {out_path.name}...")
 
@@ -50,7 +56,7 @@ def export_granger_network_figure(accessor: ScenarioDataAccessor, output_dir: Pa
 
 
 def export_fevd_sankey_figure(accessor: ScenarioDataAccessor, output_dir: Path = OUTPUT_DIR) -> Path:
-    """Xuat bieu do 2: So do dong chay lan truyen rui ro FEVD Sankey Diagram."""
+    """Xuất biểu đồ 2: Sơ đồ dòng chảy lan truyền rủi ro FEVD Sankey Diagram."""
     out_path = output_dir / "p07_fevd_impact_sankey.png"
     print(f"-> Dang sinh so do Sankey FEVD: {out_path.name}...")
 
@@ -68,7 +74,7 @@ def export_fevd_sankey_figure(accessor: ScenarioDataAccessor, output_dir: Path =
 
 
 def export_fan_chart_hawkish_figure(accessor: ScenarioDataAccessor, output_dir: Path = OUTPUT_DIR) -> Path:
-    """Xuat bieu do 3: Fan Chart kịch ban Fed that chat tien te quyet liet (Hawkish Fed)."""
+    """Xuất biểu đồ 3: Fan Chart kịch bản Fed thắt chặt tiền tệ quyết liệt (Hawkish Fed)."""
     out_path = output_dir / "p07_whatif_fan_chart_hawkish.png"
     print(f"-> Dang sinh Fan Chart kịch ban Hawkish Fed: {out_path.name}...")
 
@@ -89,7 +95,7 @@ def export_fan_chart_hawkish_figure(accessor: ScenarioDataAccessor, output_dir: 
 
 
 def export_fan_chart_oil_shock_figure(accessor: ScenarioDataAccessor, output_dir: Path = OUTPUT_DIR) -> Path:
-    """Xuat bieu do 4: Fan Chart kịch ban cu soc gia dau the gioi tang manh (+35%)."""
+    """Xuất biểu đồ 4: Fan Chart kịch bản cú sốc giá dầu thế giới tăng mạnh (+35%)."""
     out_path = output_dir / "p07_whatif_fan_chart_oil_shock.png"
     print(f"-> Dang sinh Fan Chart kịch ban Cu soc Gia dau: {out_path.name}...")
 
@@ -110,7 +116,7 @@ def export_fan_chart_oil_shock_figure(accessor: ScenarioDataAccessor, output_dir
 
 
 def export_scenario_comparison_figure(accessor: ScenarioDataAccessor, output_dir: Path = OUTPUT_DIR) -> Path:
-    """Xuat bieu do 5: Doi chieu da kich ban chinh sach tren VN-Index."""
+    """Xuất biểu đồ 5: Đối chiếu đa kịch bản chính sách trên VN-Index."""
     out_path = output_dir / "p07_scenario_comparison_grid.png"
     print(f"-> Dang sinh Khung nhin Doi chieu Da kịch ban: {out_path.name}...")
 
@@ -122,7 +128,7 @@ def export_scenario_comparison_figure(accessor: ScenarioDataAccessor, output_dir
 
 
 def export_all_figures(output_dir: Path = OUTPUT_DIR) -> List[Path]:
-    """Xuat toan bo 5 bieu do mau xuat ban cua Phan 7."""
+    """Xuất toàn bộ 5 biểu đồ mẫu xuất bản của Phần 7."""
     print("=" * 80)
     print("XUAT TOAN BO 5 BIEU DO MAU XUAT BAN PHAN 7 (WHAT-IF ENGINE & RISK NETWORK)")
     print(f"Thu muc dich: {output_dir}")

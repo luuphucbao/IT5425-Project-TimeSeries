@@ -1,7 +1,13 @@
-# scenario_simulator.py - Dong goi Component Streamlit What-if Policy Simulator
-# Phan 7: Truc quan hoa Mo phong Kich ban Chinh sach (What-if Engine) & Mang luoi Rui ro Lan truyen
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nguyen ly thi giac: Stephen Few, Claus Wilke, Edward Tufte
+# ==============================================================================
+# TỆP: src/07_scenario_sim_viz/scenario_simulator.py
+# PHÂN HỆ: Phần 7 — Giả lập Kịch bản What-if & Mạng lưới Rủi ro
+# PHỤ TRÁCH: Trần Quang Huy (20235112) | Nhóm 8 — IT5425
+# VAI TRÒ: Giao diện Tab 4 (Phòng thí nghiệm giả lập What-if & Mạng lưới Rủi ro).
+# ==============================================================================
+# scenario_simulator.py - Đóng gói Component Streamlit What-if Policy Simulator
+# Phần 7: Trực quan hóa Mô phỏng Kịch bản Chính sách (What-if Engine) & Mạng lưới Rủi ro Lan truyền
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nguyên lý thị giác: Stephen Few, Claus Wilke, Edward Tufte
 
 import sys
 from pathlib import Path
@@ -78,27 +84,31 @@ except ImportError:
 
 
 # ------------------------------------------------------------------------------
-# 1. CAC HAM CACHE DU LIEU DUCKDB CHO STREAMLIT
+# 1. CÁC HÀM CACHE DỮ LIỆU DUCKDB CHO STREAMLIT
 # ------------------------------------------------------------------------------
 @st.cache_resource(show_spinner=False)
 def get_cached_accessor(db_path: Optional[str] = None) -> ScenarioDataAccessor:
+    """Khởi tạo và lưu Cache tài nguyên bộ truy xuất DuckDB Gold cho Phần 7."""
     return ScenarioDataAccessor(db_path=db_path)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_cached_granger(model_frequency: str = "MONTHLY", max_p_value: float = 0.05, db_path: Optional[str] = None) -> pd.DataFrame:
+    """Truy vấn và lưu Cache bảng quan hệ nhân quả Granger từ DuckDB."""
     accessor = get_cached_accessor(db_path)
     return accessor.load_granger_causality(model_frequency=model_frequency, max_p_value=max_p_value)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_cached_fevd(model_frequency: str = "MONTHLY", horizon: int = 12, db_path: Optional[str] = None) -> pd.DataFrame:
+    """Truy vấn và lưu Cache ma trận phân rã phương sai FEVD từ DuckDB."""
     accessor = get_cached_accessor(db_path)
     return accessor.load_fevd_matrix(model_frequency=model_frequency, horizon=horizon)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_cached_irf(model_frequency: str = "MONTHLY", db_path: Optional[str] = None) -> pd.DataFrame:
+    """Truy vấn và lưu Cache đường phản ứng xung lực IRF từ DuckDB."""
     accessor = get_cached_accessor(db_path)
     return accessor.load_irf_curves(model_frequency=model_frequency)
 
@@ -111,7 +121,7 @@ def get_cached_comparator(
     model_frequency: str = "MONTHLY",
     db_path: Optional[str] = None,
 ) -> Any:
-    """Bieu do doi chieu khong phu thuoc thanh truot, nen khong dung lai moi lan keo."""
+    """Biểu đồ đối chiếu không phụ thuộc thanh trượt, lưu Cache để không dựng lại mỗi lần kéo."""
     service = get_cached_accessor(db_path).get_var_service(model_key=model_frequency)
     return build_scenario_comparator(service=service, target_var=target_var, horizon=horizon, height=height)
 
@@ -126,7 +136,7 @@ def get_cached_network_html(
     model_frequency: str = "MONTHLY",
     db_path: Optional[str] = None,
 ) -> str:
-    """HTML mang luoi co nhung thu vien (khoang 700 KB) va chi doi theo cac tuy chon cua tab con nay."""
+    """Sinh và lưu Cache mã HTML mạng lưới PyVis (khoảng 700 KB) theo tùy chọn tab con."""
     return build_pyvis_network_html(
         df_granger=get_cached_granger(model_frequency=model_frequency, max_p_value=p_threshold, db_path=db_path),
         df_irf=get_cached_irf(model_frequency=model_frequency, db_path=db_path),
@@ -144,7 +154,7 @@ def get_cached_centrality(
     model_frequency: str = "MONTHLY",
     db_path: Optional[str] = None,
 ) -> pd.DataFrame:
-    """Tinh toan va cache chi so bac trung tam NetworkX, tranh tinh lai moi khi rerun."""
+    """Tính toán và lưu Cache chỉ số bậc trung tâm NetworkX, tránh tính lại mỗi khi rerun."""
     df_granger_all = get_cached_granger(model_frequency=model_frequency, max_p_value=p_threshold, db_path=db_path)
     df_irf_all = get_cached_irf(model_frequency=model_frequency, db_path=db_path)
     G = build_networkx_graph(df_granger_all, p_threshold=p_threshold, df_irf=df_irf_all)
@@ -165,8 +175,8 @@ def collect_shocks(
     available: Optional[List[str]] = None,
 ) -> Dict[str, float]:
     """
-    Gop gia tri thanh truot voi cac cu soc cua kich ban mau khong co thanh truot rieng (vd SP500).
-    available la danh sach bien cua mo hinh dang dung: cu soc ngoai danh sach duoc bo qua.
+    Gộp giá trị thanh trượt với các cú sốc của kịch bản mẫu không có thanh trượt riêng (ví dụ SP500).
+    Tham số available là danh sách biến của mô hình đang dùng; cú sốc ngoài danh sách được bỏ qua.
     """
     shocks = {var: val for var, val in slider_values.items() if abs(val) > 1e-4}
     shocks.update({var: val for var, val in preset_shocks.items() if var not in slider_values})
@@ -176,17 +186,17 @@ def collect_shocks(
 
 
 def scenario_display_name(preset: Dict[str, Any], shocks: Dict[str, float], available: Optional[List[str]] = None) -> str:
-    """Ten dung cho duong cu soc: chi giu ten kich ban mau khi nguoi dung chua chinh thanh truot."""
+    """Tên hiển thị cho đường cú sốc: chỉ giữ tên kịch bản mẫu khi người dùng chưa chỉnh thanh trượt."""
     preset_shocks = collect_shocks(preset.get("shocks", {}), {}, available)
     unchanged = set(shocks) == set(preset_shocks) and all(abs(shocks[v] - preset_shocks[v]) < 1e-6 for v in shocks)
     return preset["name"] if unchanged else "Kịch bản tùy chỉnh"
 
 
 # ------------------------------------------------------------------------------
-# 2. HAM RENDER GIAO DIEN CHINH CUA PHAN 7
+# 2. HÀM RENDER GIAO DIỆN CHÍNH CỦA PHẦN 7
 # ------------------------------------------------------------------------------
 def get_recent_speed_shocks(db_path=None) -> Dict[str, float]:
-    """Truy van bien dong thuc te 30 phien gan nhat tu Speed Layer DuckDB lam cu soc What-if."""
+    """Truy vấn biến động thực tế 30 phiên gần nhất từ Speed Layer DuckDB làm cú sốc What-if."""
     import duckdb
     if db_path is None:
         db_path = PROJECT_ROOT / "data" / "03_gold" / "financial_macro.duckdb"
@@ -230,7 +240,7 @@ def _render_scenario_simulator_body(
     db_path: Optional[str] = None,
     model_frequency: str = "MONTHLY",
 ) -> None:
-    """Than ham render giao dien Component Mo phong Kich ban Chinh sach & Mang luoi Rui ro."""
+    """Thân hàm render giao diện Component Mô phỏng Kịch bản Chính sách & Mạng lưới Rủi ro."""
     accessor = get_cached_accessor(db_path)
     try:
         service = accessor.get_var_service(model_key=model_frequency)
@@ -251,12 +261,12 @@ def _render_scenario_simulator_body(
     )
 
     # --------------------------------------------------------------------------
-    # BANG DIEU KHIEN CU SOC: DAT NGAY TRONG TAB DE KEO THANH TRUOT LA THAY KET QUA
-    # (thanh ben cua Dashboard dung chung cho moi tab)
+    # BẢNG ĐIỀU KHIỂN CÚ SỐC: ĐẶT NGAY TRONG TAB ĐỂ KÉO THANH TRƯỢT LÀ THẤY KẾT QUẢ
+    # (thanh bên của Dashboard dùng chung cho mọi tab)
     # --------------------------------------------------------------------------
     scenario_options = {k: v["name"] for k, v in HISTORICAL_SCENARIOS.items()}
     with st.container(border=True):
-        # Nut nap cu soc truc tiep tu Speed Layer
+        # Nút nạp cú sốc trực tiếp từ Speed Layer
         col_btn1, col_btn2 = st.columns([1, 3])
         live_shocks = st.session_state.get("live_injected_shocks", None)
         with col_btn1:
@@ -318,7 +328,7 @@ def _render_scenario_simulator_body(
             st.caption(f"Kịch bản này cố định thêm: {fixed_text}")
 
     # --------------------------------------------------------------------------
-    # TAI TINH TOAN MO PHONG WHAT-IF
+    # TÁI TÍNH TOÁN MÔ PHỎNG WHAT-IF
     # --------------------------------------------------------------------------
     df_sim = run_whatif_simulation(
         service=service,
@@ -328,14 +338,14 @@ def _render_scenario_simulator_body(
     )
 
     # --------------------------------------------------------------------------
-    # HANG TREN: 4 THE KPI TOM TAT (STEPHEN FEW SUMMARY CARDS)
+    # HÀNG TRÊN: 4 THẺ KPI TÓM TẮT (STEPHEN FEW SUMMARY CARDS)
     # --------------------------------------------------------------------------
     last_row = df_sim.iloc[-1]
     last_base_lvl = last_row["baseline_level"]
     last_shock_lvl = last_row["shocked_level"]
     last_delta_pct = last_row["delta_level_pct"]
 
-    # Diem lech cuc dai
+    # Điểm lệch cực đại
     max_idx = int(np.argmax(np.abs(df_sim["delta_level_pct"])))
     peak_row = df_sim.iloc[max_idx]
     peak_delta = peak_row["delta_level_pct"]
@@ -388,7 +398,7 @@ def _render_scenario_simulator_body(
     st.markdown("<hr style='margin: 12px 0 20px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
 
     # --------------------------------------------------------------------------
-    # KHU VUC NOI DUNG CHINH: 3 SUBTABS CHUYEN SAU
+    # KHU VỰC NỘI DUNG CHÍNH: 3 SUBTABS CHUYÊN SÂU
     # --------------------------------------------------------------------------
     tab_fan, tab_network, tab_sankey = st.tabs([
         "What-if & Fan Chart",
@@ -456,7 +466,7 @@ def _render_scenario_simulator_body(
         df_granger_all = get_cached_granger(model_frequency=model_frequency, max_p_value=p_filter, db_path=db_path)
         df_irf_all = get_cached_irf(model_frequency=model_frequency, db_path=db_path)
 
-        # Sinh HTML truc tiep trong RAM
+        # Sinh HTML trực tiếp trong RAM
         pyvis_html = get_cached_network_html(
             p_threshold=p_filter,
             physics=physics_on,
@@ -467,7 +477,7 @@ def _render_scenario_simulator_body(
         )
         components.html(pyvis_html, height=600, scrolling=False)
 
-        # Bang thong ke nut trung tam (cached toc do cao)
+        # Bảng thống kê nút trung tâm (đã Cache tốc độ cao)
         df_centrality = get_cached_centrality(p_threshold=p_filter, model_frequency=model_frequency, db_path=db_path)
         with st.expander("Xem bảng xếp hạng Bậc Trung tâm & Phát tán Rủi ro của các Biến số"):
             st.dataframe(df_centrality, use_container_width=True)
@@ -513,23 +523,23 @@ def render_scenario_simulator(
     model_frequency: str = "MONTHLY",
 ) -> None:
     """
-    Render giao dien Component Mo phong Kich ban Chinh sach & Mang luoi Rui ro.
-    San sang nhung truc tiep lam Tab 4 cua Web Dashboard tap trung (Phan 8).
-    Toi uu hoa hieu nang bang Streamlit Fragment (@st.fragment): Cach ly pham vi
-    re-render chi trong Tab 4 khi keo thanh truot kịch ban, giup phan hoi gan nhu
-    tuc thi ma khong phai chay lai toan bo Dashboard hay query lai DuckDB.
+    Render giao diện Component Mô phỏng Kịch bản Chính sách & Mạng lưới Rủi ro.
+    Sẵn sàng nhúng trực tiếp làm Tab 4 của Web Dashboard tập trung (Phần 8), sử dụng
+    Streamlit Fragment (@st.fragment) để cách ly phạm vi re-render giúp phản hồi tức thì.
     """
     _render_scenario_simulator_fragment(db_path=db_path, model_frequency=model_frequency)
 
 
 class ScenarioSimulatorComponent:
-    """Class wrapper dong goi component san sang tich hop vao Streamlit Dashboard."""
+    """Lớp bọc đóng gói component sẵn sàng tích hợp vào Streamlit Dashboard."""
 
     def __init__(self, db_path: Optional[str] = None, model_frequency: str = "MONTHLY"):
+        """Khởi tạo component mô phỏng với đường dẫn DuckDB và tần suất mô hình."""
         self.db_path = db_path
         self.model_frequency = model_frequency
         self.data_accessor = ScenarioDataAccessor(db_path=db_path)
         self.accessor = self.data_accessor
 
     def render(self) -> None:
+        """Hiển thị toàn bộ giao diện mô phỏng kịch bản What-if trên Streamlit."""
         render_scenario_simulator(db_path=self.db_path, model_frequency=self.model_frequency)

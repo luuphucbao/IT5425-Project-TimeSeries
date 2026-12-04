@@ -1,3 +1,9 @@
+# ==============================================================================
+# TỆP: src/04_decomposition/config_p4.py
+# PHÂN HỆ: Phần 4 — Phân rã Xu thế, Mùa vụ & Điểm gãy
+# PHỤ TRÁCH: Nguyễn Minh Tuấn (20232356) | Nhóm 8 — IT5425
+# VAI TRÒ: Cấu hình tham số Robust STL và danh mục 3 sự kiện lịch sử cho Phần 4.
+# ==============================================================================
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]

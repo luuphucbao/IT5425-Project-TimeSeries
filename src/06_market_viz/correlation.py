@@ -1,7 +1,15 @@
-# correlation.py - Ma tran tuong quan dong Rolling Correlation Heatmap va Time Series
-# Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nghiem ngat nguyen ly thi giac: Claus Wilke, Edward Tufte, Stephen Few
+# ==============================================================================
+# TỆP: src/06_market_viz/correlation.py
+# PHÂN HỆ: Phần 6 — Giám sát Thị trường & Phân hóa 5 Ngành
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Tính tương quan lăn (Rolling Correlation) có Lookback Buffer và dung sai ngày nghỉ 70%.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P6-ROLLING-CORR] Tương quan lăn có Lookback Buffer & dung sai 30% ngày nghỉ
+# ==============================================================================
+# correlation.py - Ma trận tương quan động Rolling Correlation Heatmap và Time Series
+# Phần 6: Trực quan hóa Khám phá (EDA) & Giám sát Thị trường Tài chính - Vĩ mô
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nghiêm ngặt nguyên lý thị giác: Claus Wilke, Edward Tufte, Stephen Few
 
 import sys
 from pathlib import Path
@@ -11,7 +19,7 @@ import numpy as np
 import plotly.graph_objects as go
 
 # ------------------------------------------------------------------------------
-# 1. NAP CAU HINH VA KET NOI SDK DATALOADER
+# 1. NẠP CẤU HÌNH VÀ KẾT NỐI SDK DATALOADER
 # ------------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DE_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
@@ -34,7 +42,7 @@ except ImportError:
     else:
         DataLoader = None
 
-# Nap Design Tokens va Layout Template
+# Nạp Design Tokens và Layout Template
 try:
     from .constants import (
         COOLWARM_DIVERGING_SCALE,
@@ -72,7 +80,7 @@ except (ImportError, ValueError):
 
 
 # ------------------------------------------------------------------------------
-# 2. TRICH XUAT VA CHUAN HOA MA TRAN LOG_RETURN CAN CHINH LICH
+# 2. TRÍCH XUẤT VÀ CHUẨN HÓA MA TRẬN LOG_RETURN CĂN CHỈNH LỊCH
 # ------------------------------------------------------------------------------
 def load_aligned_returns(
     loader: Optional[Any] = None,
@@ -83,26 +91,26 @@ def load_aligned_returns(
     include_bluechips: bool = False,
 ) -> pd.DataFrame:
     """
-    Trich xuat ma tran log_return da can chinh lich giao dich tu DataLoader SDK (freq='D').
-    
-    Chuan hoa tieu de cac cot tu dang '{ASSET}_log_return' thanh '{ASSET}',
-    giu nguyen cot 'date' de phuc vu tinh toan chuoi thoi gian.
+    Trích xuất ma trận log_return đã căn chỉnh lịch giao dịch từ DataLoader SDK (freq='D').
+
+    Chuẩn hóa tiêu đề các cột từ dạng '{ASSET}_log_return' thành '{ASSET}',
+    giữ nguyên cột 'date' để phục vụ tính toán chuỗi thời gian.
 
     Parameters
     ----------
     loader : DataLoader, optional
-        Doi tuong DataLoader tai su dung; neu None se tu khoi tao.
+        Đối tượng DataLoader tái sử dụng; nếu None sẽ tự khởi tạo.
     indicator_keys : List[str], optional
-        Danh sach ma tai san can trich xuat (mac dinh: toan bo tai san trong market_daily).
+        Danh sách mã tài sản cần trích xuất (mặc định: toàn bộ tài sản trong market_daily).
     start : str or pd.Timestamp, optional
-        Ngay bat dau lay du lieu.
+        Ngày bắt đầu lấy dữ liệu.
     end : str or pd.Timestamp, optional
-        Ngay ket thuc lay du lieu.
+        Ngày kết thúc lấy dữ liệu.
 
     Returns
     -------
     pd.DataFrame
-        DataFrame chua cot 'date' va cac cot loi suat log_return cua tung tai san.
+        DataFrame chứa cột 'date' và các cột lợi suất log_return của từng tài sản.
     """
     owns_loader = False
     if loader is None:
@@ -134,7 +142,7 @@ def load_aligned_returns(
     if raw_df.empty:
         return raw_df
 
-    # Trich xuat cac cot log_return va chuan hoa ten cot
+    # Trích xuất các cột log_return và chuẩn hóa tên cột
     cols_to_keep = ["date"]
     rename_map = {}
     for col in raw_df.columns:
@@ -151,7 +159,7 @@ def load_aligned_returns(
 
 
 # ------------------------------------------------------------------------------
-# 3. THUAT TOAN TINH MA TRAN TUONG QUAN LAN (ROLLING CORRELATION)
+# 3. THUẬT TOÁN TÍNH MA TRẬN TƯƠNG QUAN LĂN (ROLLING CORRELATION)
 # ------------------------------------------------------------------------------
 def calculate_rolling_correlations(
     returns_df: pd.DataFrame,
@@ -159,21 +167,21 @@ def calculate_rolling_correlations(
     min_periods: Optional[int] = None,
 ) -> pd.DataFrame:
     """
-    Tinh toan ma tran tuong quan lan (Rolling Correlation Matrix) voi cua so truot W phien.
+    Tính toán ma trận tương quan lăn (Rolling Correlation Matrix) với cửa sổ trượt W phiên.
 
     Parameters
     ----------
     returns_df : pd.DataFrame
-        DataFrame chua cot 'date' va cac cot loi suat cua cac tai san.
+        DataFrame chứa cột 'date' và các cột lợi suất của các tài sản.
     window : int
-        Do rong cua so truot (W = 30, 60, 90, 180 phien giao dich, mac dinh: 60).
+        Độ rộng cửa sổ trượt (W = 30, 60, 90, 180 phiên giao dịch, mặc định: 60).
     min_periods : int, optional
-        So phien toi thieu de tinh toan tuong quan; mac dinh bang window.
+        Số phiên tối thiểu để tính toán tương quan; mặc định bằng window.
 
     Returns
     -------
     pd.DataFrame
-        DataFrame co MultiIndex (date, asset), moi cap (date) la 1 ma tran tuong quan cheo.
+        DataFrame có MultiIndex (date, asset), mỗi mốc (date) là 1 ma trận tương quan chéo.
     """
     if "date" not in returns_df.columns:
         raise ValueError("returns_df phai chua cot 'date'.")
@@ -182,20 +190,21 @@ def calculate_rolling_correlations(
     work_df["date"] = pd.to_datetime(work_df["date"])
     work_df = work_df.sort_values("date").set_index("date")
 
-    # Chi lay cac cot du lieu so
+    # Chỉ lấy các cột dữ liệu số
     numeric_df = work_df.select_dtypes(include=[np.number])
     if numeric_df.shape[1] < 2:
         raise ValueError("Can it nhat 2 chuoi tai san so de tinh ma tran tuong quan.")
 
     if min_periods is None:
-        # Tuan thu thuc tien dinh luong: Dung sai 30% cho cac ngay nghi le cheo (US vs VN holidays)
-        # Nham tranh tinh trang 1 phien le lam hong toan bo cua so 60 phien
+        # Tuân thủ thực tiễn định lượng: Dung sai 30% cho các ngày nghỉ lễ chéo (US vs VN holidays)
+        # Nhằm tránh tình trạng 1 phiên lễ làm hỏng toàn bộ cửa sổ 60 phiên
         min_periods = max(int(window * 0.7), 10)
 
     rolling_corr = numeric_df.rolling(window=window, min_periods=min_periods).corr()
     return rolling_corr
 
 
+# [P6-ROLLING-CORR] Tương quan lăn có Lookback Buffer & dung sai 30% ngày nghỉ
 def calculate_pairwise_rolling_correlation(
     returns_df: pd.DataFrame,
     asset1: str,
@@ -204,25 +213,25 @@ def calculate_pairwise_rolling_correlation(
     min_periods: Optional[int] = None,
 ) -> pd.Series:
     """
-    Tinh chuoi thoi gian tuong quan lan giua 2 tai san cu the.
+    Tính chuỗi thời gian tương quan lăn giữa 2 tài sản cụ thể.
 
     Parameters
     ----------
     returns_df : pd.DataFrame
-        DataFrame chua cot 'date' va cac cot loi suat.
+        DataFrame chứa cột 'date' và các cột lợi suất.
     asset1 : str
-        Ma tai san thu nhat (vi du: 'VNINDEX').
+        Mã tài sản thứ nhất (ví dụ: 'VNINDEX').
     asset2 : str
-        Ma tai san thu hai (vi du: 'SP500').
+        Mã tài sản thứ hai (ví dụ: 'SP500').
     window : int
-        Do rong cua so truot (mac dinh 60 phien).
+        Độ rộng cửa sổ trượt (mặc định 60 phiên).
     min_periods : int, optional
-        So phien toi thieu.
+        Số phiên tối thiểu.
 
     Returns
     -------
     pd.Series
-        Chuoi thoi gian tuong quan voi index la datetime 'date'.
+        Chuỗi thời gian tương quan với index là datetime 'date'.
     """
     work_df = returns_df.copy()
     work_df["date"] = pd.to_datetime(work_df["date"])
@@ -245,25 +254,25 @@ def get_correlation_matrix_at_date(
     target_date: Optional[Union[str, pd.Timestamp]] = None,
 ) -> Tuple[pd.DataFrame, pd.Timestamp]:
     """
-    Trich xuat ma tran tuong quan cheo tai mot ngay duoc chi dinh hoac ngay gan nhat.
-    Kiem tra tinh hop le toan hoc: Doi xung, duong cheo chinh = 1.0, gia tri thuoc [-1, 1].
+    Trích xuất ma trận tương quan chéo tại một ngày được chỉ định hoặc ngày gần nhất.
+    Kiểm tra tính hợp lệ toán học: Đối xứng, đường chéo chính = 1.0, giá trị thuộc [-1, 1].
 
     Parameters
     ----------
     rolling_corr : pd.DataFrame
-        DataFrame ket qua tu ham calculate_rolling_correlations (MultiIndex date, asset).
+        DataFrame kết quả từ hàm calculate_rolling_correlations (MultiIndex date, asset).
     target_date : str or pd.Timestamp, optional
-        Ngay muon trich xuat ma tran tuong quan. Neu None, se lay ngay cuoi cung hop le.
+        Ngày muốn trích xuất ma trận tương quan. Nếu None, sẽ lấy ngày cuối cùng hợp lệ.
 
     Returns
     -------
     Tuple[pd.DataFrame, pd.Timestamp]
-        Ma tran tuong quan (N x N) va thoi diem thuc te duoc trich xuat.
+        Ma trận tương quan (N x N) và thời điểm thực tế được trích xuất.
     """
     if rolling_corr.empty:
         raise ValueError("rolling_corr rong, khong the trich xuat ma tran.")
 
-    # Lay danh sach cac ngay co du lieu hop le
+    # Lấy danh sách các ngày có dữ liệu hợp lệ
     valid_dates = rolling_corr.dropna().index.get_level_values(0).unique()
     if len(valid_dates) == 0:
         raise ValueError("Khong tim thay ngay nao co ma tran tuong quan hop le (toan bo la NaN).")
@@ -272,7 +281,7 @@ def get_correlation_matrix_at_date(
         actual_date = valid_dates[-1]
     else:
         req_dt = pd.to_datetime(target_date)
-        # Tim ngay gan nhat nho hon hoac bang req_dt (asof matching)
+        # Tìm ngày gần nhất nhỏ hơn hoặc bằng req_dt (asof matching)
         candidates = [d for d in valid_dates if d <= req_dt]
         if candidates:
             actual_date = candidates[-1]
@@ -281,7 +290,7 @@ def get_correlation_matrix_at_date(
 
     matrix = rolling_corr.xs(actual_date, level=0).copy()
 
-    # Kiem tra tinh dung dan toan hoc
+    # Kiểm tra tính đúng đắn toán học
     validate_correlation_matrix(matrix)
 
     return matrix, actual_date
@@ -289,37 +298,37 @@ def get_correlation_matrix_at_date(
 
 def validate_correlation_matrix(matrix: pd.DataFrame, atol: float = 1e-6) -> bool:
     """
-    Kiem tra tinh dung dan toan hoc cua ma tran tuong quan:
-    1. Tinh doi xung: M == M.T
-    2. Duong cheo chinh bang 1.0: diag(M) == 1.0
-    3. Pham vi gia tri: moi phan tu thuoc doan [-1.0, 1.0]
+    Kiểm tra tính đúng đắn toán học của ma trận tương quan:
+    1. Tính đối xứng: M == M.T
+    2. Đường chéo chính bằng 1.0: diag(M) == 1.0
+    3. Phạm vi giá trị: mọi phần tử thuộc đoạn [-1.0, 1.0]
 
     Parameters
     ----------
     matrix : pd.DataFrame
-        Ma tran vuong tuong quan.
+        Ma trận vuông tương quan.
     atol : float
-        Nguong sai so so thuc cho phep.
+        Ngưỡng sai số số thực cho phép.
 
     Returns
     -------
     bool
-        True neu ma tran hoan toan hop le; nem ValueError neu vi pham.
+        True nếu ma trận hoàn toàn hợp lệ; ném ValueError nếu vi phạm.
     """
     vals = matrix.values
     if vals.shape[0] != vals.shape[1]:
         raise ValueError(f"Ma tran tuong quan phai la ma tran vuong, nhan duoc: {vals.shape}")
 
-    # 1. Kiem tra tinh doi xung
+    # 1. Kiểm tra tính đối xứng
     if not np.allclose(vals, vals.T, atol=atol, equal_nan=True):
         raise ValueError("Ma tran tuong quan vi pham tinh chat doi xung (M != M.T).")
 
-    # 2. Kiem tra duong cheo chinh
+    # 2. Kiểm tra đường chéo chính
     diag = np.diag(vals)
     if not np.allclose(diag, 1.0, atol=atol):
         raise ValueError(f"Duong cheo chinh cua ma tran tuong quan khong bang 1.0: {diag}")
 
-    # 3. Kiem tra mien gia tri [-1.0, 1.0]
+    # 3. Kiểm tra miền giá trị [-1.0, 1.0]
     valid_mask = ~np.isnan(vals)
     if np.any(vals[valid_mask] < -1.0 - atol) or np.any(vals[valid_mask] > 1.0 + atol):
         raise ValueError("Ma tran tuong quan chua gia tri nam ngoai khoang [-1.0, 1.0].")
@@ -328,7 +337,7 @@ def validate_correlation_matrix(matrix: pd.DataFrame, atol: float = 1e-6) -> boo
 
 
 # ------------------------------------------------------------------------------
-# 4. TRUC QUAN HOA: INTERACTIVE CORRELATION HEATMAP (CHUAN CLAUS WILKE)
+# 4. TRỰC QUAN HÓA: INTERACTIVE CORRELATION HEATMAP (CHUẨN CLAUS WILKE)
 # ------------------------------------------------------------------------------
 def plot_correlation_heatmap(
     corr_matrix: pd.DataFrame,
@@ -340,15 +349,15 @@ def plot_correlation_heatmap(
     dark_mode: bool = False,
 ) -> go.Figure:
     """
-    Xay dung ma tran tuong quan cheo tuong tac bang Plotly Heatmap.
+    Xây dựng ma trận tương quan chéo tương tác bằng Plotly Heatmap.
 
-    Dac diem thiet ke theo Claus Wilke & Edward Tufte:
-    - Bang mau phan ky (Diverging Scale) Coolwarm:
-      * Xanh navy (-1.0): Tuong quan nghich chat.
-      * Trang nga (0.0): Khong tuong quan / doc lap tuyen tinh.
-      * Do tham (+1.0): Tuong quan thuan chat.
-    - Hien thi truc tiep so lieu tuong quan 2 chu so thap phan tren tung o (Direct Number Labeling).
-    - Toi uu do rong nhan truc va colorbar gon gang cho man hinh 2 cot.
+    Đặc điểm thiết kế theo Claus Wilke & Edward Tufte:
+    - Bảng màu phân kỳ (Diverging Scale) Coolwarm:
+      * Xanh navy (-1.0): Tương quan nghịch chặt.
+      * Trắng ngà (0.0): Không tương quan / độc lập tuyến tính.
+      * Đỏ thẫm (+1.0): Tương quan thuận chặt.
+    - Hiển thị trực tiếp số liệu tương quan 2 chữ số thập phân trên từng ô (Direct Number Labeling).
+    - Tối ưu độ rộng nhãn trục và colorbar gọn gàng cho màn hình 2 cột.
     """
     if corr_matrix.empty:
         raise ValueError("corr_matrix khong chua du lieu.")
@@ -356,7 +365,7 @@ def plot_correlation_heatmap(
     cols = list(corr_matrix.columns)
     text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
 
-    # Chuyen doi nhan truc sang ten ngan gon de ma tran vuong vuc trong cot hep
+    # Chuyển đổi nhãn trục sang tên ngắn gọn để ma trận vuông vức trong cột hẹp
     SHORT_NAMES = {
         "VNINDEX": "VN-Index",
         "SP500": "S&P 500",
@@ -377,10 +386,10 @@ def plot_correlation_heatmap(
 
     z_vals = corr_matrix.values
 
-    # Dinh dang so lieu 2 chu so thap phan cho tung o
+    # Định dạng số liệu 2 chữ số thập phân cho từng ô
     text_matrix = [[f"{val:+.2f}" if not np.isnan(val) else "" for val in row] for row in z_vals]
 
-    # Tao trace Heatmap
+    # Tạo trace Heatmap
     heatmap_trace = go.Heatmap(
         z=z_vals,
         x=display_labels,
@@ -413,7 +422,7 @@ def plot_correlation_heatmap(
 
     fig = go.Figure(data=heatmap_trace)
 
-    # Format ngay hien thi
+    # Định dạng ngày hiển thị
     date_str = ""
     if target_date is not None:
         dt = pd.to_datetime(target_date)
@@ -438,7 +447,7 @@ def plot_correlation_heatmap(
         yaxis=dict(
             tickfont=dict(size=11, color=text_color, family="system-ui, sans-serif"),
             showgrid=False,
-            autorange="reversed",  # De duong cheo chinh di tu goc tren-trai xuong duoi-phai
+            autorange="reversed",  # Để đường chéo chính đi từ góc trên-trái xuống dưới-phải
         ),
         margin=dict(l=60, r=40, t=75, b=50),
     )
@@ -447,7 +456,7 @@ def plot_correlation_heatmap(
 
 
 # ------------------------------------------------------------------------------
-# 5. TRUC QUAN HOA: ROLLING CORRELATION TIME SERIES (10 NAM & NGUONG +-0.5)
+# 5. TRỰC QUAN HÓA: ROLLING CORRELATION TIME SERIES (10 NĂM & NGƯỠNG +-0.5)
 # ------------------------------------------------------------------------------
 def plot_rolling_correlation_series(
     returns_df: pd.DataFrame,
@@ -468,12 +477,12 @@ def plot_rolling_correlation_series(
     end_date: Optional[Union[str, pd.Timestamp]] = None,
 ) -> go.Figure:
     """
-    Xay dung do thi duong theo doi bien dong tuong quan cap qua 10 nam (2015 - 2024+).
+    Xây dựng đồ thị đường theo dõi biến động tương quan cặp qua 10 năm (2015 - 2024+).
 
-    Dac diem thiet ke theo Stephen Few & Edward Tufte:
-    - Dai nguong chan doan +-0.5 (Shaded Threshold Bands).
-    - Direct Labeling: Gan the nhan gia tri tuong quan moi nhat o cuoi moi duong, chong de chu.
-    - Ho tro dark_mode dong bo voi Streamlit Dashboard.
+    Đặc điểm thiết kế theo Stephen Few & Edward Tufte:
+    - Dải ngưỡng chẩn đoán +-0.5 (Shaded Threshold Bands).
+    - Direct Labeling: Gắn thẻ nhãn giá trị tương quan mới nhất ở cuối mỗi đường, chống đè chữ.
+    - Hỗ trợ dark_mode đồng bộ với Streamlit Dashboard.
     """
     if isinstance(pairs, tuple) and len(pairs) == 2 and isinstance(pairs[0], str):
         pairs_list = [pairs]
@@ -485,12 +494,12 @@ def plot_rolling_correlation_series(
     grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
     line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
 
-    # Bang mau cho cac duong tuong quan cap
+    # Bảng màu cho các đường tương quan cặp
     palette = QUALITATIVE_PALETTE
 
-    # 1. Them dai nguong chan doan +-0.5 (ve truoc de nam o lop duoi cung)
+    # 1. Thêm dải ngưỡng chẩn đoán +-0.5 (vẽ trước để nằm ở lớp dưới cùng)
     if show_thresholds:
-        # Vung tuong quan thuan manh (+0.5 den +1.0)
+        # Vùng tương quan thuận mạnh (+0.5 đến +1.0)
         fig.add_hrect(
             y0=0.5,
             y1=1.0,
@@ -500,7 +509,7 @@ def plot_rolling_correlation_series(
             annotation_position="top left",
             annotation_font=dict(size=10, color="rgba(248, 113, 113, 0.85)" if dark_mode else "rgba(211, 47, 47, 0.75)", family="system-ui, sans-serif"),
         )
-        # Vung tuong quan nghich manh (-1.0 den -0.5)
+        # Vùng tương quan nghịch mạnh (-1.0 đến -0.5)
         fig.add_hrect(
             y0=-1.0,
             y1=-0.5,
@@ -510,14 +519,14 @@ def plot_rolling_correlation_series(
             annotation_position="bottom left",
             annotation_font=dict(size=10, color="rgba(56, 189, 248, 0.85)" if dark_mode else "rgba(26, 54, 93, 0.75)", family="system-ui, sans-serif"),
         )
-        # Duong trung tinh r = 0.0
+        # Đường trung tính r = 0.0
         fig.add_hline(
             y=0.0,
             line_dash="dash",
             line_color="rgba(255, 255, 255, 0.3)" if dark_mode else "rgba(0, 0, 0, 0.25)",
             line_width=1,
         )
-        # Duong nguong +0.5 va -0.5
+        # Đường ngưỡng +0.5 và -0.5
         fig.add_hline(
             y=0.5,
             line_dash="dot",
@@ -531,7 +540,7 @@ def plot_rolling_correlation_series(
             line_width=1,
         )
 
-    # 2. Tinh toan tren toan bo lich su (Lookback Buffer) TRUOC, sau do moi cat khung nhin (Viewport)
+    # 2. Tính toán trên toàn bộ lịch sử (Lookback Buffer) TRƯỚC, sau đó mới cắt khung nhìn (Viewport)
     for idx, (a1, a2) in enumerate(pairs_list):
         s_corr = calculate_pairwise_rolling_correlation(returns_df, a1, a2, window=window)
         if start_date is not None:
@@ -548,7 +557,7 @@ def plot_rolling_correlation_series(
         pair_name = f"{name1} vs {name2}"
         color = palette[idx % len(palette)]
 
-        # Trace duong tuong quan
+        # Trace đường tương quan
         fig.add_trace(
             go.Scatter(
                 x=s_clean.index,
@@ -564,7 +573,7 @@ def plot_rolling_correlation_series(
             )
         )
 
-        # Direct Labeling: Gan nhan tai phien giao dich cuoi cung
+        # Direct Labeling: Gắn nhãn tại phiên giao dịch cuối cùng
         if show_direct_label and len(s_clean) > 0:
             last_date = s_clean.index[-1]
             last_val = float(s_clean.iloc[-1])
@@ -592,7 +601,7 @@ def plot_rolling_correlation_series(
                 opacity=0.95,
             )
 
-        # Message Redundancy (L17 Slide 58): Gan 3 nhan su kien ngay tai cac dinh/day VNINDEX vs SP500
+        # Message Redundancy (L17 Slide 58): Gắn 3 nhãn sự kiện ngay tại các đỉnh/đáy VNINDEX vs SP500
         if show_event_annotations and {a1.upper(), a2.upper()} == {"VNINDEX", "SP500"}:
             evt_specs = [
                 ("2022-09-01", "2023-02-28", "min", "Cuối 2022: Trái phiếu", 0, 34),
@@ -627,7 +636,7 @@ def plot_rolling_correlation_series(
                     borderpad=3,
                 )
 
-    # 3. Tieu de va bo cuc Layout
+    # 3. Tiêu đề và bố cục Layout
     if title is None:
         title = (
             f"<b>Tương quan Lăn Động ({window} phiên)</b><br>"
@@ -703,7 +712,7 @@ def plot_rolling_correlation_series(
 
 
 # ------------------------------------------------------------------------------
-# 6. CHAY THU NGHIEM STANDALONE (CLI)
+# 6. CHẠY THỬ NGHIỆM STANDALONE (CLI)
 # ------------------------------------------------------------------------------
 if __name__ == "__main__":
     import argparse
@@ -748,7 +757,7 @@ if __name__ == "__main__":
     print("KIEM TRA MODULE CORRELATION & ROLLING TIME SERIES (COMMIT 3 - PHAN 6)")
     print("=" * 75)
 
-    # 1. Trich xuat ma tran log_return da can chinh
+    # 1. Trích xuất ma trận log_return đã căn chỉnh
     print("\n[1] Trich xuat ma tran log_return da can chinh lich giao dich (freq='D'):")
     returns_df = load_aligned_returns()
     assets = [c for c in returns_df.columns if c != "date"]
@@ -756,21 +765,21 @@ if __name__ == "__main__":
     print(f"   -> Danh muc tai san ({len(assets)}): {assets}")
     print(returns_df.head(2))
 
-    # 2. Tinh toan ma tran tuong quan lan (Rolling Correlation)
+    # 2. Tính toán ma trận tương quan lăn (Rolling Correlation)
     w = args.window
     print(f"\n[2] Tinh toan ma tran tuong quan lan voi cua so truot W = {w} phien:")
     rolling_corr = calculate_rolling_correlations(returns_df, window=w)
     total_dates = rolling_corr.dropna().index.get_level_values(0).nunique()
     print(f"   -> Tinh thanh cong ma tran tuong quan cho {total_dates} phien.")
 
-    # 3. Trich xuat va kiem tra tinh dung dan toan hoc cua ma tran tai ngay chi dinh
+    # 3. Trích xuất và kiểm tra tính đúng đắn toán học của ma trận tại ngày chỉ định
     print(f"\n[3] Trich xuat ma tran tuong quan tai ngay chi dinh (target_date={args.date}):")
     corr_mat, actual_dt = get_correlation_matrix_at_date(rolling_corr, target_date=args.date)
     print(f"   -> Ngay thuc te trich xuat: {actual_dt.strftime('%Y-%m-%d')}")
     print(f"   -> Kich thuoc ma tran: {corr_mat.shape}")
     print(corr_mat.round(3))
 
-    # Kiem tra 3 tinh chat toan hoc
+    # Kiểm tra 3 tính chất toán học
     is_symmetric = np.allclose(corr_mat.values, corr_mat.values.T, atol=1e-6)
     is_diag_one = np.allclose(np.diag(corr_mat.values), 1.0, atol=1e-6)
     is_bounded = (corr_mat.values >= -1.0 - 1e-6).all() and (corr_mat.values <= 1.0 + 1e-6).all()
@@ -778,13 +787,13 @@ if __name__ == "__main__":
     print(f"   -> Kiem tra duong cheo chinh = 1.0 (Diagonal 1.0): {'DAT' if is_diag_one else 'LOI'}")
     print(f"   -> Kiem tra gia tri thuoc [-1, 1] (Bounded [-1, 1]): {'DAT' if is_bounded else 'LOI'}")
 
-    # 4. Khoi tao bieu do Heatmap tuong tac
+    # 4. Khởi tạo biểu đồ Heatmap tương tác
     print(f"\n[4] Khoi tao bieu do Interactive Correlation Heatmap:")
     fig_heatmap = plot_correlation_heatmap(corr_mat, target_date=actual_dt, window=w)
     print(f"   -> So luong traces: {len(fig_heatmap.data)} (type: {fig_heatmap.data[0].type})")
     print(f"   -> Colorscale: Coolwarm Diverging chuẩn Claus Wilke")
 
-    # 5. Khoi tao bieu do Rolling Correlation Time Series
+    # 5. Khởi tạo biểu đồ Rolling Correlation Time Series
     tracked_pairs = [("VNINDEX", "SP500"), ("VNINDEX", "US10Y"), ("VNINDEX", "OIL_WTI")]
     print(f"\n[5] Khoi tao bieu do Rolling Correlation Time Series cho 3 cap:")
     for p in tracked_pairs:
@@ -793,7 +802,7 @@ if __name__ == "__main__":
     print(f"   -> So luong traces: {len(fig_series.data)}")
     print(f"   -> Annotations count (Direct Labeling): {len(fig_series.layout.annotations)}")
 
-    # 6. Mo bieu do tren trinh duyet neu co co yeu cau
+    # 6. Mở biểu đồ trên trình duyệt nếu có cờ yêu cầu
     if args.show or args.show_heatmap:
         print("\n[6] Dang mo bieu do Heatmap tren trinh duyet...")
         fig_heatmap.show()

@@ -1,7 +1,16 @@
-# sector_performance.py - So sanh Suc manh Tuong doi Nganh & Do nhay Beta Vi mo
-# Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nguyen ly thi giac: Edward Tufte (Data-Ink Ratio), Claus Wilke (Visual Encoding)
+# ==============================================================================
+# TỆP: src/06_market_viz/sector_performance.py
+# PHÂN HỆ: Phần 6 — Giám sát Thị trường & Phân hóa 5 Ngành
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Phân hóa 5 ngành (Base-100/Excess Return), Market/FX Beta và thuật toán chống đè nhãn.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P6-LABEL-RESOLVE] Thuật toán tự động giãn nhãn cuối đường chống đè chữ
+#   - [P6-BETA-DUAL] Tính độ nhạy Market Beta (VNI) & FX Beta (USD/VND) 5 ngành
+# ==============================================================================
+# sector_performance.py - So sánh Sức mạnh Tương đối Ngành & Độ nhạy Beta Vĩ mô
+# Phần 6: Trực quan hóa Khám phá (EDA) & Giám sát Thị trường Tài chính - Vĩ mô
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nguyên lý thị giác: Edward Tufte (Data-Ink Ratio), Claus Wilke (Visual Encoding)
 
 import sys
 from pathlib import Path
@@ -13,7 +22,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 # ------------------------------------------------------------------------------
-# 1. NAP CAU HINH VA KET NOI SDK DATALOADER
+# 1. NẠP CẤU HÌNH VÀ KẾT NỐI SDK DATALOADER
 # ------------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DE_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
@@ -77,14 +86,14 @@ except (ImportError, ValueError):
         get_tufte_layout,
     )
 
-# Bang mau chuyen biet cho 5 nganh tru cot
+# Bảng màu chuyên biệt cho 5 ngành trụ cột
 SECTOR_COLORS: Dict[str, str] = {
-    "VCB": "#059669",  # Ngan hang - Emerald Green
-    "FPT": "#2563EB",  # Cong nghe - Royal Blue
-    "HPG": "#D97706",  # Thep & Vat lieu - Amber
-    "VIC": "#DC2626",  # Bat dong san - Crimson Red
-    "MWG": "#7C3AED",  # Ban le - Violet Purple
-    "VNINDEX": "#64748B",  # Thi truong chung - Slate Gray
+    "VCB": "#059669",  # Ngân hàng - Emerald Green
+    "FPT": "#2563EB",  # Công nghệ - Royal Blue
+    "HPG": "#D97706",  # Thép & Vật liệu - Amber
+    "VIC": "#DC2626",  # Bất động sản - Crimson Red
+    "MWG": "#7C3AED",  # Bán lẻ - Violet Purple
+    "VNINDEX": "#64748B",  # Thị trường chung - Slate Gray
 }
 
 SECTOR_NAMES_VI: Dict[str, str] = {
@@ -97,7 +106,7 @@ SECTOR_NAMES_VI: Dict[str, str] = {
 
 
 # ------------------------------------------------------------------------------
-# 2. NAP VA CHUAN HOA DU LIEU SUC MANH NGANH (REBASED BASE-100)
+# 2. NẠP VÀ CHUẨN HÓA DỮ LIỆU SỨC MẠNH NGÀNH (REBASED BASE-100)
 # ------------------------------------------------------------------------------
 def load_sector_data(
     tickers: Optional[List[str]] = None,
@@ -106,25 +115,25 @@ def load_sector_data(
     loader: Optional[Any] = None,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Nap chuoi gia va chi so suc manh tuong doi cua 5 nganh tru cot Viet Nam
-    va chi so chuan VN-Index tu DuckDB Gold Lakehouse.
+    Nạp chuỗi giá và chỉ số sức mạnh tương đối của 5 ngành trụ cột Việt Nam
+    và chỉ số chuẩn VN-Index từ DuckDB Gold Lakehouse.
 
     Parameters
     ----------
     tickers : List[str], optional
-        Danh sach ma co phieu dai dien nganh (Mac dinh: ['VCB', 'FPT', 'HPG', 'VIC', 'MWG']).
+        Danh sách mã cổ phiếu đại diện ngành (Mặc định: ['VCB', 'FPT', 'HPG', 'VIC', 'MWG']).
     start_date : str or pd.Timestamp, optional
-        Ngay bat dau tinh toan.
+        Ngày bắt đầu tính toán.
     end_date : str or pd.Timestamp, optional
-        Ngay ket thuc tinh toan.
+        Ngày kết thúc tính toán.
     loader : DataLoader, optional
-        Doi tuong DataLoader tai su dung; neu None se tu khoi tao.
+        Đối tượng DataLoader tái sử dụng; nếu None sẽ tự khởi tạo.
 
     Returns
     -------
     Tuple[pd.DataFrame, pd.DataFrame]
-        - df_sector: DataFrame bang dai chua date, ticker, sector_name, close, rebased_100, excess_cum_pct.
-        - df_vni: DataFrame chuoi gia VNINDEX chua date, close, rebased_100.
+        - df_sector: DataFrame bảng dài chứa date, ticker, sector_name, close, rebased_100, excess_cum_pct.
+        - df_vni: DataFrame chuỗi giá VNINDEX chứa date, close, rebased_100.
     """
     if tickers is None:
         tickers = list(BLUECHIP_ASSETS)
@@ -137,9 +146,9 @@ def load_sector_data(
         owns_loader = True
 
     try:
-        # 1. Lay du lieu co phieu nganh
+        # 1. Lấy dữ liệu cổ phiếu ngành
         df_bc = loader.get_bluechips(tickers=tickers, start=start_date, end=end_date)
-        # 2. Lay du lieu VN-Index lam chuan
+        # 2. Lấy dữ liệu VN-Index làm chuẩn
         df_vni_raw = loader.get_indicator("VNINDEX", start=start_date, end=end_date, include_ohlcv=True)
     finally:
         if owns_loader and hasattr(loader, "close"):
@@ -151,7 +160,7 @@ def load_sector_data(
     if "close" not in df_vni_raw.columns and "raw_value" in df_vni_raw.columns:
         df_vni_raw["close"] = df_vni_raw["raw_value"]
 
-    # Chuan hoa thoi gian ve pd.Timestamp
+    # Chuẩn hóa thời gian về pd.Timestamp
     df_bc["date"] = pd.to_datetime(df_bc["date"]).dt.tz_localize(None)
     df_vni_raw["date"] = pd.to_datetime(df_vni_raw["date"]).dt.tz_localize(None)
 
@@ -159,7 +168,7 @@ def load_sector_data(
     vni_base_close = float(df_vni.iloc[0]["close"]) if not df_vni.empty else 1.0
     df_vni["rebased_100"] = (df_vni["close"] / vni_base_close) * 100.0
 
-    # Chuan hoa Base-100 cho tung co phieu nganh
+    # Chuẩn hóa Base-100 cho từng cổ phiếu ngành
     sector_dfs = []
     vni_rebased_map = dict(zip(df_vni["date"], df_vni["rebased_100"]))
 
@@ -179,8 +188,9 @@ def load_sector_data(
 
 
 # ------------------------------------------------------------------------------
-# 3. TINH TOAN MA TRAN DO NHAY BETA & HE SO TUONG QUAN VI MO
+# 3. TÍNH TOÁN MA TRẬN ĐỘ NHẠY BETA & HỆ SỐ TƯƠNG QUAN VĨ MÔ
 # ------------------------------------------------------------------------------
+# [P6-BETA-DUAL] Tính độ nhạy Market Beta (VNI) & FX Beta (USD/VND) 5 ngành
 def compute_sector_macro_betas(
     tickers: Optional[List[str]] = None,
     start_date: Optional[Union[str, pd.Timestamp]] = None,
@@ -188,16 +198,16 @@ def compute_sector_macro_betas(
     loader: Optional[Any] = None,
 ) -> pd.DataFrame:
     """
-    Uoc luong ma tran do nhay cam cua 5 nganh doi voi:
-    - Market Beta (beta_vni) tinh tren loi suat ngay cua HOSE.
-    - FX Sensitivity (beta_usdvnd) do nhay voi bien dong ty gia USD/VND.
-    - Tuong quan cheo voi US10Y, Gia dau OIL_WTI va Chi so USD DXY.
-    - Macro Sensitivity doi voi Bien dong Lai suat Viet Nam (vn_rate_diff) va My (fedfunds_diff).
+    Ước lượng ma trận độ nhạy cảm của 5 ngành đối với:
+    - Market Beta (beta_vni) tính trên lợi suất ngày của HOSE.
+    - FX Sensitivity (beta_usdvnd) độ nhạy với biến động tỷ giá USD/VND.
+    - Tương quan chéo với US10Y, Giá dầu OIL_WTI và Chỉ số USD DXY.
+    - Macro Sensitivity đối với Biến động Lãi suất Việt Nam (vn_rate_diff) và Mỹ (fedfunds_diff).
 
     Returns
     -------
     pd.DataFrame
-        Bang tong hop he so Beta va tuong quan vung vi mo cua 5 nganh.
+        Bảng tổng hợp hệ số Beta và tương quan vĩ mô của 5 ngành.
     """
     if tickers is None:
         tickers = list(BLUECHIP_ASSETS)
@@ -210,7 +220,7 @@ def compute_sector_macro_betas(
         owns_loader = True
 
     try:
-        # Lay loi suat ngay tren tap ngay giao dich thuc te cua HOSE
+        # Lấy lợi suất ngày trên tập ngày giao dịch thực tế của HOSE
         df_ret = loader.get_aligned_returns(only_vn_trading_days=True, start=start_date, end=end_date)
         df_bc = loader.get_bluechips(tickers=tickers, start=start_date, end=end_date)
         df_macro = loader.get_macro(start=start_date, end=end_date)
@@ -224,10 +234,10 @@ def compute_sector_macro_betas(
     df_ret["date"] = pd.to_datetime(df_ret["date"]).dt.tz_localize(None)
     df_bc["date"] = pd.to_datetime(df_bc["date"]).dt.tz_localize(None)
 
-    # Pivot loi suat logarit cua cac ma bluechips
+    # Pivot lợi suất logarit của các mã bluechips
     pivot_bc = df_bc.pivot(index="date", columns="ticker", values="log_return")
 
-    # Merge loi suat thi truong va ty gia
+    # Merge lợi suất thị trường và tỷ giá
     merged = pd.merge(df_ret, pivot_bc, on="date", how="inner").dropna(subset=["VNINDEX_log_return"])
 
     records = []
@@ -272,29 +282,30 @@ def compute_sector_macro_betas(
 
 
 # ------------------------------------------------------------------------------
-# 4. TRUC QUAN HOA BIEU DO SUC MANH TUONG DOI NGANH (DIRECT LABELING)
+# 4. TRỰC QUAN HÓA BIỂU ĐỒ SỨC MẠNH TƯƠNG ĐỐI NGÀNH (DIRECT LABELING)
 # ------------------------------------------------------------------------------
+# [P6-LABEL-RESOLVE] Thuật toán tự động giãn nhãn cuối đường chống đè chữ
 def _resolve_label_positions(items: List[Dict[str, Any]], min_gap: float) -> Dict[str, float]:
     """
-    Chong va cham nhan doc (Vertical Collision Avoidance) cho Direct Labeling.
-    Nhan danh sach cac item kem 'key' va 'y', tra ve dict {key: resolved_y}.
-    Dam bao moi cap nhan lien ke cach nhau it nhat min_gap theo truc Y.
+    Chống va chạm nhãn dọc (Vertical Collision Avoidance) cho Direct Labeling.
+    Nhận danh sách các item kèm 'key' và 'y', trả về dict {key: resolved_y}.
+    Đảm bảo mỗi cặp nhãn liền kề cách nhau ít nhất min_gap theo trục Y.
     """
     if not items:
         return {}
     if len(items) == 1:
         return {items[0]["key"]: float(items[0]["y"])}
 
-    # Sap xep theo Y tang dan
+    # Sắp xếp theo Y tăng dần
     sorted_items = sorted(items, key=lambda x: float(x["y"]))
     resolved_y = [float(x["y"]) for x in sorted_items]
 
-    # Lan truyen day len de dam bao khoang cach toi thieu
+    # Lan truyền đẩy lên để đảm bảo khoảng cách tối thiểu
     for i in range(1, len(resolved_y)):
         if resolved_y[i] - resolved_y[i - 1] < min_gap:
             resolved_y[i] = resolved_y[i - 1] + min_gap
 
-    # Can bang lai trong tam (Center adjustment) de khong bi lech qua cao
+    # Cân bằng lại trọng tâm (Center adjustment) để không bị lệch quá cao
     orig_center = (float(sorted_items[0]["y"]) + float(sorted_items[-1]["y"])) / 2.0
     new_center = (resolved_y[0] + resolved_y[-1]) / 2.0
     shift = orig_center - new_center
@@ -308,8 +319,8 @@ def rebase_sector_and_vni_data(
     df_vni: pd.DataFrame,
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Chuan hoa dong Base-100 va Excess Return theo moc dau tien cua khoang thoi gian duoc loc.
-    Dam bao moi ma bat dau tu 100.0 diem va duong Excess xuat phat tu 0.0%.
+    Chuẩn hóa động Base-100 và Excess Return theo mốc đầu tiên của khoảng thời gian được lọc.
+    Đảm bảo mỗi mã bắt đầu từ 100.0 điểm và đường Excess xuất phát từ 0.0%.
     """
     if df_sector.empty:
         return df_sector, df_vni
@@ -351,12 +362,12 @@ def build_sector_relative_strength_chart(
     dark_mode: bool = False,
 ) -> go.Figure:
     """
-    Ve bieu do So sanh Suc manh Tuong doi 5 Nganh tru cot Viet Nam.
-    Tuan thu nguyen ly Edward Tufte & Claus Wilke (Focus + Context):
-    - Ho tro che do Focus + Context: Lam sang dam nganh duoc chon va lam mo cac nganh con lai.
-    - Loai bo hop vien va chu thich thua, ghi nhan truc tiep o cuoi duong (Direct Labeling).
-    - Tich hop thuat toan chong de nhan doc _resolve_label_positions.
-    - Ho tro 2 che do: 'rebased_100' (Chuan hoa goc 100) va 'excess_cum_pct' (Loi suat vuot troi vs VNI).
+    Vẽ biểu đồ So sánh Sức mạnh Tương đối 5 Ngành trụ cột Việt Nam.
+    Tuân thủ nguyên lý Edward Tufte & Claus Wilke (Focus + Context):
+    - Hỗ trợ chế độ Focus + Context: Làm sáng đậm ngành được chọn và làm mờ các ngành còn lại.
+    - Loại bỏ hộp viền và chú thích thừa, ghi nhãn trực tiếp ở cuối đường (Direct Labeling).
+    - Tích hợp thuật toán chống đè nhãn dọc _resolve_label_positions.
+    - Hỗ trợ 2 chế độ: 'rebased_100' (Chuẩn hóa gốc 100) và 'excess_cum_pct' (Lợi suất vượt trội vs VNI).
     """
     if df_sector.empty:
         fig = go.Figure()
@@ -371,8 +382,8 @@ def build_sector_relative_strength_chart(
     is_excess_mode = (mode.lower() == "excess_cum_pct")
     label_candidates: List[Dict[str, Any]] = []
 
-    # Cau hinh mau sac cho che do Focus + Context:
-    # Cac duong con lai giu nguyen mau nhung lam mo xuong 35% de nhin ro duong net lam nen (khong bi bien mat)
+    # Cấu hình màu sắc cho chế độ Focus + Context:
+    # Các đường còn lại giữ nguyên màu nhưng làm mờ xuống 35% để nhìn rõ đường nét làm nền (không bị biến mất)
     focus_key = (
         str(focus_asset).upper().strip()
         if focus_asset and str(focus_asset).strip().lower() not in ("tất cả", "all", "none", "")
@@ -380,7 +391,7 @@ def build_sector_relative_strength_chart(
     )
     muted_text_color = "#94A3B8" if dark_mode else "#64748B"
 
-    # 1. Duong co so (Baseline): Trong mode rebased la duong VN-Index, trong excess la duong 0.0%
+    # 1. Đường cơ sở (Baseline): Trong mode rebased là đường VN-Index, trong excess là đường 0.0%
     if is_excess_mode:
         min_date = df_sector["date"].min()
         max_date = df_sector["date"].max()
@@ -436,7 +447,7 @@ def build_sector_relative_strength_chart(
             "is_focused": is_vni_focused,
         })
 
-    # 2. Ve cac duong co phieu nganh
+    # 2. Vẽ các đường cổ phiếu ngành
     tickers = df_sector["ticker"].unique()
     for ticker in tickers:
         sub = df_sector[df_sector["ticker"] == ticker].sort_values("date")
@@ -455,7 +466,7 @@ def build_sector_relative_strength_chart(
             line_opacity = 1.0
             text_color = orig_color
         elif is_other_focused:
-            # Giu nguyen mau sac goc cua ma do nhung giam opacity xuong 0.35 (lam mo ro net chu khong xoa mat)
+            # Giữ nguyên màu sắc gốc của mã đó nhưng giảm opacity xuống 0.35 (làm mờ rõ nét chứ không xóa mất)
             line_color = orig_color
             line_width = 1.5
             line_opacity = 0.35
@@ -482,7 +493,7 @@ def build_sector_relative_strength_chart(
             )
         )
 
-        # Gom ung vien de giai quyet va cham nhan
+        # Gom ứng viên để giải quyết va chạm nhãn
         last_row = sub.iloc[-1]
         last_y = float(last_row["excess_cum_pct"] if is_excess_mode else last_row["rebased_100"])
         sign_str = "+" if last_y > 0 and is_excess_mode else ""
@@ -495,7 +506,7 @@ def build_sector_relative_strength_chart(
             "is_focused": is_ticker_focused,
         })
 
-    # 3. Giai quyet va cham nhan doc (Vertical Collision Resolution)
+    # 3. Giải quyết va chạm nhãn dọc (Vertical Collision Resolution)
     if label_candidates:
         all_y = [c["y"] for c in label_candidates]
         y_span = max(all_y) - min(all_y) if len(all_y) > 1 else 10.0
@@ -538,8 +549,8 @@ def build_sector_relative_strength_chart(
     line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
 
     fig.update_layout(
-        margin=dict(l=60, r=185, t=65, b=40),  # Du rong de chua nhan Direct Labeling khong bi cat
-        showlegend=False,  # Direct Labeling da thay the hoan toan Legend
+        margin=dict(l=60, r=185, t=65, b=40),  # Đủ rộng để chứa nhãn Direct Labeling không bị cắt
+        showlegend=False,  # Direct Labeling đã thay thế hoàn toàn Legend
     )
     fig.update_yaxes(
         title=dict(text=y_axis_title, font=dict(size=12, color=text_color)),
@@ -560,7 +571,7 @@ def build_sector_relative_strength_chart(
 
 
 # ------------------------------------------------------------------------------
-# 5. TRUC QUAN HOA MA TRAN BETA & DO NHAY VI MO
+# 5. TRỰC QUAN HÓA MA TRẬN BETA & ĐỘ NHẠY VĨ MÔ
 # ------------------------------------------------------------------------------
 def build_sector_beta_chart(
     df_betas: pd.DataFrame,
@@ -569,22 +580,22 @@ def build_sector_beta_chart(
     sort_by: str = "beta_vni",
 ) -> go.Figure:
     """
-    Ve bieu do 2 panel ket hop:
-    - Panel 1 (Trai - 48%): Grouped Bar Chart so sanh truc dien Market Beta (beta_vni)
-      va FX Beta (beta_usdvnd) cua tung nganh.
-    - Panel 2 (Phai - 52%): Heatmap do nhay cam va he so tuong quan vi mo cua 5 nganh.
-    - Tich hop shared_yaxes=True de chong tran chu truc Y vao Heatmap.
+    Vẽ biểu đồ 2 panel kết hợp:
+    - Panel 1 (Trái - 48%): Grouped Bar Chart so sánh trực diện Market Beta (beta_vni)
+      và FX Beta (beta_usdvnd) của từng ngành.
+    - Panel 2 (Phải - 52%): Heatmap độ nhạy cảm và hệ số tương quan vĩ mô của 5 ngành.
+    - Tích hợp shared_yaxes=True để chống tràn chữ trục Y vào Heatmap.
     - sort_by (Ordering of Bars - L10(1)):
-        + 'beta_vni' (mac dinh): Sap xep Market Beta giam dan tu tren xuong duoi.
-        + 'beta_usdvnd': Sap xep FX Beta tang dan tu am sau nhat o tren cung.
-        + 'ticker': Co dinh thu tu theo ma co phieu A-Z tu tren xuong duoi (toi uu spatial memory khi tua thoi gian).
+        + 'beta_vni' (mặc định): Sắp xếp Market Beta giảm dần từ trên xuống dưới.
+        + 'beta_usdvnd': Sắp xếp FX Beta tăng dần từ âm sâu nhất ở trên cùng.
+        + 'ticker': Cố định thứ tự theo mã cổ phiếu A-Z từ trên xuống dưới (tối ưu spatial memory khi tua thời gian).
     """
     if df_betas.empty:
         fig = go.Figure()
         fig.update_layout(title="Không có dữ liệu Beta ngành.")
         return fig
 
-    # Trong Plotly horizontal bar (orientation='h'), phan tu cuoi list nam o TREN CUNG truc Y.
+    # Trong Plotly horizontal bar (orientation='h'), phần tử cuối list nằm ở TRÊN CÙNG trục Y.
     df_plot = df_betas.copy()
     if sort_by == "beta_vni" and "beta_vni" in df_plot.columns:
         df_plot = df_plot.sort_values("beta_vni", ascending=True, na_position="first")
@@ -609,10 +620,10 @@ def build_sector_beta_chart(
         horizontal_spacing=0.06,
     )
 
-    # Label hang: Ticker + Ten nganh (Chi hien thi 1 lan ben trai nho shared_yaxes=True)
+    # Label hàng: Ticker + Tên ngành (Chỉ hiển thị 1 lần bên trái nhờ shared_yaxes=True)
     y_labels = [f"{r['ticker']} - {r['sector']}" for _, r in df_plot.iterrows()]
 
-    # 1. Grouped Horizontal Bar Chart (Panel 1 - Trai): Bieu dien Beta rieng biet
+    # 1. Grouped Horizontal Bar Chart (Panel 1 - Trái): Biểu diễn Beta riêng biệt
     beta_vni_vals = df_plot["beta_vni"].tolist()
     beta_fx_vals = df_plot["beta_usdvnd"].tolist()
 
@@ -651,8 +662,8 @@ def build_sector_beta_chart(
         col=1,
     )
 
-    # Duong tham chieu Beta = 1.0 (Ngang bang bien dong thi truong)
-    # Dat nhan annotation o 'bottom right' de tranh de len tieu de bieu do
+    # Đường tham chiếu Beta = 1.0 (Ngang bằng biến động thị trường)
+    # Đặt nhãn annotation ở 'bottom right' để tránh đè lên tiêu đề biểu đồ
     fig.add_vline(
         x=1.0,
         line_dash="dot",
@@ -665,12 +676,12 @@ def build_sector_beta_chart(
         col=1,
     )
 
-    # 2. Heatmap ma tran he so tuong quan vi mo [-1, +1] (Panel 2 - Phai)
+    # 2. Heatmap ma trận hệ số tương quan vĩ mô [-1, +1] (Panel 2 - Phải)
     heat_cols = ["corr_vni", "corr_usdvnd", "corr_oil", "corr_us10y", "corr_sp500"]
     heat_col_names = ["Corr VNI", "Corr FX", "Corr Dầu", "Corr US10Y", "Corr S&P500"]
     z_matrix = df_plot[heat_cols].values
 
-    # Tao text ma tran dinh dang so
+    # Tạo text ma trận định dạng số
     text_matrix = [[f"{val:+.2f}" for val in row] for row in z_matrix]
 
     fig.add_trace(
@@ -714,7 +725,7 @@ def build_sector_beta_chart(
         margin=dict(l=140, r=40, t=105, b=40),
     )
 
-    # Cap nhat tieu de con va tao khoang cach thong thoang cho chu giai nam gon trong Panel 1
+    # Cập nhật tiêu đề con và tạo khoảng cách thông thoáng cho chú giải nằm gọn trong Panel 1
     for annot in fig["layout"]["annotations"]:
         if "1. Độ nhạy" in annot["text"] or "2. Ma trận" in annot["text"]:
             annot["font"] = dict(size=12, color=text_color, family="system-ui, sans-serif")
@@ -751,7 +762,7 @@ def build_sector_beta_chart(
 
 
 # ------------------------------------------------------------------------------
-# 6. SINH PHAN TICH TONG KET DONG (DYNAMIC DOMAIN TAKEAWAYS)
+# 6. SINH PHÂN TÍCH TỔNG KẾT ĐỘNG (DYNAMIC DOMAIN TAKEAWAYS)
 # ------------------------------------------------------------------------------
 def build_sector_performance_takeaway(
     df_sector: pd.DataFrame,
@@ -759,7 +770,7 @@ def build_sector_performance_takeaway(
     is_excess_mode: bool = False,
 ) -> str:
     """
-    Sinh nhan dinh dong ve Hieu suat / Loi suat vuot troi (dat ngay duoi bieu do Suc manh Tuong doi).
+    Sinh nhận định động về Hiệu suất / Lợi suất vượt trội (đặt ngay dưới biểu đồ Sức mạnh Tương đối).
     """
     if df_sector.empty:
         return ""
@@ -829,8 +840,8 @@ def build_sector_performance_takeaway(
 
 def build_sector_macro_beta_takeaway(df_betas: pd.DataFrame) -> str:
     """
-    Sinh nhan dinh dong ve Do nhay thi truong (Market Beta) va Ty gia USD/VND (FX Beta),
-    dat ngay duoi bo bieu do Heatmap va Grouped Bar Chart.
+    Sinh nhận định động về Độ nhạy thị trường (Market Beta) và Tỷ giá USD/VND (FX Beta),
+    đặt ngay dưới bộ biểu đồ Heatmap và Grouped Bar Chart.
     """
     if df_betas.empty:
         return ""
@@ -890,7 +901,7 @@ def build_sector_domain_takeaway(
     is_excess_mode: bool = False,
 ) -> str:
     """
-    Tong hop ca 2 phan nhan dinh (phuc vu tuong thich nguoc).
+    Tổng hợp cả 2 phần nhận định (phục vụ tương thích ngược).
     """
     t1 = build_sector_performance_takeaway(df_sector, df_vni=df_vni, is_excess_mode=is_excess_mode)
     t2 = build_sector_macro_beta_takeaway(df_betas)

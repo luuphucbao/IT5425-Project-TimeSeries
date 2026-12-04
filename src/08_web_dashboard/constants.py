@@ -1,33 +1,39 @@
-# constants.py - Design Tokens do hoa, Cau hinh Dual-Mode UX va Dinh nghia Che do Storytelling
-# Phan 8: Kien truc Web Dashboard Tap trung, Toi uu Caching & Ke chuyen Du lieu (Data Storytelling)
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nghiem ngat nguyen ly thi giac: Stephen Few, Edward Tufte, Claus Wilke, Cole Knaflic
+# ==============================================================================
+# TỆP: src/08_web_dashboard/constants.py
+# PHÂN HỆ: Phần 8 — Kiến trúc Web Dashboard Tập trung
+# PHỤ TRÁCH: Nguyễn Hữu Dũng (20235052) | Tích hợp Lambda: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Cấu hình chế độ Timeline (Batch 2015–2024 vs. Lambda Live 2025–2026) và nhãn UI.
+# ==============================================================================
+# constants.py - Design Tokens đồ họa, Cấu hình Dual-Mode UX và Định nghĩa Chế độ Storytelling
+# Phần 8: Kiến trúc Web Dashboard Tập trung, Tối ưu Caching & Kể chuyện Dữ liệu (Data Storytelling)
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nghiêm ngặt nguyên lý thị giác: Stephen Few, Edward Tufte, Claus Wilke, Cole Knaflic
 
 from typing import Dict, Any, List
 
 # ==============================================================================
-# 1. DESIGN TOKENS DO HOA (THEO CHUAN STEPHEN FEW & EDWARD TUFTE)
+# 1. DESIGN TOKENS ĐỒ HỌA (THEO CHUẨN STEPHEN FEW & EDWARD TUFTE)
 # ==============================================================================
 
-# Mau chu dao nhan dien he thong
-COLOR_PRIMARY = "#102C57"       # Navy Blue: Mau thuong hieu chu dao, the hien tinh chuyen nghiep, on dinh
-COLOR_SECONDARY = "#0284C7"     # Sky Blue: Mau nhom chi so vi mo va tieu de phan muc
-COLOR_ACCENT = "#D97706"        # Amber/Gold: Mau nhan manh diem nhan quan trong, muc canh bao
+# Màu chủ đạo nhận diện hệ thống
+COLOR_PRIMARY = "#102C57"       # Navy Blue: Màu thương hiệu chủ đạo, thể hiện tính chuyên nghiệp, ổn định
+COLOR_SECONDARY = "#0284C7"     # Sky Blue: Màu nhóm chỉ số vĩ mô và tiêu đề phân mục
+COLOR_ACCENT = "#D97706"        # Amber/Gold: Màu nhấn mạnh điểm nhấn quan trọng, mức cảnh báo
 
-# Mau sac trang thai kinh te & tai chinh
-COLOR_BULLISH = "#059669"       # Xanh ngoc luc bao: Thi truong tang diem, loi nhuan duong (+), dat chuan
-COLOR_BEARISH = "#DC2626"       # Do crimson: Thi truong giam diem, loi nhuan am (-), rui ro
-COLOR_NEUTRAL = "#64748B"       # Xam Slate: Xu huong di ngang, moc co so Baseline
+# Màu sắc trạng thái kinh tế & tài chính
+COLOR_BULLISH = "#059669"       # Xanh ngọc lục bảo: Thị trường tăng điểm, lợi nhuận dương (+), đạt chuẩn
+COLOR_BEARISH = "#DC2626"       # Đỏ crimson: Thị trường giảm điểm, lợi nhuận âm (-), rủi ro
+COLOR_NEUTRAL = "#64748B"       # Xám Slate: Xu hướng đi ngang, mốc cơ sở Baseline
 
-# Tokens nen va luoi theo ty le Data-to-Ink cao nhat cua Edward Tufte
-COLOR_BG = "#FFFFFF"            # Nen trang thuan khiet Light mode
-COLOR_CARD_BG = "#F8FAFC"       # Nen the KPI xam nhe Slate 50
-COLOR_CARD_BORDER = "#E2E8F0"   # Vien the KPI xam Slate 200
-COLOR_GRID = "rgba(0, 0, 0, 0.06)"  # Duong luoi mo toi da, giam thieu Chartjunk
-COLOR_TEXT = "#0F172A"          # Mau chu chinh Slate 900
-COLOR_SUBTEXT = "#64748B"       # Mau chu phu Slate 500
+# Tokens nền và lưới theo tỷ lệ Data-to-Ink cao nhất của Edward Tufte
+COLOR_BG = "#FFFFFF"            # Nền trắng thuần khiết Light mode
+COLOR_CARD_BG = "#F8FAFC"       # Nền thẻ KPI xám nhẹ Slate 50
+COLOR_CARD_BORDER = "#E2E8F0"   # Viền thẻ KPI xám Slate 200
+COLOR_GRID = "rgba(0, 0, 0, 0.06)"  # Đường lưới mờ tối đa, giảm thiểu Chartjunk
+COLOR_TEXT = "#0F172A"          # Màu chữ chính Slate 900
+COLOR_SUBTEXT = "#64748B"       # Màu chữ phụ Slate 500
 
-# Tokens tuong ung cho Dark mode
+# Tokens tương ứng cho Dark mode
 COLOR_DARK_BG = "#0E1117"
 COLOR_DARK_CARD = "#1E293B"
 COLOR_DARK_BORDER = "#334155"
@@ -35,11 +41,11 @@ COLOR_DARK_TEXT = "#F8FAFC"
 COLOR_DARK_SUBTEXT = "#94A3B8"
 COLOR_DARK_GRID = "rgba(255, 255, 255, 0.08)"
 
-# Bang mau phan ky cho ma tran tuong quan (Coolwarm diverging)
+# Bảng màu phân kỳ cho ma trận tương quan (Coolwarm diverging)
 HEATMAP_COLORSCALE = "RdBu_r"
 
 # ==============================================================================
-# 2. CAU HINH CHE DO KHUNG NHIN (DUAL-MODE UX CONFIGURATION)
+# 2. CẤU HÌNH CHẾ ĐỘ KHUNG NHÌN (DUAL-MODE UX CONFIGURATION)
 # ==============================================================================
 
 MODES_CONFIG: Dict[str, Dict[str, Any]] = {
@@ -68,7 +74,7 @@ MODES_CONFIG: Dict[str, Dict[str, Any]] = {
 }
 
 # ==============================================================================
-# 2B. CAU HINH KIEN TRUC LAMBDA (TIMELINE MODES: BATCH VS SPEED LIVE)
+# 2B. CẤU HÌNH KIẾN TRÚC LAMBDA (TIMELINE MODES: BATCH VS SPEED LIVE)
 # ==============================================================================
 
 TIMELINE_LIVE = "lambda_live"
@@ -90,7 +96,7 @@ TIMELINE_MODES: Dict[str, Dict[str, Any]] = {
 }
 
 # ==============================================================================
-# 3. KHOANG THOI GIAN LOC NHANH (QUICK DATE RANGES)
+# 3. KHOẢNG THỜI GIAN LỌC NHANH (QUICK DATE RANGES)
 # ==============================================================================
 
 QUICK_DATE_RANGES = {
@@ -103,7 +109,7 @@ QUICK_DATE_RANGES = {
 }
 
 # ==============================================================================
-# 4. DANH MUC CHI SO VI MO VA RO CO PHIEU TRU (BLUECHIPS)
+# 4. DANH MỤC CHỈ SỐ VĨ MÔ VÀ RỔ CỔ PHIẾU TRỤ (BLUECHIPS)
 # ==============================================================================
 
 DEFAULT_ASSETS: List[str] = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
@@ -133,7 +139,7 @@ BLUECHIP_SYMBOLS = {
 }
 
 # ==============================================================================
-# 5. KICH BAN VISUAL STORYTELLING 3 HOI (COLE KNAFLIC)
+# 5. KỊCH BẢN VISUAL STORYTELLING 3 HỒI (COLE KNAFLIC)
 # ==============================================================================
 
 STORYTELLING_ACTS = {
@@ -160,11 +166,11 @@ STORYTELLING_ACTS = {
 }
 
 # ==============================================================================
-# 6. HAM TRONG GIAO DIEN TUFTE MINIMALIST
+# 6. HÀM BỐ CỤC GIAO DIỆN TUFTE MINIMALIST
 # ==============================================================================
 
 def get_dashboard_tufte_layout(title: str = "", height: int = 480, dark_mode: bool = False) -> Dict[str, Any]:
-    """Tra ve layout chuan Edward Tufte cho Plotly figures tren Dashboard."""
+    """Trả về cấu hình bố cục chuẩn Edward Tufte cho biểu đồ Plotly trên Dashboard."""
     bg_color = COLOR_DARK_BG if dark_mode else COLOR_BG
     text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
     grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID

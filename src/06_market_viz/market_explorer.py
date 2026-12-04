@@ -1,7 +1,15 @@
-# market_explorer.py - Dong goi Component Market Explorer san sang tich hop Dashboard
-# Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
-# Nhom 8 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nghiem ngat nguyen ly thi giac: Stephen Few, Claus Wilke, Edward Tufte
+# ==============================================================================
+# TỆP: src/06_market_viz/market_explorer.py
+# PHÂN HỆ: Phần 6 — Giám sát Thị trường & Phân hóa 5 Ngành
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Trung tâm quan sát Tab 1 (Market Explorer) tích hợp @st.fragment và nhận định tự động.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P6-FRAGMENT-OHLCV] Cô lập biểu đồ nến OHLCV bằng @st.fragment chống reload toàn trang
+# ==============================================================================
+# market_explorer.py - Đóng gói Component Market Explorer sẵn sàng tích hợp Dashboard
+# Phần 6: Trực quan hóa Khám phá (EDA) & Giám sát Thị trường Tài chính - Vĩ mô
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nghiêm ngặt nguyên lý thị giác: Stephen Few, Claus Wilke, Edward Tufte
 
 import sys
 import datetime
@@ -13,7 +21,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 # ------------------------------------------------------------------------------
-# 1. NAP CAU HINH VA KET NOI CAC PHAN HE CUA MODULE 06
+# 1. NẠP CẤU HÌNH VÀ KẾT NỐI CÁC PHÂN HỆ CỦA MODULE 06
 # ------------------------------------------------------------------------------
 CURRENT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = CURRENT_DIR.parents[1]
@@ -149,11 +157,11 @@ except (ImportError, ValueError):
 
 
 # ------------------------------------------------------------------------------
-# 2. HAM CACHING DU LIEU DONG THEO CSDL (SUPPORT LIVE DUCKDB P01)
+# 2. HÀM CACHING DỮ LIỆU ĐỘNG THEO CSDL (SUPPORT LIVE DUCKDB P01)
 # ------------------------------------------------------------------------------
 @st.cache_data(show_spinner=False)
 def get_cached_candlestick_data(asset: str, timeframe: str = "D", db_path_str: Optional[str] = None) -> pd.DataFrame:
-    """Tai va cache du lieu OHLCV kem chi bao ky thuat tu CSDL chi dinh."""
+    """Tải và cache dữ liệu OHLCV kèm chỉ báo kỹ thuật từ CSDL chỉ định."""
     loader = DataLoader(db_path=db_path_str) if DataLoader else None
     try:
         return load_candlestick_data(indicator_key=asset, timeframe=timeframe, compute_ta=True, loader=loader)
@@ -164,7 +172,7 @@ def get_cached_candlestick_data(asset: str, timeframe: str = "D", db_path_str: O
 
 @st.cache_data(show_spinner=False)
 def get_cached_aligned_returns(db_path_str: Optional[str] = None) -> pd.DataFrame:
-    """Tai va cache ma tran log_return da can chinh tu CSDL chi dinh."""
+    """Tải và cache ma trận log_return đã căn chỉnh từ CSDL chỉ định."""
     loader = DataLoader(db_path=db_path_str) if DataLoader else None
     try:
         return load_aligned_returns(loader=loader)
@@ -175,7 +183,7 @@ def get_cached_aligned_returns(db_path_str: Optional[str] = None) -> pd.DataFram
 
 @st.cache_data(show_spinner=False)
 def get_cached_macro_events(db_path_str: Optional[str] = None) -> pd.DataFrame:
-    """Tai va cache danh muc su kien vi mo tu DuckDB chi dinh."""
+    """Tải và cache danh mục sự kiện vĩ mô từ DuckDB chỉ định."""
     loader = DataLoader(db_path=db_path_str) if DataLoader else None
     try:
         return load_macro_events(loader=loader)
@@ -186,7 +194,7 @@ def get_cached_macro_events(db_path_str: Optional[str] = None) -> pd.DataFrame:
 
 @st.cache_data(show_spinner=False)
 def get_cached_sector_data(db_path_str: Optional[str] = None) -> Tuple[pd.DataFrame, pd.DataFrame]:
-    """Tai va cache du lieu suc manh 5 nganh tru cot va VN-Index tu DuckDB."""
+    """Tải và cache dữ liệu sức mạnh 5 ngành trụ cột và VN-Index từ DuckDB."""
     loader = DataLoader(db_path=db_path_str) if DataLoader else None
     try:
         return load_sector_data(loader=loader)
@@ -201,7 +209,7 @@ def get_cached_sector_betas(
     start_date: Optional[Union[str, pd.Timestamp]] = None,
     end_date: Optional[Union[str, pd.Timestamp]] = None,
 ) -> pd.DataFrame:
-    """Tinh toan va cache he so Beta va do nhay vi mo cho 5 co phieu nganh."""
+    """Tính toán và cache hệ số Beta và độ nhạy vĩ mô cho 5 cổ phiếu ngành."""
     loader = DataLoader(db_path=db_path_str) if DataLoader else None
     try:
         return compute_sector_macro_betas(
@@ -215,8 +223,9 @@ def get_cached_sector_betas(
 
 
 # ------------------------------------------------------------------------------
-# 2.5. SUBTAB 1 FRAGMENT RENDERER (TOI UU TOC DO PHAN HOI LOP PHU KY THUAT)
+# 2.5. SUBTAB 1 FRAGMENT RENDERER (TỐI ƯU TỐC ĐỘ PHẢN HỒI LỚP PHỦ KỸ THUẬT)
 # ------------------------------------------------------------------------------
+# [P6-FRAGMENT-OHLCV] Cô lập biểu đồ nến OHLCV bằng @st.fragment chống reload toàn trang
 def _render_subtab1_candlestick_body(
     in_tab: bool,
     available_assets: List[str],
@@ -234,6 +243,7 @@ def _render_subtab1_candlestick_body(
     show_events_default: bool = False,
     show_slider_default: bool = False,
 ) -> None:
+    """Render nội dung Sub-tab 1 (nến OHLCV, lớp phủ kỹ thuật và nhận định tự động) trong fragment cô lập."""
     selected_asset = selected_asset_default
     timeframe_code = timeframe_code_default
     show_sma = show_sma_default
@@ -341,15 +351,15 @@ else:
 
 
 # ------------------------------------------------------------------------------
-# 3. TINH TOAN 4 THE KPI TOM TAT CHUAN STEPHEN FEW
+# 3. TÍNH TOÁN 4 THẺ KPI TÓM TẮT CHUẨN STEPHEN FEW
 # ------------------------------------------------------------------------------
 def compute_summary_kpis(df: pd.DataFrame) -> Dict[str, Any]:
     """
-    Tinh toan 4 chi so KPI co ban (Stephen Few) phuc vu che do standalone:
-    1. Gia dong cua moi nhat (kem ngay giao dich).
-    2. Thay doi trong ngay (Delta Price & % Return).
-    3. Tang truong qua 1 nam (1-Year YoY Return).
-    4. Do bien dong lich su 30 phien (30-day Realized Volatility thuong nien hoa).
+    Tính toán 4 chỉ số KPI cơ bản (Stephen Few) phục vụ chế độ standalone:
+    1. Giá đóng cửa mới nhất (kèm ngày giao dịch).
+    2. Thay đổi trong ngày (Delta Price & % Return).
+    3. Tăng trưởng qua 1 năm (1-Year YoY Return).
+    4. Độ biến động lịch sử 30 phiên (30-day Realized Volatility thường niên hóa).
     """
     if df.empty or len(df) < 2:
         return {
@@ -404,11 +414,11 @@ def build_technical_narrative(
     unit: str,
 ) -> str:
     """
-    Sinh chuoi nhan dinh ky thuat da chieu tu dong (Rule-based Narrative)
-    tuan thu nghiem ngat 3 tru cot Price Action, VSA va Bien do bien dong:
-    1. Xu huong & Vi the gia (SMA 20 vs SMA 50).
-    2. Thanh khoan & Dong tien (Volume vs SMA 20 Volume).
-    3. Bien do bien dong & Bollinger Bands (Upper, Lower, Bandwidth, Realized Volatility).
+    Sinh chuỗi nhận định kỹ thuật đa chiều tự động (Rule-based Narrative)
+    tuân thủ nghiêm ngặt 3 trụ cột Price Action, VSA và Biên độ biến động:
+    1. Xu hướng & Vị thế giá (SMA 20 vs SMA 50).
+    2. Thanh khoản & Dòng tiền (Volume vs SMA 20 Volume).
+    3. Biên độ biến động & Bollinger Bands (Upper, Lower, Bandwidth, Realized Volatility).
     """
     if df.empty:
         return "Không có dữ liệu để thực hiện nhận định kỹ thuật."
@@ -419,7 +429,7 @@ def build_technical_narrative(
     latest_dt = str(kpis.get("latest_date", ""))
     unit_clean = "điểm" if unit.lower() in ("diem", "điểm") else unit
 
-    # 1. Xu huong & Vi the gia (SMA 20 vs SMA 50)
+    # 1. Xu hướng & Vị thế giá (SMA 20 vs SMA 50)
     if (
         len(df) >= 50
         and "sma_20" in df.columns
@@ -449,7 +459,7 @@ def build_technical_narrative(
     else:
         trend_bullet = f"Đóng cửa tại **{kpis['latest_price']:,.2f} {unit_clean}** ({pct:+.2f}%), đang tích lũy theo chu kỳ dữ liệu."
 
-    # 2. Thanh khoan & Dong tien (Volume Confirmation)
+    # 2. Thanh khoản & Dòng tiền (Volume Confirmation)
     has_vol = "volume" in df.columns and (df["volume"] > 0).any()
     if has_vol and pd.notna(last_row.get("volume")) and last_row["volume"] > 0:
         curr_vol = float(last_row["volume"])
@@ -469,7 +479,7 @@ def build_technical_narrative(
     else:
         vol_note = "Biến số kinh tế vĩ mô không ghi nhận khối lượng giao dịch cổ phiếu, phản ánh cung cầu thanh khoản vĩ mô."
 
-    # 3. Bien do bien dong & Bollinger Bands
+    # 3. Biên độ biến động & Bollinger Bands
     bb_up = float(last_row.get("bb_upper", 0)) if pd.notna(last_row.get("bb_upper")) else 0
     bb_low = float(last_row.get("bb_lower", 0)) if pd.notna(last_row.get("bb_lower")) else 0
     bb_mid = float(last_row.get("bb_mid", 0)) if pd.notna(last_row.get("bb_mid")) else 0
@@ -498,7 +508,7 @@ def build_technical_narrative(
 
 
 # ------------------------------------------------------------------------------
-# 4. GIAO DIEN UI CHINH: MARKET EXPLORER (DAP UNG TAB 1 DASHBOARD & STANDALONE)
+# 4. GIAO DIỆN UI CHÍNH: MARKET EXPLORER (ĐÁP ỨNG TAB 1 DASHBOARD & STANDALONE)
 # ------------------------------------------------------------------------------
 def render_market_explorer(
     in_tab: bool = True,
@@ -507,19 +517,19 @@ def render_market_explorer(
     dark_mode: bool = False,
 ) -> None:
     """
-    Render giao dien Tab 1: Market Explorer.
-    - in_tab=True: Tu dong tat cac widget st.sidebar va 4 the KPI trung lap,
-      tich hop Thanh dieu khien noi tuyen (In-Tab Control Bar) va lien ket Live DuckDB.
-    - in_tab=False: Chay standalone voi Sidebar doc lap.
+    Render giao diện Tab 1: Market Explorer.
+    - in_tab=True: Tự động tắt các widget st.sidebar và 4 thẻ KPI trùng lặp,
+      tích hợp Thanh điều khiển nội tuyến (In-Tab Control Bar) và liên kết Live DuckDB.
+    - in_tab=False: Chạy standalone với Sidebar độc lập.
     """
     db_path_str = str(db_path) if db_path is not None else None
 
-    # 1. Quet danh muc tai san dong tu Lakehouse
+    # 1. Quét danh mục tài sản động từ Lakehouse
     available_assets = get_available_assets()
     if not available_assets:
         available_assets = DEFAULT_ASSETS
 
-    # 2. Cau hinh mac dinh & Phau thuat bo loc
+    # 2. Cấu hình mặc định & Phẫu thuật bộ lọc
     timeframe_map = {"Ngày (D)": "D", "Tuần (W)": "W", "Tháng (M)": "M"}
     default_asset_idx = available_assets.index("VNINDEX") if "VNINDEX" in available_assets else 0
 
@@ -532,7 +542,7 @@ def render_market_explorer(
     rolling_window = 60
 
     if not in_tab:
-        # Che do Standalone voi Sidebar doc lap
+        # Chế độ Standalone với Sidebar độc lập
         st.sidebar.markdown("### Bộ lọc & Điều hướng (Market Monitor)")
         selected_asset = st.sidebar.selectbox("Chọn tài sản theo dõi:", options=available_assets, index=default_asset_idx)
         selected_tf_label = st.sidebar.radio(
@@ -592,11 +602,11 @@ def render_market_explorer(
             events_df["event_date"] = pd.to_datetime(events_df["event_date"])
             events_df = events_df[(events_df["event_date"] >= start_dt) & (events_df["event_date"] <= end_dt)].reset_index(drop=True)
 
-    # Khoi tao bien df_ohlcv mac dinh cho toan bo module
+    # Khởi tạo biến df_ohlcv mặc định cho toàn bộ module
     df_ohlcv = pd.DataFrame()
 
     # --------------------------------------------------------------------------
-    # 5. KHU VUC TRUNG TAM: 3 SUB-TABS TRUC QUAN MACH KINH DOANH
+    # 5. KHU VỰC TRUNG TÂM: 3 SUB-TABS TRỰC QUAN MẠCH KINH DOANH
     # --------------------------------------------------------------------------
     main_tab1, main_tab2, main_tab3 = st.tabs([
         "Diễn Biến Giá & Nến Kỹ Thuật OHLCV",
@@ -605,7 +615,7 @@ def render_market_explorer(
     ])
 
     # --------------------------------------------------------------------------
-    # SUB-TAB 1: NEN OHLCV & CHI BAO (ISOLATED FRAGMENT CHO PHAN HOI SIÊU TOC)
+    # SUB-TAB 1: NẾN OHLCV & CHỈ BÁO (ISOLATED FRAGMENT CHO PHẢN HỒI SIÊU TỐC)
     # --------------------------------------------------------------------------
     with main_tab1:
         _render_subtab1_fragment(
@@ -627,7 +637,7 @@ def render_market_explorer(
         )
 
     # --------------------------------------------------------------------------
-    # SUB-TAB 2: PHAN HOA 5 NGANH & MA TRAN BETA
+    # SUB-TAB 2: PHÂN HÓA 5 NGÀNH & MA TRẬN BETA
     # --------------------------------------------------------------------------
     with main_tab2:
         sub_col1, sub_col2 = st.columns([1, 1])
@@ -741,12 +751,12 @@ def render_market_explorer(
             with col_win_select:
                 window_days = st.slider("Cửa sổ tác động (± ngày):", min_value=5, max_value=30, value=14, step=1, key="tab1_evt_win")
 
-            # Xac dinh thong tin su kien da chon
+            # Xác định thông tin sự kiện đã chọn
             sel_matches = events_pool[events_pool["event_key"] == chosen_evt_key]
             sel_event = sel_matches.iloc[0] if not sel_matches.empty else events_pool.iloc[0]
             sel_date = sel_event["event_date"]
 
-            # Khoi tao gia tri mac dinh phong thu cho metrics
+            # Khởi tạo giá trị mặc định phòng thủ cho metrics
             metrics = {
                 "cumulative_return": 0.0,
                 "post_shock_return": 0.0,
@@ -758,7 +768,7 @@ def render_market_explorer(
             # Lấy chuỗi nến Ngày đầy đủ để bảo đảm Linked Views luôn có nến chi tiết xung quanh sự kiện lịch sử
             df_event_ohlcv = get_cached_candlestick_data(selected_asset, timeframe="D", db_path_str=db_path_str)
 
-            # Hien thi 4 the Metric dinh luong truoc khi ve bieu do
+            # Hiển thị 4 thẻ Metric định lượng trước khi vẽ biểu đồ
             if not df_event_ohlcv.empty:
                 metrics = calculate_event_window_metrics(df_event_ohlcv, sel_date, window_days=window_days)
                 cum_ret = metrics.get("cumulative_return", 0.0)
@@ -815,7 +825,7 @@ def render_market_explorer(
             st.warning("Không có dữ liệu sự kiện vĩ mô.")
 
     # --------------------------------------------------------------------------
-    # 6. KHU VUC CHUYEN SAU: BO CUC 2 COT SONG SONG KEM CAU NOI STORYTELLING
+    # 6. KHU VỰC CHUYÊN SÂU: BỐ CỤC 2 CỘT SONG SONG KÈM CẦU NỐI STORYTELLING
     # --------------------------------------------------------------------------
     st.markdown("<hr style='margin: 20px 0 20px 0; border: none; border-top: 1px solid rgba(0,0,0,0.08);'/>", unsafe_allow_html=True)
     st.markdown("### Phân tích Chuyên sâu: Tương quan Đa tài sản & Phân phối Rủi ro Đuôi")
@@ -823,7 +833,7 @@ def render_market_explorer(
     deep_col1, deep_col2 = st.columns([1, 1])
 
     # ------------------------------
-    # COT 1: DYNAMIC CORRELATION
+    # CỘT 1: DYNAMIC CORRELATION
     # ------------------------------
     with deep_col1:
         corr_h1, corr_h2 = st.columns([1.4, 1.6])
@@ -905,7 +915,7 @@ def render_market_explorer(
         )
 
     # ------------------------------
-    # COT 2: DISTRIBUTION & TAIL RISK
+    # CỘT 2: DISTRIBUTION & TAIL RISK
     # ------------------------------
     with deep_col2:
         dist_h1, dist_h2 = st.columns([1.6, 1.4])
@@ -981,27 +991,28 @@ def render_market_explorer(
 
 
 # ------------------------------------------------------------------------------
-# 7. CLASS DONG GOI MARKET EXPLORER COMPONENT
+# 7. CLASS ĐÓNG GÓI MARKET EXPLORER COMPONENT
 # ------------------------------------------------------------------------------
 class MarketExplorerComponent:
     """
-    Class giao dien huong doi tuong phuc vu dong goi va tai su dung
-    khi Thanh vien 7 nhung Tab 1 vao Web Dashboard chinh (src/08_web_dashboard/).
+    Class giao diện hướng đối tượng phục vụ đóng gói và tái sử dụng
+    khi Thành viên 7 nhúng Tab 1 vào Web Dashboard chính (src/08_web_dashboard/).
     """
 
     def __init__(self, default_asset: str = "VNINDEX"):
+        """Khởi tạo thành phần MarketExplorerComponent với mã tài sản mặc định."""
         self.default_asset = default_asset
 
     def render(self, db_path: Optional[Union[str, Path]] = None, date_range: Optional[Tuple[pd.Timestamp, pd.Timestamp]] = None, dark_mode: bool = False):
-        """Render giao dien len trang Streamlit."""
+        """Render giao diện Tab 1 Market Explorer lên trang Streamlit."""
         render_market_explorer(in_tab=True, db_path=db_path, date_range=date_range, dark_mode=dark_mode)
 
 
 # ------------------------------------------------------------------------------
-# 8. HAM ENTRY POINT KHI CHAY STANDALONE
+# 8. HÀM ENTRY POINT KHI CHẠY STANDALONE
 # ------------------------------------------------------------------------------
 def main():
-    """Entry point khi chay doc lap ung dung Streamlit."""
+    """Điểm vào (entry point) khi chạy độc lập ứng dụng Streamlit Market Explorer."""
     try:
         st.set_page_config(
             page_title="Market Explorer | IT5425",

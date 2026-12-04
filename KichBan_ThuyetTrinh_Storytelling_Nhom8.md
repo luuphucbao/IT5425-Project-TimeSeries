@@ -182,11 +182,11 @@
 > - Ngược lại, **FPT** bình thường thuộc nhóm **'điềm tĩnh' hơn thị trường**. Vì vậy, việc một cổ phiếu vốn ít biến động như FPT lại sập tới `-49%` trong năm qua cho thấy đây là cú sốc bất thường, không thể xem nhẹ.
 > - Tương tự, **VCB** là mã ít biến động theo thị trường nhất (`0.69`) vì là ngân hàng đầu ngành có 75% vốn Nhà nước, nên ít bị bán tháo hơn.
 >
-> Tuy nhiên, mọi chỉ số tĩnh gộp trên một cửa sổ cố định (dù là hiệu suất tích lũy hay hệ số Beta) đều có chung giới hạn là **phụ thuộc vào khung thời gian chọn lọc** và dễ che mờ những pha đảo chiều ngắn hạn. Vì vậy, anh Minh nhìn xuống hai biểu đồ phía dưới của Tab 1 để tháo gỡ 'cái bẫy chọn mốc cố định' này và bóc trần thêm hai 'ảo tưởng' nguy hiểm:
-> - **Ảnh dưới bên trái (Tương quan lăn 60 phiên):** thay vì chốt chết một điểm neo cố định $t_0$ hay một con số tương quan tĩnh duy nhất, đường tương quan trượt liên tục từng 60 phiên dọc trục thời gian — đập tan suy nghĩ 'Mỹ xanh là Việt Nam xanh'! Hai lần đường này cắm sâu xuống vùng âm — **cuối 2022** vì ở Việt Nam thì cú sốc trái phiếu nội địa (bà Trương Mỹ Lan) và ở Mỹ tăng do lạm phát dollar giảm, và **cuối 2025 (`-0.30`)** quanh sự kiện **FTSE nâng hạng chứng khoán Việt Nam từ Thị trường Cận biên lên Thị trường Mới nổi Thứ cấp**. Ngược lại, biểu đồ còn lộ rõ **hai cột nhọn giữa năm 2025**: **đầu tháng 4/2025** tương quan vọt thẳng lên **`+0.49`** rồi giật xuống còn **đầu tháng 7/2025** chạm đáy **`-0.30`** rồi sau đó lại giật lên, lý do là vì 2 mốc này gắn với gã đàn ông có thể nói là nguy hiểm và khó lường nhất thế giới hiện đại - Donald Trump - đây chính là hai mốc thời gian mà ông Trump áp thuế quan lên hàng hóa Việt Nam.
+> Nắm được mã nào nhạy nhất trong danh mục rồi, anh Minh tiếp tục soi xuống hai biểu đồ bên dưới để kiểm tra **hai rủi ro ngầm từ thị trường chung**: liệu nhịp tăng sốc của chứng khoán Mỹ đêm qua có kéo được VN-Index đi lên, và độ êm ả quanh mốc `1,700` điểm gần đây có đang che giấu những phiên giật bất ngờ hay không:
+> - **Ảnh dưới bên trái (Tương quan lăn 60 phiên):** đường tương quan trượt liên tục từng 60 phiên dọc trục thời gian — đập tan suy nghĩ 'Mỹ xanh là Việt Nam xanh'! Hai lần đường này cắm sâu xuống vùng âm — **cuối 2022** vì ở Việt Nam thì cú sốc trái phiếu nội địa (bà Trương Mỹ Lan) và ở Mỹ tăng do lạm phát dollar giảm, và **cuối 2025 (`-0.30`)** quanh sự kiện **FTSE nâng hạng chứng khoán Việt Nam từ Thị trường Cận biên lên Thị trường Mới nổi Thứ cấp**. Ngược lại, biểu đồ còn lộ rõ **hai cột nhọn giữa năm 2025**: **đầu tháng 4/2025** tương quan vọt thẳng lên **`+0.49`** rồi giật xuống còn **đầu tháng 7/2025** chạm đáy **`-0.30`** rồi sau đó lại giật lên, lý do là vì 2 mốc này gắn với gã đàn ông có thể nói là nguy hiểm và khó lường nhất thế giới hiện đại - Donald Trump - đây chính là hai mốc thời gian mà ông Trump áp thuế quan lên hàng hóa Việt Nam.
 > - **Ảnh dưới bên phải (Biểu đồ phân phối 4 chu kỳ):** bóc trần một sự thật đáng ngại của giai đoạn **`2024–2026`**. Nhìn trung bình mỗi ngày VN-Index chỉ nhích quanh **`+0.045%`** rất hiền, nhưng chiếc 'đàn violin' ở chu kỳ gần nhất lại có thân hẹp và **hai đầu kéo dài cực đoan nhất trong cả 10 năm qua** (độ nhọn vượt cả thời Covid). Điều đó cảnh báo anh Minh: thị trường bây giờ có thể bình lặng nhiều ngày quanh `1,697` điểm, nhưng sẵn sàng tung ra những phiên giật sốc bất ngờ khiến danh mục trở tay không kịp.
 >
-> Để không bị đánh lừa bởi những nhịp tăng giảm thất thường đó, anh Minh bấm sang **Tab 2** để kiểm tra hai quy luật: **Tháng 11–12 thường có sóng mùa vụ kéo thị trường lên hay không — và mỗi khi vĩ mô xoay trục, biến số nào thực sự bị 'bẻ gãy cấu trúc' dữ dội nhất?**"
+> Thấy thị trường dạo này rất dễ giật sốc như vậy, anh Minh bấm sang **Tab 2** để kiểm tra hai chuyện sát sườn: **đang cuối tháng 11 rồi, liệu có thực sự có 'sóng cuối năm' để bấu víu không — và nhìn lại các cơn bão 10 năm qua, biến số vĩ mô nào mới là chỗ biến động dữ dội nhất mỗi khi thị trường gặp biến?**"
 
 ---
 
@@ -305,7 +305,7 @@
 
 ## Slide 11 (Mở Đầu Phản Biện | ~2.0–2.5 phút): Mạch Kiến Trúc Hệ Thống & Luồng Hoạt Động 2 Chế Độ (Sơ Đồ Tương Tác HTML)
 > 👤 **Thành viên phụ trách trình bày:** **Lưu Phúc Bảo** *(dùng ngay đầu phần phản biện trước khi Thầy đặt câu hỏi chi tiết; rê chuột đi qua từng nút để thuyết minh trực tiếp ý nghĩa từng khối, **không cần bấm mở thẻ `Explain`** — chỉ mở `Explain` hoặc `Verified Source` GitHub khi Thầy yêu cầu đối chiếu sâu vào một nút cụ thể)*.  
-> 🖥️ **Bộ 2 sơ đồ liên kết chéo:** `it5425-project-flow.html` *(Chế độ 1: Batch 2015–2024 — 12 nút)* $\leftrightarrow$ `it5425-lambda-live.html` *(Chế độ 2: Lambda Live 2025–2026 — 10 nút)*
+> 🖥️ **Bộ 2 sơ đồ liên kết chéo:** `it5425-project-flow.html` *(Chế độ 1: Batch 2015–2024 — 12 nút)* $\leftrightarrow$ `it5425-lambda-live.html` *(Chế độ 2: Lambda Live 2025–2026 — 11 nút)*
 
 ### 🖥️ Thao Tác Nhanh Trên Màn Hình (Không Mở Panel `Explain`)
 * Bấm link trên Slide 11 để mở **Chế độ 1 (`Batch 2015–2024`)**, giữ luồng chạy và đưa con trỏ đi lần lượt qua từng nút trên 3 làn (Làn 1 $\to$ Làn 2 $\to$ Làn 3).
@@ -338,23 +338,21 @@
 > - **`P8 · Nghiệp Vụ`:** màn hình hội tụ 4 thẻ Executive KPI và 4 Tab kể chuyện của anh Minh, có Caching đa tầng + SQL Pushdown và tách biệt Dual-Mode để ẩn toàn bộ nút kỹ thuật.
 > - Và nút **`Mở Lambda Live`** ở góc trên bên phải là cầu nối chuyển thẳng sang Chế độ 2."
 
-#### 2. Chế độ 2 — Lambda Live (`2025–2026`) *(~1.0 phút — đi đủ 10 nút xoay quanh Live Sandbox)*
-* `[Thao tác]: Nhấn nút "Mở Lambda Live" để chuyển sang it5425-lambda-live.html, tiếp tục chỉ lần lượt từng nút (không bấm mở Explain).`
-> "Sang **Chế độ 2 — `Lambda Live (2025–2026)`**, đây chính là luồng vận hành thực tế phục vụ dữ liệu sáng `24/11/2026` trong câu chuyện anh Minh vừa rồi:
+#### 2. Chế độ 2 — Lambda Live (`2025–2026`) *(~1.0 phút — đi trọn 11 nút & toàn bộ mạch mũi tên xoay quanh Live Sandbox)*
+* `[Thao tác]: Nhấn nút "Mở Lambda Live" để chuyển sang it5425-lambda-live.html, di chuột theo đúng 3 chặng mũi tên chảy từ Làn 1 → Làn 2 → Làn 3 (không bấm mở Explain).`
+> "Sang **Chế độ 2 — `Lambda Live (2025–2026)`**, sơ đồ này thể hiện trọn vẹn mạch dữ liệu sống phục vụ sáng `24/11/2026` qua **3 chặng mũi tên liên hoàn** xoay quanh kho trung tâm **`P1 · Live Sandbox`**:
 >
-> **Ở Làn 1 — Speed Layer (`2025–2026`):**
-> - **`API & Replay Buffer`:** kéo dữ liệu vi sai `2025–2026` từ `vnstock`/`yfinance` theo mốc *High-Water Mark* tách riêng múi giờ VN–Mỹ, đồng thời lưu vào `stream_replay_buffer.parquet` để tua phát lại theo ngày hoặc dự phòng mất mạng.
-> - **`P1 · Gold Batch`:** kho gốc `2015–2024` vẫn đứng bất biến làm nguồn nhân bản sang Live và làm điểm khôi phục tức thì khi bấm Reset *(bấm nút này cũng quay lại sơ đồ Chế độ 1)*.
-> - **`P1 · Live Sandbox`:** đây là **kho trung tâm** (`financial_macro_live.duckdb`) nhận bản clone từ Gold Batch cộng thêm delta từ API, tự làm sạch đường nhanh (như xử lý chia tách cổ phiếu `VCB 03/03/2025`) và cấp dữ liệu `2015–2026` cho toàn bộ hệ thống mà **tuyệt đối không ghi đè kho gốc**.
-> - **`P3 · Tính Dừng`:** tự động làm mới (*Auto-refresh*) kiểm định ADF/KPSS ngay trên Live DB mỗi khi nạp phiên mới để cập nhật `nobs` ở Tab 6 và giữ đầu vào $I(0)$ sạch.
-> - **`P8 · Quản Trị`:** bảng điều khiển vòng đời Lambda trên Tab 5–6 giúp kỹ sư theo dõi Watermark, cảnh báo **Drift `>2.5σ`** (như `FPT`, `VCB`), tua ngày nạp luồng, bấm **`Retrain VAR`** trực tiếp trên Live DB hoặc **`Reset Sandbox về 2024`**.
+> **Chặng 1 — Làn 1 (Nạp vi sai, kiểm toán Pandera & giám sát Drift):**
+> - Hai nguồn đầu vào cùng đổ về **`P1 · Live Sandbox`** (`financial_macro_live.duckdb`): một nhánh từ **`P1 · Gold Batch`** đi mũi tên nét đứt **`clone / reset 2024`** để nhân bản kho nền sạch 10 năm và làm điểm khôi phục tức thì *(bấm vào đây cũng quay lại Chế độ 1)*; nhánh còn lại từ **`API & Replay Buffer`** đẩy **`delta 2025–2026`** đi qua cổng kiểm toán đường nhanh **`P2 · Pandera Gate`** — chỉ những bản ghi **`100% Pass`** (không `Null`, giá dương, không lỗi `high < low`; lỗi bị cách ly *Quarantine*) mới được nạp vào **`P1 · Live Sandbox`** để xử lý chia tách (`VCB 03/03/2025`) mà tuyệt đối không đè kho gốc.
+> - Từ **`P1 · Live Sandbox`**, mũi tên **`Watermark & Drift`** nối sang **`P8 · Quản Trị`** (Tab 5–6) để kỹ sư theo dõi độ trễ phiên và cảnh báo **Model Drift 2 lớp (`Z-MAD > 2.5` & `KS-test`)** trượt theo *Batch Watermark*.
 >
-> **Ở Làn 2 — Kinh tế lượng bản Live:**
-> - **`P4 · STL & Chow`:** đọc chuỗi mở rộng từ Live Sandbox (chỉ đọc) để hiển thị phân rã STL và 33 điểm gãy Chow trên Tab 2.
-> - **`P5 · VAR / VARX`:** khi kỹ sư bấm **`Retrain VAR`** ở Tab 5, khối này nhận chuỗi dừng mới từ `P3` để tái huấn luyện cả 3 hệ VAR/VARX trên dữ liệu `2015–2026` và ghi ngược `fact_var_*` mới vào Live DB (sinh ra Fan Chart 12 phiên, 16 cạnh Granger và FEVD `~41.8%` vĩ mô).
+> **Chặng 2 — Từ Làn 1 chảy xuống Làn 2 (Kinh tế lượng bản Live & Retrain có kiểm soát):**
+> - Từ **`P1 · Live Sandbox`** tỏa ra hai nhánh xuống Làn 2: mũi tên **`auto-refresh P3`** tự động cập nhật kiểm định dừng ADF/KPSS tại **`P3 · Tính Dừng`**, và mũi tên **`chuỗi & sự kiện`** cấp dữ liệu chỉ đọc cho **`P4 · STL & Chow`**.
+> - Tại trung tâm Làn 2 là **`P5 · VAR / VARX`**, nơi nhận đồng thời **2 mũi tên**: mũi tên **`Retrain VAR`** khi kỹ sư chủ động bấm duyệt từ **`P8 · Quản Trị`**, và mũi tên **`chuỗi dừng I(0)`** sạch từ **`P3 · Tính Dừng`** — từ đó ước lượng lại cả 3 hệ VAR/VARX trên dữ liệu `2015–2026` và ghi ngược vào Live DB.
 >
-> **Và Làn 3 — Web bản Live:**
-> - **`P6 · Market EDA`**, **`P7 · What-if Sim`** và **`P8 · Nghiệp Vụ`** lúc này đều đọc thẳng từ `Live Sandbox` và ma trận sau Retrain — làm mới cache tự động theo `db_mtime` để hiển thị trọn vẹn 4 thẻ KPI sáng `24/11/2026`, nến tuần `FPT` và kịch bản What-if `-7.36%` cho anh Minh.
+> **Chặng 3 — Hội tụ về Làn 3 (4 mũi tên cấp đủ 4 Tab cho anh Minh):**
+> - Xuống Làn 3, **`P6 · Market EDA`** nhận mũi tên **`OHLCV & sự kiện`** trực tiếp từ **`P1 · Live Sandbox`**, còn **`P7 · What-if Sim`** nhận mũi tên **`IRF · FEVD · Granger`** vừa tái huấn luyện từ **`P5 · VAR / VARX`** để chạy giả lập `<35ms` trên RAM.
+> - Cuối cùng, **4 mũi tên từ 4 khối** hội tụ thẳng về **`P8 · Nghiệp Vụ`**: `P6` cấp **`Tab 1: EDA Live`**, `P4` cấp **`Tab 2: STL & Chow`**, `P5` cấp **`Tab 3: VAR & Fan`**, và `P7` cấp **`Tab 4: What-if`** — làm mới cache tự động theo `db_mtime` để tạo nên toàn bộ màn hình sáng `24/11/2026` của anh Minh.
 >
 > Trên từng nút bọn em cũng đã gắn sẵn thẻ `Explain` và link `Verified Source` trỏ thẳng tới từng dòng code trên GitHub; nếu trong phần hỏi đáp Thầy muốn kiểm tra sâu vào bất kỳ khối nào, em có thể bấm mở ngay lập tức. Em xin mời Thầy đặt câu hỏi phản biện cho nhóm ạ!"
 
@@ -387,28 +385,57 @@
 
 ### A. Trụ Cột I: Hạ tầng Kiến trúc Lambda & Quản trị Dữ liệu (Phần 1 — Bảo & Phần 2 — Long)
 
-#### Câu 1 (Phần 1 — Bảo): *"Tại sao chứng khoán là thời gian thực mà các em lại không cho mô hình VAR/STL chạy real-time từng giây?"*
-* **Trả lời:**
-  1. **Lệch tần suất kinh tế lượng:** Các chuỗi vĩ mô (`CPI`, `FEDFUNDS`, `INDPRO`, `VN_CPI`, `VN_RATE`) công bố theo **tháng**, không tồn tại ở cấp độ giây/phút để chạy VAR đồng cấp.
-  2. **Lỗi biên & thiếu bậc tự do:** Robust STL làm trơn 2 phía sẽ bị *end-point bias* (lệch đường xu thế mỗi khi có nến mới), còn Chow test không đủ quan sát hậu sự kiện để kiểm định tức thời.
-  3. **Giải pháp Kiến trúc Lambda 3 tầng:**
-     * **Batch Layer (`financial_macro.duckdb`):** Đóng băng bất biến 10 năm chuẩn (`2015–2024`: `15,762` dòng `fact_timeseries`, `12,911` dòng `fact_vn_bluechips`) và "đúc khuôn" sẵn ma trận IRF, FEVD, dự báo VAR.
-     * **Speed Layer (`financial_macro_live.duckdb` + `stream_replay_buffer.parquet`):** Hấp thụ dữ liệu vi sai `2025–2026` cho cả chuỗi ngày (hiện đến hết phiên `23/11/2026` của VN & Mỹ, `15,374` dòng Bluechips) lẫn 5 chuỗi vĩ mô tháng (`2015–09/2026`, `141` tháng/chuỗi) theo *High-Water Mark* tách riêng múi giờ từng sàn (`Asia/Ho_Chi_Minh` vs. `America/New_York`) và giám sát *Drift* (phát hiện cú sập `FPT -30.8%` và `VCB -17.3%`) mà **không làm ô nhiễm** CSDL Gold gốc.
-     * **Serving Layer:** Kết hợp khung nhìn thống nhất; có cơ chế tái huấn luyện khép vòng có kiểm soát qua tham số `db_path` trên bản Live Clone tại Tab 5 cho cả **`daily_market`**, **`monthly_macro`** và **`monthly_varx`** *(Lưu ý khi đối chứng: Báo cáo LaTeX giữ nguyên số liệu chốt kỳ Batch `2015–2024`, còn Slide & Demo trình bày số liệu `Lambda Live` đã Retrain tới cuối `2026`)*.
+#### Câu 1 (Phần 1 — Bảo): Mạch Hỏi – Đáp Phản Biện Liên Hoàn Về Kiến Trúc Lambda *(6 nhịp xoáy sâu)*
+* **Nhịp 1 — Thầy hỏi:** *"Dữ liệu có ~25 MB, tại sao hệ thống lại phải dùng Kiến trúc Lambda với 2 CSDL tách biệt cho phức tạp?"*
+  * **Bảo trả lời:** Dạ nút thắt ở đây là **xung đột giữa hai nhịp vận hành trái ngược nhau**: luồng giám sát (`Speed`) cần cập nhật giá, KPI và cảnh báo *Drift* (`MAD + KS-test`) ngay sau mỗi phiên; trong khi các mô hình kinh tế lượng (`Batch`) không thể chạy lại tùy tiện từng ngày (vì vĩ mô công bố theo tháng có độ trễ, Robust STL bị lệch biên *end-point bias*, Chow Test cần đủ mẫu hậu sự kiện, và VAR chỉ nên Retrain khi *Drift* vượt ngưỡng).
 
-#### Câu 1B (Phần 1 — Bảo): *"Tại sao hệ thống phải dùng Kiến trúc Lambda?"*
-* **Trả lời (đi thẳng vào lý do cốt lõi nhất):**
-  * **Lý do cốt lõi duy nhất:** Kiến trúc Lambda giải quyết **xung đột giữa hai yêu cầu trái ngược nhau mà một luồng/CSDL đơn lẻ không thể đáp ứng cùng lúc**:
-    1. **Tính toàn vẹn & tái lập tuyệt đối (`Batch Layer` — `financial_macro.duckdb`):** Dữ liệu thực tế từ `vnstock`/`yfinance` luôn có rủi ro lỗi (lệch ngày chia tách `VCB`, volume ảo `FPT`/`MWG`, thiếu nến). Nếu nạp đè thẳng vào một CSDL duy nhất, chỉ một phiên lỗi sẽ làm **ô nhiễm toàn bộ kho 10 năm** và phá hỏng tính tái lập của các mô hình kinh tế lượng (VAR, STL, Chow) lẫn số liệu báo cáo.
-    2. **Tính kịp thời & chi phí tính toán thấp (`Speed Layer` — `financial_macro_live.duckdb`):** Thị trường sinh phiên mới mỗi ngày; ta cần cập nhật giá, KPI và cảnh báo *Drift* (`> 2.5σ`) ngay lập tức mà **không phải chạy lại toàn bộ pipeline Batch + Retrain 3 mô hình VAR sau từng phiên đơn lẻ**, đồng thời có thể bấm **`Reset Sandbox về 2024`** quay lui tức thì nếu luồng Live gặp sự cố.
-  * *(Mở rộng nếu Thầy hỏi quy mô Production)*: Tách 2 file DuckDB (`~25 MB`) là bản hiện thực tinh gọn của chuẩn *Immutable Master + Write–Audit–Publish*; ở quy mô hàng chục TB, cùng nguyên lý này được triển khai bằng **Zero-copy Branching** trên **Apache Iceberg / Delta Lake** thay vì copy tệp vật lý.
+* **Nhịp 2 — Thầy bắt ý hỏi tiếp:** *"Cụ thể cảnh báo Model Drift của nhóm em là thế nào, và tại sao không phải cứ có cảnh báo Drift là tự động Retrain Batch luôn mà phải có kiểm tra từ quản trị viên?"*
+  * **Bảo trả lời:**
+    * **Cơ chế cảnh báo 2 lớp (`compute_speed_layer_drift`):**
+      * *Lớp ngắn hạn (Bắt cú sốc cục bộ):* Đo lợi suất trượt 30 phiên và độ sụt giảm từ đỉnh 90 phiên so với độ dao động bình thường của chính mã đó trên **tập nền đã huấn luyện (tính đến mốc Batch Watermark)** (`> 2.5 × MAD`) — ví dụ `FPT` rơi mạnh gấp **6 lần** mức chuẩn (`-6.07×MAD`).
+      * *Lớp dài hạn (Bắt đổi nhịp phân phối):* Khi có đủ `>= 60` phiên mới sau mốc Retrain gần nhất, bật thêm kiểm định **KS-test** ($p < 0.01$, $D \ge 0.08$) so sánh phân phối mới với tập nền — nhờ vậy bắt được cả `VCB` hay `VIC` (30 phiên gần đây chưa sốc nhưng cả kỳ mới đã đổi phân phối rõ rệt). Khi bấm `Retrain VAR`, mốc chuẩn tự trượt lên và cảnh báo tự về `0`.
+    * **Ví dụ tình huống dữ liệu sạch nhưng có Drift vẫn KHÔNG nên Retrain ngay (cần quản trị viên đánh giá):**
+      1. *Sốc tin tức ngắn hạn (Transient Shock vs. Regime Shift):* Ví dụ `VN-Index` hoặc một mã Bluechip (`FPT`, `HPG`) biến động mạnh vì tin đồn/tâm lý làm lợi suất 30 phiên vượt `2.5×MAD` — dữ liệu đúng 100% (không phải lỗi pipeline), nhưng máy không tự biết đây là nhiễu nhất thời hay đổi cấu trúc vĩ mô dài hạn; tự Retrain ngay sẽ làm hệ số VAR bị méo theo nhịp cực đoan ngắn hạn.
+      2. *Giữa tháng chưa đủ kỳ công bố vĩ mô:* Khi giá ngày biến động mạnh bật Drift nhưng `CPI`, `FEDFUNDS`, `VN_CPI` tháng mới chưa đến ngày công bố — cần quản trị viên kiểm tra Tab 5–6 (Data Health, ADF/KPSS) và quyết định thử What-if trước hay đợi chốt đủ kỳ tháng mới bấm `Retrain VAR`.
 
-#### Câu 2 (Phần 1 — Bảo): *"Lịch giao dịch Việt Nam (HOSE) nghỉ Tết, Mỹ (NYSE) nghỉ Lễ Tạ ơn, và số liệu vĩ mô tháng công bố trễ. Các em đồng bộ thế nào để không bị Look-ahead Bias (rò rỉ dữ liệu tương lai)?"*
+* **Nhịp 3 — Thầy bắt ý hỏi tiếp:** *"Vậy khi bấm Batch Retrain thì cụ thể những chuyện gì xảy ra bên dưới? Và việc Batch Retrain này có chạy định kỳ tự động được không?"*
+  * **Bảo trả lời:**
+    * **4 bước diễn ra khi bấm `Retrain VAR` (chạy cô lập trên `financial_macro_live.duckdb`, không chạm kho gốc):**
+      1. **Đồng bộ vĩ mô tháng (P1):** Nạp cập nhật 5 chuỗi vĩ mô tháng mới nhất vào Live DB (`sync_monthly_macro_to_live_db`).
+      2. **Tái kiểm định tính dừng (P3):** Chạy `run_p3_pipeline` biến đổi $I(0)$ và kiểm định chéo **ADF/KPSS** trên chuỗi mở rộng (`2015–2026`).
+      3. **Ước lượng lại 3 hệ VAR/VARX (P5):** Chạy `run_model` cho `daily_market`, `monthly_macro`, `monthly_varx`, ghi đè nguyên tử 4 bảng `fact_var_forecast`, `fact_granger_causality`, `fact_fevd`, `fact_irf` vào Live DB.
+      4. **Làm mới Serving (P8):** Xóa cache (`st.cache_data.clear()`) để Tab 3–4 nạp bộ tham số mới, đồng thời trượt mốc `Batch Watermark` lên ngày mới nhất (cảnh báo Drift tự về `0`).
+    * **Có chạy định kỳ tự động được không?** **Được, nhưng nên chạy kiểu *Shadow Retrain* (chạy nháp định kỳ + người duyệt):** Đặt lịch `cron`/Airflow vào cuối tháng/quý (khi đã đủ vĩ mô) để máy **tự chạy sẵn bản nháp** qua 3 bước trên và kiểm tra 3 cổng an toàn (`Pandera 100% Pass`, chuỗi P3 dừng $I(0)$, hệ VAR ổn định $\max|\lambda| < 1$); tuy nhiên **không tự ghi đè mù lên Live** (vì cuối tháng vẫn có thể dính cú sốc tin tức 1–2 phiên), mà để quản trị viên xem nhanh bản nháp rồi bấm duyệt đẩy lên Live.
+
+* **Nhịp 4 — Thầy bắt ý hỏi tiếp:** *"Nhưng ở Lambda truyền thống, Batch Layer phải liên tục nạp dữ liệu mới để tính lại Batch View chứ? Sao ở đây `financial_macro.duckdb` lại đóng băng mãi ở 2024, còn Retrain VAR lại chạy trên file Live?"*
+  * **Bảo trả lời:** Dạ đúng ạ, nhóm không làm Lambda nguyên bản mà dùng **biến thể thu gọn (`Immutable Baseline + Live Sandbox Clone`)**. Nhóm cố ý khóa cứng `financial_macro.duckdb` (`2015–2024`) làm nhánh gốc bất biến để: (1) giữ làm **mốc đối chứng ban đầu** (trước khi trượt theo các đợt Retrain), (2) bảo toàn số liệu kiểm toán cho Báo cáo (miễn nhiễm với lỗi hồi tố giá như `VCB` chia tách), và (3) làm điểm `Reset` tức thì. Còn toàn bộ luồng vi sai (`High-Water Mark` + `Replay Buffer`) và **Batch Retrain** (P3 + 3 hệ VAR) chạy cô lập trên `financial_macro_live.duckdb` qua tham số `db_path`.
+
+* **Nhịp 5 — Thầy xoáy tiếp:** *"Thế nếu gộp về 1 kho Gold duy nhất, thêm cột `version_id` hoặc lọc `date <= 2024` cho báo cáo thì vẫn được mà? Sao phải copy 2 file?"*
+  * **Bảo trả lời:** Dạ về lý thuyết là được nếu CSDL hỗ trợ sẵn *Time-Travel* (để chống lỗi API sửa hồi tố giá quá khứ). Nhưng vì đồ án dùng **DuckDB thuần** không có *Time-Travel*, nên tách 2 file (`~25 MB`) là đánh đổi thực dụng nhất: cả 7 phân hệ (P2–P7) viết SQL sạch sẽ mà không cần nhét `WHERE version_id = ...` vào mọi truy vấn, đồng thời tránh được luôn nhược điểm phải viết trùng lặp 2 bộ code của Lambda cổ điển.
+
+* **Nhịp 6 — Thầy chốt hỏi mở rộng:** *"Vậy nếu đưa hệ thống này ra chạy Production thật với dữ liệu lớn hơn thì các em có giữ cách copy file này không?"*
+  * **Bảo trả lời:** Dạ chắc chắn không ạ. Lên Production sẽ không khóa chết ở `2024` hay copy file tay nữa, mà gộp về **1 kho Gold theo chuẩn Write–Audit–Publish + Sliding Cutoff & Time-Travel** trên **Apache Iceberg / Delta Lake** — vừa để mốc chuẩn tự trượt tiến sau mỗi kỳ Retrain, vừa giữ nguyên các bản chụp kiểm toán cũ (`v1.0`, `v2.0`...) bằng *Zero-copy Branching*.
+
+#### Câu 2 (Phần 1 — Bảo): *"Việc nạp dữ liệu mới từ API hiện tại là tự động hay phải có người bấm nút?"*
+* **Trả lời (thẳng thắn & sát code):**
+  * **Khi demo đồ án là bấm nút thủ công (tại Tab 5 — `live_stream_engine.py`):** Nhóm cố ý chưa bật lịch chạy ngầm để (1) **chủ động tua đúng mốc kịch bản demo** (`08:30 sáng 24/11/2026` hoặc `Reset về 2024`) mà không bị tiến trình nền ghi đè giữa chừng, và (2) **tránh lỗi khóa tệp (*file lock*)** của DuckDB khi Web đang mở.
+  * **Đã code sẵn 2 phương án tự động hóa (chưa kích hoạt lịch):**
+    1. **Cho máy đơn / quy mô nhỏ (`Windows Task Scheduler` / `cron`):** Script CLI **`src/01_data_engineering/run_daily_sync.py`** (`[P1-SCHEDULED-SYNC]`) đã cài sẵn retry khóa tệp 3 lần, ghi `logs/daily_sync.log`, hỗ trợ `--dry-run` và *High-Water Mark* theo giờ đóng cửa sàn VN (`15:15`) / Mỹ (`04:15` sáng VN).
+    2. **Cho Production doanh nghiệp (`Apache Airflow 2.x`):** Tệp DAG **`dags/it5425_lambda_dag.py`** (`[P1-AIRFLOW-DAG]`) đã code sẵn chuỗi phụ thuộc 4 bước **`P1 (API) → P2 (Pandera Gate) → P3 (ADF/KPSS) → P8 (Drift Check)`** (tự retry, dừng nhánh nếu Pandera lỗi, và báo quản trị viên duyệt `Retrain VAR`). Tuy nhiên nhóm **chưa bật Airflow server chạy trực tiếp trên máy demo** do vướng rào cản hạ tầng: **Apache Airflow không hỗ trợ chạy native trên Windows** (phụ thuộc thư viện POSIX/Linux), nên muốn bật phải dựng cả cụm **Docker Desktop / WSL2** (Postgres + Scheduler + Webserver, tốn thêm ~4–6 GB RAM) và dễ xung đột khóa tệp DuckDB giữa container Linux với Streamlit trên Windows — vì vậy nhóm để tệp DAG sẵn sàng cho môi trường server Linux Production, còn trên máy Windows kiểm chứng thực tế qua `run_daily_sync.py`.
+
+#### Câu 3 (Phần 1 — Bảo): *"Tại sao nhóm chọn DuckDB thay vì PostgreSQL/MySQL/SQLite? Lên Production có còn dùng DuckDB không?"*
+* **Trả lời (ngắn gọn, trúng trọng tâm):**
+  * **2 lý do cốt lõi chọn DuckDB cho đồ án:**
+    1. **Kiến trúc lưu trữ theo cột (*Columnar OLAP*) kết hợp `ASOF LEFT JOIN` bản địa:** Đồ án 99% là truy vấn phân tích chuỗi thời gian 10 năm (lợi suất, cửa sổ trượt, KPI) và bắt buộc phải ghép dữ liệu vĩ mô công bố trễ (`release_date`) với giá cổ phiếu ngày để chống *Look-ahead Bias*. SQLite/MySQL vốn lưu theo dòng cho OLTP và **không có `ASOF JOIN`**; còn DuckDB xử lý vector hóa theo cột, đọc thẳng Parquet và đẩy *Zero-copy Arrow* sang Pandas cực nhanh.
+    2. **Kiến trúc nhúng không cần server (*Serverless / Embedded*):** Cả kho Gold 10 năm chỉ gói gọn trong 1 tệp `~25 MB`, giúp cả 7 thành viên chạy đồng nhất mà không tốn công dựng/bảo trì server PostgreSQL hay Docker ở quy mô đồ án.
+  * **Lên Production chọn phương án tối ưu nhất:** **Tách tầng lưu trữ sang Apache Iceberg (trên S3/MinIO) và vẫn giữ DuckDB làm Compute/Query Engine đọc trực tiếp.** Phương án này giải quyết triệt để điểm yếu đơn-luồng ghi của tệp `.duckdb` cục bộ, mang lại *Time-Travel* & *Zero-copy Branching* (khớp Nhịp 6 ở Câu 1B), đồng thời **tái sử dụng trọn vẹn toàn bộ SQL `ASOF JOIN` và `DataLoader`** đã viết mà không phải đổi sang hệ CSDL mới.
+
+#### Câu 4 (Phần 1 — Bảo): *"Lịch giao dịch Việt Nam (HOSE) nghỉ Tết, Mỹ (NYSE) nghỉ Lễ Tạ ơn, và số liệu vĩ mô tháng công bố trễ. Các em đồng bộ thế nào để không bị Look-ahead Bias (rò rỉ dữ liệu tương lai)?"*
 * **Trả lời:**
   1. **Khung ngày giao dịch (HOSE vs. NYSE):** Tuyệt đối không dùng nội suy hai chiều (`bfill` hay linear interpolation). Tại tầng Silver (`clean_transform.py`), chuẩn hóa lịch Mon–Fri, chỉ dùng **Forward-Fill (`ffill`)** cho chuỗi *mức giá* phục vụ trực quan hóa và gắn 2 cờ `is_trading_day_vn`, `is_trading_day_us` để các phân hệ tính toán (tương quan Phần 6, VAR Phần 5) lọc đúng phiên thực tế.
   2. **Độ trễ công bố vĩ mô (Publication Lag):** 5 chuỗi tháng công bố trễ từ 1–16 ngày sau kỳ tham chiếu. Khung nhìn `v_market_macro_asof` trong DuckDB dùng toán tử **`ASOF LEFT JOIN`** theo mốc `release_date` đã cộng bù độ trễ, đảm bảo tại ngày $t$ chỉ nhìn thấy số liệu vĩ mô thực sự đã công bố trước hoặc tại $t$.
 
-#### Câu 3 (Phần 1 — Bảo): *"Trong quá trình thu thập dữ liệu thực tế từ `vnstock` và `yfinance`, nhóm gặp những lỗi dữ liệu thô nào phức tạp nhất?"*
+#### Câu 5 (Phần 1 — Bảo): *"Trong quá trình thu thập dữ liệu thực tế từ `vnstock` và `yfinance`, nhóm gặp những lỗi dữ liệu thô nào phức tạp nhất?"*
 * **Trả lời (3 sự cố thực tế đã xử lý triệt để):**
   1. **Lệch ngày chia tách cổ phiếu `VCB` trên `yfinance`:** Ngày giao dịch không hưởng quyền thực tế trên HOSE (tỷ lệ chia `1.495`) là **`03/03/2025`** (giá điều chỉnh từ `91,862`đ về `61,446`đ), nhưng `yfinance` (`VCB.VN`) ghi nhận cờ `Stock Splits = 1.495` muộn 9 ngày vào **`12/03/2025`**, khiến giá trước `03/03` bị bỏ quên không hồi tố và tạo cú sụt ảo gần **`-33%`**. Nhóm bổ sung quy tắc hồi tố tường minh tại `03/03/2025` kết hợp bộ quét tự động bước nhảy giảm `>10%`.
   2. **Lỗi khối lượng `yfinance` gấp 200 lần & lệch đơn vị `vnstock`:** Ngày `24/09/2021` và `04/10/2021`, khối lượng thực tế của `FPT` (`1.45` và `2.28` triệu cp) bị `yfinance` nhân vống lên `290.89` và `457.28` triệu cp; `MWG` (`1.32` và `2.19` triệu cp) bị đẩy lên `263.76` và `438.00` triệu cp (chiếm ~60% cổ phiếu lưu hành trong 1 ngày — phi thực tế). Nhóm ưu tiên `vnstock` làm nguồn chính cho cổ phiếu Việt Nam, tự động chuẩn hóa đơn vị giá (`< 1,000` nhân `1,000`), chỉ dùng `yfinance` làm fallback kèm kiểm tra bất thường khối lượng.

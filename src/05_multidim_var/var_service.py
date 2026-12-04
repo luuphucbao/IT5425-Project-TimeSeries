@@ -1,3 +1,9 @@
+# ==============================================================================
+# TỆP: src/05_multidim_var/var_service.py
+# PHÂN HỆ: Phần 5 — Mô hình Kinh tế lượng Đa biến VAR/VARX
+# PHỤ TRÁCH: Đỗ Hồng Đức (20235040) | Nhóm 8 — IT5425
+# VAI TRÒ: Lớp dịch vụ VARAnalyticsService nạp ma trận IRF/FEVD vào RAM phục vụ Tab 3 & Tab 4.
+# ==============================================================================
 """SDK dịch vụ phân tích VAR cho Phần 7 (What-if) và Phần 8 (Dashboard).
 
 Đọc kết quả đã lưu trong Gold cho các bảng tra cứu; giữ ma trận phản ứng Theta_h
@@ -23,7 +29,10 @@ except ImportError:
 
 
 class VARAnalyticsService:
+    """Dịch vụ nạp kết quả VAR từ DuckDB Gold và mô phỏng cú sốc IRF tức thời trong RAM."""
+
     def __init__(self, model_key: str = "daily_market", db_path=None):
+        """Khởi tạo dịch vụ, nạp 4 bảng kết quả VAR vào RAM và dựng khối ma trận IRF."""
         self.raw_key = model_key
         self.model_key = MODEL_FREQUENCY_ALIASES.get(model_key, model_key)
         self.model_frequency = "DAILY" if "daily" in self.model_key.lower() else "MONTHLY"
@@ -45,6 +54,7 @@ class VARAnalyticsService:
         self._irf_cube = self._build_irf_cube()
 
     def _load(self, loader: DataLoader, table: str) -> pd.DataFrame:
+        """Truy vấn bảng Gold theo model_key chuẩn hóa, raw_key hoặc model_frequency."""
         sql = f"SELECT * FROM {table} WHERE model_key = ? OR model_key = ? OR model_frequency = ?"
         params = [self.model_key, self.raw_key, self.raw_key.upper()]
         df = loader.query(sql, params)

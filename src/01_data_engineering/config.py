@@ -1,9 +1,15 @@
-# config.py - file cau hinh cac tham so chung cho phan 1 (data engineering)
-# Nhom 8 - IT5425
+# ==============================================================================
+# TỆP: src/01_data_engineering/config.py
+# PHÂN HỆ: Phần 1 — Kỹ nghệ Dữ liệu & Kiến trúc Lambda
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Cấu hình danh mục 11 chỉ số vĩ mô–thị trường, 5 Bluechips và đường dẫn kho dữ liệu.
+# ==============================================================================
+# config.py - tệp cấu hình các tham số chung cho Phần 1 (Data Engineering)
+# Nhóm 8 - IT5425
 
 from pathlib import Path
 
-# 1. Duong dan cac thu muc du lieu trong project
+# 1. Đường dẫn các thư mục dữ liệu trong dự án
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 DATA_DIR = PROJECT_ROOT / "data"
@@ -12,24 +18,24 @@ SILVER_DIR = DATA_DIR / "02_silver"
 SILVER_PARTITIONED_DIR = SILVER_DIR / "partitioned"
 GOLD_DIR = DATA_DIR / "03_gold"
 
-# File database duckdb chua du lieu sach sau khi xu ly
+# Tệp cơ sở dữ liệu DuckDB chứa dữ liệu sạch sau khi xử lý
 DUCKDB_DATABASE_PATH = GOLD_DIR / "financial_macro.duckdb"
 
-# Tu dong tao thu muc neu chua co
+# Tự động tạo thư mục nếu chưa tồn tại
 for d in [BRONZE_DIR, SILVER_DIR, SILVER_PARTITIONED_DIR, GOLD_DIR]:
     d.mkdir(parents=True, exist_ok=True)
 
-# 2. Thoi gian lay du lieu (10 nam: 2015 - 2024)
+# 2. Khoảng thời gian lấy dữ liệu (10 năm: 2015 - 2024)
 START_DATE = "2015-01-01"
 END_DATE = "2024-12-31"
 
-# De danh nam 2024 lam tap test de danh gia mo hinh VAR
+# Dành riêng năm 2024 làm tập kiểm thử để đánh giá mô hình VAR
 TRAIN_END_DATE = "2023-12-31"
 TEST_START_DATE = "2024-01-01"
 
-# 3. Danh sach cac chi so can cao ve va thong tin di kem
+# 3. Danh sách các chỉ số cần thu thập và siêu dữ liệu đi kèm
 INDICATORS = {
-    # Du lieu thi truong chung khoan va hang hoa
+    # Dữ liệu thị trường chứng khoán và hàng hóa
     "VNINDEX": {
         "release_lag_days": 0,
         "symbol": "VNINDEX",
@@ -103,7 +109,7 @@ INDICATORS = {
         "description": "Ty gia giao ngay USD/VND"
     },
 
-    # Du lieu kinh te vi mo (lay truc tiep tu FRED)
+    # Dữ liệu kinh tế vĩ mô (lấy trực tiếp từ FRED)
     "CPI": {
         "release_lag_days": 15,
         "symbol": "CPIAUCSL",
@@ -166,10 +172,10 @@ INDICATORS = {
     }
 }
 
-# May ma co phieu lon cua VN de phong khi can ve bieu do o phan 6
+# Danh sách 5 mã cổ phiếu Bluechips Việt Nam phục vụ trực quan hóa Phần 6
 VN_BLUECHIPS = ["VCB", "FPT", "HPG", "VIC", "MWG"]
 
-# Nguong cat san duong ky thuat cho gia dau WTI de khong bi loi logarithm khi close <= 0 (20/04/2020)
+# Ngưỡng cắt sàn dương kỹ thuật cho giá dầu WTI để tránh lỗi logarit khi close <= 0 (20/04/2020)
 WTI_PRICE_FLOOR = 0.01
 
 VN_BLUECHIPS_META = {
@@ -181,7 +187,7 @@ VN_BLUECHIPS_META = {
 }
 
 
-# May moc su kien lon de ve sau cho ban lam phan 3 va 4 chay kiem dinh Chow test
+# Các mốc sự kiện kinh tế trọng yếu phục vụ kiểm định Chow Test ở Phần 3 và Phần 4
 KEY_ECONOMIC_EVENTS = [
     {
         "event_key": "EVT_COVID19_CRASH",

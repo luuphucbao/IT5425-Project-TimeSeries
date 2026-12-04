@@ -1,5 +1,15 @@
-# ingest_incremental.py - Pipeline nap du lieu tang dan (Incremental Ingestion) voi Watermarking
-# Nhom 8 - IT5425
+# ==============================================================================
+# TỆP: src/01_data_engineering/ingest_incremental.py
+# PHÂN HỆ: Phần 1 — Kỹ nghệ Dữ liệu & Kiến trúc Lambda
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Pipeline nạp dữ liệu tăng dần Speed Layer (High-Water Mark, Replay Buffer, sửa chia tách VCB).
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P1-VCB-SPLIT] Hồi tố chia tách cổ phiếu VCB 03/03/2025 & quét bước nhảy >10%
+#   - [P1-REPLAY-BUFFER] Tạo bộ đệm stream_replay_buffer.parquet phục vụ tua ngày/offline
+#   - [P1-WATERMARK] Đọc mốc High-Water Mark tách riêng múi giờ VN–Mỹ
+# ==============================================================================
+# ingest_incremental.py - Pipeline nạp dữ liệu tăng dần (Incremental Ingestion) với Watermarking
+# Nhóm 8 - IT5425
 
 import sys
 import time
@@ -14,7 +24,7 @@ import numpy as np
 import pandas as pd
 import duckdb
 
-# Them thu muc hien tai vao path de import config
+# Thêm thư mục hiện tại vào sys.path để import config
 CURRENT_DIR = Path(__file__).resolve().parent
 if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
@@ -74,11 +84,12 @@ _FALLBACK_OFFSETS = {
 
 
 def get_market_timezone_name(symbol: str) -> str:
-    """Tra ve ten mui gio IANA cua san giao dich tuong ung voi ma tai san."""
+    """Trả về tên múi giờ IANA của sàn giao dịch tương ứng với mã tài sản."""
     return SYMBOL_TIMEZONES.get(symbol.upper().strip(), VN_MARKET_TZ)
 
 
 def _get_tzinfo(tz_name: str):
+    """Lấy đối tượng tzinfo theo tên IANA, dự phòng offset cố định nếu hệ thống thiếu tzdata."""
     if ZoneInfo is not None:
         try:
             return ZoneInfo(tz_name)
@@ -89,8 +100,8 @@ def _get_tzinfo(tz_name: str):
 
 def get_market_today(symbol: str, now_utc: Optional[datetime] = None) -> pd.Timestamp:
     """
-    Tinh ngay giao dich hien tai (00:00:00 naive Timestamp) theo dung mui gio cua thi truong do.
-    Tranh dung datetime.now() may local (UTC+7) de chan hoac ep ngay cua thi truong My (America/New_York).
+    Tính ngày giao dịch hiện tại (Timestamp 00:00:00 naive) theo đúng múi giờ của thị trường đó.
+    Tránh dùng giờ cục bộ (UTC+7) để chặn hoặc ép ngày của thị trường Mỹ (America/New_York).
     """
     tz_name = get_market_timezone_name(symbol)
     if now_utc is None:
@@ -103,10 +114,10 @@ def get_market_today(symbol: str, now_utc: Optional[datetime] = None) -> pd.Time
     return pd.Timestamp(local_dt.date())
 
 
-# Gio chot phien EOD theo gio dia phuong cua tung san giao dich
+# Giờ chốt phiên EOD theo giờ địa phương của từng sàn giao dịch
 # - VN (HOSE): 15:00 Asia/Ho_Chi_Minh
-# - US (NYSE/NASDAQ): 16:00 America/New_York (tuong duong 04:00 sang hom sau gio VN mua dong / 03:00 sang mua he)
-# - UTC (FX 24h nhu USDVND): nen ngay D ket thuc luc 00:00 UTC ngay D+1
+# - US (NYSE/NASDAQ): 16:00 America/New_York (tương đương 04:00 sáng hôm sau giờ VN mùa đông / 03:00 sáng mùa hè)
+# - UTC (FX 24h như USDVND): nến ngày D kết thúc lúc 00:00 UTC ngày D+1
 MARKET_CLOSE_LOCAL_TIME = {
     VN_MARKET_TZ: dt_time(15, 0),
     US_MARKET_TZ: dt_time(16, 0),
@@ -119,8 +130,8 @@ def get_market_eod_cutoff_date(
     default_tz: str = VN_MARKET_TZ,
 ) -> pd.Timestamp:
     """
-    Tinh ngay chot phien EOD (End-of-Day) moi nhat da hoan tat tai moc thoi gian as_of_dt.
-    Neu as_of_dt la naive (khong co tzinfo), mac dinh hieu theo gio Viet Nam (Asia/Ho_Chi_Minh).
+    Tính ngày chốt phiên EOD (End-of-Day) mới nhất đã hoàn tất tại mốc thời gian as_of_dt.
+    Nếu as_of_dt là naive (không có tzinfo), mặc định hiểu theo giờ Việt Nam (Asia/Ho_Chi_Minh).
     """
     ts = pd.Timestamp(as_of_dt)
     if ts.tzinfo is None:
@@ -130,7 +141,7 @@ def get_market_eod_cutoff_date(
 
     close_t = MARKET_CLOSE_LOCAL_TIME.get(tz_name)
     if close_t is None:
-        # Thi truong 24h theo ngay UTC (vd USDVND): ngay D chi hoan tat khi sang ngay D+1 UTC
+        # Thị trường 24h theo ngày UTC (vd USDVND): ngày D chỉ hoàn tất khi sang ngày D+1 UTC
         cutoff_date = (local_dt - timedelta(days=1)).date()
     elif local_dt.time() >= close_t:
         cutoff_date = local_dt.date()
@@ -141,9 +152,9 @@ def get_market_eod_cutoff_date(
 
 def normalize_market_timestamp(ts_val: Any, symbol: str) -> pd.Timestamp:
     """
-    Chuan hoa timestamp tu API ve ngay giao dich chuan cua san (naive YYYY-MM-DD):
-    Neu timestamp co tzinfo (vi du yfinance tra ve UTC hoac -05:00), doi sang dung mui gio san
-    truoc khi bo tzinfo thay vi cat bo truc tiep hoac ep ve gio Viet Nam.
+    Chuẩn hóa timestamp từ API về ngày giao dịch chuẩn của sàn (naive YYYY-MM-DD).
+    Nếu timestamp có tzinfo (ví dụ yfinance trả về UTC hoặc -05:00), đổi sang đúng múi giờ sàn
+    trước khi bỏ tzinfo thay vì cắt bỏ trực tiếp hoặc ép về giờ Việt Nam.
     """
     ts = pd.to_datetime(ts_val)
     if ts.tzinfo is not None:
@@ -154,7 +165,7 @@ def normalize_market_timestamp(ts_val: Any, symbol: str) -> pd.Timestamp:
 def _compute_symbol_sync_window(
     sym_dates: pd.Series, symbol: str, now_utc: Optional[datetime] = None
 ) -> Optional[Dict[str, Any]]:
-    """Tinh cua so [start_str, end_str) va dieu kien loc vi sai rieng cho tung tai san theo mui gio cua no."""
+    """Tính cửa sổ [start_str, end_str) và điều kiện lọc vi sai riêng cho từng tài sản theo múi giờ của nó."""
     sym_today = get_market_today(symbol, now_utc=now_utc)
     if sym_dates is None or sym_dates.empty:
         sym_max_dt = pd.to_datetime("2024-12-31")
@@ -177,13 +188,14 @@ def _compute_symbol_sync_window(
 
 
 def _should_accept_market_date(dt_val: pd.Timestamp, window: Dict[str, Any]) -> bool:
+    """Kiểm tra ngày giao dịch từ API có nằm trong cửa sổ nạp hợp lệ của tài sản hay không."""
     if dt_val > window["sym_today"]:
         return False
     if window["is_intraday"]:
         return dt_val >= window["sym_max_dt"]
     return dt_val > window["sym_max_dt"]
 
-# Quy tac dieu chinh hoi to su kien doanh nghiep (Split / Bonus Shares Back-Adjustment)
+# Quy tắc điều chỉnh hồi tố sự kiện doanh nghiệp (Split / Bonus Shares Back-Adjustment)
 CORPORATE_ACTION_SPLITS = {
     "VCB": {
         "split_date": "2025-03-03",
@@ -193,10 +205,11 @@ CORPORATE_ACTION_SPLITS = {
 }
 
 
+# [P1-VCB-SPLIT] Hồi tố chia tách cổ phiếu VCB 03/03/2025 & quét bước nhảy >10%
 def apply_corporate_action_splits(
     symbol: str, dt: pd.Timestamp, o: float, h: float, l: float, c: float, vol: int
 ) -> tuple[float, float, float, float, int]:
-    """Tu dong dieu chinh gia hoi to cho cac su kien chia tach / co tuc co phieu neu du lieu tho chua dieu chinh."""
+    """Tự động điều chỉnh giá hồi tố cho các sự kiện chia tách / cổ tức cổ phiếu nếu dữ liệu thô chưa điều chỉnh."""
     rule = CORPORATE_ACTION_SPLITS.get(symbol.upper().strip())
     if rule:
         split_dt = pd.to_datetime(rule["split_date"])
@@ -206,11 +219,11 @@ def apply_corporate_action_splits(
     return o, h, l, c, vol
 
 
+# [P1-REPLAY-BUFFER] Tạo bộ đệm stream_replay_buffer.parquet phục vụ tua ngày/offline
 def generate_stream_replay_buffer(output_path: Optional[Path] = None) -> Path:
     """
-    Tao bo dem du lieu thuc te 2025-2026 phuc vu phat lai luong (Streaming Replay)
-    va fallback offline cho Speed Layer.
-    Uu tien giu nguyen du lieu thuc te da crawl tu vnstock va yfinance.
+    Tạo bộ đệm dữ liệu 2025-2026 phục vụ phát lại luồng (Streaming Replay)
+    và dự phòng offline cho Speed Layer; ưu tiên giữ nguyên dữ liệu thực tế đã thu thập từ API.
     """
     if output_path is None:
         output_path = REPLAY_BUFFER_PATH
@@ -219,16 +232,16 @@ def generate_stream_replay_buffer(output_path: Optional[Path] = None) -> Path:
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     if output_path.exists():
-        # Da ton tai bo dem thuc te 2025-2026, giu nguyen du lieu chuan tu API
+        # Đã tồn tại bộ đệm thực tế 2025-2026, giữ nguyên dữ liệu chuẩn từ API
         return output_path
 
-    # Tao danh sach cac ngay lam viec (Business Days) tu 2025-01-02 den 2026-11-06
+    # Tạo danh sách các ngày làm việc (Business Days) từ 2025-01-02 đến 2026-11-06
     dates = pd.date_range("2025-01-02", "2026-11-06", freq="B")
     n = len(dates)
 
     rng = np.random.default_rng(seed=42)
 
-    # Khoi tao gia neo tai 2024-12-31
+    # Khởi tạo giá neo tại 2024-12-31
     base_prices = {
         "VNINDEX": 1266.78,
         "SP500": 5881.63,
@@ -245,7 +258,7 @@ def generate_stream_replay_buffer(output_path: Optional[Path] = None) -> Path:
 
     records = []
 
-    # 1. Mo phong chuoi loi suat thuc te
+    # 1. Mô phỏng chuỗi lợi suất thực tế
     # VNINDEX
     r_vn = rng.normal(0.0001, 0.009, n)
     p_vn = base_prices["VNINDEX"] * np.cumprod(1 + r_vn)
@@ -266,20 +279,20 @@ def generate_stream_replay_buffer(output_path: Optional[Path] = None) -> Path:
     r_dxy = rng.normal(0.00005, 0.004, n)
     p_dxy = np.clip(base_prices["DXY"] * np.cumprod(1 + r_dxy), 101.0, 110.0)
 
-    # USDVND: Xu huong tang deu nhe
+    # USDVND: Xu hướng tăng đều nhẹ
     r_fx = rng.normal(0.00009, 0.0015, n)
     p_fx = base_prices["USDVND"] * np.cumprod(1 + r_fx)
 
-    # Bluechips
-    # VCB: on dinh
+    # Nhóm cổ phiếu Bluechips
+    # VCB: biến động ổn định
     r_vcb = rng.normal(0.0002, 0.011, n)
     p_vcb = base_prices["VCB"] * np.cumprod(1 + r_vcb)
 
-    # FPT: Dau 2025 tang len ~138k (n1 ~ 220 ngay), sau do trong 2026 bi cu soc dieu chinh manh (-20%+ xuong ~95k)
+    # FPT: Đầu 2025 tăng lên ~138k (n1 ~ 220 ngày), sau đó trong 2026 gặp cú sốc điều chỉnh mạnh (-20%+ xuống ~95k)
     n1 = min(220, n)
     n_rem = max(0, n - n1)
-    r_fpt_1 = rng.normal(0.0009, 0.013, n1)       # tang 2025
-    r_fpt_2 = rng.normal(-0.0035, 0.014, n_rem)    # cu soc dieu chinh giam sau trong 2026 (-20%+)
+    r_fpt_1 = rng.normal(0.0009, 0.013, n1)       # giai đoạn tăng 2025
+    r_fpt_2 = rng.normal(-0.0035, 0.014, n_rem)    # cú sốc điều chỉnh giảm sâu trong 2026 (-20%+)
     r_fpt = np.concatenate([r_fpt_1, r_fpt_2])
     p_fpt = base_prices["FPT"] * np.cumprod(1 + r_fpt)
 
@@ -343,25 +356,44 @@ def generate_stream_replay_buffer(output_path: Optional[Path] = None) -> Path:
 
 class IncrementalIngestionPipeline:
     """
-    Pipeline nap du lieu tang dan (Incremental Ingestion) theo chuan Doanh nghiep:
-    1. Watermarking: Truy van MAX(full_date) tu fact_timeseries de xac dinh moc du lieu hien co.
-    2. Delta Ingestion: Chi gui request API lay phan bu tu (watermark + 1 ngay) den hien tai.
-    3. Idempotent Merge: Nap vao CSDL bang cau lenh INSERT OR REPLACE INTO (hoac MERGE INTO)
-       de dam bao tinh luy nghiem, tinh noi tiep daily_return va log_return.
-    4. Streaming Replay Engine: Phat lai tung phien thuc te 2025-2026 vao Speed Layer.
+    Pipeline nạp dữ liệu tăng dần (Incremental Ingestion) theo chuẩn doanh nghiệp:
+    1. Watermarking: Truy vấn MAX(full_date) từ fact_timeseries để xác định mốc dữ liệu hiện có.
+    2. Delta Ingestion: Chỉ gửi request API lấy phần bù từ (watermark + 1 ngày) đến hiện tại.
+    3. Idempotent Merge: Nạp vào CSDL bằng INSERT OR REPLACE INTO để đảm bảo tính lũy nghiệm và nối tiếp lợi suất.
+    4. Streaming Replay Engine: Phát lại từng phiên thực tế 2025-2026 vào Speed Layer.
     """
 
     def __init__(self, db_path=None):
+        """Khởi tạo pipeline nạp tăng dần và đảm bảo bộ đệm replay luôn sẵn sàng."""
         self.db_path = Path(db_path) if db_path else DUCKDB_DATABASE_PATH
-        # Dam bao buffer replay luon ton tai
+        self.last_pandera_quarantined = 0
+        # Đảm bảo bộ đệm replay luôn tồn tại
         if not REPLAY_BUFFER_PATH.exists():
             try:
                 generate_stream_replay_buffer(REPLAY_BUFFER_PATH)
             except Exception:
                 pass
 
+    def _run_pandera_speed_gate(self, df_delta: pd.DataFrame, kind: str) -> pd.DataFrame:
+        """Gọi cổng kiểm toán Pandera (P2) kiểm tra lô delta Speed Layer trước khi ghi vào Live DB."""
+        if df_delta is None or df_delta.empty:
+            return df_delta
+        p02_dir = Path(__file__).resolve().parents[1] / "02_data_governance"
+        if str(p02_dir) not in sys.path:
+            sys.path.insert(0, str(p02_dir))
+        try:
+            from schemas import validate_speed_delta
+            df_clean, quarantined = validate_speed_delta(df_delta, kind=kind)
+            self.last_pandera_quarantined += int(quarantined)
+            if quarantined > 0:
+                print(f"   [P2 PANDERA GATE] Đã cách ly {quarantined} bản ghi lỗi (kind={kind}).")
+            return df_clean
+        except Exception as exc:
+            print(f"   [P2 PANDERA GATE WARN] Không thể tải Pandera ({exc}), giữ nguyên luồng dự phòng.")
+            return df_delta
+
     def get_bluechip_watermark(self, con, ticker: str) -> str:
-        """Truy van High-Water Mark cua mot ma co phieu trong fact_vn_bluechips."""
+        """Truy vấn High-Water Mark của một mã cổ phiếu trong fact_vn_bluechips."""
         sql = """
         SELECT COALESCE(MAX(d.full_date), DATE '2015-01-01') AS watermark_date
         FROM fact_vn_bluechips b
@@ -373,10 +405,11 @@ class IncrementalIngestionPipeline:
             return str(res[0])
         return START_DATE
 
+    # [P1-WATERMARK] Đọc mốc High-Water Mark tách riêng múi giờ VN–Mỹ
     def get_watermark(self, con, indicator_key: str) -> str:
         """
-        Truy van moc thoi gian cao nhat (High-Water Mark) da co trong CSDL cho mot chi so.
-        Tra ve chuoi 'YYYY-MM-DD'.
+        Truy vấn mốc thời gian cao nhất (High-Water Mark) đã có trong CSDL cho một chỉ số.
+        Trả về chuỗi ngày định dạng 'YYYY-MM-DD'.
         """
         sql = """
         SELECT COALESCE(MAX(d.full_date), DATE '2015-01-01') AS watermark_date
@@ -392,6 +425,7 @@ class IncrementalIngestionPipeline:
     def _resolve_fetch_end_bounds(
         self, symbol: str, start_date: str, end_date: Optional[str]
     ) -> Optional[tuple[pd.Timestamp, str, str]]:
+        """Xác định biên ngày kết thúc hợp lệ cho vnstock và yfinance theo múi giờ từng tài sản."""
         start_dt = pd.to_datetime(start_date).normalize()
         if end_date is None:
             target_end_dt = get_market_today(symbol)
@@ -409,8 +443,8 @@ class IncrementalIngestionPipeline:
 
     def fetch_delta(self, indicator_key: str, start_date: str, end_date: str = None) -> pd.DataFrame:
         """
-        Trich xuat phan vi phan (Delta extraction) tu nguon API cho mot chi so.
-        Neu khong the ket noi mang (offline/demo), se lay tu bo dem stream_replay_buffer.parquet.
+        Trích xuất phần vi sai (Delta extraction) từ nguồn API cho một chỉ số.
+        Nếu không thể kết nối mạng (offline/demo), tự động lấy từ bộ đệm stream_replay_buffer.parquet.
         """
         key = indicator_key.upper().strip()
         info = INDICATORS.get(key, {})
@@ -452,7 +486,7 @@ class IncrementalIngestionPipeline:
         except Exception as e:
             print(f"      [Thong bao API] Khong the ket noi API ({e}). Chuyen sang fallback replay buffer.")
 
-        # 2. Neu API khong co du lieu (offline hoac ngay nghi), doc tu bo dem stream_replay_buffer.parquet
+        # 2. Nếu API không có dữ liệu (offline hoặc ngày nghỉ), đọc từ bộ đệm stream_replay_buffer.parquet
         if df_delta.empty and REPLAY_BUFFER_PATH.exists():
             try:
                 buf = pd.read_parquet(REPLAY_BUFFER_PATH)
@@ -468,8 +502,8 @@ class IncrementalIngestionPipeline:
 
     def fetch_bluechip_delta(self, ticker: str, start_date: str, end_date: str = None) -> pd.DataFrame:
         """
-        Trich xuat du lieu delta cho mot ma co phieu Bluechip (VCB, FPT, HPG, VIC, MWG).
-        Tu dong fallback ve replay buffer neu offline.
+        Trích xuất dữ liệu delta cho một mã cổ phiếu Bluechip (VCB, FPT, HPG, VIC, MWG).
+        Tự động dự phòng về bộ đệm replay buffer khi mất kết nối mạng.
         """
         t = ticker.upper().strip()
         bounds = self._resolve_fetch_end_bounds(t, start_date, end_date)
@@ -510,9 +544,13 @@ class IncrementalIngestionPipeline:
 
     def merge_delta_into_duckdb(self, con, indicator_key: str, df_delta: pd.DataFrame) -> int:
         """
-        Nap cac ban ghi delta vao fact_timeseries theo co che Idempotent (INSERT OR REPLACE).
-        Dong thoi tinh toan noi tiep daily_return va log_return tu moc Watermark lien truoc.
+        Nạp các bản ghi delta vào fact_timeseries theo cơ chế Idempotent (INSERT OR REPLACE).
+        Đồng thời tính toán nối tiếp daily_return và log_return từ mốc Watermark liền trước.
         """
+        if df_delta.empty:
+            return 0
+
+        df_delta = self._run_pandera_speed_gate(df_delta, kind="indicator")
         if df_delta.empty:
             return 0
 
@@ -520,7 +558,7 @@ class IncrementalIngestionPipeline:
         rows_inserted = 0
         df_sorted = df_delta.sort_values("date").reset_index(drop=True)
 
-        # Truy van gia dong cua va log_return lien truoc tai diem Watermark
+        # Truy vấn giá đóng cửa và log_return liền trước tại điểm Watermark
         min_dt = df_sorted["date"].min()
         sql_prev = """
         SELECT f.raw_value, f.log_return
@@ -540,7 +578,7 @@ class IncrementalIngestionPipeline:
             vol_val = int(row.get("volume", 0)) if pd.notnull(row.get("volume")) else None
             log_val = np.log(close_val) if close_val > 0 else None
 
-            # Tinh toan loi suat noi tiep & sai phan
+            # Tính toán lợi suất nối tiếp và sai phân
             if prev_close is not None and prev_close > 0 and close_val > 0:
                 daily_ret = (close_val - prev_close) / prev_close
                 log_ret = float(np.log(close_val / prev_close))
@@ -550,7 +588,7 @@ class IncrementalIngestionPipeline:
                 log_ret = None
                 diff_val = None
 
-            # Chuoi dung I(0): lai suat dung sai phan bac 1; CPI dung log_diff2; con lai dung log_return
+            # Chuỗi dừng I(0): lãi suất dùng sai phân bậc 1; CPI dùng log_diff2; còn lại dùng log_return
             if key in ["US10Y", "FEDFUNDS", "VN_RATE"]:
                 stat_val = diff_val
             elif key == "CPI":
@@ -562,7 +600,7 @@ class IncrementalIngestionPipeline:
             if log_ret is not None:
                 prev_log_ret = log_ret
 
-            # Dam bao bang dim_date co du cac ngay moi
+            # Đảm bảo bảng dim_date có đủ các ngày mới
             con.execute("""
             INSERT OR IGNORE INTO dim_date (
                 date_key, full_date, year, quarter, month, week, day_of_week,
@@ -593,9 +631,13 @@ class IncrementalIngestionPipeline:
 
     def merge_bluechip_delta_into_duckdb(self, con, ticker: str, df_delta: pd.DataFrame) -> int:
         """
-        Nap delta vao bang fact_vn_bluechips theo co che Idempotent.
-        Dong thoi tinh daily_return va log_return day du.
+        Nạp delta vào bảng fact_vn_bluechips theo cơ chế Idempotent.
+        Đồng thời tính daily_return, log_return đầy đủ và tự động hồi tố nếu phát hiện chia tách cổ phiếu.
         """
+        if df_delta.empty:
+            return 0
+
+        df_delta = self._run_pandera_speed_gate(df_delta, kind="bluechip")
         if df_delta.empty:
             return 0
 
@@ -628,7 +670,7 @@ class IncrementalIngestionPipeline:
 
             if prev_close is not None and prev_close > 0 and close_val > 0:
                 raw_ret = (close_val - prev_close) / prev_close
-                # Bien do tran/san HOSE toi da +-7%. Muc sut giam > 10% trong 1 phien la dau hieu 100% cua su kien chia tach / co tuc co phieu.
+                # Biên độ trần/sàn HOSE tối đa +-7%. Mức sụt giảm > 10% trong 1 phiên là dấu hiệu 100% của sự kiện chia tách / cổ tức cổ phiếu.
                 if raw_ret < -0.10:
                     split_ratio = float(prev_close / close_val)
                     print(f"   [SPLIT AUTO-RESOLVE] Phat hien buoc nhay ky thuat {t} tai ngay {date_key}: {raw_ret*100:.1f}%. Tu dong hoi to k = {split_ratio:.3f}")
@@ -649,7 +691,7 @@ class IncrementalIngestionPipeline:
                 log_ret = None
             prev_close = close_val
 
-            # Cap nhat dim_date neu chua co
+            # Cập nhật dim_date nếu chưa có
             con.execute("""
             INSERT OR IGNORE INTO dim_date (
                 date_key, full_date, year, quarter, month, week, day_of_week,
@@ -682,16 +724,15 @@ class IncrementalIngestionPipeline:
         self, replay_buffer_path: Optional[Path] = None, now_utc: Optional[datetime] = None
     ) -> int:
         """
-        Kiem tra va dong bo du lieu con thieu tu API (vnstock, yfinance) theo watermark
-        va mui gio rieng cua tung ma tai san (Asia/Ho_Chi_Minh cho VN, America/New_York cho My).
-        Tu dong bo sung vao stream_replay_buffer.parquet de Speed Layer co the phat lai.
-        Boc trong try...except an toan tuyet doi neu mat mang hoac khong co du lieu moi.
+        Kiểm tra và đồng bộ dữ liệu còn thiếu từ API (vnstock, yfinance) theo Watermark
+        và múi giờ riêng của từng mã tài sản, sau đó bổ sung vào stream_replay_buffer.parquet.
+        Bọc trong try...except an toàn tuyệt đối khi mất mạng hoặc không có dữ liệu mới.
         """
         buf_p = Path(replay_buffer_path) if replay_buffer_path else REPLAY_BUFFER_PATH
         if not buf_p.exists():
             generate_stream_replay_buffer(buf_p)
 
-        # Ghi lai loi theo tung nguon de UI hien thi (khong nuot loi am tham)
+        # Ghi lại lỗi theo từng nguồn để UI hiển thị (không nuốt lỗi âm thầm)
         self.last_sync_errors: List[str] = []
 
         try:
@@ -700,10 +741,11 @@ class IncrementalIngestionPipeline:
             new_records = []
 
             def sym_window(sym: str, is_bluechip: bool) -> Optional[Dict[str, Any]]:
+                """Tính cửa sổ đồng bộ vi sai cho một mã tài sản dựa trên các ngày đã có trong buffer."""
                 sym_dates = buf[(buf["symbol"] == sym) & (buf["is_bluechip"] == is_bluechip)]["date"]
                 return _compute_symbol_sync_window(sym_dates, sym, now_utc=now_utc)
 
-            # 1. Chi so VN-Index qua vnstock (gio Viet Nam)
+            # 1. Chỉ số VN-Index qua vnstock (giờ Việt Nam)
             vni_win = sym_window("VNINDEX", False)
             if vni_win is not None:
                 try:
@@ -728,7 +770,7 @@ class IncrementalIngestionPipeline:
                 except Exception as e:
                     self.last_sync_errors.append(f"vnstock/VNINDEX: {e!r}")
 
-            # 2. Ro 5 co phieu Bluechips qua vnstock (gio Viet Nam, co fallback sang yfinance)
+            # 2. Rổ 5 cổ phiếu Bluechips qua vnstock (giờ Việt Nam, có dự phòng sang yfinance)
             for bc, meta in VN_BLUECHIPS_META.items():
                 bc_win = sym_window(bc, True)
                 if bc_win is None:
@@ -791,7 +833,7 @@ class IncrementalIngestionPipeline:
                     except Exception as yfe:
                         self.last_sync_errors.append(f"yfinance/{bc}: {yfe!r}")
 
-            # 3. Cac chi so quoc te qua yfinance (gio My / UTC rieng cho tung ma)
+            # 3. Các chỉ số quốc tế qua yfinance (giờ Mỹ / UTC riêng cho từng mã)
             yf_map = {
                 "SP500": "^GSPC",
                 "OIL_WTI": "CL=F",
@@ -834,7 +876,7 @@ class IncrementalIngestionPipeline:
                 combined = combined.drop_duplicates(subset=["date", "symbol"], keep="last")
                 combined = combined.sort_values(["date", "symbol"]).reset_index(drop=True)
 
-                # Tu dong quet va xu ly buoc nhay chia tach (Dynamic Split Detection & Auto Back-Adjustment) tren buffer
+                # Tự động quét và xử lý bước nhảy chia tách (Dynamic Split Detection & Auto Back-Adjustment) trên buffer
                 for bc in VN_BLUECHIPS:
                     bc_mask = (combined["symbol"] == bc)
                     if bc_mask.any():
@@ -873,14 +915,8 @@ class IncrementalIngestionPipeline:
         replay_buffer_path: Optional[Path] = None,
     ) -> Dict[str, Any]:
         """
-        Mo phong phat lai luong (Streaming Replay) cho Speed Layer:
-        - Neu target_datetime duoc chi dinh (mac dinh gio VN Asia/Ho_Chi_Minh neu naive):
-          Tinh moc chot phien EOD rieng cho tung san theo gio dong cua (VN 15:00 ICT, US 16:00 NY, FX 00:00 UTC)
-          va tua tien / thu hoi lui chinh xac tung tai san.
-        - Neu target_date duoc chi dinh (va khong truyen target_datetime): Tua thang/nap vi sai den dung moc ngay do (ho tro ca tua tien va thu hoi lui).
-        - Neu n_sessions duoc chi dinh: Day High-Water Mark tien len n_sessions phien tiep theo tu 2025-2026.
-        - Neu n_sessions is None hoac <= 0 (va khong truyen target_date/target_datetime): Keo toan bo phien con lai trong bo dem den phien moi nhat,
-          bao gom dong bo bu cac tai san quoc te (vd SP500) dang tre hon VNINDEX do lech mui gio.
+        Mô phỏng phát lại luồng (Streaming Replay) cho Speed Layer theo target_datetime, target_date hoặc n_sessions.
+        Hỗ trợ tua tiến, thu hồi lùi chính xác theo giờ đóng cửa EOD từng sàn và cơ chế Intraday Upsert.
         """
         db = Path(target_db_path) if target_db_path else self.db_path
         buf_p = Path(replay_buffer_path) if replay_buffer_path else REPLAY_BUFFER_PATH
@@ -889,7 +925,7 @@ class IncrementalIngestionPipeline:
 
         buf = pd.read_parquet(buf_p)
         buf["date"] = pd.to_datetime(buf["date"]).dt.normalize()
-        # Loai bo ngay nghi le Tet khong giao dich (2025-01-01 HOSE nghi Tet Duong Lich)
+        # Loại bỏ ngày nghỉ lễ Tết không giao dịch (2025-01-01 HOSE nghỉ Tết Dương Lịch)
         buf = buf[buf["date"] >= "2025-01-02"]
 
         has_target = (target_datetime is not None) or (target_date is not None)
@@ -907,7 +943,7 @@ class IncrementalIngestionPipeline:
             bc_cutoffs = {}
             max_target_dt = None
 
-        # Neu moc dich vuot qua moc buffer hien tai, thu dong bo them tu API
+        # Nếu mốc đích vượt quá mốc buffer hiện tại, thử đồng bộ thêm từ API
         if has_target and max_target_dt is not None:
             if max_target_dt > buf["date"].max():
                 self.sync_online_delta_to_replay_buffer(replay_buffer_path=buf_p)
@@ -922,7 +958,7 @@ class IncrementalIngestionPipeline:
             bc_wms = {t: pd.to_datetime(self.get_bluechip_watermark(con, t)) for t in VN_BLUECHIPS}
             sessions_reverted = False
 
-            # 1. Xu ly thu hoi lui theo tung tai san neu nguoi dung chi dinh target_datetime hoac target_date
+            # 1. Xử lý thu hồi lùi theo từng tài sản nếu người dùng chỉ định target_datetime hoặc target_date
             if has_target:
                 baseline_key = 20241231
                 for key in MARKET_INDICATORS:
@@ -945,7 +981,7 @@ class IncrementalIngestionPipeline:
                         )
                         sessions_reverted = True
 
-                # Thu hoi cac chuoi vi mo thang (CPI, FEDFUNDS, INDPRO, VN_CPI, VN_RATE) neu vuot max_target_dt
+                # Thu hồi các chuỗi vĩ mô tháng (CPI, FEDFUNDS, INDPRO, VN_CPI, VN_RATE) nếu vượt max_target_dt
                 if max_target_dt is not None:
                     clean_max_k = max(int(max_target_dt.strftime("%Y%m%d")), baseline_key)
                     extra_cnt = con.execute(
@@ -1036,7 +1072,7 @@ class IncrementalIngestionPipeline:
                     }
                 step_dates = sorted(merged_dates)
             else:
-                # 2. Xu ly theo n_sessions tren hop cac ngay chua nap theo watermark rieng cua tung tai san
+                # 2. Xử lý theo n_sessions trên hợp các ngày chưa nạp theo Watermark riêng của từng tài sản
                 pending_dates_set = set()
                 for key in MARKET_INDICATORS:
                     sym_buf = buf[(buf["symbol"] == key) & (~buf["is_bluechip"])]
@@ -1076,7 +1112,7 @@ class IncrementalIngestionPipeline:
                         if not d_bc.empty:
                             bc_count += self.merge_bluechip_delta_into_duckdb(con, t, d_bc)
                 else:
-                    # Co che Intraday Upsert theo mui gio tung san
+                    # Cơ chế Intraday Upsert theo múi giờ từng sàn
                     intraday_dates = set()
                     for key in MARKET_INDICATORS:
                         sym_today = get_market_today(key)
@@ -1123,9 +1159,9 @@ class IncrementalIngestionPipeline:
         self, target_db_path: Optional[Path] = None, fetch_fred_online: bool = False
     ) -> Dict[str, int]:
         """
-        Dong bo 5 chuoi vi mo tan suat thang (CPI, FEDFUNDS, INDPRO tu FRED va
-        VN_CPI, VN_RATE tu seed GSO/SBV + file thu cong neu co) vao CSDL Speed Layer.
-        Tuyet doi khong ghi de CSDL Batch goc (financial_macro.duckdb).
+        Đồng bộ 5 chuỗi vĩ mô tần suất tháng (CPI, FEDFUNDS, INDPRO từ FRED và
+        VN_CPI, VN_RATE từ seed GSO/SBV + tệp thủ công nếu có) vào CSDL Speed Layer.
+        Tuyệt đối không ghi đè CSDL Batch gốc (financial_macro.duckdb).
         """
         db = Path(target_db_path) if target_db_path else self.db_path
         if db.resolve() == DUCKDB_DATABASE_PATH.resolve():
@@ -1150,7 +1186,7 @@ class IncrementalIngestionPipeline:
         try:
             staged_frames: Dict[str, pd.DataFrame] = {}
 
-            # 1. 3 chuoi vi mo My qua FRED CSV (Bronze / online)
+            # 1. 3 chuỗi vĩ mô Mỹ qua FRED CSV (Bronze / trực tuyến)
             for key in ["CPI", "FEDFUNDS", "INDPRO"]:
                 raw_path = BRONZE_DIR / f"{key}_raw.csv"
                 df_src = pd.DataFrame()
@@ -1176,13 +1212,13 @@ class IncrementalIngestionPipeline:
                 df_src["date"] = pd.to_datetime(df_src["date"]).dt.normalize()
                 df_src["close"] = pd.to_numeric(df_src["close"], errors="coerce")
                 df_src = df_src.sort_values("date").reset_index(drop=True)
-                # Noi suy tuyen tinh gia tri thieu cuc bo (vd CPI 2025-10-01 bi NaN tren FRED)
+                # Nội suy tuyến tính giá trị thiếu cục bộ (vd CPI 2025-10-01 bị NaN trên FRED)
                 df_src["close"] = df_src["close"].interpolate(method="linear")
                 df_src = df_src.dropna(subset=["date", "close"])
                 df_src["volume"] = 0
                 staged_frames[key] = df_src[["date", "close", "volume"]]
 
-            # 2. 2 chuoi vi mo Viet Nam (VN_CPI, VN_RATE) tu GSO/SBV seed + override thu cong neu co
+            # 2. 2 chuỗi vĩ mô Việt Nam (VN_CPI, VN_RATE) từ GSO/SBV seed + ghi đè thủ công nếu có
             vn_sources = {
                 "VN_CPI": get_live_vn_cpi_df(),
                 "VN_RATE": get_live_vn_rate_df(),
@@ -1203,7 +1239,7 @@ class IncrementalIngestionPipeline:
 
                 staged_frames[key] = df_work[["date", "close", "volume"]]
 
-            # Dong bo den thang day du chung moi nhat giua ca 5 chuoi vi mo (tranh lech moc exog trong monthly_varx)
+            # Đồng bộ đến tháng đầy đủ chung mới nhất giữa cả 5 chuỗi vĩ mô (tránh lệch mốc ngoại sinh trong monthly_varx)
             non_empty_max = [df["date"].max() for df in staged_frames.values() if not df.empty]
             common_max_dt = min(non_empty_max) if non_empty_max else None
 
@@ -1224,7 +1260,7 @@ class IncrementalIngestionPipeline:
 
     def run_sync(self, indicator_keys=None, target_date=None, target_db_path=None) -> dict:
         """
-        Thuc thi toan bo pipeline nap tang dan cho danh sach chi so va Bluechips.
+        Thực thi toàn bộ pipeline nạp tăng dần cho danh sách chỉ số thị trường và cổ phiếu Bluechips.
         """
         if indicator_keys is None:
             indicator_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
@@ -1253,7 +1289,7 @@ class IncrementalIngestionPipeline:
                     results[key] = 0
                     print(f"   [UP-TO-DATE] Du lieu da o trang thai moi nhat, khong co delta.")
 
-            # Dong bo ca ro Bluechips
+            # Đồng bộ cả rổ cổ phiếu Bluechips
             for t in VN_BLUECHIPS:
                 wm_bc = self.get_bluechip_watermark(con, t)
                 start_bc = (pd.to_datetime(wm_bc) + timedelta(days=1)).strftime("%Y-%m-%d")
@@ -1277,7 +1313,7 @@ class IncrementalIngestionPipeline:
 
 if __name__ == "__main__":
     pipeline = IncrementalIngestionPipeline()
-    # Test doc Watermark hien tai cua tat ca cac chi so trong DuckDB
+    # Kiểm thử đọc Watermark hiện tại của tất cả các chỉ số trong DuckDB
     con = duckdb.connect(str(DUCKDB_DATABASE_PATH), read_only=True)
     try:
         print("DANH SACH WATERMARK HIEN TAI TRONG HO DU LIEU GOLD:")

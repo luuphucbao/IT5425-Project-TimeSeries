@@ -558,7 +558,7 @@
     \begin{itemize}\setlength{\itemsep}{2pt}
       \item \textbf{Live Sandbox:} Nhân bản \texttt{Gold Batch} + kéo \texttt{delta} API qua \texttt{stream\_replay\_buffer.parquet}, không đè kho gốc.
       \item \textbf{Phục vụ toàn hệ thống:} \texttt{Live DB} tự làm mới \texttt{P3} và cấp dữ liệu \texttt{2015--2026} cho cả \texttt{P4, P6, P7, P8}.
-      \item \textbf{Quản trị an toàn:} Cảnh báo \con{Drift ($>$2.5$\sigma$)}, bấm \HL{Retrain VAR} trên bản Live hoặc \HL{Reset về 2024}.
+      \item \textbf{Quản trị an toàn:} Cảnh báo \con{Drift (MAD + KS-test)}, bấm \HL{Retrain VAR} trên bản Live hoặc \HL{Reset về 2024}.
     \end{itemize}
     }
   \end{exampleblock}

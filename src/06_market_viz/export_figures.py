@@ -1,7 +1,13 @@
-# export_figures.py - Xuat ban bo anh do hoa mau do phan giai cao phuc vu bao cao
-# Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
-# Nhom 8 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nghiem ngat nguyen ly thi giac: Claus Wilke, Edward Tufte, Stephen Few
+# ==============================================================================
+# TỆP: src/06_market_viz/export_figures.py
+# PHÂN HỆ: Phần 6 — Giám sát Thị trường & Phân hóa 5 Ngành
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Xuất biểu đồ tĩnh độ phân giải cao (300 DPI) cho Báo cáo LaTeX Phần 6.
+# ==============================================================================
+# export_figures.py - Xuất bản bộ ảnh đồ họa mẫu độ phân giải cao phục vụ báo cáo
+# Phần 6: Trực quan hóa Khám phá (EDA) & Giám sát Thị trường Tài chính - Vĩ mô
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nghiêm ngặt nguyên lý thị giác: Claus Wilke, Edward Tufte, Stephen Few
 
 import sys
 from typing import List
@@ -10,7 +16,7 @@ import pandas as pd
 import numpy as np
 import plotly.io as pio
 
-# Thiet lap duong dan import
+# Thiết lập đường dẫn import
 CURRENT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = CURRENT_DIR.parents[1]
 DELIVERABLES_DIR = PROJECT_ROOT / "deliverables"
@@ -47,12 +53,12 @@ from events_linked import (
 
 def export_candlestick_figure(output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Xuat bieu do 1: Bieu do nen OHLCV va Volume Subplot da khung thoi gian cho VN-Index.
+    Xuất biểu đồ 1: Biểu đồ nến OHLCV và Volume Subplot đa khung thời gian cho VN-Index.
     """
     out_path = output_dir / "p06_candlestick_vnindex.png"
     print(f"-> Dang sinh bieu do nen OHLCV VN-Index: {out_path.name}...")
     
-    # Lay du lieu nens 2 nam gan nhat 2023 - 2024 de hien thi ro net tung phien nen
+    # Lấy dữ liệu nến 2 năm gần nhất 2023 - 2024 để hiển thị rõ nét từng phiên nến
     df_vn = load_candlestick_data("VNINDEX", start="2023-01-01", end="2024-12-31", timeframe="D")
     fig = plot_candlestick(
         df_vn,
@@ -64,7 +70,7 @@ def export_candlestick_figure(output_dir: Path = OUTPUT_DIR) -> Path:
         height=720,
     )
     
-    # Cap nhat layout toi uu cho in an / chen bao cao LaTeX
+    # Cập nhật layout tối ưu cho in ấn / chèn báo cáo LaTeX
     fig.update_layout(
         title=dict(
             text="<b>Biểu đồ Nến Kỹ thuật OHLCV & Khối lượng Giao dịch VN-Index (2023 – 2024)</b><br>"
@@ -74,7 +80,7 @@ def export_candlestick_figure(output_dir: Path = OUTPUT_DIR) -> Path:
         margin=dict(l=60, r=40, t=80, b=40),
     )
     
-    # Xuat anh chat luong cao
+    # Xuất ảnh chất lượng cao
     fig.write_image(str(out_path), width=1280, height=720, scale=2)
     print(f"   [OK] Da luu: {out_path} ({out_path.stat().st_size / 1024:.1f} KB)")
     return out_path
@@ -82,7 +88,7 @@ def export_candlestick_figure(output_dir: Path = OUTPUT_DIR) -> Path:
 
 def export_correlation_heatmap_figure(output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Xuat bieu do 2: Ma tran tuong quan dong Rolling Correlation Heatmap (60 phien).
+    Xuất biểu đồ 2: Ma trận tương quan động Rolling Correlation Heatmap (60 phiên).
     """
     out_path = output_dir / "p06_rolling_correlation_heatmap.png"
     print(f"-> Dang sinh ma tran tuong quan dong Heatmap: {out_path.name}...")
@@ -114,7 +120,7 @@ def export_correlation_heatmap_figure(output_dir: Path = OUTPUT_DIR) -> Path:
 
 def export_return_distribution_figure(output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Xuat bieu do 3: Phan phoi loi suat da chieu bang Violin va Boxplot nhung ben trong.
+    Xuất biểu đồ 3: Phân phối lợi suất đa chiều bằng Violin và Boxplot nhúng bên trong.
     """
     out_path = output_dir / "p06_return_distribution_violin.png"
     print(f"-> Dang sinh bieu do phan phoi Violin Plot: {out_path.name}...")
@@ -145,7 +151,7 @@ def export_return_distribution_figure(output_dir: Path = OUTPUT_DIR) -> Path:
 
 def export_macro_event_linked_figure(output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Xuat bieu do 4: Loc lien ket Linked Views va chu thich bien co vi mo (Covid-19 Crash).
+    Xuất biểu đồ 4: Lọc liên kết Linked Views và chú thích biến cố vĩ mô (Covid-19 Crash).
     """
     out_path = output_dir / "p06_macro_event_linked_view.png"
     print(f"-> Dang sinh bieu do loc lien ket Linked Views: {out_path.name}...")
@@ -172,7 +178,7 @@ def export_macro_event_linked_figure(output_dir: Path = OUTPUT_DIR) -> Path:
 
 def export_sector_relative_beta_figure(output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Xuat bieu do 5: So sanh Suc manh Tuong doi 5 Nganh va Do nhay Beta Vi mo.
+    Xuất biểu đồ 5: So sánh Sức mạnh Tương đối 5 Ngành và Độ nhạy Beta Vĩ mô.
     """
     out_path = output_dir / "p06_sector_relative_beta.png"
     print(f"-> Dang sinh bieu do Suc manh Nganh & Beta Vi mo: {out_path.name}...")
@@ -186,7 +192,7 @@ def export_sector_relative_beta_figure(output_dir: Path = OUTPUT_DIR) -> Path:
 
 def export_return_ridgeline_figure(output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Xuat bieu do 6: Ridge Plot tien hoa phan phoi loi suat VN-Index 10 nam (2015 - 2024).
+    Xuất biểu đồ 6: Ridge Plot tiến hóa phân phối lợi suất VN-Index 10 năm (2015 - 2024).
     """
     out_path = output_dir / "p06_return_ridgeline_10y.png"
     print(f"-> Dang sinh bieu do Ridge Plot 10 nam: {out_path.name}...")
@@ -205,7 +211,7 @@ def export_return_ridgeline_figure(output_dir: Path = OUTPUT_DIR) -> Path:
 
 def export_all_figures(output_dir: Path = OUTPUT_DIR) -> List[Path]:
     """
-    Xuat toan bo 6 bieu do mau xuat ban cua Phan 6.
+    Xuất toàn bộ 6 biểu đồ mẫu xuất bản của Phần 6.
     """
     print("=" * 80)
     print("XUAT TOAN BO 6 BIEU DO MAU XUAT BAN PHAN 6 (MARKET VIZ & EDA)")
@@ -219,7 +225,7 @@ def export_all_figures(output_dir: Path = OUTPUT_DIR) -> List[Path]:
     f5 = export_sector_relative_beta_figure(output_dir)
     f6 = export_return_ridgeline_figure(output_dir)
 
-    # Tao them cac ban sao voi ten ngan gon dong nhat voi bao cao
+    # Tạo thêm các bản sao với tên ngắn gọn đồng nhất với báo cáo
     import shutil
     shutil.copyfile(output_dir / "p06_rolling_correlation_heatmap.png", output_dir / "p06_correlation_heatmap.png")
     shutil.copyfile(output_dir / "p06_return_distribution_violin.png", output_dir / "p06_return_distributions.png")

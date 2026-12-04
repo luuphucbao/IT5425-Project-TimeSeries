@@ -1,8 +1,18 @@
-"""Transform and diagnose the project's time series for Part 3.
+# ==============================================================================
+# TỆP: src/03_stationarity/data_transformation.py
+# PHÂN HỆ: Phần 3 — Biến đổi & Chẩn đoán Tính dừng
+# PHỤ TRÁCH: Vũ Hoàng Dương (202416175) | Nhóm 8 — IT5425
+# VAI TRÒ: Biến đổi Log/Diff, kiểm định chéo ADF–KPSS (2×2), dải Bartlett và ghi bảng p3_* vào Gold.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P3-TRANSFORM-I0] Biến đổi chuỗi giá sang lợi suất/sai phân dừng I(0)
+#   - [P3-ADF-KPSS] Kiểm định song song ma trận 2×2 ADF & KPSS
+#   - [P3-FEDFUNDS-RULE] Phân tích chuỗi & chính sách trung thực inconclusive (FEDFUNDS)
+#   - [P3-BARTLETT] Tính ACF/PACF kèm dải tiệm cận Bartlett ±1.96/sqrt(T)
+# ==============================================================================
+"""Biến đổi và chẩn đoán tính dừng cho các chuỗi thời gian trong Phần 3.
 
-This module keeps source observations intact, writes derived values to the Gold
-Fact table, and only exposes a selected series to downstream models when both
-ADF and KPSS support stationarity at the configured significance level.
+Mô-đun giữ nguyên quan sát gốc, ghi các giá trị dẫn xuất vào bảng Gold Fact,
+và chỉ bàn giao chuỗi dừng I(0) cho mô hình phía sau khi cả ADF và KPSS cùng xác nhận.
 """
 
 from __future__ import annotations
@@ -32,7 +42,7 @@ ALPHA = 0.05
 MIN_TEST_OBSERVATIONS = 20
 DEFAULT_MAX_LAGS = 20
 
-# Danh muc ung vien bien doi cho toan bo 11 chi so vi mo - tai chinh
+# Danh mục ứng viên biến đổi cho toàn bộ 11 chỉ số vĩ mô - tài chính
 TRANSFORM_CANDIDATES: dict[str, tuple[str, ...]] = {
     "VNINDEX": ("raw_value", "log_value", "log_diff_value"),
     "SP500": ("raw_value", "log_value", "log_diff_value"),
@@ -47,7 +57,7 @@ TRANSFORM_CANDIDATES: dict[str, tuple[str, ...]] = {
     "VN_RATE": ("raw_value", "diff_value"),
 }
 
-# Quy chuan bien doi kinh te luong uu tien khi ung vien dat chuan dung dong thoi
+# Quy chuẩn biến đổi kinh tế lượng ưu tiên khi ứng viên đạt chuẩn dừng đồng thời
 PREFERRED_P5_TRANSFORMS: dict[str, str] = {
     "INDPRO": "log_diff_value",
     "CPI": "log_diff2_value",
@@ -88,18 +98,19 @@ ACF_PACF_COLUMNS = [
 
 @dataclass
 class StationarityPipelineResult:
-    """In-memory outputs produced by :func:`run_pipeline` or analysis helpers."""
+    """Kết quả trong bộ nhớ do run_pipeline hoặc các hàm phân tích tính dừng trả về."""
 
     transformed_series: pd.DataFrame
     diagnostics: pd.DataFrame
     acf_pacf: pd.DataFrame
 
 
+# [P3-TRANSFORM-I0] Biến đổi chuỗi giá sang lợi suất/sai phân dừng I(0)
 def calculate_transformations(raw_values: pd.Series) -> pd.DataFrame:
-    """Return standard log/difference candidates for one ordered series.
+    """Tính các chuỗi ứng viên log và sai phân tiêu chuẩn cho một chuỗi thời gian có thứ tự.
 
-    The input index is preserved. Non-positive values have no log; differencing
-    is calculated only between adjacent observations in this input series.
+    Chỉ số đầu vào được giữ nguyên; giá trị không dương không lấy log và phép sai phân
+    chỉ tính giữa các quan sát liền kề trong chuỗi.
     """
 
     raw = pd.to_numeric(raw_values, errors="coerce").astype("float64")
@@ -122,15 +133,17 @@ def calculate_transformations(raw_values: pd.Series) -> pd.DataFrame:
 
 
 def _clean_test_sample(values: pd.Series | Sequence[float]) -> pd.Series:
+    """Chuẩn hóa đầu vào thành chuỗi số thực hợp lệ, loại bỏ vô cực và giá trị thiếu."""
     sample = pd.to_numeric(pd.Series(values), errors="coerce").astype("float64")
     return sample.replace([np.inf, -np.inf], np.nan).dropna()
 
 
+# [P3-ADF-KPSS] Kiểm định song song ma trận 2×2 ADF & KPSS
 def test_stationarity(values: pd.Series, alpha: float = ALPHA) -> dict[str, object]:
-    """Run statsmodels ADF and KPSS and return the combined decision.
+    """Chạy song song kiểm định ADF và KPSS từ statsmodels rồi trả về kết luận kết hợp.
 
-    A series is marked stationary only when ADF rejects a unit root and KPSS
-    does not reject stationarity. Conflicting or weak evidence is inconclusive.
+    Chuỗi chỉ được xác nhận dừng khi ADF bác bỏ nghiệm đơn vị và KPSS không bác bỏ tính dừng;
+    các trường hợp mâu thuẫn hoặc bằng chứng yếu được gắn nhãn inconclusive.
     """
 
     sample = _clean_test_sample(values)
@@ -198,18 +211,19 @@ def test_stationarity(values: pd.Series, alpha: float = ALPHA) -> dict[str, obje
     return result
 
 
+# [P3-BARTLETT] Tính ACF/PACF kèm dải tiệm cận Bartlett ±1.96/sqrt(T)
 def calculate_acf_pacf(
     values: pd.Series,
     *,
     max_lags: int = DEFAULT_MAX_LAGS,
 ) -> pd.DataFrame:
-    """Calculate ACF/PACF with statsmodels and approximate Bartlett bands."""
+    """Tính hệ số ACF/PACF bằng statsmodels kèm dải tin cậy tiệm cận Bartlett."""
 
     sample = _clean_test_sample(values)
     if sample.size < MIN_TEST_OBSERVATIONS:
         return pd.DataFrame(columns=["lag", "acf_value", "pacf_value", "bartlett_lower", "bartlett_upper", "nobs"])
 
-    # statsmodels PACF requires a lag count below half the sample size.
+    # Hàm PACF của statsmodels yêu cầu số độ trễ nhỏ hơn một nửa kích thước mẫu.
     n_lags = min(int(max_lags), max(1, (sample.size - 1) // 2))
     acf_values = acf(sample.to_numpy(), nlags=n_lags, fft=True, missing="raise")
     pacf_values = pacf(sample.to_numpy(), nlags=n_lags, method="ywm")
@@ -231,6 +245,7 @@ def _candidate_names(
     indicator_key: str,
     candidate_map: Mapping[str, Sequence[str]] | None,
 ) -> tuple[str, ...]:
+    """Trả về danh sách tên phép biến đổi ứng viên áp dụng cho một chỉ số."""
     if candidate_map and indicator_key in candidate_map:
         return tuple(candidate_map[indicator_key])
     return TRANSFORM_CANDIDATES.get(
@@ -239,6 +254,7 @@ def _candidate_names(
     )
 
 
+# [P3-FEDFUNDS-RULE] Phân tích chuỗi & chính sách trung thực inconclusive (FEDFUNDS)
 def analyze_series(
     source: pd.DataFrame,
     *,
@@ -246,7 +262,7 @@ def analyze_series(
     max_lags: int = DEFAULT_MAX_LAGS,
     candidate_map: Mapping[str, Sequence[str]] | None = None,
 ) -> StationarityPipelineResult:
-    """Analyze Fact observations and select at most one confirmed I(0) series per indicator."""
+    """Phân tích quan sát bảng Fact và chọn tối đa một chuỗi dừng I(0) đã xác nhận cho mỗi chỉ số."""
 
     required = {"date_key", "full_date", "indicator_key", "raw_value"}
     missing = required.difference(source.columns)
@@ -273,7 +289,7 @@ def analyze_series(
         )
         candidates = calculate_transformations(dated_raw_values)
 
-        # Preserve the upstream decision to leave FEDFUNDS and VN_RATE log_value null.
+        # Giữ nguyên quyết định từ tầng trước là để trống log_value cho FEDFUNDS và VN_RATE.
         if indicator_key in {"FEDFUNDS", "VN_RATE"}:
             calculated_log = group["log_value"] if "log_value" in group else candidates["log_value"]
         else:
@@ -312,7 +328,7 @@ def analyze_series(
             )
             candidate_results.append((transform_name, values, test_result))
 
-        # Chon phep bien doi toi uu: Uu tien bien doi chuan kinh te luong neu da dat I(0)
+        # Chọn phép biến đổi tối ưu: ưu tiên biến đổi chuẩn kinh tế lượng nếu đã đạt I(0)
         preferred_name = PREFERRED_P5_TRANSFORMS.get(str(indicator_key))
         selected = None
         if preferred_name:
@@ -331,7 +347,7 @@ def analyze_series(
 
         selected_name, selected_values, _ = selected
         working.loc[group_indices, "stationary_value"] = selected_values.to_numpy()
-        # Mark exactly the diagnostic row corresponding to the selected candidate.
+        # Đánh dấu chính xác dòng chẩn đoán tương ứng với ứng viên được chọn.
         row_index = next(
             idx
             for idx in range(len(diagnostic_rows) - len(candidate_results), len(diagnostic_rows))
@@ -357,7 +373,7 @@ def analyze_series(
 
 
 def _ensure_output_schema(connection) -> None:
-    """Additive, repeatable migration for a current/older Gold database."""
+    """Bổ sung cột và bảng đầu ra Phần 3 theo kiểu lặp lại an toàn trên cơ sở dữ liệu Gold."""
 
     connection.execute("ALTER TABLE fact_timeseries ADD COLUMN IF NOT EXISTS diff_value DOUBLE;")
     connection.execute("ALTER TABLE fact_timeseries ADD COLUMN IF NOT EXISTS stationary_value DOUBLE;")
@@ -401,6 +417,7 @@ def _ensure_output_schema(connection) -> None:
 
 
 def _replace_table_rows(connection, table_name: str, frame: pd.DataFrame, columns: Sequence[str]) -> None:
+    """Xóa dữ liệu cũ và nạp lại toàn bộ dòng mới vào bảng đích trong DuckDB."""
     connection.execute(f"DELETE FROM {table_name};")
     if frame.empty:
         return
@@ -417,7 +434,7 @@ def _replace_table_rows(connection, table_name: str, frame: pd.DataFrame, column
 
 
 def persist_results(connection, result: StationarityPipelineResult) -> None:
-    """Persist transformed values in Fact and series-level outputs in P3 tables."""
+    """Ghi các giá trị biến đổi vào bảng Fact và lưu kết quả chẩn đoán vào các bảng p3_*."""
 
     _ensure_output_schema(connection)
     updates = result.transformed_series[
@@ -459,7 +476,7 @@ def run_pipeline(
     max_lags: int = DEFAULT_MAX_LAGS,
     candidate_map: Mapping[str, Sequence[str]] | None = None,
 ) -> StationarityPipelineResult:
-    """Load Fact via DataLoader, analyze all indicators, and persist Part 3 outputs."""
+    """Tải bảng Fact qua DataLoader, phân tích toàn bộ chỉ số và lưu kết quả Phần 3 vào DuckDB."""
 
     with DataLoader(db_path=db_path, read_only=False) as loader:
         connection = loader.connection
@@ -494,7 +511,7 @@ def plot_acf_pacf(
     acf_pacf_frame: pd.DataFrame,
     output_dir: str | Path,
 ) -> list[Path]:
-    """Save ACF/PACF diagnostic figures with requested Bartlett bands (300 DPI, lag >= 1)."""
+    """Xuất biểu đồ chẩn đoán ACF/PACF kèm dải Bartlett (300 DPI, độ trễ lag >= 1)."""
 
     import matplotlib
     matplotlib.use("Agg")
@@ -509,7 +526,7 @@ def plot_acf_pacf(
     plt.rcParams["axes.edgecolor"] = "#333333"
 
     for indicator_key, group in acf_pacf_frame.groupby("indicator_key", sort=True):
-        # Chi ve do tre lag >= 1 theo nguyen ly Edward Tufte (Data-to-Ink), loai bo lag 0
+        # Chỉ vẽ độ trễ lag >= 1 theo nguyên lý Edward Tufte (Data-to-Ink), loại bỏ lag 0
         displayed = group[group["lag"] >= 1].sort_values("lag")
         if displayed.empty:
             continue
@@ -528,13 +545,13 @@ def plot_acf_pacf(
             ("Hàm Tự Tương Quan (ACF)", "Hàm Tự Tương Quan Riêng Phần (PACF)"),
         ):
             vals = displayed[column].to_numpy()
-            # To dai bong mo Bartlett va duong net dut
+            # Tô dải bóng mờ Bartlett và hai đường nét đứt
             axis.axhspan(band_low, band_high, color="#0284C7", alpha=0.15, label=f"Dải Bartlett ±1.96/√T (±{band_high:.4f})")
             axis.axhline(band_low, color="#0284C7", linestyle="--", linewidth=1.0)
             axis.axhline(band_high, color="#0284C7", linestyle="--", linewidth=1.0)
             axis.axhline(0, color="#333333", linewidth=0.8)
 
-            # Highlight mau cam neu vuot nguong Bartlett
+            # Tô nổi bật màu cam nếu hệ số vượt ngưỡng Bartlett
             colors = ["#D97706" if np.abs(v) > band_high else "#102C57" for v in vals]
             axis.vlines(lags, 0, vals, color=colors, linewidth=1.6)
             axis.scatter(lags, vals, color=colors, s=24, zorder=5)
@@ -568,7 +585,7 @@ def plot_before_after_grid(
     diagnostics: pd.DataFrame,
     output_dir: str | Path,
 ) -> Path:
-    """Save Before vs After comparison multi-panel figure at 300 DPI."""
+    """Xuất biểu đồ lưới so sánh chuỗi trước và sau biến đổi dừng I(0) ở độ phân giải 300 DPI."""
 
     import matplotlib
     matplotlib.use("Agg")
@@ -577,7 +594,7 @@ def plot_before_after_grid(
     output_path = Path(output_dir)
     output_path.mkdir(parents=True, exist_ok=True)
 
-    # Chon 6 chi so tieu bieu dai dien cho thi truong & vi mo
+    # Chọn 6 chỉ số tiêu biểu đại diện cho thị trường và kinh tế vĩ mô
     key_indicators = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "USDVND", "CPI"]
     fig, axes = plt.subplots(3, 2, figsize=(14, 10.5), dpi=300)
     axes = axes.flatten()
@@ -591,7 +608,7 @@ def plot_before_after_grid(
         diag = diagnostics[(diagnostics["indicator_key"] == ind) & (diagnostics["selected_for_p5"])]
         t_name = str(diag["transform_name"].iloc[0]) if not diag.empty else "diff_value"
 
-        # Ve 2 truc tung tren cung 1 o
+        # Vẽ 2 trục tung độc lập trên cùng một ô biểu đồ
         ax2 = ax.twinx()
         l1 = ax.plot(sub["full_date"], sub["raw_value"], color="#102C57", lw=1.2, label=f"Gốc (raw_value)")
         l2 = ax2.plot(sub["full_date"], sub["stationary_value"], color="#008F79", lw=1.0, alpha=0.85, label=f"Dừng ({t_name})")
@@ -616,7 +633,7 @@ def plot_pvalue_heatmap_static(
     output_dir: str | Path,
     alpha: float = ALPHA,
 ) -> Path:
-    """Save ADF vs KPSS p-value diagnostic heatmap figure at 300 DPI."""
+    """Xuất biểu đồ ma trận nhiệt chẩn đoán p-value ADF và KPSS ở độ phân giải 300 DPI."""
 
     import matplotlib
     matplotlib.use("Agg")

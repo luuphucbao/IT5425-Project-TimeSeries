@@ -1,3 +1,11 @@
+# ==============================================================================
+# TỆP: src/04_decomposition/visualizations.py
+# PHÂN HỆ: Phần 4 — Phân rã Xu thế, Mùa vụ & Điểm gãy
+# PHỤ TRÁCH: Nguyễn Minh Tuấn (20232356) | Nhóm 8 — IT5425
+# VAI TRÒ: Dựng biểu đồ Robust STL 4 tầng và biểu đồ cột ngang xếp hạng Chow Test cho Tab 2.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P4-CHOW-CHART] Biểu đồ cột ngang xếp hạng Chow Test (Gray + Accent Color)
+# ==============================================================================
 from __future__ import annotations
 
 from pathlib import Path
@@ -34,7 +42,7 @@ LIGHT_GRAY = "#CBD5E1"
 
 
 def plot_stl_4panel(df: pd.DataFrame, indicator_key: str, template: str = "plotly_white") -> go.Figure:
-    """4-panel linked-timeline STL decomposition: Observed, Trend, Seasonal, Residual."""
+    """Dựng biểu đồ Plotly 4 tầng liên kết trục thời gian gồm Observed, Trend, Seasonal và Residual."""
     fig = make_subplots(
         rows=4,
         cols=1,
@@ -88,7 +96,7 @@ def plot_stl_4panel(df: pd.DataFrame, indicator_key: str, template: str = "plotl
     )
     fig.add_hline(y=0, row=3, col=1, line=dict(color=SLATE, dash="dash", width=1))
 
-    # To nen cam nhat cho vung cuoi nam (Thang 11-12) tren tang Seasonal de nhin ro song chu ky cuoi nam
+    # Tô nền cam nhạt cho vùng cuối năm (Tháng 11-12) trên tầng Seasonal để nhìn rõ sóng chu kỳ cuối năm
     is_dark = "dark" in str(template).lower()
     dt_series = pd.to_datetime(df["date_key"], errors="coerce").dropna()
     if not dt_series.empty:
@@ -150,7 +158,7 @@ def plot_seasonal_subseries(
     period: int,
     template: str = "plotly_white",
 ) -> go.Figure:
-    """Small Multiples seasonal subseries plot (Claus Wilke) across months/cycles."""
+    """Dựng biểu đồ Seasonal Subseries dạng lưới nhỏ (Small Multiples) theo từng tháng hoặc chu kỳ."""
     work = df.copy()
     work["date_key"] = pd.to_datetime(work["date_key"])
 
@@ -206,7 +214,7 @@ def plot_cycle_plot(
     period: int,
     template: str = "plotly_white",
 ) -> go.Figure:
-    """Superimposed seasonal cycle plot comparing annual paths."""
+    """Dựng biểu đồ chu kỳ mùa vụ chồng lấp (Cycle Plot) nhằm so sánh đường mùa vụ giữa các năm."""
     work = df.copy()
     work["date_key"] = pd.to_datetime(work["date_key"])
 
@@ -257,7 +265,7 @@ def plot_trend_events(
     chow_results: list[dict[str, Any]] | pd.DataFrame,
     template: str = "plotly_white",
 ) -> go.Figure:
-    """LOESS trend curve annotated with historical economic shocks and Chow test p-values."""
+    """Dựng đường xu thế LOESS kèm chú thích các cú sốc kinh tế lịch sử và p-value của Chow Test."""
     fig = go.Figure()
 
     raw_series = df["raw_value"] if "raw_value" in df else df["observed"]
@@ -348,7 +356,7 @@ def plot_trend_events(
 
 
 # ------------------------------------------------------------------------------
-# Dashboard Direct Python API (for Part 8 Streamlit Dual-Mode Dashboard)
+# API Python trực tiếp cho Dashboard (phục vụ Streamlit Dual-Mode Phần 8)
 # ------------------------------------------------------------------------------
 
 def build_p4_figure_from_duckdb(
@@ -359,10 +367,9 @@ def build_p4_figure_from_duckdb(
     end_date: str | None = None,
     dark_mode: bool = False,
 ) -> go.Figure:
-    """Fetch decomposition data directly from DuckDB Gold and return an interactive Plotly Figure.
+    """Truy vấn dữ liệu phân rã trực tiếp từ DuckDB Gold và trả về biểu đồ Plotly tương tác.
 
-    Enables dynamic date filtering, dark/light theme switching, and seamless integration
-    into Part 8 Streamlit tabs without static iframe embedding.
+    Hỗ trợ lọc khoảng ngày động, chuyển chế độ sáng/tối và nhúng trực tiếp vào các tab Streamlit Phần 8.
     """
     repo = GoldRepository(Path(db_path or DEFAULT_DB_PATH))
     df = repo.fetch_decomposition(indicator_key, start_date=start_date, end_date=end_date)
@@ -394,7 +401,7 @@ def get_all_p4_figures_for_dashboard(
     end_date: str | None = None,
     dark_mode: bool = False,
 ) -> dict[str, go.Figure]:
-    """Return all 4 decomposition figures for an indicator ready for Streamlit rendering."""
+    """Trả về trọn bộ 4 biểu đồ phân rã của một chỉ số sẵn sàng hiển thị trên Streamlit."""
     return {
         "stl_4panel": build_p4_figure_from_duckdb(
             indicator_key, "stl_4panel", db_path, start_date, end_date, dark_mode
@@ -415,7 +422,7 @@ def export_static_publication_figures(
     db_path: Path | str | None = None,
     output_dir: Path | str | None = None,
 ) -> list[Path]:
-    """Generate 300 DPI publication figures using Matplotlib for the LaTeX report."""
+    """Xuất các biểu đồ tĩnh độ phân giải 300 DPI bằng Matplotlib để chèn vào báo cáo LaTeX."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -426,7 +433,7 @@ def export_static_publication_figures(
 
     saved_paths: list[Path] = []
 
-    # 1. VNINDEX STL 4-panel static 300 DPI
+    # 1. Biểu đồ tĩnh 300 DPI phân rã STL 4 tầng cho VNINDEX
     vn_df = repo.fetch_decomposition("VNINDEX")
     if not vn_df.empty:
         fig, axes = plt.subplots(4, 1, figsize=(12, 10), dpi=300, sharex=True)
@@ -457,7 +464,7 @@ def export_static_publication_figures(
         plt.close(fig)
         saved_paths.append(p1)
 
-    # 2. VN_CPI Seasonal Subseries Small Multiples static 300 DPI
+    # 2. Biểu đồ tĩnh 300 DPI Seasonal Subseries (Small Multiples) cho VN_CPI
     cpi_df = repo.fetch_decomposition("VN_CPI")
     if not cpi_df.empty:
         cpi_df["date"] = pd.to_datetime(cpi_df["date_key"])
@@ -486,7 +493,7 @@ def export_static_publication_figures(
         plt.close(fig)
         saved_paths.append(p2)
 
-    # 3. Chow test summary across indicators static 300 DPI
+    # 3. Biểu đồ tĩnh 300 DPI tổng hợp thống kê Chow Test giữa các chỉ số
     chow_all = repo.fetch_chow_tests()
     if not chow_all.empty:
         fig, ax = plt.subplots(figsize=(10, 6), dpi=300)
@@ -530,7 +537,7 @@ _CHOW_INDICATOR_LABELS = {
 
 
 def format_chow_event_label(event_key: str, event_date: object = None) -> str:
-    """Chuyen ma su kien ky thuat sang ten tieng Viet gon gang cho bieu do va bang."""
+    """Chuyển mã sự kiện kỹ thuật sang tên tiếng Việt gọn gàng cho biểu đồ và bảng."""
     key = str(event_key or "").strip()
     if key in _CHOW_EVENT_LABELS:
         return _CHOW_EVENT_LABELS[key]
@@ -538,6 +545,7 @@ def format_chow_event_label(event_key: str, event_date: object = None) -> str:
     return f"{key} ({dt_str})" if dt_str else key
 
 
+# [P4-CHOW-CHART] Biểu đồ cột ngang xếp hạng Chow Test (Gray + Accent Color)
 def build_chow_test_bar_chart(
     df_chow: pd.DataFrame,
     dark_mode: bool = False,
@@ -545,11 +553,10 @@ def build_chow_test_bar_chart(
     highlight_indicator: str = "USDVND",
     height: int = 380,
 ) -> go.Figure:
-    """
-    Ve Horizontal Bar Chart sap xep giam dan theo Chow Test F-Statistic:
-    - Chuan Zero-baseline (L11/L12) va Ordering of Bars (L10(1)).
-    - Gray + 1 Accent Color (L17) & an toan CVD: to mau cam nhan cho USD/VND, xam mo cho cac bien con lai.
-    - Direct Labeling (L11): gan thang gia tri F-Stat va p-value o dau moi thanh.
+    """Vẽ biểu đồ cột ngang xếp hạng giảm dần theo thống kê F của Chow Test.
+
+    Áp dụng chuẩn trục gốc 0, bảng màu xám kèm một màu cam nhấn an toàn mù màu CVD cho USD/VND
+    và gắn nhãn trực tiếp giá trị F-Stat cùng p-value ở đầu mỗi thanh.
     """
     text_color = "#F1F5F9" if dark_mode else "#0F172A"
     sub_color = "#94A3B8" if dark_mode else "#475569"
@@ -568,7 +575,7 @@ def build_chow_test_bar_chart(
         if not sig_df.empty:
             df_plot = sig_df
 
-    # Sap xep tang dan de thanh F-Stat lon nhat nam o TREN CUNG trong Plotly horizontal bar
+    # Sắp xếp tăng dần để thanh F-Stat lớn nhất nằm ở TRÊN CÙNG trong biểu đồ cột ngang Plotly
     df_plot = df_plot.sort_values("f_stat", ascending=True).reset_index(drop=True)
 
     y_labels = []

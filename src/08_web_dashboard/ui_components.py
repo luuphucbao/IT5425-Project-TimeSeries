@@ -1,7 +1,13 @@
-# ui_components.py - Bo giao dien UI Shell, Executive KPI Header va Sidebar thong minh
-# Phan 8: Kien truc Web Dashboard Tap trung, Toi uu Caching & Ke chuyen Du lieu (Data Storytelling)
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nguyen ly Stephen Few (Visual Hierarchy, Gestalt proximity) va Edward Tufte
+# ==============================================================================
+# TỆP: src/08_web_dashboard/ui_components.py
+# PHÂN HỆ: Phần 8 — Kiến trúc Web Dashboard Tập trung
+# PHỤ TRÁCH: Nguyễn Hữu Dũng (20235052) | Tích hợp Lambda: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Các thành phần UI dùng chung: 4 thẻ Executive KPI Header, Banner Live và Sidebar.
+# ==============================================================================
+# ui_components.py - Bộ giao diện UI Shell, Executive KPI Header và Sidebar thông minh
+# Phần 8: Kiến trúc Web Dashboard Tập trung, Tối ưu Caching & Kể chuyện Dữ liệu (Data Storytelling)
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nguyên lý Stephen Few (Visual Hierarchy, Gestalt proximity) và Edward Tufte
 
 import sys
 from pathlib import Path
@@ -74,7 +80,7 @@ except ImportError:
 
 
 def format_delta_badge(val: float, unit: str = "%", is_rate: bool = False) -> str:
-    """Tao chuoi HTML badge voi mau xanh/do chuan xac."""
+    """Tạo chuỗi HTML huy hiệu biến động với màu xanh/đỏ chuẩn xác."""
     color = COLOR_BULLISH if val >= 0 else COLOR_BEARISH
     sign = "+" if val > 0 else ""
     arrow = "▲" if val > 0 else ("▼" if val < 0 else "■")
@@ -83,11 +89,8 @@ def format_delta_badge(val: float, unit: str = "%", is_rate: bool = False) -> st
 
 def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = False) -> None:
     """
-    Render 4 the KPI Metric Cards theo chuan phan cap thi giac cao nhat cua Stephen Few.
-    - Card 1: Chi so VN-Index & Chenh lech phien 1-day (dong thoi gian thuc / chot ky).
-    - Card 2: Ty gia USD/VND & Muc bien dong YTD.
-    - Card 3: Top co phieu Bluechip dan dat (hoac canh bao cu soc FPT).
-    - Card 4: Trang thai Ho Du lieu Lakehouse (100% Pandera Passed).
+    Hiển thị 4 thẻ KPI Metric Cards theo chuẩn phân cấp thị giác của Stephen Few:
+    VN-Index (biến động 1 phiên), tỷ giá USD/VND (YTD), Bluechip dẫn dắt/cảnh báo sốc và S&P 500.
     """
     if not HAS_STREAMLIT:
         return
@@ -128,7 +131,7 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
 
     c1, c2, c3, c4 = st.columns(4)
 
-    # 1. VN-Index Card
+    # 1. Thẻ chỉ số VN-Index
     with c1:
         vn_arrow = "▲" if vn["delta_points"] >= 0 else "▼"
         vn_color = COLOR_BULLISH if vn["delta_points"] >= 0 else COLOR_BEARISH
@@ -146,7 +149,7 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
             unsafe_allow_html=True,
         )
 
-    # 2. USD/VND Card
+    # 2. Thẻ tỷ giá USD/VND
     with c2:
         fx_color = COLOR_ACCENT if abs(fx["ytd_pct"]) > 3.0 else COLOR_BULLISH
         fx_sign = "+" if fx["ytd_pct"] > 0 else ""
@@ -163,9 +166,9 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
             unsafe_allow_html=True,
         )
 
-    # 3. Top Bluechip Card
+    # 3. Thẻ cổ phiếu Bluechip dẫn dắt hoặc cảnh báo cú sốc
     with c3:
-        # Neu co co phieu giam sau dot bien (drawdown < -15%), hien thi canh bao cu soc
+        # Nếu có cổ phiếu giảm sâu đột biến (drawdown < -15%), hiển thị cảnh báo cú sốc
         dd_ret = drawdown.get("return_30d_pct", 0.0) if drawdown else 0.0
         if dd_ret < -15.0 and is_live:
             st.markdown(
@@ -197,7 +200,7 @@ def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = Fals
                 unsafe_allow_html=True,
             )
 
-    # 4. S&P 500 Card (Global Market Benchmark)
+    # 4. Thẻ chỉ số S&P 500 (chuẩn so sánh thị trường toàn cầu)
     with c4:
         sp_arrow = "▲" if sp["delta_points"] >= 0 else "▼"
         sp_color = COLOR_BULLISH if sp["delta_points"] >= 0 else COLOR_BEARISH
@@ -223,13 +226,8 @@ def render_sidebar_controls(
     backend: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
-    Render thanh Sidebar dieu huong thong minh:
-    - Bo chon Tang Thoi Gian Lambda (Timeline Mode): Batch Baseline 2024 vs Speed Layer Live.
-    - Bo chuyen doi Che do Khung nhin (Dual-Mode UX): Storytelling vs Governance.
-    - Bo loc Khoang thoi gian Nhanh (1M, 6M, 1Y, 5Y, 10Y).
-    - Bo chon ngay tuy bien.
-    - Cong tac Dark / Light mode.
-    - Huy hieu Data Health Badge & Thong tin Nhom 7.
+    Hiển thị thanh Sidebar điều hướng thông minh gồm bộ chuyển đổi Dual-Mode UX,
+    bộ lọc khoảng thời gian nhanh (1M, 6M, 1Y, 5Y, ALL, tùy biến) và thông tin Nhóm 8.
     """
     controls: Dict[str, Any] = {}
     if not HAS_STREAMLIT:
@@ -356,15 +354,13 @@ def render_sidebar_controls(
 
 def render_lambda_live_banner(backend: Any, dark_mode: bool = False) -> None:
     """
-    Thanh Trang Thai Vong Doi Kien Truc Lambda (P01):
-    - Hien thi Watermark giua Batch Layer (2024-12-30) va Speed Layer (2025-2026).
-    - Canh bao Data Drift (>2.5 sigma) do bien dong moi trong Speed Layer.
-    - Nut Retrain nhanh goi thang run_model(..., db_path=live_db) cua P05.
+    Hiển thị thanh trạng thái vòng đời Kiến trúc Lambda (Batch Watermark vs Speed Watermark),
+    cảnh báo Model Drift (>2.5×MAD | KS-test) và nút tái huấn luyện nhanh mô hình VAR Ngày.
     """
     if not HAS_STREAMLIT or backend is None:
         return
 
-    # Truy van thong tin Watermark Speed Layer
+    # Truy vấn thông tin Watermark của Speed Layer
     speed_date = "2026-03-31"
     new_rows = 312
     try:
@@ -398,7 +394,7 @@ def render_lambda_live_banner(backend: Any, dark_mode: bool = False) -> None:
                 <div style="font-size: 12px; color: {text_color}; margin-top: 2px;">
                     <b>Batch Watermark:</b> <code>2024-12-30</code> &nbsp;⟷&nbsp; 
                     <b>Speed Watermark:</b> <code style="color: {bar_border}; font-weight: 700;">{speed_date}</code> (+{new_rows:,} bản ghi mới) &nbsp;|&nbsp;
-                    <b>Drift Alert (&gt;2.5σ):</b> FPT Shock (-26.3%), USD/VND (+3.5%)
+                    <b>Drift Alert (&gt;2.5×MAD | KS-test):</b> FPT Shock (-26.3%), USD/VND (+3.5%)
                 </div>
             </div>
             """,

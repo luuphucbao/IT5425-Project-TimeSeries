@@ -1,7 +1,15 @@
-# sankey_diagram.py - So do Dong chay Lan truyen Rui ro FEVD Sankey Diagram
-# Phan 7: Truc quan hoa Mo phong Kich ban Chinh sach (What-if Engine) & Mang luoi Rui ro Lan truyen
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nguyen ly thi giac: Edward Tufte (Data-to-Ink), Claus Wilke
+# ==============================================================================
+# TỆP: src/07_scenario_sim_viz/sankey_diagram.py
+# PHÂN HỆ: Phần 7 — Giả lập Kịch bản What-if & Mạng lưới Rủi ro
+# PHỤ TRÁCH: Trần Quang Huy (20235112) | Nhóm 8 — IT5425
+# VAI TRÒ: Dựng biểu đồ Sankey minh họa dòng chảy phương sai rủi ro FEVD.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P7-SANKEY-FEVD] Biểu đồ Sankey dòng chảy phương sai rủi ro FEVD
+# ==============================================================================
+# sankey_diagram.py - Sơ đồ Dòng chảy Lan truyền Rủi ro FEVD Sankey Diagram
+# Phần 7: Trực quan hóa Mô phỏng Kịch bản Chính sách (What-if Engine) & Mạng lưới Rủi ro Lan truyền
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nguyên lý thị giác: Edward Tufte (Data-to-Ink), Claus Wilke
 
 import sys
 from pathlib import Path
@@ -38,7 +46,7 @@ except ImportError:
 
 
 # ------------------------------------------------------------------------------
-# 1. TIEN XU LY VA CHUAN HOA DU LIEU FEVD CHO SO DO SANKEY
+# 1. TIỀN XỬ LÝ VÀ CHUẨN HÓA DỮ LIỆU FEVD CHO SƠ ĐỒ SANKEY
 # ------------------------------------------------------------------------------
 def prepare_sankey_data(
     df_fevd: pd.DataFrame,
@@ -48,8 +56,8 @@ def prepare_sankey_data(
     **kwargs,
 ) -> Dict[str, Any]:
     """
-    Chuan hoa ma tran ty le phan ra phuong sai sai so du bao (FEVD) thanh cau truc
-    Nodes va Links cho Plotly go.Sankey.
+    Chuẩn hóa ma trận tỷ lệ phân rã phương sai sai số dự báo (FEVD) thành cấu trúc
+    Nodes và Links cho Plotly go.Sankey.
     """
     if "min_variance_share" in kwargs:
         min_share = kwargs["min_variance_share"]
@@ -61,16 +69,16 @@ def prepare_sankey_data(
 
     sub_fevd = df_fevd[df_fevd["horizon"] == int(horizon)].copy()
     if sub_fevd.empty:
-        # Lay horizon gan nhat neu khong co dung 12
+        # Lấy horizon gần nhất nếu không có đúng 12
         avail_h = df_fevd["horizon"].unique()
         if len(avail_h) > 0:
             closest_h = min(avail_h, key=lambda x: abs(x - horizon))
             sub_fevd = df_fevd[df_fevd["horizon"] == closest_h].copy()
 
-    # Loc cac bien dich duoc quan tam
+    # Lọc các biến đích được quan tâm
     sub_fevd = sub_fevd[sub_fevd["target"].isin(target_vars)]
 
-    # Loc cac dong gop lon hon nguong min_share
+    # Lọc các đóng góp lớn hơn ngưỡng min_share
     sub_fevd = sub_fevd[sub_fevd["variance_share"] >= float(min_share)].copy()
 
     if sub_fevd.empty:
@@ -86,12 +94,12 @@ def prepare_sankey_data(
     sources = sorted(list(sub_fevd["source"].unique()))
     targets = sorted(list(sub_fevd["target"].unique()))
 
-    # Danh sach nut: Nguon (Ben trai) tiep theo la Dich (Ben phai)
-    # Nut dich tach rieng voi nut nguon: mot bien vua la nguon vua la dich (VNINDEX) khong tao vong lap
+    # Danh sách nút: Nguồn (Bên trái) tiếp theo là Đích (Bên phải)
+    # Nút đích tách riêng với nút nguồn: một biến vừa là nguồn vừa là đích (VNINDEX) không tạo vòng lặp
     source_to_idx = {name: i for i, name in enumerate(sources)}
     target_to_idx = {name: len(sources) + i for i, name in enumerate(targets)}
 
-    # Mau sac va Nhan hien thi cho tung nut
+    # Màu sắc và Nhãn hiển thị cho từng nút
     node_labels = [f"<b>{VARIABLE_LABELS.get(n, n)}</b> ({n})" for n in sources]
     node_labels += [f"<b>Biến động {VARIABLE_LABELS.get(n, n)}</b>" for n in targets]
     node_colors = [SANKEY_COLORS.get(n, "#64748B") for n in sources + targets]
@@ -105,15 +113,15 @@ def prepare_sankey_data(
     for _, row in sub_fevd.iterrows():
         src = str(row["source"])
         tgt = str(row["target"])
-        val_pct = float(row["variance_share"]) * 100.0  # Quy doi ra phan tram
+        val_pct = float(row["variance_share"]) * 100.0  # Quy đổi ra phần trăm
 
         link_sources.append(source_to_idx[src])
         link_targets.append(target_to_idx[tgt])
         link_values.append(round(val_pct, 2))
 
-        # Mau dải bang: lay mau nguon va lam trong suot (opacity ~ 0.35)
+        # Màu dải băng: lấy màu nguồn và làm trong suốt (opacity ~ 0.35)
         hex_c = SANKEY_COLORS.get(src, "#64748B")
-        # Chuyen hex sang rgba
+        # Chuyển mã màu hex sang rgba
         try:
             h = hex_c.lstrip("#")
             r, g, b = tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
@@ -141,8 +149,9 @@ def prepare_sankey_data(
 
 
 # ------------------------------------------------------------------------------
-# 2. XAY DUNG PLOTLY SANKEY DIAGRAM
+# 2. XÂY DỰNG PLOTLY SANKEY DIAGRAM
 # ------------------------------------------------------------------------------
+# [P7-SANKEY-FEVD] Biểu đồ Sankey dòng chảy phương sai rủi ro FEVD
 def build_fevd_sankey_chart(
     df_fevd: pd.DataFrame,
     horizon: int = 12,
@@ -151,9 +160,7 @@ def build_fevd_sankey_chart(
     height: int = 540,
     **kwargs,
 ) -> go.Figure:
-    """
-    Dung bieu do Sankey Plotly tuong tac the hien luong lan truyen rui ro FEVD.
-    """
+    """Dựng biểu đồ Sankey Plotly tương tác thể hiện luồng lan truyền rủi ro FEVD."""
     if "min_variance_share" in kwargs:
         min_share = kwargs["min_variance_share"]
     if "threshold" in kwargs:

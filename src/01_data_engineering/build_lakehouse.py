@@ -1,5 +1,13 @@
-# build_lakehouse.py - tao csdl duckdb theo mo hinh star schema va nap du lieu gold
-# Nhom 7 - IT5425
+# ==============================================================================
+# TỆP: src/01_data_engineering/build_lakehouse.py
+# PHÂN HỆ: Phần 1 — Kỹ nghệ Dữ liệu & Kiến trúc Lambda
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Xây dựng Star Schema tầng Gold (financial_macro.duckdb) và View ASOF JOIN.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P1-ASOF-JOIN] Tạo View ASOF LEFT JOIN theo ngày công bố chống Look-ahead Bias
+# ==============================================================================
+# build_lakehouse.py - tạo CSDL DuckDB theo mô hình Star Schema và nạp dữ liệu Gold
+# Nhóm 8 - IT5425
 
 import sys
 from pathlib import Path
@@ -31,6 +39,10 @@ except (ImportError, ValueError):
 
 
 def build_star_schema(con):
+    """
+    Khởi tạo lại toàn bộ các bảng Star Schema trong DuckDB từ tệp DDL schema.sql.
+    Xóa các view và bảng cũ trước khi tạo mới để đảm bảo tính lũy nghiệm khi build lại.
+    """
     schema_file = CURRENT_DIR / "schema.sql"
     if not schema_file.exists():
         raise FileNotFoundError(f"Khong tim thay file schema.sql tai: {schema_file}")
@@ -38,7 +50,7 @@ def build_star_schema(con):
     with open(schema_file, "r", encoding="utf-8") as f:
         ddl_sql = f.read()
 
-    # Xoa bang va view cu neu co de dam bao tinh luy nghiem khi build lai
+    # Xóa bảng và view cũ nếu có để đảm bảo tính lũy nghiệm khi build lại
     views_to_drop = [
         "v_sector_relative_strength",
         "v_market_macro_asof",
@@ -65,6 +77,7 @@ def build_star_schema(con):
 
 
 def populate_dim_indicator(con):
+    """Nạp danh mục 11 chỉ số thị trường và vĩ mô vào bảng chiều dim_indicator."""
     rows = []
     for key, item in INDICATORS.items():
         rows.append((
@@ -87,6 +100,7 @@ def populate_dim_indicator(con):
 
 
 def populate_dim_events(con):
+    """Nạp danh sách các mốc sự kiện kinh tế trọng yếu vào bảng chiều dim_events."""
     rows = []
     for evt in KEY_ECONOMIC_EVENTS:
         rows.append((
@@ -106,6 +120,10 @@ def populate_dim_events(con):
 
 
 def populate_dim_date(con):
+    """
+    Sinh chuỗi lịch đầy đủ theo ngày cho bảng chiều thời gian dim_date.
+    Gắn cờ ngày giao dịch thực tế của sàn Việt Nam (HOSE) và Mỹ (NYSE) từ tầng Silver.
+    """
     vn_file = (SILVER_DIR / "VNINDEX_clean.parquet").as_posix()
     us_file = (SILVER_DIR / "SP500_clean.parquet").as_posix()
 
@@ -153,7 +171,11 @@ def populate_dim_date(con):
 
 
 def populate_fact_timeseries(con):
-    # 1. Nap 6 chuoi thi truong & ty gia tu cac file parquet rieng le
+    """
+    Nạp dữ liệu 6 chuỗi thị trường ngày và 5 chuỗi vĩ mô tháng từ Parquet Silver vào bảng fact_timeseries.
+    Chuẩn hóa cột raw_value, log_value, daily_return, log_return, volume và outlier_flag.
+    """
+    # 1. Nạp 6 chuỗi thị trường & tỷ giá từ các tệp Parquet riêng lẻ
     market_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
     total_market_rows = 0
 
@@ -191,7 +213,7 @@ def populate_fact_timeseries(con):
         total_market_rows += key_count
         print(f"      -> Da nap {key:10}: {key_count} ban ghi vao fact_timeseries")
 
-    # 2. Nap 5 chuoi vi mo tu macro_monthly.parquet
+    # 2. Nạp 5 chuỗi vĩ mô từ macro_monthly.parquet
     macro_path = (SILVER_DIR / "macro_monthly.parquet").as_posix()
     if (SILVER_DIR / "macro_monthly.parquet").exists():
         # CPI
@@ -282,6 +304,7 @@ def populate_fact_timeseries(con):
 
 
 def populate_fact_vn_bluechips(con):
+    """Nạp dữ liệu giao dịch OHLCV và lợi suất của 5 cổ phiếu Bluechips vào bảng fact_vn_bluechips."""
     bc_path = (SILVER_DIR / "vn_bluechips_daily.parquet").as_posix()
     if not (SILVER_DIR / "vn_bluechips_daily.parquet").exists():
         print("   [Canh bao] Khong tim thay vn_bluechips_daily.parquet, bo qua fact_vn_bluechips.")
@@ -304,7 +327,12 @@ def populate_fact_vn_bluechips(con):
     print(f"   [OK] Da nap {count} ban ghi vao fact_vn_bluechips ({len(tickers)} ma: {', '.join(tickers)})")
 
 
+# [P1-ASOF-JOIN] Tạo View ASOF LEFT JOIN theo ngày công bố chống Look-ahead Bias
 def create_useful_views(con):
+    """
+    Tạo hệ thống OLAP View trên tầng Gold phục vụ phân tích và trực quan hóa.
+    Bao gồm View ASOF LEFT JOIN chống Look-ahead Bias, Window Functions kỹ thuật và sức mạnh tương đối Bluechips.
+    """
     daily_file = (SILVER_DIR / "market_daily.parquet").as_posix()
     monthly_file = (SILVER_DIR / "aligned_monthly.parquet").as_posix()
 
@@ -320,7 +348,7 @@ def create_useful_views(con):
         SELECT * FROM read_parquet('{monthly_file}');
         """)
 
-    # View thong ke tong hop
+    # View thống kê tổng hợp
     con.execute("""
     CREATE OR REPLACE VIEW v_indicator_summary AS
     SELECT
@@ -342,7 +370,7 @@ def create_useful_views(con):
     ORDER BY i.category, i.indicator_key;
     """)
 
-    # View ASOF JOIN co cong bu do tre cong bo thuc te
+    # View ASOF JOIN có cộng bù độ trễ công bố thực tế
     con.execute("""
     CREATE OR REPLACE VIEW v_market_macro_asof AS
     WITH market_daily_base AS (
@@ -420,7 +448,7 @@ def create_useful_views(con):
     ORDER BY m.full_date;
     """)
 
-    # View SQL Window Functions pushdown
+    # View đẩy tính toán SQL Window Functions xuống CSDL
     con.execute("""
     CREATE OR REPLACE VIEW v_technical_window_features AS
     SELECT 
@@ -456,7 +484,7 @@ def create_useful_views(con):
     JOIN dim_date d ON f.date_key = d.date_key;
     """)
 
-    # View Relative Strength Bluechips
+    # View sức mạnh tương đối (Relative Strength) nhóm cổ phiếu Bluechips
     con.execute("""
     CREATE OR REPLACE VIEW v_sector_relative_strength AS
 WITH first_dates AS (
@@ -503,6 +531,10 @@ ORDER BY b.ticker, b.date_key;
 
 
 def run_build():
+    """
+    Điều phối toàn bộ quy trình khởi tạo DuckDB Lakehouse tầng Gold (Star Schema).
+    Thực thi lần lượt tạo DDL, nạp các bảng Dim/Fact, tạo OLAP View và in bảng kiểm tra tổng hợp.
+    """
     print("=" * 65)
     print("BAT DAU KHOI TAO DUCKDB LAKEHOUSE - TANG GOLD (STAR SCHEMA)")
     print("=" * 65)
@@ -535,7 +567,7 @@ def run_build():
         print("\n-> Tao cac OLAP View ho tro...")
         create_useful_views(con)
 
-        # In thong ke kiem tra
+        # In thống kê kiểm tra
         print("\n" + "=" * 65)
         print("KIEM TRA DU LIEU TANG GOLD (v_indicator_summary):")
         print("=" * 65)

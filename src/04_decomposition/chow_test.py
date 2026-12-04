@@ -1,11 +1,20 @@
+# ==============================================================================
+# TỆP: src/04_decomposition/chow_test.py
+# PHÂN HỆ: Phần 4 — Phân rã Xu thế, Mùa vụ & Điểm gãy
+# PHỤ TRÁCH: Nguyễn Minh Tuấn (20232356) | Nhóm 8 — IT5425
+# VAI TRÒ: Kiểm định điểm gãy cấu trúc Chow Test AR(1) tại các cú sốc lịch sử.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P4-CHOW-TEST] Kiểm định điểm gãy cấu trúc Chow Test AR(1) tại 3 sự kiện
+# ==============================================================================
 import numpy as np
 import pandas as pd
 import scipy._lib._util
 from scipy.stats import f
 
-# Compatibility fix for SciPy >= 1.15 where _lazywhere was relocated
+# Bản vá tương thích cho SciPy >= 1.15 khi hàm _lazywhere bị di dời vị trí
 if not hasattr(scipy._lib._util, "_lazywhere"):
     def _lazywhere(cond, arrays, f, fillvalue=None, f2=None):
+        """Đánh giá có điều kiện các mảng NumPy để tương thích ngược với SciPy cũ."""
         arrays = np.broadcast_arrays(*arrays)
         cond = np.broadcast_to(cond, arrays[0].shape)
         out = np.empty(arrays[0].shape, dtype=float)
@@ -21,12 +30,17 @@ from statsmodels.regression.linear_model import OLS
 from statsmodels.tools.tools import add_constant
 
 
+# [P4-CHOW-TEST] Kiểm định điểm gãy cấu trúc Chow Test AR(1) tại 3 sự kiện
 def chow_test(
     df: pd.DataFrame,
     break_date,
     target_col: str = "raw_value",
     min_segment: int = 30,
 ) -> dict[str, float | int | bool] | None:
+    """Thực hiện kiểm định Chow Test AR(1) nhằm phát hiện điểm gãy cấu trúc tại ngày break_date.
+
+    Trả về thống kê F, p-value, bậc tự do và cờ ý nghĩa thống kê ở mức 5% và 1%, hoặc None nếu không đủ mẫu.
+    """
     required = {"date_key", target_col}
     missing_columns = required - set(df.columns)
     if missing_columns:

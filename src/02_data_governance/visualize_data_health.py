@@ -1,21 +1,27 @@
-# visualize_data_health.py - Module truc quan hoa suc khoe du lieu (Data Health Visualization)
-# Nhom 7 (Nhom 8 cu) - IT5425 | Nguyen Thanh Long (20235142)
+# ==============================================================================
+# TỆP: src/02_data_governance/visualize_data_health.py
+# PHÂN HỆ: Phần 2 — Quản trị Chất lượng Dữ liệu
+# PHỤ TRÁCH: Nguyễn Thành Long (20235142) | Nhóm 8 — IT5425
+# VAI TRÒ: Trực quan hóa bản đồ dữ liệu thiếu, kết quả Pandera và ngoại lai Hampel.
+# ==============================================================================
+# visualize_data_health.py - Module trực quan hóa sức khỏe dữ liệu (Data Health Visualization)
+# Nhóm 8 - IT5425 | Nguyễn Thành Long (20235142)
 #
-# LY DO KY THUAT & Y NGHIA KHOA HOC CUA BO BIEU DO:
-# 1. Bieu do 1 - Missing Data Heatmap:
-#    - Chung minh truc quan su lech pha lich giao dich giua HOSE (Viet Nam), NYSE (My) va Thi truong Ngoai hoi (USD/VND).
-#    - Chung minh giai phap Forward-fill da lap day 100% o trong ma khong gay hien tuong ro ri du lieu tuong lai,
-#      dua ty le Null ve 0.00% tren ca 6 chuoi thi truong.
-# 2. Bieu do 2 - Yearly Return Distribution (Violin & Boxplot):
-#    - Kiem chung tinh chat phi chuan (Non-Gaussian), duoi day (Fat-tailed) va do lech (Skewness)
-#      cua loi suat VN-Index va S&P 500.
-#    - Chi ro hien tuong bien dong cuc dai (volatility clustering) vao cac nam khung hoang nhu
-#      2020 (Covid-19) va 2022 (Fed that chat tien te va xung dot Nga - Ukraine).
-# 3. Bieu do 3 - Rolling Hampel Ribbon Plot:
-#    - Ve chuoi gia tri cung dai bien dong tin cay dong [\tilde{x}_t - 3*MAD_t, \tilde{x}_t + 3*MAD_t].
-#    - Minh chung thuyet phuc rang cac diem dot bien (nhu gia Dau WTI am ngay 20/04/2020 sau khi cat san +0.01 USD)
-#      la cac cu soc kinh te that su (Economic Shocks) chu khong phai loi du lieu,
-#      qua do khong xoa bo ma gan co de phuc vu kiem dinh Chow test (Phan 4) va mo hinh VAR (Phan 5).
+# LÝ DO KỸ THUẬT & Ý NGHĨA KHOA HỌC CỦA BỘ BIỂU ĐỒ:
+# 1. Biểu đồ 1 - Missing Data Heatmap:
+#    - Chứng minh trực quan sự lệch pha lịch giao dịch giữa HOSE (Việt Nam), NYSE (Mỹ) và Thị trường Ngoại hối (USD/VND).
+#    - Chứng minh giải pháp forward-fill đã lấp đầy 100% ô trống mà không gây hiện tượng rò rỉ dữ liệu tương lai,
+#      đưa tỷ lệ Null về 0.00% trên cả 6 chuỗi thị trường.
+# 2. Biểu đồ 2 - Yearly Return Distribution (Violin & Boxplot):
+#    - Kiểm chứng tính chất phi chuẩn (Non-Gaussian), đuôi dày (Fat-tailed) và độ lệch (Skewness)
+#      của lợi suất VN-Index và S&P 500.
+#    - Chỉ rõ hiện tượng biến động cực đại (volatility clustering) vào các năm khủng hoảng như
+#      2020 (Covid-19) và 2022 (Fed thắt chặt tiền tệ và xung đột Nga - Ukraine).
+# 3. Biểu đồ 3 - Rolling Hampel Ribbon Plot:
+#    - Vẽ chuỗi giá trị cùng dải biến động tin cậy động [\tilde{x}_t - 3*MAD_t, \tilde{x}_t + 3*MAD_t].
+#    - Minh chứng thuyết phục rằng các điểm đột biến (như giá Dầu WTI âm ngày 20/04/2020 sau khi cắt sàn +0.01 USD)
+#      là các cú sốc kinh tế thực sự (Economic Shocks) chứ không phải lỗi dữ liệu,
+#      qua đó không xóa bỏ mà gắn cờ để phục vụ kiểm định Chow Test (Phần 4) và mô hình VAR (Phần 5).
 
 import os
 import sys
@@ -28,7 +34,7 @@ import numpy as np
 import pandas as pd
 import seaborn as sns
 
-# Thiet lap duong dan import
+# Thiết lập đường dẫn import
 CURRENT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = CURRENT_DIR.parents[1]
 SILVER_DIR = PROJECT_ROOT / "data" / "02_silver"
@@ -36,7 +42,7 @@ DELIVERABLES_DIR = PROJECT_ROOT / "deliverables"
 OUTPUT_DIR = DELIVERABLES_DIR / "figures" / "02_data_governance"
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-# Bo sung duong dan de import module outlier_detector an toan
+# Bổ sung đường dẫn để import module outlier_detector an toàn
 if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
 
@@ -45,7 +51,7 @@ try:
 except ImportError:
     from .outlier_detector import rolling_hampel_filter  # type: ignore
 
-# Thiet lap phong cach do hoa chuan hoc thuat
+# Thiết lập phong cách đồ họa chuẩn học thuật
 plt.style.use("seaborn-v0_8-whitegrid")
 plt.rcParams["font.family"] = "sans-serif"
 plt.rcParams["axes.edgecolor"] = "#333333"
@@ -54,12 +60,12 @@ plt.rcParams["axes.linewidth"] = 0.8
 
 def plot_missing_data_matrix(silver_dir: Path = SILVER_DIR, output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Bieu do 1: Ma tran du lieu khuyet thieu truoc va sau khi dong bo lich bang Forward-fill (6 chuoi).
+    Biểu đồ 1: Ma trận dữ liệu khuyết thiếu trước và sau khi đồng bộ lịch bằng forward-fill (6 chuỗi).
     """
     symbols = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
     all_b_days = pd.date_range("2015-01-01", "2024-12-31", freq="B")
 
-    # 1. Trich xuat ma tran khuyet thieu ban dau (truoc forward-fill)
+    # 1. Trích xuất ma trận khuyết thiếu ban đầu (trước forward-fill)
     df_raw = pd.DataFrame({"date": all_b_days})
     for s in symbols:
         file_path = silver_dir / f"{s}_clean.parquet"
@@ -70,7 +76,7 @@ def plot_missing_data_matrix(silver_dir: Path = SILVER_DIR, output_dir: Path = O
 
     df_before = df_raw.set_index("date")[symbols].isnull().astype(int)
 
-    # 2. Doc truc tiep tu market_daily.parquet de xac thuc ket qua pipeline
+    # 2. Đọc trực tiếp từ market_daily.parquet để xác thực kết quả pipeline
     market_daily_file = silver_dir / "market_daily.parquet"
     if market_daily_file.exists():
         df_market = pd.read_parquet(market_daily_file)
@@ -82,7 +88,7 @@ def plot_missing_data_matrix(silver_dir: Path = SILVER_DIR, output_dir: Path = O
 
     fig, axes = plt.subplots(1, 2, figsize=(15, 5.0), dpi=300)
 
-    # Subplot 1: Truoc dong bo
+    # Subplot 1: Trước đồng bộ
     axes[0].imshow(df_before.T, aspect="auto", cmap="Blues_r", interpolation="nearest")
     axes[0].set_yticks(range(len(symbols)))
     axes[0].set_yticklabels(symbols, fontsize=10, fontweight="bold")
@@ -92,7 +98,7 @@ def plot_missing_data_matrix(silver_dir: Path = SILVER_DIR, output_dir: Path = O
     )
     axes[0].set_xlabel("Business Day Index (2015 - 2024)", fontsize=10)
 
-    # Subplot 2: Sau dong bo
+    # Subplot 2: Sau đồng bộ
     axes[1].imshow(df_after.T, aspect="auto", cmap="Blues_r", interpolation="nearest")
     axes[1].set_yticks(range(len(symbols)))
     axes[1].set_yticklabels(symbols, fontsize=10, fontweight="bold")
@@ -114,8 +120,8 @@ def plot_missing_data_matrix(silver_dir: Path = SILVER_DIR, output_dir: Path = O
 
 def plot_yearly_return_distribution(silver_dir: Path = SILVER_DIR, output_dir: Path = OUTPUT_DIR) -> Path:
     """
-    Bieu do 2: Phan phoi bien thien ty suat loi nhuan (log_return) theo tung nam (2015 - 2024).
-    Minh hoa ro duoi day (Fat-tailed) va do lech (Skewness) cua VN-Index va S&P 500.
+    Biểu đồ 2: Phân phối biến thiên tỷ suất lợi nhuận (log_return) theo từng năm (2015 - 2024).
+    Minh họa rõ đuôi dày (Fat-tailed) và độ lệch (Skewness) của VN-Index và S&P 500.
     """
     market_daily_file = silver_dir / "market_daily.parquet"
     if not market_daily_file.exists():
@@ -124,7 +130,7 @@ def plot_yearly_return_distribution(silver_dir: Path = SILVER_DIR, output_dir: P
     df = pd.read_parquet(market_daily_file)
     df["year"] = df["date"].dt.year
 
-    # Chuyen doi sang dang long-form phuc vu ve Violin plot
+    # Chuyển đổi sang dạng long-form phục vụ vẽ biểu đồ Violin
     df_long = df[["year", "VNINDEX_log_return", "SP500_log_return"]].melt(
         id_vars=["year"],
         value_vars=["VNINDEX_log_return", "SP500_log_return"],
@@ -176,10 +182,10 @@ def plot_hampel_bounds(
     symbol: str = "OIL_WTI",
     output_dir: Path = OUTPUT_DIR
 ) -> Path:
-    """
-    Bieu do 3: Dai bang truot ngoai lai Rolling Hampel Filter (Ribbon Plot).
-    Ve chuoi thoi gian cung dai tin cay dong [\tilde{x}_t - 3*MAD_t, \tilde{x}_t + 3*MAD_t]
-    va danh dau cac cu soc kinh te (Outliers / Shocks) bang cham do.
+    r"""
+    Biểu đồ 3: Dải băng trượt ngoại lai Rolling Hampel Filter (Ribbon Plot).
+    Vẽ chuỗi thời gian cùng dải tin cậy động [\tilde{x}_t - 3*MAD_t, \tilde{x}_t + 3*MAD_t]
+    và đánh dấu các cú sốc kinh tế (Outliers / Shocks) bằng chấm đỏ.
     """
     df = pd.read_parquet(parquet_path)
     clean_series = df[column].dropna()
@@ -188,13 +194,13 @@ def plot_hampel_bounds(
 
     fig, ax = plt.subplots(figsize=(14, 4.8), dpi=300)
 
-    # 1. Ve duong gia tri thuc te
+    # 1. Vẽ đường giá trị thực tế
     ax.plot(res["date"], res["value"], color="#102C57", lw=0.9, alpha=0.85, label=f"{symbol} {column}")
 
-    # 2. Ve duong Trung vi truot
+    # 2. Vẽ đường Trung vị trượt
     ax.plot(res["date"], res["median"], color="#28508C", lw=1.2, ls="--", label="Rolling Median (30d)")
 
-    # 3. Ve dai tin cay dong +- 3 MAD
+    # 3. Vẽ dải tin cậy động +- 3 MAD
     ax.fill_between(
         res["date"],
         res["lower_bound"],
@@ -204,7 +210,7 @@ def plot_hampel_bounds(
         label="Hampel +- 3 MAD Dynamic Bounds"
     )
 
-    # 4. Danh dau cac diem ngoai lai / cu soc
+    # 4. Đánh dấu các điểm ngoại lai / cú sốc
     outliers = res[res["is_outlier"]]
     ax.scatter(
         outliers["date"],
@@ -217,7 +223,7 @@ def plot_hampel_bounds(
         label=f"Outliers / Shocks ({len(outliers)} points)"
     )
 
-    # 5. Chu thich dac biet cho cu soc lich su cua WTI ngay 2020-04-20
+    # 5. Chú thích đặc biệt cho cú sốc lịch sử của WTI ngày 2020-04-20
     if symbol == "OIL_WTI":
         wti_shock = outliers[outliers["date"] == pd.Timestamp("2020-04-20")]
         if not wti_shock.empty:
@@ -253,20 +259,20 @@ def plot_hampel_bounds(
 
 def generate_all_health_figures():
     """
-    Sinh day du bo bieu do suc khoe du lieu theo yeu cau cua BTL IT5425.
+    Sinh đầy đủ bộ biểu đồ sức khỏe dữ liệu theo yêu cầu của BTL IT5425.
     """
     print("\n" + "=" * 70)
     print("      KHOI TAO BO TRUC QUAN HOA SUC KHOE DU LIEU (DATA HEALTH VISUALIZATION)")
     print("      Thanh vien thuc hien: Nguyen Thanh Long (20235142)")
     print("=" * 70)
 
-    # 1. Bieu do Ma tran khuyet thieu (6 chuoi)
+    # 1. Biểu đồ Ma trận khuyết thiếu (6 chuỗi)
     plot_missing_data_matrix(SILVER_DIR, OUTPUT_DIR)
 
-    # 2. Bieu do Phan phoi ty suat loi nhuan theo nam
+    # 2. Biểu đồ Phân phối tỷ suất lợi nhuận theo năm
     plot_yearly_return_distribution(SILVER_DIR, OUTPUT_DIR)
 
-    # 3. Bieu do Dai bang truot Hampel cho cac tai san trong tam
+    # 3. Biểu đồ Dải băng trượt Hampel cho các tài sản trọng tâm
     for sym in ["OIL_WTI", "VNINDEX", "SP500", "USDVND"]:
         f_path = SILVER_DIR / f"{sym}_clean.parquet"
         if f_path.exists():

@@ -1,5 +1,13 @@
-# quality_check.py - Script kiem tra chat luong du lieu tu dong bang Pandera
-# Nhom 7 (Nhom 8 cu) - IT5425 | Nguyen Thanh Long (20235142)
+# ==============================================================================
+# TỆP: src/02_data_governance/quality_check.py
+# PHÂN HỆ: Phần 2 — Quản trị Chất lượng Dữ liệu
+# PHỤ TRÁCH: Nguyễn Thành Long (20235142) | Nhóm 8 — IT5425
+# VAI TRÒ: Kiểm toán chất lượng dữ liệu Silver/Gold theo khung DAMA-DMBOK và xuất báo cáo Data Health.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P2-HEALTH-CERT] Chạy kiểm toán DAMA-DMBOK & xuất Data Health Certificate
+# ==============================================================================
+# quality_check.py - Script kiểm tra chất lượng dữ liệu tự động bằng Pandera
+# Nhóm 8 - IT5425 | Nguyễn Thành Long (20235142)
 
 import os
 os.environ["DISABLE_PANDERA_IMPORT_WARNING"] = "True"
@@ -11,7 +19,7 @@ import pandas as pd
 import duckdb
 import pandera as pa
 
-# 1. Thiet lap sys.path cho module 01 va 02
+# 1. Thiết lập sys.path cho module 01 và 02
 CURRENT_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = CURRENT_DIR.parents[1]
 DE_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
@@ -20,7 +28,7 @@ for d in [CURRENT_DIR, DE_DIR, PROJECT_ROOT]:
     if str(d) not in sys.path:
         sys.path.insert(0, str(d))
 
-# 2. Nap module an toan tranh canh bao Pylance/IDE
+# 2. Nạp module an toàn tránh cảnh báo Pylance/IDE
 try:
     from schemas import (  # type: ignore
         MarketSeriesCleanSchema,
@@ -31,6 +39,7 @@ try:
     )
 except (ImportError, ValueError):
     def _load_mod(name, path):
+        """Nạp động một module Python từ đường dẫn tệp cục bộ khi import trực tiếp thất bại."""
         spec = importlib.util.spec_from_file_location(name, str(path))
         mod = importlib.util.module_from_spec(spec)
         sys.modules[name] = mod
@@ -52,14 +61,16 @@ except (ImportError, ValueError):
 
 
 class DataQualityAuditor:
-    """Kiem toan chat luong du lieu Silver va Gold bang Pandera Schema Contracts (11 doi tuong dich)."""
+    """Kiểm toán chất lượng dữ liệu Silver và Gold bằng Pandera Schema Contracts (11 đối tượng đích)."""
 
     def __init__(self):
+        """Khởi tạo bộ kiểm toán chất lượng dữ liệu với đường dẫn Silver và DuckDB Gold."""
         self.silver_dir = SILVER_DIR
         self.duckdb_path = DUCKDB_DATABASE_PATH
         self.results = []
 
     def log_result(self, target_name, total_rows, null_rate, status, message):
+        """Ghi nhận kết quả kiểm định của một đối tượng dữ liệu vào danh sách tổng hợp."""
         self.results.append({
             "Target": target_name,
             "Rows": total_rows,
@@ -69,7 +80,7 @@ class DataQualityAuditor:
         })
 
     def validate_market_individual(self):
-        """Kiem tra 6 chuoi tai chinh rieng le tai data/02_silver/{key}_clean.parquet."""
+        """Kiểm tra 6 chuỗi tài chính riêng lẻ tại data/02_silver/{key}_clean.parquet."""
         market_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
         print("\n" + "=" * 70)
         print("[1/5] KIEM TRA 6 CHUOI TAI CHINH RIENG LE (SILVER LAYER)")
@@ -99,7 +110,7 @@ class DataQualityAuditor:
                 print(f" [FAIL] {key:10}: {err_msg}")
 
     def validate_aligned_daily(self):
-        """Kiem tra market_daily.parquet da dong bo lich giao dich bang forward-fill."""
+        """Kiểm tra market_daily.parquet đã đồng bộ lịch giao dịch bằng forward-fill."""
         print("\n" + "=" * 70)
         print("[2/5] KIEM TRA TEP DONG BO LICH GIAO DICH (market_daily.parquet)")
         print("=" * 70)
@@ -126,7 +137,7 @@ class DataQualityAuditor:
             print(f" [FAIL] market_daily.parquet: {err}")
 
     def validate_macro_monthly(self):
-        """Kiem tra macro_monthly.parquet (FRED + GSO / IMF / SBV)."""
+        """Kiểm tra macro_monthly.parquet (FRED + GSO / IMF / SBV)."""
         print("\n" + "=" * 70)
         print("[3/5] KIEM TRA DU LIEU VI MO HANG THANG (macro_monthly.parquet)")
         print("=" * 70)
@@ -154,7 +165,7 @@ class DataQualityAuditor:
             print(f" [FAIL] macro_monthly.parquet: {err}")
 
     def validate_bluechips_daily(self):
-        """Kiem tra vn_bluechips_daily.parquet (5 co phieu tru cot nganh)."""
+        """Kiểm tra vn_bluechips_daily.parquet (5 cổ phiếu trụ cột ngành)."""
         print("\n" + "=" * 70)
         print("[4/5] KIEM TRA DU LIEU CO PHIEU BLUECHIPS (vn_bluechips_daily.parquet)")
         print("=" * 70)
@@ -180,7 +191,7 @@ class DataQualityAuditor:
             print(f" [FAIL] vn_bluechips_daily.parquet: {err}")
 
     def validate_gold_lakehouse(self):
-        """Kiem tra toan ven bang Fact tren CSDL DuckDB Gold (fact_timeseries & fact_vn_bluechips)."""
+        """Kiểm tra toàn vẹn bảng Fact trên CSDL DuckDB Gold (fact_timeseries & fact_vn_bluechips)."""
         print("\n" + "=" * 70)
         print("[5/5] KIEM TRA DU LIEU HO DUCKDB GOLD (fact_timeseries & fact_vn_bluechips)")
         print("=" * 70)
@@ -192,7 +203,7 @@ class DataQualityAuditor:
 
         conn = duckdb.connect(str(self.duckdb_path), read_only=True)
         try:
-            # 1. Kiem tra fact_timeseries
+            # 1. Kiểm tra bảng fact_timeseries
             df_fact = conn.execute("SELECT * FROM fact_timeseries;").fetchdf()
             null_count = df_fact["raw_value"].isnull().sum()
             null_rate = null_count / len(df_fact) if len(df_fact) > 0 else 1.0
@@ -203,7 +214,7 @@ class DataQualityAuditor:
             self.log_result("fact_timeseries (DuckDB)", len(df_fact), null_rate, "PASSED", msg_fact)
             print(f" [PASS] fact_timeseries: {len(df_fact):5d} ban ghi | 100% dat tieu chuan Star Schema ({len(indicators)} chi so)")
 
-            # 2. Kiem tra fact_vn_bluechips
+            # 2. Kiểm tra bảng fact_vn_bluechips
             df_bc = conn.execute("SELECT * FROM fact_vn_bluechips;").fetchdf()
             null_bc = df_bc["close"].isnull().sum()
             null_rate_bc = null_bc / len(df_bc) if len(df_bc) > 0 else 1.0
@@ -224,7 +235,7 @@ class DataQualityAuditor:
             conn.close()
 
     def print_summary_report(self):
-        """In bang tong hop kiem toan va xuat artifact reports/data_health_report.json."""
+        """In bảng tổng hợp kiểm toán và xuất Biên bản nghiệm thu chất lượng dữ liệu (JSON & Markdown)."""
         import json
         from datetime import datetime
 
@@ -240,7 +251,7 @@ class DataQualityAuditor:
         passed_count = sum(1 for r in self.results if r["Pandera Status"] == "PASSED")
         overall_status = "VALIDATED" if failed_count == 0 else "FAILED"
 
-        # Xuat Bien ban nghiem thu chat luong du lieu (JSON & Markdown)
+        # Xuất Biên bản nghiệm thu chất lượng dữ liệu (JSON & Markdown)
         deliverables_dir = PROJECT_ROOT / "deliverables"
         docs_p02_dir = deliverables_dir / "docs" / "02_p02"
         docs_p02_dir.mkdir(parents=True, exist_ok=True)
@@ -274,7 +285,7 @@ class DataQualityAuditor:
         with open(report_json_path, "w", encoding="utf-8") as f:
             json.dump(certificate, f, indent=4, ensure_ascii=False)
 
-        # Tao bien ban dang Markdown gon gang, truc quan
+        # Tạo biên bản dạng Markdown gọn gàng, trực quan
         md_lines = [
             "# Biên Bản Nghiệm Thu Chất Lượng Dữ Liệu (Data Health Certificate)\n",
             f"- **Người thực hiện:** Nguyễn Thành Long — MSSV: 20235142",
@@ -318,7 +329,12 @@ class DataQualityAuditor:
             print(f"\n>>> CANH BAO: Co {failed_count} tap du lieu khong dat chuan! Vui long kiem tra lai.\n")
 
 
+# [P2-HEALTH-CERT] Chạy kiểm toán DAMA-DMBOK & xuất Data Health Certificate
 def run_audit():
+    """
+    Khởi chạy toàn bộ quy trình kiểm toán chất lượng dữ liệu tầng Silver và Gold bằng Pandera.
+    Tổng hợp kết quả kiểm định và xuất báo cáo Data Health Certificate.
+    """
     auditor = DataQualityAuditor()
     auditor.validate_market_individual()
     auditor.validate_aligned_daily()

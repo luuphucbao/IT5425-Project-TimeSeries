@@ -1,5 +1,13 @@
-# schemas.py - Bo quy tac kiem dinh hop dong du lieu bang Pandera
-# Nhom 7 (Nhom 8 cu) - IT5425 | Nguyen Thanh Long (20235142)
+# ==============================================================================
+# TỆP: src/02_data_governance/schemas.py
+# PHÂN HỆ: Phần 2 — Quản trị Chất lượng Dữ liệu
+# PHỤ TRÁCH: Nguyễn Thành Long (20235142) | Nhóm 8 — IT5425
+# VAI TRÒ: Định nghĩa 7 hợp đồng kiểu dữ liệu Pandera (24+ quy tắc, strict=True).
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P2-PANDERA-SCHEMA] Hợp đồng kiểm toán Pandera (24+ quy tắc, strict=True)
+# ==============================================================================
+# schemas.py - Bộ quy tắc kiểm định hợp đồng dữ liệu bằng Pandera
+# Nhóm 8 - IT5425 | Nguyễn Thành Long (20235142)
 
 import os
 os.environ["DISABLE_PANDERA_IMPORT_WARNING"] = "True"
@@ -11,7 +19,7 @@ from pandera import Column, Check, DataFrameSchema
 
 
 # ------------------------------------------------------------------------------
-# Danh muc hang so quy chuan toan he thong (11 chi so + 5 co phieu Bluechips)
+# Danh mục hằng số quy chuẩn toàn hệ thống (11 chỉ số + 5 cổ phiếu Bluechips)
 # ------------------------------------------------------------------------------
 VALID_INDICATORS_11: List[str] = [
     "VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND",
@@ -26,7 +34,7 @@ VALID_SECTORS_5: List[str] = [
 
 
 # ------------------------------------------------------------------------------
-# 1. Chuoi tai chinh rieng le (VNINDEX, SP500, OIL_WTI, US10Y, DXY, USDVND)
+# 1. Chuỗi tài chính riêng lẻ (VNINDEX, SP500, OIL_WTI, US10Y, DXY, USDVND)
 # ------------------------------------------------------------------------------
 MarketSeriesCleanSchema = DataFrameSchema(
     columns={
@@ -51,7 +59,7 @@ MarketSeriesCleanSchema = DataFrameSchema(
             pa.Float64,
             nullable=True,
             checks=[
-                # Cho phep bien do ky thuat [-8.0, 8.0] cho phien cat san WTI +0.01 USD (2020-04-20) va hoi phuc (2020-04-21)
+                # Cho phép biên độ kỹ thuật [-8.0, 8.0] cho phiên cắt sàn WTI +0.01 USD (2020-04-20) và hồi phục (2020-04-21)
                 Check.in_range(-8.0, 8.0, include_min=True, include_max=True,
                               error="Loi suat vuot nguong ky thuat [-800%, 800%] (Rule 8)"),
                 Check(lambda s: ~s.isin([float("inf"), float("-inf")]),
@@ -77,13 +85,13 @@ MarketSeriesCleanSchema = DataFrameSchema(
 
 
 # ------------------------------------------------------------------------------
-# 2. Chuoi thi truong da dong bo lich giao dich (market_daily.parquet)
+# 2. Chuỗi thị trường đã đồng bộ lịch giao dịch (market_daily.parquet)
 # ------------------------------------------------------------------------------
 AlignedMarketDailySchema = DataFrameSchema(
     columns={
         "date": Column(pa.DateTime, nullable=False),
 
-        # Rule 16: Null Rate = 0% tren cac cot gia sau forward-fill
+        # Rule 16: Tỷ lệ Null = 0% trên các cột giá sau forward-fill
         "VNINDEX_close": Column(pa.Float64, nullable=False, checks=[Check.greater_than(0)]),
         "SP500_close": Column(pa.Float64, nullable=False, checks=[Check.greater_than(0)]),
         "OIL_WTI_close": Column(pa.Float64, nullable=False, checks=[Check.greater_than(0)]),
@@ -103,12 +111,12 @@ AlignedMarketDailySchema = DataFrameSchema(
         "DXY_log_return": Column(pa.Float64, nullable=False, checks=[Check.in_range(-0.15, 0.15)]),
         "USDVND_log_return": Column(pa.Float64, nullable=False, checks=[Check.in_range(-0.15, 0.15)]),
 
-        # Co lich giao dich thuc te (phuc vu loai bo cac phien nghi Tet Nguyen Dan/Le khi chay VAR)
+        # Cờ lịch giao dịch thực tế (phục vụ loại bỏ các phiên nghỉ Tết Nguyên Đán/Lễ khi chạy VAR)
         "is_trading_day_vn": Column(pa.Bool, nullable=False),
         "is_trading_day_us": Column(pa.Bool, nullable=False)
     },
     checks=[
-        # Rule 15: Gap giua 2 ngay giao dich lien tiep <= 10 ngay
+        # Rule 15: Khoảng cách giữa 2 ngày giao dịch liên tiếp <= 10 ngày
         Check(lambda df: (df["date"].diff().dt.days.dropna() <= 10).all(),
               error="Lo hong thoi gian > 10 ngay (Rule 15)")
     ],
@@ -118,7 +126,7 @@ AlignedMarketDailySchema = DataFrameSchema(
 
 
 # ------------------------------------------------------------------------------
-# 3. Chuoi du lieu vi mo hang thang (macro_monthly.parquet)
+# 3. Chuỗi dữ liệu vĩ mô hằng tháng (macro_monthly.parquet)
 # ------------------------------------------------------------------------------
 MacroMonthlySchema = DataFrameSchema(
     columns={
@@ -129,7 +137,7 @@ MacroMonthlySchema = DataFrameSchema(
         "vn_cpi": Column(pa.Float64, nullable=False, checks=[Check.in_range(50.0, 300.0)]),
         "vn_rate": Column(pa.Float64, nullable=False, checks=[Check.in_range(0.0, 25.0)]),
 
-        # Bien phai sinh (12 thang dau mang gia tri NaN do tinh do tre)
+        # Biến phái sinh (12 tháng đầu mang giá trị NaN do tính độ trễ)
         "cpi_yoy": Column(pa.Float64, nullable=True, checks=[Check.in_range(-10.0, 30.0)]),
         "cpi_mom": Column(pa.Float64, nullable=True, checks=[Check.in_range(-10.0, 10.0)]),
         "indpro_yoy": Column(pa.Float64, nullable=True, checks=[Check.in_range(-30.0, 30.0)]),
@@ -144,7 +152,7 @@ MacroMonthlySchema = DataFrameSchema(
 
 
 # ------------------------------------------------------------------------------
-# 4. Bang Fact Lakehouse DuckDB (fact_timeseries)
+# 4. Bảng Fact Lakehouse DuckDB (fact_timeseries)
 # ------------------------------------------------------------------------------
 FactTimeseriesSchema = DataFrameSchema(
     columns={
@@ -169,7 +177,7 @@ FactTimeseriesSchema = DataFrameSchema(
 
 
 # ------------------------------------------------------------------------------
-# 5. Bang Fact Bluechips (fact_vn_bluechips / vn_bluechips_daily.parquet)
+# 5. Bảng Fact Bluechips (fact_vn_bluechips / vn_bluechips_daily.parquet)
 # ------------------------------------------------------------------------------
 BluechipsSilverSchema = DataFrameSchema(
     columns={
@@ -214,10 +222,12 @@ BluechipsGoldSchema = DataFrameSchema(
 )
 
 
+# [P2-PANDERA-SCHEMA] Hợp đồng kiểm toán Pandera (24+ quy tắc, strict=True)
 class _BluechipsSchemaDispatcher(DataFrameSchema):
-    """Schema da hinh tu dong kiem tra strict=True cho ca Silver (date) va Gold (date_key)."""
+    """Schema đa hình tự động kiểm tra strict=True cho cả Silver (date) và Gold (date_key)."""
 
     def validate(self, check_obj, *args, **kwargs):
+        """Điều phối kiểm định DataFrame Bluechips theo schema tầng Silver hoặc tầng Gold."""
         if hasattr(check_obj, "columns"):
             if "date_key" in check_obj.columns:
                 return BluechipsGoldSchema.validate(check_obj, *args, **kwargs)
@@ -235,7 +245,7 @@ BluechipsSchema = _BluechipsSchemaDispatcher(
 
 
 # ------------------------------------------------------------------------------
-# 6. Bang Fact Decomposition Lakehouse DuckDB (fact_decomposition) - Phan 4
+# 6. Bảng Fact Decomposition Lakehouse DuckDB (fact_decomposition) - Phần 4
 # ------------------------------------------------------------------------------
 DecompositionSchema = DataFrameSchema(
     columns={
@@ -266,7 +276,7 @@ DecompositionSchema = DataFrameSchema(
 
 
 # ------------------------------------------------------------------------------
-# 7. Bang Fact Chow Test Lakehouse DuckDB (fact_chow_test) - Phan 4
+# 7. Bảng Fact Chow Test Lakehouse DuckDB (fact_chow_test) - Phần 4
 # ------------------------------------------------------------------------------
 ChowTestSchema = DataFrameSchema(
     columns={
@@ -291,3 +301,76 @@ ChowTestSchema = DataFrameSchema(
     strict=True,
     coerce=True
 )
+
+
+# ------------------------------------------------------------------------------
+# 8. Cổng Kiểm Toán Đường Nhanh Pandera cho Speed Layer (2025–2026)
+# ------------------------------------------------------------------------------
+SpeedIndicatorDeltaSchema = DataFrameSchema(
+    columns={
+        "date": Column(pa.DateTime, nullable=False, coerce=True),
+        "close": Column(pa.Float64, nullable=False, checks=[Check.greater_than(0)], coerce=True),
+        "volume": Column(
+            pa.Float64,
+            nullable=True,
+            required=False,
+            checks=[Check.greater_than_or_equal_to(0)],
+            coerce=True,
+        ),
+    },
+    strict=False,
+    coerce=True,
+)
+
+SpeedBluechipDeltaSchema = DataFrameSchema(
+    columns={
+        "date": Column(pa.DateTime, nullable=False, coerce=True),
+        "close": Column(pa.Float64, nullable=False, checks=[Check.greater_than(0)], coerce=True),
+        "open": Column(pa.Float64, nullable=True, required=False, checks=[Check.greater_than(0)], coerce=True),
+        "high": Column(pa.Float64, nullable=True, required=False, checks=[Check.greater_than(0)], coerce=True),
+        "low": Column(pa.Float64, nullable=True, required=False, checks=[Check.greater_than(0)], coerce=True),
+        "volume": Column(
+            pa.Float64,
+            nullable=True,
+            required=False,
+            checks=[Check.greater_than_or_equal_to(0)],
+            coerce=True,
+        ),
+    },
+    checks=[
+        Check(
+            lambda df: True if not {"high", "low"}.issubset(df.columns) else bool((df["high"].fillna(df["low"]) >= df["low"].fillna(df["high"])).all()),
+            error="Vi phạm quy tắc OHLC: high < low trên lô delta Speed Layer",
+        )
+    ],
+    strict=False,
+    coerce=True,
+)
+
+
+# [P2-SPEED-GATE] Cổng kiểm toán Pandera đường nhanh cho lô delta Speed Layer (2025–2026)
+def validate_speed_delta(df_delta, kind: str = "indicator"):
+    """
+    Kiểm toán lô dữ liệu vi sai Speed Layer bằng Pandera trước khi ghi vào financial_macro_live.duckdb.
+    - Đầu vào: DataFrame delta (kind='indicator' hoặc 'bluechip').
+    - Xử lý: Kiểm tra không Null, giá > 0, volume >= 0, high >= low; tự động tách cách ly (Quarantine) bản ghi lỗi.
+    - Đầu ra: Tuple (df_clean, quarantined_count).
+    """
+    if df_delta is None or len(df_delta) == 0:
+        return df_delta, 0
+
+    schema = SpeedBluechipDeltaSchema if kind == "bluechip" else SpeedIndicatorDeltaSchema
+    df_work = df_delta.reset_index(drop=True).copy()
+    try:
+        validated = schema.validate(df_work, lazy=True)
+        return validated, 0
+    except pa.errors.SchemaErrors as err:
+        bad_idx = set()
+        if hasattr(err, "failure_cases") and err.failure_cases is not None and "index" in err.failure_cases.columns:
+            for idx_val in err.failure_cases["index"].dropna().tolist():
+                if isinstance(idx_val, (int, float)) and int(idx_val) in df_work.index:
+                    bad_idx.add(int(idx_val))
+        if not bad_idx:
+            return df_work.iloc[0:0].copy(), len(df_work)
+        df_clean = df_work.drop(index=list(bad_idx)).reset_index(drop=True)
+        return df_clean, len(bad_idx)

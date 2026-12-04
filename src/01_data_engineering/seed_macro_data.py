@@ -1,10 +1,16 @@
-# seed_macro_data.py - Bo so lieu doi chuan vi mo Viet Nam (GSO va SBV 2015-2024)
-# Nhom 7 - IT5425
+# ==============================================================================
+# TỆP: src/01_data_engineering/seed_macro_data.py
+# PHÂN HỆ: Phần 1 — Kỹ nghệ Dữ liệu & Kiến trúc Lambda
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Khởi tạo và đồng bộ dữ liệu vĩ mô tháng Việt Nam (VN_CPI, VN_RATE) & Mỹ.
+# ==============================================================================
+# seed_macro_data.py - Bộ số liệu đối chuẩn vĩ mô Việt Nam (GSO và SBV 2015-2024)
+# Nhóm 8 - IT5425
 
 from typing import Optional, Dict
 import pandas as pd
 
-# 120 thang quan sat chuan tu 01/2015 den 12/2024
+# 120 tháng quan sát chuẩn từ 01/2015 đến 12/2024
 SEED_VN_CPI_RECORDS = [
     {"date": "2015-01-01", "vn_cpi": 87.75766385037936},
     {"date": "2015-02-01", "vn_cpi": 87.71378501845423},
@@ -253,17 +259,17 @@ SEED_VN_RATE_RECORDS = [
 
 
 def get_seed_vn_cpi_df() -> pd.DataFrame:
-    """Tra ve DataFrame 120 thang chi so CPI Viet Nam (GSO va IMF IFS)."""
+    """Trả về DataFrame 120 tháng chỉ số CPI Việt Nam (GSO và IMF IFS)."""
     return pd.DataFrame(SEED_VN_CPI_RECORDS)
 
 
 def get_seed_vn_rate_df() -> pd.DataFrame:
-    """Tra ve DataFrame 120 thang lai suat dieu hanh NHNN (SBV Refinancing Rate)."""
+    """Trả về DataFrame 120 tháng lãi suất điều hành NHNN (SBV Refinancing Rate)."""
     return pd.DataFrame(SEED_VN_RATE_RECORDS)
 
 
 def get_seed_macro_df(key: str) -> Optional[pd.DataFrame]:
-    """Lay DataFrame doi chuan vi mo theo key (VN_CPI hoac VN_RATE)."""
+    """Lấy DataFrame đối chuẩn vĩ mô theo khóa (VN_CPI hoặc VN_RATE)."""
     k = key.upper()
     if k == "VN_CPI":
         return get_seed_vn_cpi_df()
@@ -273,9 +279,9 @@ def get_seed_macro_df(key: str) -> Optional[pd.DataFrame]:
 
 
 # ==============================================================================
-# DU LIEU VI MO VIET NAM GIAI DOAN SPEED LAYER (2025 - 2026)
-# Nguon: Cuc Thong ke (NSO/GSO) cho CPI % MoM va Ngan hang Nha nuoc (SBV) cho
-# Lai suat tai cap von. Tách biet khoi bo Batch 2015-2024 de giu nguyen Master DB.
+# DỮ LIỆU VĨ MÔ VIỆT NAM GIAI ĐOẠN SPEED LAYER (2025 - 2026)
+# Nguồn: Cục Thống kê (NSO/GSO) cho CPI % MoM và Ngân hàng Nhà nước (SBV) cho
+# Lãi suất tái cấp vốn. Tách biệt khỏi bộ Batch 2015-2024 để giữ nguyên Master DB.
 # ==============================================================================
 VN_CPI_MOM_2025_2026 = [
     ("2025-01-01", 0.98),
@@ -329,7 +335,7 @@ VN_RATE_LIVE_2025_2026 = [
 
 
 def get_live_vn_cpi_df() -> pd.DataFrame:
-    """Noi tiep chi so VN_CPI tu moc 2024-12-01 (117.1617) bang % MoM cong bo hang thang cua GSO."""
+    """Nối tiếp chỉ số VN_CPI từ mốc 2024-12-01 (117.1617) bằng % MoM công bố hằng tháng của GSO."""
     base_val = float(SEED_VN_CPI_RECORDS[-1]["vn_cpi"])
     rows = []
     curr = base_val
@@ -340,7 +346,7 @@ def get_live_vn_cpi_df() -> pd.DataFrame:
 
 
 def get_live_vn_rate_df() -> pd.DataFrame:
-    """Tra ve chuoi lai suat tai cap von NHNN (VN_RATE) giai doan Speed Layer 2025-2026."""
+    """Trả về chuỗi lãi suất tái cấp vốn NHNN (VN_RATE) giai đoạn Speed Layer 2025-2026."""
     return pd.DataFrame(
         [{"date": dt_str, "close": float(rate), "volume": 0} for dt_str, rate in VN_RATE_LIVE_2025_2026]
     )

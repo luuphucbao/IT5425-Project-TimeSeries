@@ -1,30 +1,36 @@
-# constants.py - Tham so, cau hinh kich ban Stress-Testing va Design Tokens do hoa
-# Phan 7: Truc quan hoa Mo phong Kich ban Chinh sach (What-if Engine) & Mang luoi Rui ro Lan truyen
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nguyen ly thi giac: Edward Tufte (Data-to-Ink), Claus Wilke, Stephen Few
+# ==============================================================================
+# TỆP: src/07_scenario_sim_viz/constants.py
+# PHÂN HỆ: Phần 7 — Giả lập Kịch bản What-if & Mạng lưới Rủi ro
+# PHỤ TRÁCH: Trần Quang Huy (20235112) | Nhóm 8 — IT5425
+# VAI TRÒ: Danh mục kịch bản mẫu What-if, giới hạn cảnh báo 3x độ lệch chuẩn và bảng màu.
+# ==============================================================================
+# constants.py - Tham số, cấu hình kịch bản Stress-Testing và Design Tokens đồ họa
+# Phần 7: Trực quan hóa Mô phỏng Kịch bản Chính sách (What-if Engine) & Mạng lưới Rủi ro Lan truyền
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nguyên lý thị giác: Edward Tufte (Data-to-Ink), Claus Wilke, Stephen Few
 
 from typing import Dict, Any, List
 
 # ==============================================================================
-# 1. DESIGN TOKENS: QUY CHUAN MAU SAC (THEO CHUAN WILKE & TUFTE)
+# 1. DESIGN TOKENS: QUY CHUẨN MÀU SẮC (THEO CHUẨN WILKE & TUFTE)
 # ==============================================================================
 
-# Mau chu dao cho cac nhom bien tren do thi mang luoi PyVis
-COLOR_MARKET_NODE = "#102C57"    # Navy Blue: Nhom bien Tai san Thi truong (VNINDEX, SP500, OIL, US10Y, DXY, USDVND)
-COLOR_MACRO_NODE = "#0284C7"     # Sky Blue: Nhom bien Vi mo & Chinh sach (CPI, FEDFUNDS, INDPRO, VN_CPI, VN_RATE)
+# Màu chủ đạo cho các nhóm biến trên đồ thị mạng lưới PyVis
+COLOR_MARKET_NODE = "#102C57"    # Navy Blue: Nhóm biến Tài sản Thị trường (VNINDEX, SP500, OIL, US10Y, DXY, USDVND)
+COLOR_MACRO_NODE = "#0284C7"     # Sky Blue: Nhóm biến Vĩ mô & Chính sách (CPI, FEDFUNDS, INDPRO, VN_CPI, VN_RATE)
 
-# Mau sac canh mang luoi theo chieu tac dong IRF (Xung luc)
-COLOR_EDGE_POSITIVE = "#059669"  # Xanh ngoc luc bao: Tac dong dong thuan / kich thich (IRF > 0)
-COLOR_EDGE_NEGATIVE = "#DC2626"  # Do crimson: Tac dong nghich dao / giam ham (IRF < 0)
-COLOR_EDGE_NEUTRAL = "#64748B"   # Xam trung tinh: Tac dong khong dang ke
+# Màu sắc cạnh mạng lưới theo chiều tác động IRF (Xung lực)
+COLOR_EDGE_POSITIVE = "#059669"  # Xanh ngọc lục bảo: Tác động đồng thuận / kích thích (IRF > 0)
+COLOR_EDGE_NEGATIVE = "#DC2626"  # Đỏ crimson: Tác động nghịch đảo / giảm hãm (IRF < 0)
+COLOR_EDGE_NEUTRAL = "#64748B"   # Xám trung tính: Tác động không đáng kể
 
-# Mau Fan Chart du bao kịch bản
-COLOR_BASELINE_LINE = "#64748B"  # Duong co so khong cu soc (net dut xam)
-COLOR_SHOCK_HAWKISH = "#DC2626"  # Duong kich ban Fed dieu hau / that chat
-COLOR_SHOCK_BULLISH = "#059669"  # Duong kich ban phuc hoi / bom thanh khoan
-COLOR_SHOCK_OIL = "#D97706"      # Duong kich ban khung hoang gia dau
-COLOR_FAN_80 = "rgba(220, 38, 38, 0.18)"  # Vung tin cay 80%
-COLOR_FAN_95 = "rgba(220, 38, 38, 0.08)"  # Vung tin cay 95%
+# Màu Fan Chart dự báo kịch bản
+COLOR_BASELINE_LINE = "#64748B"  # Đường cơ sở không cú sốc (nét đứt xám)
+COLOR_SHOCK_HAWKISH = "#DC2626"  # Đường kịch bản Fed diều hâu / thắt chặt
+COLOR_SHOCK_BULLISH = "#059669"  # Đường kịch bản phục hồi / bơm thanh khoản
+COLOR_SHOCK_OIL = "#D97706"      # Đường kịch bản khủng hoảng giá dầu
+COLOR_FAN_80 = "rgba(220, 38, 38, 0.18)"  # Vùng tin cậy 80%
+COLOR_FAN_95 = "rgba(220, 38, 38, 0.08)"  # Vùng tin cậy 95%
 
 # Tufte Minimalist Canvas Tokens
 COLOR_PRIMARY = "#102C57"
@@ -35,7 +41,7 @@ COLOR_BG = "#FFFFFF"
 COLOR_TEXT = "#1E293B"
 COLOR_SUBTEXT = "#64748B"
 
-# Tokens tuong ung cho Dark mode
+# Tokens tương ứng cho Dark mode
 COLOR_DARK_BG = "#0E1117"
 COLOR_DARK_CARD = "#1E293B"
 COLOR_DARK_BORDER = "#334155"
@@ -43,7 +49,7 @@ COLOR_DARK_TEXT = "#F8FAFC"
 COLOR_DARK_SUBTEXT = "#94A3B8"
 COLOR_DARK_GRID = "rgba(255, 255, 255, 0.08)"
 
-# Bang mau Sankey cho cac luong rui ro FEVD
+# Bảng màu Sankey cho các luồng rủi ro FEVD
 SANKEY_COLORS = {
     "FEDFUNDS": "#DC2626",
     "OIL_WTI": "#D97706",
@@ -59,7 +65,7 @@ SANKEY_COLORS = {
 }
 
 # ==============================================================================
-# 2. THAM SO CU SOC VA BIEN DO THANH TRUOT (SLIDERS CONFIG)
+# 2. THAM SỐ CÚ SỐC VÀ BIÊN ĐỘ THANH TRƯỢT (SLIDERS CONFIG)
 # ==============================================================================
 
 SHOCK_PARAMS_CONFIG: Dict[str, Dict[str, Any]] = {
@@ -116,7 +122,7 @@ SHOCK_PARAMS_CONFIG: Dict[str, Dict[str, Any]] = {
 }
 
 # ==============================================================================
-# 3. KICH BAN STRESS-TESTING LICH SU (HISTORICAL SCENARIO PRESETS)
+# 3. KỊCH BẢN STRESS-TESTING LỊCH SỬ (HISTORICAL SCENARIO PRESETS)
 # ==============================================================================
 
 HISTORICAL_SCENARIOS: Dict[str, Dict[str, Any]] = {
@@ -189,7 +195,7 @@ HISTORICAL_SCENARIOS: Dict[str, Dict[str, Any]] = {
 }
 
 # ==============================================================================
-# 4. DANH MUC BIEN HE THONG VA PHAN CUM NETWORKS
+# 4. DANH MỤC BIẾN HỆ THỐNG VÀ PHÂN CỤM MẠNG LƯỚI
 # ==============================================================================
 
 SYSTEM_VARIABLES_11: List[str] = [
@@ -225,8 +231,9 @@ VARIABLE_CATEGORIES: Dict[str, str] = {
     "VN_RATE": "Macro",
 }
 
-# Layout chuan Edward Tufte cho Plotly
+# Layout chuẩn Edward Tufte cho Plotly
 def get_tufte_layout(title: str = "", height: int = 500) -> Dict[str, Any]:
+    """Trả về cấu hình bố cục Plotly tối giản chuẩn Edward Tufte."""
     return {
         "title": {
             "text": f"<b>{title}</b>",

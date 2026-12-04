@@ -1,7 +1,17 @@
-# whatif_engine.py - Dong co Tai tinh toan Kich ban What-if & Dynamic Fan Chart
-# Phan 7: Truc quan hoa Mo phong Kich ban Chinh sach (What-if Engine) & Mang luoi Rui ro Lan truyen
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nguyen ly thi giac: Edward Tufte, Claus Wilke (Uncertainty Visualization)
+# ==============================================================================
+# TỆP: src/07_scenario_sim_viz/whatif_engine.py
+# PHÂN HỆ: Phần 7 — Giả lập Kịch bản What-if & Mạng lưới Rủi ro
+# PHỤ TRÁCH: Trần Quang Huy (20235112) | Nhóm 8 — IT5425
+# VAI TRÒ: Động cơ What-if trong RAM (<35ms), giải hệ tam giác Cholesky và phanh cảnh báo >3x.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P7-CHOLESKY-SOLVE] Giải hệ tam giác dưới Theta_0[S,S]*eps=d chống nhiễu Cholesky đa cú sốc
+#   - [P7-GUARD-3X] Phanh cảnh báo vượt ngưỡng tuyến tính (>3× độ lệch chuẩn lịch sử)
+#   - [P7-WHATIF-RAM] Động cơ mô phỏng What-if trong RAM (<35ms) từ ma trận IRF
+# ==============================================================================
+# whatif_engine.py - Động cơ Tái tính toán Kịch bản What-if & Dynamic Fan Chart
+# Phần 7: Trực quan hóa Mô phỏng Kịch bản Chính sách (What-if Engine) & Mạng lưới Rủi ro Lan truyền
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nguyên lý thị giác: Edward Tufte, Claus Wilke (Uncertainty Visualization)
 
 import sys
 from pathlib import Path
@@ -49,21 +59,21 @@ except ImportError:
 
 
 # ------------------------------------------------------------------------------
-# 1. DONG CO TAI TINH TOAN CÚ SỐC TUC THOI (GIAI HE TAM GIAC CHOLESKY)
+# 1. ĐỘNG CƠ TÁI TÍNH TOÁN CÚ SỐC TỨC THỜI (GIẢI HỆ TAM GIÁC CHOLESKY)
 # ------------------------------------------------------------------------------
-# Phan 5 quy dinh cach bien doi tung bien. Chuoi dung la log-return: thanh truot nhap %, quy doi ln(1 + x/100).
-# Con lai (lai suat) la sai phan bac 1: nhap diem %, giu nguyen.
+# Phần 5 quy định cách biến đổi từng biến. Chuỗi dừng là log-return: thanh trượt nhập %, quy đổi ln(1 + x/100).
+# Còn lại (lãi suất) là sai phân bậc 1: nhập điểm %, giữ nguyên.
 PERCENT_SHOCK_VARS = {var for var, mode in LEVEL_RECONSTRUCTION_MODE.items() if mode == "log_return"}
 LARGE_SHOCK_LIMIT = 3.0
 
 
 def level_unit(var: str) -> str:
-    """Don vi cua muc gia tri: ty gia tinh theo VND/USD, cac chi so tinh theo diem."""
+    """Đơn vị của mức giá trị: tỷ giá tính theo VND/USD, các chỉ số tính theo điểm."""
     return "VND/USD" if var == "USDVND" else "điểm"
 
 
 def to_model_units(var: str, value: float) -> float:
-    """Quy doi gia tri nhap tren thanh truot sang don vi chuoi dung cua mo hinh VAR."""
+    """Quy đổi giá trị nhập trên thanh trượt sang đơn vị chuỗi dừng của mô hình VAR."""
     if var not in PERCENT_SHOCK_VARS:
         return float(value)
     if value <= -100.0:
@@ -73,8 +83,8 @@ def to_model_units(var: str, value: float) -> float:
 
 def _build_irf_cube(service: Any) -> np.ndarray:
     """
-    Mang Theta[h, response, impulse] tu bang fact_irf ma dich vu Phan 5 da nap.
-    Dich vu co cube tuong tu nhung la thuoc tinh rieng (_irf_cube), nen doc tu bang irf cong khai.
+    Xây dựng mảng 3 chiều Theta[h, response, impulse] từ bảng fact_irf của Phần 5.
+    Đọc từ thuộc tính irf công khai thay vì truy cập thuộc tính nội bộ _irf_cube.
     """
     position = {key: i for i, key in enumerate(service.variables)}
     n_vars = len(service.variables)
@@ -85,11 +95,11 @@ def _build_irf_cube(service: Any) -> np.ndarray:
     return cube
 
 
+# [P7-CHOLESKY-SOLVE] Giải hệ tam giác dưới Theta_0[S,S]*eps=d chống nhiễu Cholesky đa cú sốc
 def _structural_shocks(theta_0: np.ndarray, variables: List[str], shocks: Dict[str, float]) -> np.ndarray:
     """
-    Tim cu soc truc giao eps sao cho moi bien duoc chon nhan dung gia tri da nhap o ky dau.
-    Cong don thuan tung cu soc se lam bien dung sau lech khoi gia tri nguoi dung chon,
-    vi no con nhan them phan lan truyen tu bien dung truoc, nen phai giai Theta_0[S, S] * eps_S = d_S.
+    Tìm vector cú sốc trực giao eps sao cho mỗi biến được chọn nhận đúng giá trị nhập ở kỳ đầu.
+    Giải hệ phương trình tam giác dưới Theta_0[S, S] * eps_S = d_S để tránh cộng dồn nhiễu Cholesky.
     """
     eps = np.zeros(len(variables))
     active = {var: val for var, val in shocks.items() if abs(val) >= 1e-6}
@@ -104,11 +114,11 @@ def _structural_shocks(theta_0: np.ndarray, variables: List[str], shocks: Dict[s
     return eps
 
 
+# [P7-GUARD-3X] Phanh cảnh báo vượt ngưỡng tuyến tính (>3× độ lệch chuẩn lịch sử)
 def large_shock_ratios(service: Any, shocks: Dict[str, float], limit: float = LARGE_SHOCK_LIMIT) -> Dict[str, float]:
     """
-    Cac cu soc lon hon limit lan do lech chuan phan du mot ky cua chinh bien do, tuc can bac hai
-    duong cheo Sigma_u = Theta_0 Theta_0'. Duong cheo Theta_0 chi la phan rieng sau khi tru bien dung truoc.
-    Mo hinh tuyen tinh hoc tu bien dong binh thuong, nen ket qua o cac muc nay chi de tham khao.
+    Phát hiện các cú sốc vượt quá limit lần độ lệch chuẩn phần dư một kỳ của biến tương ứng.
+    Mô hình tuyến tính học từ biến động bình thường nên kết quả vượt ngưỡng chỉ mang tính tham khảo.
     """
     cube = _build_irf_cube(service)
     variables = list(service.variables)
@@ -123,8 +133,8 @@ def large_shock_ratios(service: Any, shocks: Dict[str, float], limit: float = LA
 
 def absorption_horizon(df_sim: pd.DataFrame, tolerance: float = 0.05) -> Optional[int]:
     """
-    Ky dau tien ma tu do tro di |phan ung| luon duoi tolerance x dinh: thoi gian thi truong hap thu cu soc.
-    Tra ve None khi khong co cu soc, hoac cu soc chua tat trong khung du bao.
+    Tìm kỳ đầu tiên mà từ đó trở đi |phản ứng| luôn dưới tolerance × đỉnh (thời gian hấp thụ cú sốc).
+    Trả về None khi không có cú sốc hoặc cú sốc chưa tắt hẳn trong khung dự báo.
     """
     magnitude = np.abs(df_sim["delta_return"].to_numpy())
     if magnitude.size == 0 or magnitude.max() == 0:
@@ -133,6 +143,7 @@ def absorption_horizon(df_sim: pd.DataFrame, tolerance: float = 0.05) -> Optiona
     return int(df_sim["horizon"].iloc[last + 1]) if last + 1 < magnitude.size else None
 
 
+# [P7-WHATIF-RAM] Động cơ mô phỏng What-if trong RAM (<35ms) từ ma trận IRF
 def run_whatif_simulation(
     service: Any = None,
     shocks: Optional[Dict[str, float]] = None,
@@ -141,9 +152,8 @@ def run_whatif_simulation(
     **kwargs,
 ) -> pd.DataFrame:
     """
-    Tai tinh toan quy dao du bao sau cu soc trong RAM dua tren IRF truc giao Cholesky:
-    Delta Y_{t+h} = Theta_h * eps. Cu soc xay ra o ky du bao dau tien, nen ky du bao h
-    nhan phan ung IRF tai h - 1.
+    Tái tính toán quỹ đạo dự báo sau cú sốc trong RAM dựa trên IRF trực giao Cholesky:
+    Delta Y_{t+h} = Theta_h * eps, với cú sốc xảy ra ở kỳ dự báo đầu tiên (h - 1).
     """
     if service is None and "var_service" in kwargs:
         service = kwargs["var_service"]
@@ -165,18 +175,18 @@ def run_whatif_simulation(
     total_resp = responses[:, list(service.variables).index(target_var)]
     total_cum_resp = np.cumsum(total_resp)
 
-    # Duong co so (Baseline)
+    # Đường cơ sở (Baseline)
     base_ret = df_fc["point_forecast"].values if "point_forecast" in df_fc.columns else df_fc["forecast_return"].values
     base_lvl = df_fc["forecast_level"].values
 
-    # Duong sau cu soc (Shocked)
+    # Đường sau cú sốc (Shocked)
     shock_ret = base_ret + total_resp
     shock_lvl = base_lvl * np.exp(total_cum_resp)
 
-    # Chenh lech tuong doi (%)
+    # Chênh lệch tương đối (%)
     delta_lvl_pct = (shock_lvl - base_lvl) / base_lvl * 100.0
 
-    # Tinh toan dai tin cay di chuyen dong thoi theo cu soc (Deterministic shift)
+    # Tính toán dải tin cậy di chuyển đồng thời theo cú sốc (Deterministic shift)
     df_result = pd.DataFrame({
         "horizon": df_fc["horizon"].values,
         "baseline_return": base_ret,
@@ -199,18 +209,18 @@ def run_whatif_simulation(
 
 
 # ------------------------------------------------------------------------------
-# 2. XAY DUNG DYNAMIC FAN CHART KICH BAN WHAT-IF
+# 2. XÂY DỰNG DYNAMIC FAN CHART KỊCH BẢN WHAT-IF
 # ------------------------------------------------------------------------------
 def build_scenario_fan_chart(
     df_sim: pd.DataFrame,
     target_var: str = "VNINDEX",
-    mode: str = "level",  # 'level' hoac 'return'
+    mode: str = "level",  # 'level' hoặc 'return'
     scenario_name: str = "Kịch bản Cú sốc What-if",
     height: int = 540,
 ) -> go.Figure:
     """
-    Dung bieu do Dynamic Fan Chart truc quan hoa quy dao du bao co so
-    va kịch ban can thiep cu soc chinh sach kem dải tin cay 80% va 95%.
+    Dựng biểu đồ Dynamic Fan Chart trực quan hóa quỹ đạo dự báo cơ sở
+    và kịch bản can thiệp cú sốc chính sách kèm dải tin cậy 80% và 95%.
     """
     if df_sim.empty:
         fig = go.Figure()
@@ -234,7 +244,7 @@ def build_scenario_fan_chart(
     unit_str = level_unit(target_var) if is_level else "%"
     var_label = VARIABLE_LABELS.get(target_var, target_var)
 
-    # 1. Dai tin cay 95%
+    # 1. Dải tin cậy 95%
     fig.add_trace(
         go.Scatter(
             x=x_axis,
@@ -258,7 +268,7 @@ def build_scenario_fan_chart(
         )
     )
 
-    # 2. Dai tin cay 80%
+    # 2. Dải tin cậy 80%
     fig.add_trace(
         go.Scatter(
             x=x_axis,
@@ -282,7 +292,7 @@ def build_scenario_fan_chart(
         )
     )
 
-    # 3. Duong co so (Baseline)
+    # 3. Đường cơ sở (Baseline)
     fig.add_trace(
         go.Scatter(
             x=x_axis,
@@ -295,7 +305,7 @@ def build_scenario_fan_chart(
         )
     )
 
-    # 4. Duong sau cu soc (What-if Shocked)
+    # 4. Đường sau cú sốc (What-if Shocked)
     last_delta = float(df_sim["delta_level_pct"].iloc[-1])
     shock_color = COLOR_SHOCK_HAWKISH if last_delta < 0 else COLOR_SHOCK_BULLISH
 
@@ -311,8 +321,8 @@ def build_scenario_fan_chart(
         )
     )
 
-    # 5. Direct Annotation o diem lech cuc dai
-    # Muc gia tri so sanh theo % lech luy ke; ty suat so sanh theo chenh lech cua chinh thang do
+    # 5. Chú thích trực tiếp ở điểm lệch cực đại
+    # Mức giá trị so sánh theo % lệch lũy kế; tỷ suất so sánh theo chênh lệch của chính tháng đó
     delta_series = df_sim["delta_level_pct"] if is_level else df_sim["delta_return"] * 100.0
     peak_unit = "%" if is_level else " điểm %"
     max_idx = int(np.argmax(np.abs(delta_series)))
@@ -355,7 +365,7 @@ def build_scenario_fan_chart(
 
 
 # ------------------------------------------------------------------------------
-# 3. DOI CHIEU DA KICH BAN CHINH SACH (SCENARIO COMPARATOR)
+# 3. ĐỐI CHIẾU ĐA KỊCH BẢN CHÍNH SÁCH (SCENARIO COMPARATOR)
 # ------------------------------------------------------------------------------
 def build_scenario_comparator(
     service: Any = None,
@@ -365,8 +375,8 @@ def build_scenario_comparator(
     **kwargs,
 ) -> go.Figure:
     """
-    Dung bieu do doi chieu dong thoi cac kich ban chinh sach tieu bieu:
-    Baseline, Hawkish Fed, Covid Shock, va Bond/Liquidity Shock.
+    Dựng biểu đồ đối chiếu đồng thời các kịch bản chính sách tiêu biểu:
+    Baseline, Hawkish Fed, Covid Shock, Bond/Liquidity Shock và Energy Crisis.
     """
     if service is None and "var_service" in kwargs:
         service = kwargs["var_service"]
@@ -379,7 +389,7 @@ def build_scenario_comparator(
         if not preset:
             continue
 
-        # Moi mo hinh chi co mot phan bien (mo hinh ngay khong co FEDFUNDS): bo qua cu soc ngoai mo hinh
+        # Mỗi mô hình chỉ có một phần biến (mô hình ngày không có FEDFUNDS): bỏ qua cú sốc ngoài mô hình
         shocks = {var: val for var, val in preset.get("shocks", {}).items() if var in service.variables}
         color = preset.get("color", "#64748B")
         name = preset.get("name", key)
@@ -411,7 +421,7 @@ def build_scenario_comparator(
             )
         )
 
-    # Duong tham chieu 0%
+    # Đường tham chiếu 0%
     fig.add_hline(
         y=0.0,
         line_dash="dot",

@@ -1,3 +1,12 @@
+# ==============================================================================
+# TỆP: src/05_multidim_var/var_model.py
+# PHÂN HỆ: Phần 5 — Mô hình Kinh tế lượng Đa biến VAR/VARX
+# PHỤ TRÁCH: Đỗ Hồng Đức (20235040) | Nhóm 8 — IT5425
+# VAI TRÒ: Ước lượng VAR(p), chọn bậc trễ BIC + Portmanteau và kiểm tra ổn định vòng tròn đơn vị.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P5-LAG-PORTMANTEAU] Chọn bậc trễ từ BIC tăng dần đạt nhiễu trắng Portmanteau (p=3)
+#   - [P5-STABILITY-ROOTS] Kiểm tra điều kiện ổn định vòng tròn đơn vị max|λ| < 1
+# ==============================================================================
 """Ước lượng VAR(p) bằng statsmodels và các kiểm tra chẩn đoán mô hình."""
 
 from __future__ import annotations
@@ -11,6 +20,7 @@ try:
     import scipy._lib._util as _scipy_util
     if not hasattr(_scipy_util, "_lazywhere"):
         def _lazywhere(cond, arrays, f, fillvalue=None, f2=None):
+            """Hàm thay thế tương thích _lazywhere cho SciPy >= 1.15 khi gọi statsmodels."""
             if fillvalue is None:
                 if f2 is None:
                     raise ValueError("Either fillvalue or f2 must be given")
@@ -54,6 +64,7 @@ def fit_var(endog: pd.DataFrame, lag_order: int, exog: pd.DataFrame | None = Non
     return build_var(endog, exog).fit(lag_order, trend="c")
 
 
+# [P5-STABILITY-ROOTS] Kiểm tra điều kiện ổn định vòng tròn đơn vị max|λ| < 1
 def check_stability(results: VARResults) -> dict:
     """Ổn định khi mọi trị riêng của ma trận đồng hành có |lambda| < 1"""
     eigen_modulus = 1.0 / np.abs(results.roots)
@@ -76,6 +87,7 @@ def residual_diagnostics(results: VARResults, alpha: float = SIGNIFICANCE_LEVEL)
     }
 
 
+# [P5-LAG-PORTMANTEAU] Chọn bậc trễ từ BIC tăng dần đạt nhiễu trắng Portmanteau (p=3)
 def fit_best_var(
     endog: pd.DataFrame,
     maxlags: int,
@@ -105,6 +117,7 @@ def fit_best_var(
 
 
 def build_model_summary(model_key: str, results: VARResults, lag_info: dict) -> dict:
+    """Tổng hợp thông số mô hình VAR, tiêu chí chọn trễ, tính ổn định và kiểm định phần dư."""
     index = results.model.data.row_labels
     return {
         "model_key": model_key,

@@ -1,5 +1,14 @@
-# clean_transform.py - lam sach, dong bo lich giao dich va xuat du lieu sang silver (parquet)
-# Nhom 7 - IT5425
+# ==============================================================================
+# TỆP: src/01_data_engineering/clean_transform.py
+# PHÂN HỆ: Phần 1 — Kỹ nghệ Dữ liệu & Kiến trúc Lambda
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Làm sạch Bronze -> Silver, đồng bộ lịch HOSE/NYSE, xuất Parquet phân vùng Hive.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P1-CALENDAR-FFILL] Đồng bộ lịch HOSE/NYSE Mon–Fri bằng forward-fill, không bfill
+#   - [P1-VOL-200X] Làm sạch 5 Bluechips & chặn lỗi volume ảo gấp 200x từ yfinance
+# ==============================================================================
+# clean_transform.py - làm sạch, đồng bộ lịch giao dịch và xuất dữ liệu sang tầng Silver (Parquet)
+# Nhóm 8 - IT5425
 
 import sys
 from pathlib import Path
@@ -38,28 +47,28 @@ except (ImportError, ValueError):
 
 def clean_market_series(filepath, indicator_key):
     """
-    Doc file csv tho cua thi truong (vnstock hoac yfinance) va chuan hoa cot.
-    Dac biet: Cat san duong ky thuat (Flooring tai +0.01 USD) cho gia dau WTI
-    ngay 20/04/2020 de khong sinh NaN/inf khi lay logarit va giu nguyen cu soc lich su.
+    Đọc tệp CSV thô của thị trường (vnstock hoặc yfinance) và chuẩn hóa các cột.
+    Đặc biệt: Cắt sàn dương kỹ thuật (Flooring tại +0.01 USD) cho giá dầu WTI
+    ngày 20/04/2020 để không sinh NaN/inf khi lấy logarit và giữ nguyên cú sốc lịch sử.
     """
     df = pd.read_csv(filepath)
     df.columns = [c.lower() for c in df.columns]
 
-    # Cot ngay co the la 'time' (vnstock) hoac 'date' (yfinance)
+    # Cột ngày có thể là 'time' (vnstock) hoặc 'date' (yfinance)
     date_col = "time" if "time" in df.columns else "date"
     df["date"] = pd.to_datetime(df[date_col]).dt.date
     df["date"] = pd.to_datetime(df["date"])
 
-    # Loc dung khoang thoi gian 2015 - 2024
+    # Lọc đúng khoảng thời gian 2015 - 2024
     start_dt = pd.to_datetime(START_DATE)
     end_dt = pd.to_datetime(END_DATE)
     df = df[(df["date"] >= start_dt) & (df["date"] <= end_dt)].copy()
 
-    # Sap xep theo thoi gian va loai bo ngay trung lap neu co
+    # Sắp xếp theo thời gian và loại bỏ ngày trùng lặp nếu có
     df.sort_values("date", inplace=True)
     df.drop_duplicates(subset=["date"], keep="last", inplace=True)
 
-    # Chuan hoa cac cot gia va volume
+    # Chuẩn hóa các cột giá và volume
     cols_to_keep = ["date", "close"]
     for extra_col in ["open", "high", "low", "volume"]:
         if extra_col in df.columns:
@@ -67,12 +76,12 @@ def clean_market_series(filepath, indicator_key):
 
     df = df[cols_to_keep].copy()
 
-    # Ep kieu du lieu so thuc cho gia va so nguyen cho volume
+    # Ép kiểu dữ liệu số thực cho giá và số nguyên cho volume
     df["close"] = pd.to_numeric(df["close"], errors="coerce")
     if "volume" in df.columns:
         df["volume"] = pd.to_numeric(df["volume"], errors="coerce").fillna(0).astype(np.int64)
 
-    # Xu ly dac thu cho gia dau WTI: Cat san duong ky thuat va gan co outlier_flag
+    # Xử lý đặc thù cho giá dầu WTI: Cắt sàn dương kỹ thuật và gắn cờ outlier_flag
     if indicator_key == "OIL_WTI":
         df["outlier_flag"] = df["close"] <= 0
         # Cắt sàn dương +0.01 USD
@@ -82,7 +91,7 @@ def clean_market_series(filepath, indicator_key):
         df["outlier_flag"] = False
         df = df[df["close"] > 0].dropna(subset=["close"]).copy()
 
-    # Tinh daily return va log return
+    # Tính daily return và log return
     df["daily_return"] = df["close"].pct_change()
     df["log_return"] = np.log(df["close"] / df["close"].shift(1))
 
@@ -90,14 +99,14 @@ def clean_market_series(filepath, indicator_key):
 
 
 def clean_macro_series(filepath, value_col_name=None):
-    """Doc va lam sach du lieu vi mo (tuan suat thang)."""
+    """Đọc và làm sạch dữ liệu vĩ mô (tần suất tháng)."""
     df = pd.read_csv(filepath)
     df.columns = [c.lower() for c in df.columns]
 
     date_col = "observation_date" if "observation_date" in df.columns else "date"
     df["date"] = pd.to_datetime(df[date_col])
 
-    # Loc dung khoang thoi gian
+    # Lọc đúng khoảng thời gian
     start_dt = pd.to_datetime(START_DATE)
     end_dt = pd.to_datetime(END_DATE)
     df = df[(df["date"] >= start_dt) & (df["date"] <= end_dt)].copy()
@@ -117,17 +126,18 @@ def clean_macro_series(filepath, value_col_name=None):
     return df[["date", val_col]]
 
 
+# [P1-CALENDAR-FFILL] Đồng bộ lịch HOSE/NYSE Mon–Fri bằng forward-fill, không bfill
 def build_aligned_market_daily(market_dfs):
     """
-    Dong bo lich giao dich giua thi truong Viet Nam va My (Calendar alignment).
-    Gan co is_trading_day_vn va is_trading_day_us truoc khi ffill de sau nay loc
-    loi suat 0.0 trong cac ky nghi Tet Nguyen Dan khi tinh tuong quan va VAR Ngay.
+    Đồng bộ lịch giao dịch giữa thị trường Việt Nam và Mỹ (Calendar alignment).
+    Gắn cờ is_trading_day_vn và is_trading_day_us trước khi forward-fill để sau này lọc
+    lợi suất 0.0 trong các kỳ nghỉ Tết Nguyên Đán khi tính tương quan và VAR ngày.
     """
     common_start = max(pd.to_datetime(df["date"]).min() for df in market_dfs.values())
     all_b_days = pd.date_range(start=common_start, end=END_DATE, freq="B")
     master_df = pd.DataFrame({"date": all_b_days})
 
-    # Merge tung chuoi vao lich chung
+    # Ghép từng chuỗi vào lịch chung
     for key, df in market_dfs.items():
         sub_df = df[["date", "close", "log_return"]].copy()
         sub_df.rename(columns={
@@ -136,28 +146,29 @@ def build_aligned_market_daily(market_dfs):
         }, inplace=True)
         master_df = master_df.merge(sub_df, on="date", how="left")
 
-    # Gan co ngay giao dich thuc te truoc khi ffill
+    # Gắn cờ ngày giao dịch thực tế trước khi forward-fill
     master_df["is_trading_day_vn"] = master_df["VNINDEX_close"].notnull()
     master_df["is_trading_day_us"] = master_df["SP500_close"].notnull()
 
-    # Xu ly ngay nghi le lech nhau bang Forward-fill (ffill khong look-ahead bias)
+    # Xử lý ngày nghỉ lễ lệch nhau bằng forward-fill (không gây Look-ahead Bias)
     close_cols = [c for c in master_df.columns if c.endswith("_close")]
     master_df[close_cols] = master_df[close_cols].ffill()
 
-    # Tinh lai log return tren chuoi da ffill
+    # Tính lại log return trên chuỗi đã forward-fill
     for key in market_dfs.keys():
         master_df[f"{key}_log_return"] = np.log(master_df[f"{key}_close"] / master_df[f"{key}_close"].shift(1))
 
-    # Bo cac dong dau tien chua the tinh return
+    # Bỏ các dòng đầu tiên chưa thể tính return
     return_cols = [c for c in master_df.columns if c.endswith("_log_return")]
     master_df = master_df.dropna(subset=close_cols + return_cols).reset_index(drop=True)
     return master_df
 
 
+# [P1-VOL-200X] Làm sạch 5 Bluechips & chặn lỗi volume ảo gấp 200x từ yfinance
 def clean_bluechips_daily():
     """
-    Lam sach va hop nhat 5 co phieu Bluechips dai dien 5 nganh (VCB, FPT, HPG, VIC, MWG)
-    xuat ra vn_bluechips_daily.parquet phuc vu Phan 6 va Phan 8.
+    Làm sạch và hợp nhất 5 cổ phiếu Bluechips đại diện 5 ngành (VCB, FPT, HPG, VIC, MWG),
+    xuất ra vn_bluechips_daily.parquet phục vụ Phần 6 và Phần 8.
     """
     frames = []
     for ticker in VN_BLUECHIPS:
@@ -210,14 +221,14 @@ def clean_bluechips_daily():
 
 def export_hive_partitioned(market_cleaned, macro_cleaned, out_dir=SILVER_PARTITIONED_DIR):
     """
-    Xuat du lieu tang Silver theo cau truc Hive-style Partitioning:
+    Xuất dữ liệu tầng Silver theo cấu trúc Hive-style Partitioning:
     out_dir / indicator={indicator_key} / year={YYYY} / data.parquet
-    Ho tro co che Partition Pruning trong DuckDB.
+    Hỗ trợ cơ chế Partition Pruning trong DuckDB.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     total_partitions = 0
 
-    # 1. Cac chuoi thi truong
+    # 1. Các chuỗi thị trường
     for key, df in market_cleaned.items():
         sub_df = df.copy()
         sub_df["year"] = pd.to_datetime(sub_df["date"]).dt.year
@@ -229,7 +240,7 @@ def export_hive_partitioned(market_cleaned, macro_cleaned, out_dir=SILVER_PARTIT
             group[cols_to_save].to_parquet(part_file, index=False, compression="snappy")
             total_partitions += 1
 
-    # 2. Cac chuoi vi mo
+    # 2. Các chuỗi vĩ mô
     for key, df in macro_cleaned.items():
         sub_df = df.copy()
         sub_df["year"] = pd.to_datetime(sub_df["date"]).dt.year
@@ -246,16 +257,20 @@ def export_hive_partitioned(market_cleaned, macro_cleaned, out_dir=SILVER_PARTIT
 
 
 def run_transformation():
+    """
+    Thực thi toàn bộ pipeline làm sạch và biến đổi dữ liệu từ tầng Bronze sang tầng Silver (Parquet).
+    Đồng bộ lịch giao dịch HOSE/NYSE, ghép dữ liệu vĩ mô tháng, làm sạch Bluechips và xuất phân vùng Hive.
+    """
     print("=" * 60)
     print("BAT DAU LAM SACH & DONG BO DU LIEU (SILVER LAYER)")
     print("=" * 60)
 
-    # 6 chuoi thi truong & ty gia ngay
+    # 6 chuỗi thị trường & tỷ giá ngày
     market_keys = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND"]
-    # 5 chuoi vi mo thang quoc te & noi dia
+    # 5 chuỗi vĩ mô tháng quốc tế & nội địa
     macro_keys = ["CPI", "FEDFUNDS", "INDPRO", "VN_CPI", "VN_RATE"]
 
-    # 1. Xu ly tung chuoi thi truong rieng le va luu parquet
+    # 1. Xử lý từng chuỗi thị trường riêng lẻ và lưu Parquet
     market_cleaned = {}
     print("\n[1/5] Dang lam sach 6 chuoi tai chinh & xuat parquet...")
     for key in market_keys:
@@ -271,7 +286,7 @@ def run_transformation():
         df_clean.to_parquet(out_parquet, index=False)
         print(f"   -> Da luu {key:10}: {len(df_clean)} dong -> {out_parquet.name}")
 
-    # 2. Dong bo lich giao dich tat ca cac ma thi truong (market_daily.parquet)
+    # 2. Đồng bộ lịch giao dịch tất cả các mã thị trường (market_daily.parquet)
     print("\n[2/5] Dang dong bo lich giao dich VN - My (Calendar Synchronization)...")
     if len(market_cleaned) == len(market_keys):
         df_market_daily = build_aligned_market_daily(market_cleaned)
@@ -281,7 +296,7 @@ def run_transformation():
     else:
         print(f"   [Canh bao] Thieu du lieu thi truong ({len(market_cleaned)}/{len(market_keys)}), khong the ghep market_daily.")
 
-    # 3. Xu ly du lieu vi mo FRED, IMF, GSO, SBV (macro_monthly.parquet)
+    # 3. Xử lý dữ liệu vĩ mô FRED, IMF, GSO, SBV (macro_monthly.parquet)
     print("\n[3/5] Dang lam sach 5 chuoi vi mo hang thang...")
     macro_cleaned = {}
     for key in macro_keys:
@@ -293,7 +308,7 @@ def run_transformation():
         df_macro = clean_macro_series(raw_file, val_col_name)
         macro_cleaned[key] = df_macro
 
-    # Merge cac chuoi vi mo theo thang
+    # Ghép các chuỗi vĩ mô theo tháng
     if macro_cleaned:
         base_macro = None
         for k in macro_keys:
@@ -310,7 +325,7 @@ def run_transformation():
         base_macro.sort_values("date", inplace=True)
         base_macro = base_macro.ffill().dropna().reset_index(drop=True)
 
-        # Tinh cac bien phai sinh vi mo (YoY, MoM, Diff) neu ton tai cot tuong ung
+        # Tính các biến phái sinh vĩ mô (YoY, MoM, Diff) nếu tồn tại cột tương ứng
         if "cpi" in base_macro.columns:
             base_macro["cpi_yoy"] = base_macro["cpi"].pct_change(12) * 100
             base_macro["cpi_mom"] = base_macro["cpi"].pct_change(1) * 100
@@ -328,11 +343,11 @@ def run_transformation():
         base_macro.to_parquet(macro_file, index=False)
         print(f"   [OK] Da tao macro_monthly.parquet: {len(base_macro)} thang ({base_macro['date'].iloc[0].strftime('%Y-%m')} den {base_macro['date'].iloc[-1].strftime('%Y-%m')}).")
 
-    # 4. Xu ly ro 5 co phieu Bluechips (vn_bluechips_daily.parquet)
+    # 4. Xử lý rổ 5 cổ phiếu Bluechips (vn_bluechips_daily.parquet)
     print("\n[4/5] Dang lam sach ro 5 co phieu Bluechips (VN_BLUECHIPS)...")
     clean_bluechips_daily()
 
-    # 5. Tao bang tong hop theo thang (aligned_monthly.parquet) cho mo hinh VAR
+    # 5. Tạo bảng tổng hợp theo tháng (aligned_monthly.parquet) cho mô hình VAR
     print("\n-> Dang ghep bo du lieu thang hop nhat (Market + Macro) cho mo hinh VAR...")
     try:
         df_daily_copy = df_market_daily.copy()
@@ -355,7 +370,7 @@ def run_transformation():
     except Exception as e:
         print(f"   [Chu y] Khong tao duoc aligned_monthly: {e}")
 
-    # 6. Xuat du lieu phan vung Hive-style cho 11 chi so phuc vu Partition Pruning
+    # 6. Xuất dữ liệu phân vùng Hive-style cho 11 chỉ số phục vụ Partition Pruning
     print("\n[5/5] Dang xuat kho Hive-style Partitioning (11 indicators x 10 years)...")
     export_hive_partitioned(market_cleaned, macro_cleaned)
 

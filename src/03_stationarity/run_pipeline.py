@@ -1,4 +1,10 @@
-"""CLI entry point for the Part 3 stationarity pipeline."""
+# ==============================================================================
+# TỆP: src/03_stationarity/run_pipeline.py
+# PHÂN HỆ: Phần 3 — Biến đổi & Chẩn đoán Tính dừng
+# PHỤ TRÁCH: Vũ Hoàng Dương (202416175) | Nhóm 8 — IT5425
+# VAI TRÒ: Điểm chạy chính pipeline Phần 3 (Tính dừng & Chẩn đoán).
+# ==============================================================================
+"""Điểm chạy dòng lệnh cho pipeline kiểm định tính dừng Phần 3."""
 
 from pathlib import Path
 import sys
@@ -17,6 +23,7 @@ from data_transformation import (  # noqa: E402
 
 
 def main() -> None:
+    """Chạy toàn bộ pipeline Phần 3, xuất biểu đồ chẩn đoán và in tóm tắt kết quả."""
     result = run_pipeline()
     figure_dir = PROJECT_ROOT / "deliverables" / "figures" / "03_stationarity"
     figures = plot_acf_pacf(result.acf_pacf, figure_dir)

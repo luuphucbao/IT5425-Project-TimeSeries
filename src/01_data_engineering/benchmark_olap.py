@@ -1,6 +1,12 @@
-# benchmark_olap.py - do luong hieu nang thuc nghiem da chieu: DuckDB vs SQLite vs Pandas
-# Nhom 7 - IT5425
-# Muc dich: Lay so lieu thuc nghiem va xuat bieu do 300 DPI dua vao Muc 2.1 cua Bao cao
+# ==============================================================================
+# TỆP: src/01_data_engineering/benchmark_olap.py
+# PHÂN HỆ: Phần 1 — Kỹ nghệ Dữ liệu & Kiến trúc Lambda
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Đo hiệu năng truy vấn OLAP trên DuckDB Gold và Parquet phân vùng Hive.
+# ==============================================================================
+# benchmark_olap.py - đo lường hiệu năng thực nghiệm đa chiều: DuckDB vs SQLite vs Pandas
+# Nhóm 8 - IT5425
+# Mục đích: Lấy số liệu thực nghiệm và xuất biểu đồ 300 DPI đưa vào Mục 2.1 của Báo cáo
 
 import sys
 import time
@@ -38,6 +44,7 @@ FIGURES_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def setup_sqlite_benchmark_db(duckdb_con, sqlite_path):
+    """Khởi tạo CSDL SQLite đối chứng từ dữ liệu DuckDB Gold và tạo chỉ mục cho bảng Fact."""
     if sqlite_path.exists():
         sqlite_path.unlink()
 
@@ -58,7 +65,8 @@ def setup_sqlite_benchmark_db(duckdb_con, sqlite_path):
 
 
 def measure_time(func, iterations=10):
-    func()  # Warmup
+    """Đo thời gian thực thi trung bình (ms) của hàm sau một lượt chạy làm nóng (warmup)."""
+    func()  # Chạy làm nóng (warmup)
     times = []
     for _ in range(iterations):
         start = time.perf_counter()
@@ -69,15 +77,16 @@ def measure_time(func, iterations=10):
 
 
 def measure_memory(func):
+    """Đo mức tiêu thụ bộ nhớ RAM đỉnh (Peak MB) của hàm bằng tracemalloc."""
     tracemalloc.start()
     func()
     _, peak = tracemalloc.get_traced_memory()
     tracemalloc.stop()
-    return max(peak / (1024.0 * 1024.0), 0.05)  # Peak MB
+    return max(peak / (1024.0 * 1024.0), 0.05)  # RAM đỉnh (MB)
 
 
 def export_figures(results_df, storage_df, memory_data, pruning_data):
-    """Xuat 2 bieu do thuc nghiem 300 DPI theo chuan hoc thuat (Wilke / Tufte style)."""
+    """Xuất 2 biểu đồ thực nghiệm 300 DPI theo chuẩn học thuật (Wilke / Tufte style)."""
     plt.rcParams.update({
         "font.family": "sans-serif",
         "font.size": 10,
@@ -88,7 +97,7 @@ def export_figures(results_df, storage_df, memory_data, pruning_data):
     })
 
     # =========================================================================
-    # HINH 1: 3-PANEL BENCHMARK (QUERY TIME, STORAGE SIZE, PEAK RAM ALLOCATION)
+    # HÌNH 1: BENCHMARK 3 PANEL (THỜI GIAN TRUY VẤN, DUNG LƯỢNG, RAM ĐỈNH)
     # =========================================================================
     fig, axes = plt.subplots(1, 3, figsize=(16, 5), dpi=300)
 
@@ -164,7 +173,7 @@ def export_figures(results_df, storage_df, memory_data, pruning_data):
     print(f"   [XUAT HINH] Da luu bieu do 300 DPI: {out_fig1.name}")
 
     # =========================================================================
-    # HINH 2: PARTITION PRUNING & ASOF JOIN BENCHMARK
+    # HÌNH 2: BENCHMARK PARTITION PRUNING & ASOF JOIN
     # =========================================================================
     fig2, (ax_p, ax_a) = plt.subplots(1, 2, figsize=(11, 4.5), dpi=300)
 
@@ -189,7 +198,7 @@ def export_figures(results_df, storage_df, memory_data, pruning_data):
     ax_p.text(0.5, 0.85, f"Tiet kiem ~{pct_saved:.1f}% I/O", transform=ax_p.transAxes,
               ha="center", bbox=dict(boxstyle="round,pad=0.3", fc="#d4edda", ec="#c3e6cb"), fontsize=9)
 
-    # Subplot 2: ASOF JOIN: Full Pipeline Matching 5 Macro Series
+    # Subplot 2: ASOF JOIN: Pipeline đầy đủ khớp 5 chuỗi vĩ mô
     asof_labels = ["DuckDB Vectorized ASOF\n(5 Joins + Views)", "Pandas merge_asof\n(5 Joins Loop)"]
     asof_times = [pruning_data["t_duck_asof"], pruning_data["t_pd_asof"]]
     colors_asof = ["#1f77b4", "#ff7f0e"]
@@ -225,9 +234,13 @@ def export_figures(results_df, storage_df, memory_data, pruning_data):
 
 
 def run_benchmark():
+    """
+    Chạy toàn bộ kịch bản benchmark OLAP giữa DuckDB, SQLite và Pandas.
+    Đo dung lượng lưu trữ, thời gian truy vấn, RAM đỉnh, Partition Pruning, ASOF JOIN và xuất biểu đồ.
+    """
     print("=" * 70)
     print("CHUONG TRINH BENCHMARK THUC NGHIEM DA CHIEU: DUCKDB vs SQLITE vs PANDAS")
-    print("Nhom 7 - IT5425 | Xuat bieu do 300 DPI dua vao Muc 2.1 Bao cao")
+    print("Nhóm 8 - IT5425 | Xuat bieu do 300 DPI dua vao Muc 2.1 Bao cao")
     print("=" * 70)
 
     if not DUCKDB_DATABASE_PATH.exists():
@@ -243,7 +256,7 @@ def run_benchmark():
 
     df_merged = df_fact.merge(df_date, on="date_key", how="inner")
 
-    # 1. DUNG LUONG LUU TRU
+    # 1. DUNG LƯỢNG LƯU TRỮ
     print("\n" + "-" * 70)
     print("PHAN 1: SO SANH DUNG LUONG LUU TRU & TY LE NEN")
     print("-" * 70)
@@ -263,7 +276,7 @@ def run_benchmark():
     ])
     print(storage_df.to_string(index=False))
 
-    # 2. TOC DO TRUY VAN
+    # 2. TỐC ĐỘ TRUY VẤN
     print("\n" + "-" * 70)
     print("PHAN 2: SO SANH TOC DO TRUY VAN PHAN TICH (Thoi gian tinh bang ms)")
     print("-" * 70)
@@ -274,6 +287,7 @@ def run_benchmark():
         GROUP BY indicator_key;
     """
     def pd_q1():
+        """Truy vấn đối chứng Q1 (tổng hợp toàn bảng Fact) trên Pandas."""
         return df_fact.groupby("indicator_key").agg(
             n=("raw_value", "count"),
             avg_val=("raw_value", "mean"),
@@ -293,6 +307,7 @@ def run_benchmark():
         ORDER BY d.year, f.indicator_key;
     """
     def pd_q2():
+        """Truy vấn đối chứng Q2 (Star Schema Join) trên Pandas."""
         return df_merged.groupby(["year", "indicator_key"]).agg(
             mean_price=("raw_value", "mean"),
             mean_ret=("daily_return", "mean")
@@ -311,6 +326,7 @@ def run_benchmark():
         ORDER BY d.year, d.month;
     """
     def pd_q3():
+        """Truy vấn đối chứng Q3 (lọc VNINDEX theo tháng từ năm 2020) trên Pandas."""
         sub = df_merged[(df_merged["indicator_key"] == "VNINDEX") & (df_merged["year"] >= 2020)]
         return sub.groupby(["year", "month"]).agg(
             avg_close=("raw_value", "mean"),
@@ -349,7 +365,7 @@ def run_benchmark():
     ])
     print(results_df.to_string(index=False))
 
-    # 3. MUC TIEU THU BO NHO (PEAK RAM)
+    # 3. MỨC TIÊU THỤ BỘ NHỚ (PEAK RAM)
     print("\n" + "-" * 70)
     print("PHAN 3: SO SANH MUC TIEU THU BO NHO RAM (Peak Memory Footprint)")
     print("-" * 70)
@@ -376,11 +392,12 @@ def run_benchmark():
     print(f" -> Scan toan bo (110 phan vung): {t_full_scan:.3f} ms")
     print(f" -> Quet co Partition Pruning (year=2024): {t_pruned:.3f} ms")
 
-    # Chuan bi pipeline tuong duong cho Pandas: 5 phep merge_asof voi 5 chuoi vi mo co cong bu do tre cong bo
+    # Chuẩn bị pipeline tương đương cho Pandas: 5 phép merge_asof với 5 chuỗi vĩ mô có cộng bù độ trễ công bố
     df_m = df_fact[df_fact["indicator_key"] == "VNINDEX"].merge(df_date[["date_key", "full_date"]], on="date_key").sort_values("full_date")
     df_m["full_date"] = pd.to_datetime(df_m["full_date"])
 
     def pd_full_asof():
+        """Khớp nối đa tần số 5 chuỗi vĩ mô bằng chuỗi phép merge_asof trên Pandas."""
         m = df_m[["full_date", "raw_value"]].rename(columns={"raw_value": "vnindex"}).copy()
         for ind, lag in [("CPI", 15), ("FEDFUNDS", 1), ("INDPRO", 16), ("VN_CPI", 5), ("VN_RATE", 1)]:
             c = df_fact[df_fact["indicator_key"] == ind].merge(df_date[["date_key", "full_date"]], on="date_key").sort_values("full_date")
@@ -401,7 +418,7 @@ def run_benchmark():
         "t_pd_asof": t_pd_asof
     }
 
-    # 5. XUAT BIEU DO HOC THUAT 300 DPI
+    # 5. XUẤT BIỂU ĐỒ HỌC THUẬT 300 DPI
     print("\n" + "-" * 70)
     print("PHAN 5: XUAT BIEU DO THUC NGHIEM 300 DPI (WILKE / TUFTE STYLE)")
     print("-" * 70)

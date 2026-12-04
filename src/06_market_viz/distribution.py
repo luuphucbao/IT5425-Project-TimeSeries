@@ -1,7 +1,15 @@
-# distribution.py - Truc quan hoa phan phoi loi suat da chieu bang Violin va Ridge Plots
-# Phan 6: Truc quan hoa Kham pha (EDA) & Giam sat Thi truong Tai chinh - Vi mo
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
-# Tuan thu nghiem ngat nguyen ly thi giac: Claus Wilke, Edward Tufte, Stephen Few
+# ==============================================================================
+# TỆP: src/06_market_viz/distribution.py
+# PHÂN HỆ: Phần 6 — Giám sát Thị trường & Phân hóa 5 Ngành
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Phân phối lợi suất 4 chu kỳ kinh tế (Violin, Ridgeline, Kurtosis, CVaR 95%).
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P6-VIOLIN-TAIL] Biểu đồ Violin 4 chu kỳ bóc trần phân phối đuôi béo & Kurtosis
+# ==============================================================================
+# distribution.py - Trực quan hóa phân phối lợi suất đa chiều bằng Violin và Ridge Plots
+# Phần 6: Trực quan hóa Khám phá (EDA) & Giám sát Thị trường Tài chính - Vĩ mô
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
+# Tuân thủ nghiêm ngặt nguyên lý thị giác: Claus Wilke, Edward Tufte, Stephen Few
 
 import sys
 from pathlib import Path
@@ -12,7 +20,7 @@ from scipy.stats import gaussian_kde, skew, kurtosis
 import plotly.graph_objects as go
 
 # ------------------------------------------------------------------------------
-# 1. NAP CAU HINH VA KET NOI SDK DATALOADER
+# 1. NẠP CẤU HÌNH VÀ KẾT NỐI SDK DATALOADER
 # ------------------------------------------------------------------------------
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DE_DIR = PROJECT_ROOT / "src" / "01_data_engineering"
@@ -35,7 +43,7 @@ except ImportError:
     else:
         DataLoader = None
 
-# Nap Design Tokens va Layout Template
+# Nạp Design Tokens và Layout Template
 try:
     from .constants import (
         ECONOMIC_REGIMES,
@@ -75,7 +83,7 @@ except (ImportError, ValueError):
 
 
 # ------------------------------------------------------------------------------
-# 2. PHAN DOAN DU LIEU THEO CHU KY KINH TE (ECONOMIC REGIMES)
+# 2. PHÂN ĐOẠN DỮ LIỆU THEO CHU KỲ KINH TẾ (ECONOMIC REGIMES)
 # ------------------------------------------------------------------------------
 def assign_economic_regime(
     df: pd.DataFrame,
@@ -83,27 +91,27 @@ def assign_economic_regime(
     regimes: Optional[List[Dict[str, Any]]] = None,
 ) -> pd.DataFrame:
     """
-    Phan doan tung dong du lieu chuoi thoi gian vao cac chu ky kinh te tuong ung.
+    Phân đoạn từng dòng dữ liệu chuỗi thời gian vào các chu kỳ kinh tế tương ứng.
 
-    Danh muc 4 chu ky chuan (ECONOMIC_REGIMES):
-    1. pre_covid: Binh thuong moi (2015-01-01 den 2019-12-31)
-    2. covid_shock: Dai dich Covid-19 & Bom tien (2020-01-01 den 2021-12-31)
-    3. tightening: Lam phat & That chat Tien te (2022-01-01 den 2023-12-31)
-    4. recovery: Phuc hoi & Chu ky moi (2024-01-01 den 2024-12-31)
+    Danh mục 4 chu kỳ chuẩn (ECONOMIC_REGIMES):
+    1. pre_covid: Bình thường mới (2015-01-01 đến 2019-12-31)
+    2. covid_shock: Đại dịch Covid-19 & Bơm tiền (2020-01-01 đến 2021-12-31)
+    3. tightening: Lạm phát & Thắt chặt Tiền tệ (2022-01-01 đến 2023-12-31)
+    4. recovery: Phục hồi & Chu kỳ mới (2024-01-01 đến 2024-12-31)
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame chua cot datetime date_col.
+        DataFrame chứa cột datetime date_col.
     date_col : str
-        Ten cot ngay thang (mac dinh 'date').
+        Tên cột ngày tháng (mặc định 'date').
     regimes : List[Dict[str, Any]], optional
-        Danh muc cac chu ky; mac dinh lay ECONOMIC_REGIMES tu constants.
+        Danh mục các chu kỳ; mặc định lấy ECONOMIC_REGIMES từ constants.
 
     Returns
     -------
     pd.DataFrame
-        DataFrame duoc bo sung cot 'regime_id', 'regime_name', 'regime_color'.
+        DataFrame được bổ sung cột 'regime_id', 'regime_name', 'regime_color'.
     """
     if regimes is None:
         regimes = ECONOMIC_REGIMES
@@ -112,6 +120,7 @@ def assign_economic_regime(
     out[date_col] = pd.to_datetime(out[date_col])
 
     def find_regime(dt: pd.Timestamp) -> Tuple[str, str, str]:
+        """Tra cứu mã, tên và màu chu kỳ kinh tế tương ứng với một mốc thời gian."""
         dt_str = dt.strftime("%Y-%m-%d")
         for r in regimes:
             if r["start"] <= dt_str <= r["end"]:
@@ -127,27 +136,27 @@ def assign_economic_regime(
 
 
 # ------------------------------------------------------------------------------
-# 3. TINH TOAN CAC THONG KE PHAN PHOI BAC CAO (MOMENTS & FAT TAIL RISK)
+# 3. TÍNH TOÁN CÁC THỐNG KÊ PHÂN PHỐI BẬC CAO (MOMENTS & FAT TAIL RISK)
 # ------------------------------------------------------------------------------
 def compute_distribution_statistics(series: pd.Series, name: str = "") -> Dict[str, Any]:
     """
-    Tinh toan cac tham so thong ke mo ta va cac moment bac cao cua phan phoi loi suat:
-    - Trung binh (Mean), Do lech chuan (Std / Volatility)
-    - Do xien (Skewness): Do bat doi xung (gia tri am the hien rui ro sut giam soc)
-    - Do nhon (Excess Kurtosis): Do day cua duoi phan phoi (so voi phan phoi chuan = 0)
-    - Gia tri chiu rui ro VaR 95% va CVaR 95% (Expected Shortfall)
+    Tính toán các tham số thống kê mô tả và các moment bậc cao của phân phối lợi suất:
+    - Trung bình (Mean), Độ lệch chuẩn (Std / Volatility)
+    - Độ xiên (Skewness): Độ bất đối xứng (giá trị âm thể hiện rủi ro sụt giảm sốc)
+    - Độ nhọn (Excess Kurtosis): Độ dày của đuôi phân phối (so với phân phối chuẩn = 0)
+    - Giá trị chịu rủi ro VaR 95% và CVaR 95% (Expected Shortfall)
 
     Parameters
     ----------
     series : pd.Series
-        Chuoi loi suat log_return hoac daily_return.
+        Chuỗi lợi suất log_return hoặc daily_return.
     name : str
-        Ten chuoi du lieu.
+        Tên chuỗi dữ liệu.
 
     Returns
     -------
     Dict[str, Any]
-        Tu dien chua cac tham so thong ke.
+        Từ điển chứa các tham số thống kê.
     """
     clean = series.dropna().astype(float)
     if len(clean) == 0:
@@ -164,9 +173,9 @@ def compute_distribution_statistics(series: pd.Series, name: str = "") -> Dict[s
     q75 = float(np.percentile(clean, 75))
     iqr = q75 - q25
 
-    # Gia tri chiu rui ro Value-at-Risk (5%)
+    # Giá trị chịu rủi ro Value-at-Risk (5%)
     var_95 = float(np.percentile(clean, 5))
-    # Conditional VaR (Expected Shortfall duoi nguong 5%)
+    # Conditional VaR (Expected Shortfall dưới ngưỡng 5%)
     tail_returns = clean[clean <= var_95]
     cvar_95 = float(tail_returns.mean()) if len(tail_returns) > 0 else var_95
 
@@ -189,7 +198,7 @@ def compute_distribution_statistics(series: pd.Series, name: str = "") -> Dict[s
 
 
 # ------------------------------------------------------------------------------
-# 4. NAP DU LIEU LOI SUAT VA GHEP CHU KY KINH TE
+# 4. NẠP DỮ LIỆU LỢI SUẤT VÀ GHÉP CHU KỲ KINH TẾ
 # ------------------------------------------------------------------------------
 def load_distribution_data(
     asset: str = "VNINDEX",
@@ -198,23 +207,23 @@ def load_distribution_data(
     end: Optional[Union[str, pd.Timestamp]] = None,
 ) -> pd.DataFrame:
     """
-    Nap chuoi thoi gian cua 1 tai san qua DataLoader SDK va gan chu ky kinh te.
+    Nạp chuỗi thời gian của 1 tài sản qua DataLoader SDK và gán chu kỳ kinh tế.
 
     Parameters
     ----------
     asset : str
-        Ma tai san (vi du: 'VNINDEX', 'SP500', 'OIL_WTI', 'US10Y', 'DXY').
+        Mã tài sản (ví dụ: 'VNINDEX', 'SP500', 'OIL_WTI', 'US10Y', 'DXY').
     loader : DataLoader, optional
-        Doi tuong DataLoader.
+        Đối tượng DataLoader.
     start : str or pd.Timestamp, optional
-        Ngay bat dau.
+        Ngày bắt đầu.
     end : str or pd.Timestamp, optional
-        Ngay ket thuc.
+        Ngày kết thúc.
 
     Returns
     -------
     pd.DataFrame
-        DataFrame chua 'date', 'log_return', 'close', 'regime_id', 'regime_name', 'regime_color'.
+        DataFrame chứa 'date', 'log_return', 'close', 'regime_id', 'regime_name', 'regime_color'.
     """
     owns_loader = False
     if loader is None:
@@ -246,7 +255,7 @@ def load_multi_asset_returns(
     end: Optional[Union[str, pd.Timestamp]] = None,
 ) -> pd.DataFrame:
     """
-    Nap ma tran loi suat cua cac tai san tu DataLoader SDK de so sanh phan phoi da tai san.
+    Nạp ma trận lợi suất của các tài sản từ DataLoader SDK để so sánh phân phối đa tài sản.
     """
     owns_loader = False
     if loader is None:
@@ -278,8 +287,9 @@ def load_multi_asset_returns(
 
 
 # ------------------------------------------------------------------------------
-# 5. TRUC QUAN HOA: VIOLIN PLOT TICH HOP BOXPLOT NHUNG (WILKE & TUFTE)
+# 5. TRỰC QUAN HÓA: VIOLIN PLOT TÍCH HỢP BOXPLOT NHÚNG (WILKE & TUFTE)
 # ------------------------------------------------------------------------------
+# [P6-VIOLIN-TAIL] Biểu đồ Violin 4 chu kỳ bóc trần phân phối đuôi béo & Kurtosis
 def plot_distribution_violin(
     df: pd.DataFrame,
     asset: str = "VNINDEX",
@@ -291,43 +301,43 @@ def plot_distribution_violin(
     dark_mode: bool = False,
 ) -> go.Figure:
     """
-    Xay dung bieu do Violin Plot tich hop Boxplot nhung ben trong (Embedded Boxplot).
+    Xây dựng biểu đồ Violin Plot tích hợp Boxplot nhúng bên trong (Embedded Boxplot).
 
-    Giai thich nguyen ly thi giac (Tra loi cau hoi van dap cua Giang vien):
-    - Tai sao khong dung bieu do cot (Bar Chart) truyen thong de bieu dien trung binh?
-      * Bieu do cot trung binh "giau tiet" rui ro duoi (Fat-tails / Kurtosis) va do lech (Skewness).
-        Loi suat trung binh cua co phieu xap xi 0, nhung nha dau tu co the pha san boi cac phien
-        giam -6% den -7% nam o phan duoi phan phoi.
-      * Bieu do cot vi pham nguyen ly ty le Data-to-Ink (Edward Tufte) vi toan bo chieu cao cot
-        tu 0 den gia tri trung binh la "muc chet" khong chua thong tin phan bo.
-    - Uu the cua Violin Plot tich hop Boxplot:
-      * Phan anh tron ven ham mat do xac suat (KDE), the hien ro tinh chat duoi day va dinh nhon.
-      * Boxplot nhung ben trong the hien cac thong ke trang kien (Median, IQR, Whiskers).
-      * Cac cham ngoai lai (Outliers) hien thi truc tiep cac phien khung hoang cuc doan.
+    Giải thích nguyên lý thị giác (Trả lời câu hỏi vấn đáp của Giảng viên):
+    - Tại sao không dùng biểu đồ cột (Bar Chart) truyền thống để biểu diễn trung bình?
+      * Biểu đồ cột trung bình "giấu tiệt" rủi ro đuôi (Fat-tails / Kurtosis) và độ lệch (Skewness).
+        Lợi suất trung bình của cổ phiếu xấp xỉ 0, nhưng nhà đầu tư có thể phá sản bởi các phiên
+        giảm -6% đến -7% nằm ở phần đuôi phân phối.
+      * Biểu đồ cột vi phạm nguyên lý tỷ lệ Data-to-Ink (Edward Tufte) vì toàn bộ chiều cao cột
+        từ 0 đến giá trị trung bình là "mực chết" không chứa thông tin phân bố.
+    - Ưu thế của Violin Plot tích hợp Boxplot:
+      * Phản ánh trọn vẹn hàm mật độ xác suất (KDE), thể hiện rõ tính chất đuôi dày và đỉnh nhọn.
+      * Boxplot nhúng bên trong thể hiện các thống kê tráng kiện (Median, IQR, Whiskers).
+      * Các chấm ngoại lai (Outliers) hiển thị trực tiếp các phiên khủng hoảng cực đoan.
 
     Parameters
     ----------
     df : pd.DataFrame
-        DataFrame chua du lieu loi suat (co cot 'log_return' hoac nhieu cot loi suat).
+        DataFrame chứa dữ liệu lợi suất (có cột 'log_return' hoặc nhiều cột lợi suất).
     asset : str
-        Ma tai san dang phan tich (dung khi group_by='regime').
+        Mã tài sản đang phân tích (dùng khi group_by='regime').
     group_by : str
-        Tieu chi gom nhom:
-        - 'regime': So sanh 4 chu ky kinh te cua cung 1 tai san.
-        - 'asset': So sanh phan phoi giua cac tai san khac nhau (VNINDEX, SP500, OIL, US10Y, DXY).
+        Tiêu chí gom nhóm:
+        - 'regime': So sánh 4 chu kỳ kinh tế của cùng 1 tài sản.
+        - 'asset': So sánh phân phối giữa các tài sản khác nhau (VNINDEX, SP500, OIL, US10Y, DXY).
     title : str, optional
-        Tieu de bieu do.
+        Tiêu đề biểu đồ.
     show_box : bool
-        Hien thi hop Boxplot ben trong moi violin (mac dinh: True).
+        Hiển thị hộp Boxplot bên trong mỗi violin (mặc định: True).
     show_points : str or bool
-        Hien thi cac diem du lieu: 'outliers' (chi diem ngoai lai), False (khong hien), 'all'.
+        Hiển thị các điểm dữ liệu: 'outliers' (chỉ điểm ngoại lai), False (không hiện), 'all'.
     height : int
-        Chieu cao bieu do.
+        Chiều cao biểu đồ.
 
     Returns
     -------
     plotly.graph_objects.Figure
-        Figure Plotly tuong tac.
+        Figure Plotly tương tác.
     """
     fig = go.Figure()
     key_upper = asset.upper().strip()
@@ -335,10 +345,10 @@ def plot_distribution_violin(
     asset_name = meta.get("name", key_upper)
 
     # --------------------------------------------------------------------------
-    # TRUONG HOP 1: GOM NHOM THEO CHU KY KINH TE (REGIMES)
+    # TRƯỜNG HỢP 1: GOM NHÓM THEO CHU KỲ KINH TẾ (REGIMES)
     # --------------------------------------------------------------------------
     if group_by == "regime":
-        # Dam bao DataFrame co cot regime
+        # Đảm bảo DataFrame có cột regime
         if "regime_id" not in df.columns:
             work_df = assign_economic_regime(df, date_col="date")
         else:
@@ -361,7 +371,7 @@ def plot_distribution_violin(
             color = r.get("color", COLOR_PRIMARY)
             regime_label = r.get("short_name", r["name"])
 
-            # Tinh toan thong ke de nhung vao hover
+            # Tính toán thống kê để nhúng vào hover
             stats = compute_distribution_statistics(s_ret, name=r["name"])
 
             hover_text = (
@@ -404,10 +414,10 @@ def plot_distribution_violin(
             )
 
     # --------------------------------------------------------------------------
-    # TRUONG HOP 2: GOM NHOM THEO DANH MUC TAI SAN (ASSETS)
+    # TRƯỜNG HỢP 2: GOM NHÓM THEO DANH MỤC TÀI SẢN (ASSETS)
     # --------------------------------------------------------------------------
     else:
-        # Neu df truyen vao la DataFrame rieng le 1 tai san, tu dong lay bang multi-asset returns
+        # Nếu df truyền vào là DataFrame riêng lẻ 1 tài sản, tự động lấy bảng multi-asset returns
         if "close" in df.columns and "volume" in df.columns:
             work_df = load_multi_asset_returns()
         else:
@@ -468,7 +478,7 @@ def plot_distribution_violin(
                 f"</span>"
             )
 
-    # Thiet lap layout Tufte
+    # Thiết lập layout Tufte
     text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
     grid_color = COLOR_DARK_GRID if dark_mode else COLOR_GRID
     line_border = "rgba(255,255,255,0.15)" if dark_mode else "rgba(0,0,0,0.15)"
@@ -476,7 +486,7 @@ def plot_distribution_violin(
     base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
 
-    # Duong tham chieu r = 0.0
+    # Đường tham chiếu r = 0.0
     fig.add_hline(
         y=0.0,
         line_dash="dash",
@@ -510,7 +520,7 @@ def plot_distribution_violin(
 
 
 # ------------------------------------------------------------------------------
-# 6. TRUC QUAN HOA: RIDGE PLOT (PHAN BO MAT DO KDE NHIEU TANG QUA CAC NAM)
+# 6. TRỰC QUAN HÓA: RIDGE PLOT (PHÂN BỐ MẬT ĐỘ KDE NHIỀU TẦNG QUA CÁC NĂM)
 # ------------------------------------------------------------------------------
 def plot_ridgeline_distribution(
     df: pd.DataFrame,
@@ -523,8 +533,8 @@ def plot_ridgeline_distribution(
     dark_mode: bool = False,
 ) -> go.Figure:
     """
-    Xay dung bieu do Ridge Plot (Ridgeline / Joyplot) bieu dien phan bo mat do KDE
-    cua loi suat tai san xep tang qua tung nam (ho tro tu dong mo rong sang 2025-2026).
+    Xây dựng biểu đồ Ridge Plot (Ridgeline / Joyplot) biểu diễn phân bố mật độ KDE
+    của lợi suất tài sản xếp tầng qua từng năm (hỗ trợ tự động mở rộng sang 2025-2026).
     """
     work_df = df.copy()
     work_df["date"] = pd.to_datetime(work_df["date"])
@@ -557,30 +567,30 @@ def plot_ridgeline_distribution(
     if len(all_returns) == 0:
         raise ValueError("Khong co du lieu loi suat hop le de tinh KDE.")
 
-    # Xac dinh pham vi danh gia KDE dua tren phan vi du lieu (tranh ngoai lai qua xa lam mat can doi)
+    # Xác định phạm vi đánh giá KDE dựa trên phân vị dữ liệu (tránh ngoại lai quá xa làm mất cân đối)
     q_low = float(np.percentile(all_returns, 0.5)) - 0.01
     q_high = float(np.percentile(all_returns, 99.5)) + 0.01
     x_eval = np.linspace(max(q_low, -0.10), min(q_high, 0.10), 300)
 
     fig = go.Figure()
 
-    step = 1.0  # Khoang cach giua cac truc co so Y
+    step = 1.0  # Khoảng cách giữa các trục cơ sở Y
 
-    # Ve tu nam cu den nam moi (duoi len tren)
+    # Vẽ từ năm cũ đến năm mới (dưới lên trên)
     for idx, yr in enumerate(years):
         sub_ret = work_df[work_df["year"] == yr][ret_col].dropna().values
         if len(sub_ret) < 15:
             continue
 
-        # Tinh toan KDE
+        # Tính toán KDE
         kde = gaussian_kde(sub_ret)
         dens = kde(x_eval)
 
-        # Chuan hoa chieu cao cua curve KDE theo tham so overlap
+        # Chuẩn hóa chiều cao của curve KDE theo tham số overlap
         dens_norm = (dens / dens.max()) * step * overlap
         baseline = idx * step
 
-        # Tim chu ky kinh te cua nam de lay mau
+        # Tìm chu kỳ kinh tế của năm để lấy màu
         sample_date = f"{yr}-06-01"
         curve_color = COLOR_PRIMARY
         regime_desc = ""
@@ -590,12 +600,12 @@ def plot_ridgeline_distribution(
                 regime_desc = r["name"]
                 break
 
-        # Tinh stats cua nam
+        # Tính stats của năm
         yr_skew = float(skew(sub_ret))
         yr_kurt = float(kurtosis(sub_ret))
         yr_std = float(np.std(sub_ret))
 
-        # Tao polygon khep kin giua duong cong KDE va baseline
+        # Tạo polygon khép kín giữa đường cong KDE và baseline
         x_poly = np.concatenate([x_eval, x_eval[::-1]])
         y_poly = np.concatenate([baseline + dens_norm, np.full_like(x_eval, baseline)])
 
@@ -618,7 +628,7 @@ def plot_ridgeline_distribution(
             )
         )
 
-        # Duong ke chan de baseline cho tung nam
+        # Đường kẻ chân đế baseline cho từng năm
         fig.add_trace(
             go.Scatter(
                 x=[x_eval[0], x_eval[-1]],
@@ -630,7 +640,7 @@ def plot_ridgeline_distribution(
             )
         )
 
-    # Duong thang dung tham chieu r = 0.0 (khong loi nhuan)
+    # Đường thẳng đứng tham chiếu r = 0.0 (không lợi nhuận)
     fig.add_vline(
         x=0.0,
         line_dash="dash",
@@ -649,7 +659,7 @@ def plot_ridgeline_distribution(
     base_layout = get_tufte_layout(title=title, height=height, dark_mode=dark_mode)
     fig.update_layout(**base_layout)
 
-    # Thiet lap truc Y hien thi danh sach cac nam
+    # Thiết lập trục Y hiển thị danh sách các năm
     fig.update_yaxes(
         tickvals=[i * step for i in range(len(years))],
         ticktext=[f"<b>{y}</b>" for y in years],
@@ -660,7 +670,7 @@ def plot_ridgeline_distribution(
         range=[-0.2, (len(years) - 1) * step + (step * overlap * 1.15)],
     )
 
-    # Thiet lap truc X hien thi ty le phan tram loi suat
+    # Thiết lập trục X hiển thị tỷ lệ phần trăm lợi suất
     fig.update_xaxes(
         title=dict(text="<b>Lợi suất log hàng ngày (Daily Log Return)</b>", font=dict(size=12, color=text_color)),
         tickformat=".1%",
@@ -683,10 +693,10 @@ def plot_ridgeline_distribution(
 
 
 # ------------------------------------------------------------------------------
-# 7. HAM TIEN ICH HO TRO HEX SANG RGB
+# 7. HÀM TIỆN ÍCH HỖ TRỢ HEX SANG RGB
 # ------------------------------------------------------------------------------
 def hex_to_rgb(hex_code: str) -> str:
-    """Chuyen doi ma mau HEX sang chuoi 'R, G, B' de dung trong rgba()."""
+    """Chuyển đổi mã màu HEX sang chuỗi 'R, G, B' để dùng trong rgba()."""
     hex_clean = hex_code.lstrip("#")
     if len(hex_clean) == 3:
         hex_clean = "".join([c * 2 for c in hex_clean])
@@ -699,7 +709,7 @@ def hex_to_rgb(hex_code: str) -> str:
 
 
 # ------------------------------------------------------------------------------
-# 8. CHAY THU NGHIEM STANDALONE (CLI)
+# 8. CHẠY THỬ NGHIỆM STANDALONE (CLI)
 # ------------------------------------------------------------------------------
 if __name__ == "__main__":
     import argparse
@@ -745,7 +755,7 @@ if __name__ == "__main__":
     print("KIEM TRA MODULE DISTRIBUTION: VIOLIN & RIDGE PLOTS (COMMIT 4 - PHAN 6)")
     print("=" * 75)
 
-    # 1. Nap du lieu va kiem tra phan doan chu ky
+    # 1. Nạp dữ liệu và kiểm tra phân đoạn chu kỳ
     selected_asset = args.asset.upper().strip()
     print(f"\n[1] Nap du lieu cho {selected_asset} va phan doan chu ky kinh te:")
     df_asset = load_distribution_data(selected_asset)
@@ -755,7 +765,7 @@ if __name__ == "__main__":
     for r_name, count in regime_counts.items():
         print(f"      * {r_name:<38s}: {count:4d} phien")
 
-    # 2. Tinh toan thong ke bac cao (Moments)
+    # 2. Tính toán thống kê bậc cao (Moments)
     print(f"\n[2] Tinh toan cac tham so thong ke va rui ro duoi (Fat-tail) cua {selected_asset}:")
     stats_all = compute_distribution_statistics(df_asset["log_return"], name=selected_asset)
     print(f"   -> Trung binh (Mean)    : {stats_all['mean']:+.4f} ({stats_all['mean']:.2%})")
@@ -765,20 +775,20 @@ if __name__ == "__main__":
     print(f"   -> VaR 95% (1 phien)    : {stats_all['var_95']:.2%}")
     print(f"   -> CVaR 95% (Thiet hai ky vong): {stats_all['cvar_95']:.2%}")
 
-    # 3. Khoi tao Violin Plot
+    # 3. Khởi tạo Violin Plot
     print(f"\n[3] Khoi tao bieu do Violin Plot (group_by='{args.group_by}'):")
     fig_violin = plot_distribution_violin(df_asset, asset=selected_asset, group_by=args.group_by)
     print(f"   -> So luong traces trong figure: {len(fig_violin.data)}")
     for i, t in enumerate(fig_violin.data):
         print(f"      Trace {i+1}: {t.name} (type: {t.type}, box_visible: {t.box.visible})")
 
-    # 4. Khoi tao Ridge Plot (2015 - 2024)
+    # 4. Khởi tạo Ridge Plot (2015 - 2024)
     print(f"\n[4] Khoi tao bieu do Ridge Plot (KDE xep tang 10 nam 2015 – 2024):")
     fig_ridge = plot_ridgeline_distribution(df_asset, asset=selected_asset, start_year=2015, end_year=2024)
     print(f"   -> So luong traces trong figure: {len(fig_ridge.data)}")
     print("   -> Tich hop duong tham chieu r = 0.0 va ma hoa mau theo chu ky.")
 
-    # 5. Mo trinh duyet neu co yeu cau
+    # 5. Mở trình duyệt nếu có yêu cầu
     if args.show or args.show_violin:
         print("\n[5] Dang mo bieu do Violin Plot tren trinh duyet...")
         fig_violin.show()

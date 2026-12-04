@@ -1,5 +1,11 @@
-# ingest_raw.py - script tai du lieu tho (Bronze layer) tu cac nguon API
-# Nhom 8 - IT5425
+# ==============================================================================
+# TỆP: src/01_data_engineering/ingest_raw.py
+# PHÂN HỆ: Phần 1 — Kỹ nghệ Dữ liệu & Kiến trúc Lambda
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Thu thập dữ liệu thô tầng Bronze từ vnstock, yfinance, FRED và nguồn vĩ mô nội địa.
+# ==============================================================================
+# ingest_raw.py - script tải dữ liệu thô (tầng Bronze) từ các nguồn API
+# Nhóm 8 - IT5425
 
 import sys
 import time
@@ -7,7 +13,7 @@ from pathlib import Path
 import pandas as pd
 import yfinance as yf
 
-# Them thu muc hien tai vao sys.path de chay doc lap hay chay tu root deu nhan
+# Thêm thư mục hiện tại vào sys.path để chạy độc lập hay chạy từ gốc dự án đều nhận được config
 CURRENT_DIR = Path(__file__).resolve().parent
 if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
@@ -21,7 +27,8 @@ except (ImportError, ValueError):
 
 
 def fetch_vnstock_data(symbol="VNINDEX", start=None, end=None):
-    # Gan gia tri mac dinh tu config neu khong truyen vao
+    """Tải dữ liệu lịch sử giá của một mã chứng khoán Việt Nam từ vnstock."""
+    # Gán giá trị mặc định từ config nếu không truyền vào
     start = start or START_DATE
     end = end or END_DATE
 
@@ -42,7 +49,8 @@ def fetch_vnstock_data(symbol="VNINDEX", start=None, end=None):
 
 
 def fetch_yfinance_data(symbol, start=None, end=None):
-    # Gan gia tri mac dinh tu config neu khong truyen vao
+    """Tải dữ liệu lịch sử giá từ Yahoo Finance (yfinance) và chuẩn hóa cột nếu gặp MultiIndex."""
+    # Gán giá trị mặc định từ config nếu không truyền vào
     start = start or START_DATE
     end = end or END_DATE
 
@@ -50,7 +58,7 @@ def fetch_yfinance_data(symbol, start=None, end=None):
     try:
         df = yf.download(symbol, start=start, end=end, progress=False)
         if df is not None and not df.empty:
-            # Xu ly truong hop yfinance tra ve MultiIndex o cot
+            # Xử lý trường hợp yfinance trả về MultiIndex ở cột
             if isinstance(df.columns, pd.MultiIndex):
                 df.columns = df.columns.get_level_values(0)
             df.reset_index(inplace=True)
@@ -65,6 +73,7 @@ def fetch_yfinance_data(symbol, start=None, end=None):
 
 
 def fetch_fred_data(url):
+    """Tải dữ liệu kinh tế vĩ mô dạng CSV trực tiếp từ đường dẫn FRED."""
     print(f"-> Dang tai du lieu vi mo tu FRED...")
     try:
         df = pd.read_csv(url)
@@ -80,6 +89,10 @@ def fetch_fred_data(url):
 
 
 def run_ingestion():
+    """
+    Điều phối thu thập toàn bộ dữ liệu thô tầng Bronze cho 11 chỉ số và rổ 5 cổ phiếu Bluechips.
+    Lưu kết quả ra các tệp CSV trong thư mục data/01_bronze và in bảng tổng hợp trạng thái.
+    """
     print("=" * 60)
     print("BAT DAU CRAWL DU LIEU THO (BRONZE LAYER)")
     print(f"Thoi gian: {START_DATE} den {END_DATE}")
@@ -115,7 +128,7 @@ def run_ingestion():
 
         time.sleep(0.3)
 
-    # Crawl ro 5 co phieu Bluechips dai dien nganh
+    # Thu thập rổ 5 cổ phiếu Bluechips đại diện ngành
     print("\n-> Dang kiem tra / tai ro 5 co phieu VN_BLUECHIPS...")
     for ticker in VN_BLUECHIPS:
         bc_save_path = BRONZE_DIR / f"BLUECHIP_{ticker}_raw.csv"
@@ -124,7 +137,7 @@ def run_ingestion():
             df_bc = pd.read_csv(bc_save_path)
             summary[f"BC_{ticker}"] = f"{len(df_bc)} dong (da luu vao {bc_save_path.name})"
         else:
-            # Thu lay tu yfinance
+            # Thử lấy từ yfinance
             df_bc = fetch_yfinance_data(f"{ticker}.VN")
             if df_bc is not None:
                 df_bc.to_csv(bc_save_path, index=False)

@@ -1,3 +1,11 @@
+# ==============================================================================
+# TỆP: src/05_multidim_var/run_pipeline.py
+# PHÂN HỆ: Phần 5 — Mô hình Kinh tế lượng Đa biến VAR/VARX
+# PHỤ TRÁCH: Đỗ Hồng Đức (20235040) | Nhóm 8 — IT5425
+# VAI TRÒ: Điểm chạy & tái huấn luyện mô hình VAR/VARX hỗ trợ tham số db_path cho Lambda Live.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P5-RETRAIN-ENTRY] Hàm run_model(..., db_path) hỗ trợ Batch Retrain cô lập trên Live DB
+# ==============================================================================
 """CLI pipeline Phần 5.
 
     python src/05_multidim_var/run_pipeline.py [--models daily_market monthly_macro monthly_varx] [--no-write] [--no-figures]
@@ -38,6 +46,7 @@ TARGET_INDICATOR = "VNINDEX"
 FAN_HISTORY_POINTS = 36
 
 
+# [P5-RETRAIN-ENTRY] Hàm run_model(..., db_path) hỗ trợ Batch Retrain cô lập trên Live DB
 def run_model(model_key: str, write: bool = True, figures: bool = True, db_path=None) -> dict:
     """Chạy toàn bộ pipeline cho 1 cấu hình mô hình"""
     loader = None
@@ -181,6 +190,7 @@ def export_figures(
 
 
 def print_summary(run: dict) -> None:
+    """In tóm tắt kết quả ước lượng VAR, kiểm định chẩn đoán và số dòng đã ghi ra stdout."""
     s = run["summary"]
     lag = s["lag_info"]
     target = TARGET_INDICATOR if TARGET_INDICATOR in s["variables"] else s["variables"][-1]
@@ -201,6 +211,7 @@ def print_summary(run: dict) -> None:
 
 
 def parse_args(argv=None) -> argparse.Namespace:
+    """Phân tích tham số dòng lệnh CLI cho pipeline mô hình VAR/VARX Phần 5."""
     parser = argparse.ArgumentParser(description="Phần 5: VAR, Granger, IRF, FEVD, dự báo")
     parser.add_argument("--models", nargs="+", choices=list(MODEL_CONFIGS), default=list(MODEL_CONFIGS))
     parser.add_argument("--no-write", action="store_true", help="Chạy mô hình nhưng không ghi vào DuckDB Gold")
@@ -209,6 +220,7 @@ def parse_args(argv=None) -> argparse.Namespace:
 
 
 def main(argv=None) -> dict:
+    """Điểm vào CLI thực thi lần lượt các cấu hình mô hình VAR được chọn."""
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     args = parse_args(argv)

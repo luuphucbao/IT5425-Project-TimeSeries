@@ -1,6 +1,14 @@
-# tabs_governance.py - Che do 2: Quan tri Ky thuat, Kiem dinh Chat luong Du lieu & Chuan doan Thong ke
-# Phan 8: Kien truc Web Dashboard Tap trung, Toi uu Caching & Ke chuyen Du lieu (Data Storytelling)
-# Nhom 7 - Hoc phan IT5425: Quan tri du lieu va Truc quan hoa
+# ==============================================================================
+# TỆP: src/08_web_dashboard/tabs_governance.py
+# PHÂN HỆ: Phần 8 — Kiến trúc Web Dashboard Tập trung
+# PHỤ TRÁCH: Nguyễn Hữu Dũng (20235052) | Tích hợp Lambda: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Luồng 2 Tab Chế độ Quản trị Kỹ thuật (Tab 5 Lambda/Pandera & Tab 6 ADF/KPSS, nút Retrain VAR).
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P8-RETRAIN-TRIGGER] Tab 5–6 quản trị Lambda & luồng bấm Retrain VAR (P1 -> P3 -> P5)
+# ==============================================================================
+# tabs_governance.py - Chế độ 2: Quản trị Kỹ thuật, Kiểm định Chất lượng Dữ liệu & Chẩn đoán Thống kê
+# Phần 8: Kiến trúc Web Dashboard Tập trung, Tối ưu Caching & Kể chuyện Dữ liệu (Data Storytelling)
+# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
 
 import sys
 from pathlib import Path
@@ -57,14 +65,14 @@ except ImportError:
     HAS_STREAMLIT = False
 
 
+# [P8-RETRAIN-TRIGGER] Tab 5–6 quản trị Lambda & luồng bấm Retrain VAR (P1 -> P3 -> P5)
 def render_technical_governance_tabs(
     backend: Any,
     dark_mode: bool = False,
 ) -> None:
     """
-    Render 2 Tabs thuoc Che do Quan tri Ky thuat & Kiem dinh Thong ke:
-    - Tab 5: Ho Du lieu Lakehouse, Hop dong Pandera & Suc khoe Du lieu (Phan 2).
-    - Tab 6: Chuan doan Tinh dung ADF/KPSS & Tu tuong quan Bartlett (Phan 3).
+    Hiển thị 2 Tab thuộc Chế độ Quản trị Kỹ thuật & Kiểm định Thống kê:
+    Tab 5 (Hồ dữ liệu Lakehouse, Watermark Lambda, Pandera) và Tab 6 (Chẩn đoán tính dừng ADF/KPSS).
     """
     if not HAS_STREAMLIT:
         return
@@ -75,7 +83,7 @@ def render_technical_governance_tabs(
     ])
 
     # ==========================================================================
-    # TAB 5: HO DU LIEU LAKEHOUSE & PANDERA DATA HEALTH (PHAN 2)
+    # TAB 5: HỒ DỮ LIỆU LAKEHOUSE & PANDERA DATA HEALTH (PHẦN 2)
     # ==========================================================================
     with tab5:
         st.markdown(
@@ -89,11 +97,11 @@ def render_technical_governance_tabs(
         )
 
         # ----------------------------------------------------------------------
-        # QUAN TRI VONG DOI LAMBDA (WATERMARK, DRIFT DETECTION & RETRAINING)
+        # QUẢN TRỊ VÒNG ĐỜI LAMBDA (WATERMARK, DRIFT DETECTION & RETRAINING)
         # ----------------------------------------------------------------------
         st.markdown("##### Quản Trị Vòng Đời Kiến Trúc Lambda (Watermark & Drift Monitor)")
 
-        # Bo chuyen doi Khong gian Du lieu (Audit Snapshot 2024 vs Speed Layer Live)
+        # Bộ chuyển đổi Không gian Dữ liệu (Audit Snapshot 2024 vs Speed Layer Live)
         current_tl = st.session_state.get("timeline_mode", TIMELINE_LIVE)
         col_tl1, col_tl2 = st.columns([1, 1])
         with col_tl1:
@@ -149,26 +157,32 @@ def render_technical_governance_tabs(
                 if has_retrained:
                     st.metric("Cảnh báo Sốc & Drift", f"{n_alerts} cảnh báo", "Đã hấp thụ vào VAR", delta_color="normal")
                 else:
-                    st.metric("Cảnh báo Sốc & Drift", f"{n_alerts} cảnh báo", "Ngưỡng 2.5σ (Chờ Retrain)", delta_color="inverse")
+                    st.metric("Cảnh báo Sốc & Drift", f"{n_alerts} cảnh báo", "MAD > 2.5 | KS-test (Chờ Retrain)", delta_color="inverse")
             else:
                 st.metric("Cảnh báo Sốc & Drift", "0 cảnh báo", "Ổn định", delta_color="normal")
 
-        # Hien thi canh bao trôi dạt (Drift) neu co
+        # Hiển thị cảnh báo trôi dạt phân phối (Model Drift) nếu có
         if drift_alerts:
             for alert in drift_alerts:
                 sev_icon = "[CRITICAL]" if alert["severity"] == "CRITICAL" else "[WARNING]"
-                if alert.get("is_retrained", False):
-                    st.info(
-                        f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} "
-                        f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})*\n\n"
-                        f"**Khuyến nghị:** {alert['recommendation']}"
-                    )
-                else:
-                    st.warning(
-                        f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} "
-                        f"*(Lợi suất 30 phiên: {alert['return_30d_pct']:+.1f}% | Giá hiện tại: {alert['latest_price']:,.0f})*\n\n"
-                        f"**Khuyến nghị:** {alert['recommendation']}"
-                    )
+                ks_info = (
+                    f" | KS p={alert['ks_pvalue']:.4f} (n={alert['live_sessions']})"
+                    if alert.get("ks_pvalue") is not None
+                    else ""
+                )
+                detail_line = (
+                    f"*(Lợi suất 30p: {alert['return_30d_pct']:+.1f}% | "
+                    f"Z-MAD: {alert.get('mad_z', 0.0):+.2f}{ks_info} | Giá hiện tại: {alert['latest_price']:,.0f})*"
+                )
+                st.warning(
+                    f"**{sev_icon} [{alert['symbol']}]**: {alert['message']} {detail_line}\n\n"
+                    f"**Khuyến nghị:** {alert['recommendation']}"
+                )
+        elif current_active == TIMELINE_LIVE and pending_sessions == 0 and s_wm > "2024-12-31":
+            st.success(
+                f"✓ **Mô hình VAR đã tái huấn luyện đồng bộ đến mốc `{b_wm}`** "
+                f"(0 phiên delta chờ xử lý — không phát hiện Model Drift mới)."
+            )
 
         if current_active == TIMELINE_LIVE:
             col_retrain_btn, col_retrain_info = st.columns([1, 2])
@@ -220,7 +234,7 @@ def render_technical_governance_tabs(
         summary = raw_report.get("summary", {})
         audit_targets = raw_report.get("audit_targets", [])
 
-        # 4 The thong ke chat luong du lieu
+        # 4 thẻ thống kê chất lượng dữ liệu
         m1, m2, m3, m4 = st.columns(4)
         with m1:
             st.metric("Tỷ lệ vượt kiểm định", f"{health_summary.get('pass_pct', 100.0):.1f}%", "11/11 Mục tiêu")
@@ -268,7 +282,7 @@ def render_technical_governance_tabs(
                 st.image(str(fig_health_p2), caption="Ma trận khuyết thiếu (Missing Data Matrix) - 100% Sạch", use_container_width=True)
 
     # ==========================================================================
-    # TAB 6: CHUAN DOAN TINH DUNG ADF/KPSS & BARTLETT (PHAN 3)
+    # TAB 6: CHẨN ĐOÁN TÍNH DỪNG ADF/KPSS & BARTLETT (PHẦN 3)
     # ==========================================================================
     with tab6:
         st.markdown(

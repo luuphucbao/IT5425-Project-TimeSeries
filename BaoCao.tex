@@ -176,7 +176,7 @@ Chuyên viên phân tích vĩ mô, quản lý quỹ và quản trị rủi ro & 
 \midrule
 Nhà nghiên cứu định lượng và chuyên gia kinh tế lượng & Tab 6 (Chẩn đoán dừng \& Bartlett); Tab 2 (STL \& Cú sốc lịch sử); Tab 3 (VAR \& Fan Chart) & Kiểm tra kết quả kiểm định song song ADF ($p$-value, $t$-stat) với KPSS và đồ thị ACF/PACF kèm dải Bartlett $\pm 1{,}96/\sqrt{T}$ để xác nhận chuỗi dừng $I(0)$ trước khi chạy mô hình. Quan sát 3 thành phần Robust STL (Trend, Seasonality, Residual) và 33 kết quả Chow test tại các sự kiện lớn (Covid-19, Fed tăng lãi suất) để xác định điểm gãy cấu trúc. Đối chiếu ma trận nhân quả Granger, đường tròn đơn vị và hàm phản ứng xung để hiệu chỉnh tham số VAR/VARX. \\
 \midrule
-Kỹ sư dữ liệu và quản trị viên hồ dữ liệu & Tab 5 (Quản trị hồ dữ liệu \& Lambda); Sidebar điều khiển Speed Layer & Theo dõi hơn 24 quy tắc Pandera Contracts, bản đồ dữ liệu thiếu, bộ lọc ngoại lai Rolling Hampel, Data Catalog và Data Lineage để xác nhận chất lượng dữ liệu. Giám sát High-Water Mark của Batch vs Speed Layer, số phiên delta chờ xử lý và cảnh báo Drift ($> 2{,}5\sigma$). Dùng công tắc chuyển \texttt{Batch Baseline (2015--2024)} / \texttt{Lambda Live (2025--2026)}, cụm nút nạp gia số và nút ``Kích hoạt Tái Huấn Luyện Batch'' để chạy lại mô hình trên bản sao Live Clone mà không ảnh hưởng CSDL Gold gốc. \\
+Kỹ sư dữ liệu và quản trị viên hồ dữ liệu & Tab 5 (Quản trị hồ dữ liệu \& Lambda); Sidebar điều khiển Speed Layer & Theo dõi hơn 24 quy tắc Pandera Contracts, bản đồ dữ liệu thiếu, bộ lọc ngoại lai Rolling Hampel, Data Catalog và Data Lineage để xác nhận chất lượng dữ liệu. Giám sát High-Water Mark của Batch vs Speed Layer, số phiên delta chờ xử lý và cảnh báo Drift (chuẩn hóa $> 2{,}5 \times \text{MAD}$ từng mã kết hợp KS-test khi đủ $\ge 60$ phiên). Dùng công tắc chuyển \texttt{Batch Baseline (2015--2024)} / \texttt{Lambda Live (2025--2026)}, cụm nút nạp gia số và nút ``Kích hoạt Tái Huấn Luyện Batch'' để chạy lại mô hình trên bản sao Live Clone mà không ảnh hưởng CSDL Gold gốc. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -189,12 +189,12 @@ Mục này tóm tắt phạm vi công việc, những đóng góp quan trọng n
 Trong đồ án, em trực tiếp đảm nhận Phần 1 và Phần 6, đồng thời làm nhóm trưởng điều phối kỹ thuật chung cho 7 thành viên.
 
 \subsubsection*{1. Điều phối nhóm và chuẩn hóa báo cáo}
-Em phụ trách định hình bài toán lan truyền vĩ mô -- chứng khoán Việt Nam (2015--2026), tách hệ thống thành 8 module độc lập (\texttt{src/01\_*..08\_*}) và thiết kế sẵn luồng dữ liệu giao tiếp giữa các phần để phân công cân đối. Em cũng đặt quy chuẩn tổ chức mã nguồn, hợp đồng kiểu dữ liệu, kiểm thử bằng \texttt{pytest} và khởi tạo bộ khung báo cáo \LaTeX{} chung để các thành viên viết nối tiếp đồng bộ. Ở giai đoạn cuối, em trực tiếp rà soát toàn bộ Web Dashboard lần cuối và áp dụng các kỹ thuật trực quan hóa đã học trong học phần vào nhiều biểu đồ trọng tâm của hệ thống. Đồng thời, em xây dựng bộ slide bảo vệ, soạn kịch bản thuyết trình và đại diện nhóm trình bày trước giảng viên.
+Em phụ trách định hình bài toán lan truyền vĩ mô -- chứng khoán Việt Nam (2015--2026), tách hệ thống thành 8 module độc lập (\texttt{src/01\_*..08\_*}) và thiết kế sẵn luồng dữ liệu giao tiếp giữa các phần để phân công cân đối. Em cũng đặt quy chuẩn tổ chức mã nguồn, hợp đồng kiểu dữ liệu, kiểm thử bằng \texttt{pytest} và khởi tạo bộ khung báo cáo \LaTeX{} chung để các thành viên viết nối tiếp đồng bộ. Ở giai đoạn cuối, em trực tiếp rà soát toàn bộ Web Dashboard lần cuối và áp dụng các kỹ thuật trực quan hóa đã học trong học phần vào nhiều biểu đồ trọng tâm của hệ thống. Đồng thời, em xây dựng kịch bản thuyết trình storytelling và slide tương ứng, và đại diện nhóm trình bày trước giảng viên.
 
 \subsubsection*{2. Phần 1: Kỹ nghệ dữ liệu và kiến trúc Lambda}
 Phần 1 xây dựng kho dữ liệu cho 11 chuỗi vĩ mô -- tài chính và 5 cổ phiếu trụ cột (\texttt{VCB}, \texttt{FPT}, \texttt{HPG}, \texttt{VIC}, \texttt{MWG}) theo mô hình Medallion 3 tầng (Bronze $\to$ Silver $\to$ Gold), kết hợp kiến trúc Lambda để tách riêng tập nền 2015--2024 với luồng cập nhật 2025--2026. Các vấn đề kỹ thuật chính đã xử lý gồm:
 \begin{itemize}
-    \item \textit{Thiết kế kiến trúc Lambda 3 tầng tách biệt tập Baseline và luồng cập nhật mới:} \textbf{Batch Layer} đóng băng bất biến 10 năm nền 2015--2024 đã kiểm toán sạch trong \texttt{financial\_\allowbreak macro.duckdb} nhằm bảo đảm tính tái lập và tránh ô nhiễm kho gốc khi API lỗi; \textbf{Speed Layer} cô lập luồng vi sai 2025--2026 vào bản sao \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} cùng bộ đệm \texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet} theo \textit{High-Water Mark} tách riêng múi giờ và giờ chốt phiên từng sàn, hỗ trợ tua tiến/thu hồi theo mốc ngày giờ và cảnh báo \textit{Drift} ($> 2{,}5\sigma$); \textbf{Serving Layer} hợp nhất khung nhìn cho Dashboard, hỗ trợ tái huấn luyện khép vòng có kiểm soát qua tham số \texttt{db\_path} và khôi phục nhanh về mốc 2024 (chi tiết tại Mục~2.3).
+    \item \textit{Thiết kế kiến trúc Lambda 3 tầng tách biệt tập nền và luồng cập nhật mới:} \textbf{Batch Layer} đóng băng bất biến tập nền 2015--2024 trong \texttt{financial\_\allowbreak macro.duckdb}; \textbf{Speed Layer} cô lập luồng vi sai 2025--2026 vào bản sao \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} kèm \textit{High-Water Mark}, \textit{Replay Buffer} và cảnh báo \textit{Drift} (\texttt{MAD} \& \texttt{KS-test}); \textbf{Serving Layer} hợp nhất dữ liệu cho Dashboard, hỗ trợ tái huấn luyện khép vòng có kiểm soát và khôi phục nhanh về 2024 (chi tiết tại Mục~2.3).
     \item \textit{Thu thập và hợp nhất dữ liệu đa kênh:} Tích hợp 4 nguồn dữ liệu gồm \texttt{vnstock} cho \texttt{VNINDEX} và 5 cổ phiếu Bluechip HOSE; \texttt{yfinance} cho 5 chuỗi ngày toàn cầu và tỷ giá (\texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY}, \texttt{USDVND}) kiêm kênh dự phòng Bluechip; FRED CSV API cho 3 chuỗi vĩ mô tháng Hoa Kỳ (\texttt{CPI}, \texttt{FEDFUNDS}, \texttt{INDPRO}); và bộ dữ liệu chuẩn hóa từ GSO/SBV/IMF cho 2 chuỗi vĩ mô nội địa (\texttt{VN\_CPI}, \texttt{VN\_RATE}) (chi tiết tại Mục~2.1).
     \item \textit{Lệch lịch giao dịch và rò rỉ dữ liệu tương lai:} Chuẩn hóa lịch Mon--Fri trong \texttt{clean\_\allowbreak transform.py}, gắn cờ phiên thực tế \texttt{is\_\allowbreak trading\_\allowbreak day\_\allowbreak vn}, \texttt{is\_\allowbreak trading\_\allowbreak day\_\allowbreak us} trước khi Forward-fill, và xây dựng view \texttt{v\_\allowbreak market\_\allowbreak macro\_\allowbreak asof} dùng \texttt{ASOF LEFT JOIN} theo ngày công bố \texttt{release\_\allowbreak date} đã cộng bù độ trễ 1--16 ngày.
     \item \textit{Lỗi dữ liệu thực tế từ API mở (\texttt{vnstock}, \texttt{yfinance}):} Xử lý sự cố \texttt{yfinance} ghi nhận muộn 9 ngày mốc chia tách cổ phiếu \texttt{VCB} (tỷ lệ $1{,}495$ ngày 03/03/2025 nhưng báo vào 12/03/2025, gây cú giảm giả gần $-33\%$); chuẩn hóa đơn vị nghìn đồng của \texttt{vnstock}; và chặn lỗi \texttt{yfinance} nhân khối lượng \texttt{FPT}, \texttt{MWG} lên gấp 200 lần vào các phiên 24/09/2021 và 04/10/2021 (chi tiết tại Mục~2.1.2).
@@ -206,7 +206,7 @@ Sản phẩm bàn giao gồm CSDL DuckDB Gold và Live Clone, kho Silver Parquet
 Phần 6 xây dựng trung tâm quan sát thị trường (\textit{Market Explorer} -- Tab 1) gồm biểu đồ nến OHLCV 2015--2026, so sánh sức mạnh tương đối Base-100/Excess Return, độ nhạy Market/FX Beta, tương quan lăn và phân phối đuôi dày. Ngoài ra, sau khi nhận bàn giao khung Web Streamlit, em trực tiếp tái cấu trúc giao diện tổng thể và nâng cấp Tab 1 cùng Tab 5 cho bản demo web:
 \begin{itemize}
     \item \textit{Tối ưu khả năng đọc biểu đồ và trải nghiệm tương tác tại Tab~1:} Tự động giãn vị trí nhãn cuối đường để tránh đè chữ trên đồ thị 5 ngành; lọc đúng phiên giao dịch HOSE kèm dung sai ngày nghỉ lễ lệch pha VN--Mỹ và dữ liệu đệm đầu kỳ giúp đường tương quan lăn vừa chính xác vừa liền mạch ngay cả ở khung ngắn (1Y); cô lập vùng cập nhật biểu đồ nến giúp bật/tắt chỉ báo kỹ thuật mượt  không phải tải lại cả trang; và tự động sinh các nhận định tóm tắt bám sát số liệu đang hiển thị, áp dụng các kỹ thuật trực quan hóa đã học.
-    \item \textit{Phân quyền lại giao diện và đồng bộ dữ liệu Live:} Trên \texttt{app.py}, \texttt{ui\_components.py} và \texttt{tabs\_business.py}, loại bỏ các nút kỹ thuật khỏi Chế độ Nghiệp vụ; thay dữ liệu web tĩnh thành động từ DuckDB và gắn làm mới cache theo \texttt{db\_mtime}. Ở Tab 5, gom toàn bộ bộ chuyển đổi Lambda Live / Batch Baseline, giám sát Watermark, cảnh báo Drift ($> 2{,}5\sigma$) và thao tác nạp luồng trên \texttt{live\_stream\_engine.py} kèm nút Reset Sandbox về 2024.
+    \item \textit{Phân quyền lại giao diện và đồng bộ dữ liệu Live:} Trên \texttt{app.py}, \texttt{ui\_components.py} và \texttt{tabs\_business.py}, loại bỏ các nút kỹ thuật khỏi Chế độ Nghiệp vụ; thay dữ liệu web tĩnh thành động từ DuckDB. Ở Tab 5, gom toàn bộ bộ chuyển đổi Lambda Live / Batch Baseline, giám sát Watermark, cảnh báo Drift ($> 2{,}5 \times \text{MAD}$ \& KS-test) và thao tác nạp luồng.
 \end{itemize}
 Sản phẩm bàn giao gồm 6 module trực quan hóa trong \texttt{src/06\_market\_viz/}, component \texttt{market\_explorer.py}, các bản nâng cấp giao diện trong \texttt{src/08\_web\_dashboard/} và bộ kiểm thử \texttt{tests/test\_market\_viz.py} (minh họa tại Hình~\ref{fig:p06_excess_return}--\ref{fig:p06_tab5_engineering}).
 
@@ -235,7 +235,43 @@ Sản phẩm bàn giao gồm 6 module trực quan hóa trong \texttt{src/06\_mar
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 2.)}
 
 \subsection{Vũ Hoàng Dương --- 202416175: Phần 3 (Biến đổi \& Chẩn đoán Dừng)}
-\textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 3.)}
+Em phụ trách khâu chọn và kiểm tra dữ liệu đầu vào cho mô hình VAR/VARX ở Phần 5. Nếu hai chỉ số cùng tăng trong nhiều năm, mô hình có thể thấy chúng liên hệ chặt chẽ dù cả hai chỉ đang đi theo xu hướng riêng. Để giảm rủi ro đó, em xây dựng quy trình thử các cách biến đổi, chạy kiểm định và ghi lại lựa chọn cho từng chỉ số. Trên dữ liệu 2015--2024, em kiểm tra \textbf{32 phương án cho 11 chỉ số} và chọn được chuỗi để bàn giao cho \textbf{10 trong số 11 chỉ số}. Hình~\ref{fig:p03_contribution_before_after} cho thấy dữ liệu thay đổi ra sao qua hai ví dụ.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.485\textwidth,viewport=0 484 502 723,clip]{deliverables/figures/03_stationarity/p3_before_after_comparison.png}
+\hfill
+\includegraphics[width=0.485\textwidth,viewport=0 245 502 478,clip]{deliverables/figures/03_stationarity/p3_before_after_comparison.png}
+\caption{VN-Index và dầu WTI trước và sau biến đổi. Đường xanh đậm là giá trị trong bộ dữ liệu ban đầu. Đường xanh lục là chuỗi đã biến đổi và được bàn giao.}
+\label{fig:p03_contribution_before_after}
+\end{figure}
+
+{\clubpenalty=10000
+Em dùng ADF và KPSS vì hai phép kiểm định nhìn tính dừng từ hai giả thuyết khác nhau. Một chuỗi chỉ đủ điều kiện bàn giao khi đáp ứng cả hai tiêu chí. Với sản xuất công nghiệp Mỹ (INDPRO), cả mức chỉ số và tốc độ tăng đều đạt. Em chọn tốc độ tăng để khi đọc kết quả, nhóm biết cú sốc tác động thế nào đến đà tăng của sản xuất. Với CPI, em giữ mức tăng giá theo tháng cho Việt Nam, còn CPI Mỹ phải biến đổi thêm một bước để đo xem đà tăng giá đang nhanh lên hay chậm lại.\par}
+
+Lãi suất Fed là trường hợp em chủ động để ngoài danh sách bàn giao mặc định. Chuỗi đi ngang trong nhiều tháng rồi thay đổi theo các đợt điều chỉnh chính sách. Sau khi lấy chênh lệch giữa hai tháng liên tiếp, hai kiểm định vẫn cho kết quả khác nhau nên em ghi \textbf{chưa kết luận}. Phần 5 có thể nạp riêng chuỗi này khi cấu hình mô hình tháng cần đến, và kết quả kiểm định ban đầu vẫn còn để đối chiếu.
+
+\begin{figure}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.22}
+\begin{tabularx}{0.95\textwidth}{@{}l >{\raggedright\arraybackslash}X cc@{}}
+\toprule
+\textbf{Chỉ số} & \textbf{Dạng đem kiểm tra} & \textbf{ADF} & \textbf{KPSS} \\
+\midrule
+CPI Mỹ & Mức tăng giá theo tháng & \colorbox{orange!17}{\strut Chưa đạt} & \colorbox{orange!17}{\strut Chưa đạt} \\
+CPI Mỹ & Thay đổi của mức tăng giá & \colorbox{teal!16}{\strut Đạt} & \colorbox{teal!16}{\strut Đạt} \\
+INDPRO & Tốc độ tăng sản xuất & \colorbox{teal!16}{\strut Đạt} & \colorbox{teal!16}{\strut Đạt} \\
+Lãi suất Fed & Mức thay đổi so với tháng trước & \colorbox{orange!17}{\strut Chưa đạt} & \colorbox{teal!16}{\strut Đạt} \\
+\bottomrule
+\end{tabularx}
+\caption{Trích kết quả kiểm định trên Tab~6. CPI Mỹ đạt sau khi biến đổi thêm một bước. Lãi suất Fed chỉ đạt một trong hai tiêu chí.}
+\label{fig:p03_contribution_decisions}
+\end{figure}
+
+Em lưu vào DuckDB cả chuỗi được chọn, phép biến đổi, khoảng dữ liệu đã kiểm tra và kết quả của từng phương án. Nhờ vậy, Phần 5 có thể đọc trực tiếp đầu vào, còn người xem Tab~6 có thể tra lại vì sao một chuỗi được chọn, như ở Hình~\ref{fig:p03_contribution_decisions}. Em viết \textbf{12 ca kiểm thử} để kiểm tra cả lúc ghi vào kho và lúc đọc ra. Trong đó có ca kiểm tra chuỗi chưa được xác nhận bị loại đúng theo quy tắc và ca kiểm tra phép biến đổi trên dữ liệu dầu WTI sau phiên giá âm ngày 20/04/2020.
+
+Nếu dùng hệ thống lâu dài, em vẫn giữ hai phép kiểm định này để sàng lọc. Em sẽ lưu phép biến đổi theo từng phiên bản mô hình và xem lại những chuỗi đổi kết luận khi cập nhật dữ liệu, nhất là khi mẫu ngắn hoặc thị trường đổi trạng thái. Với WTI, em sẽ thử thêm cách tính mức thay đổi theo USD/thùng trên chuỗi giữ nguyên giá âm, vì mức sàn dùng trong đồ án có thể làm cú sốc trông lớn hơn. Cách kiểm định và các ca kiểm thử được trình bày chi tiết ở Chương~4, Bảng~\ref{tab:p03_results} và Bảng~\ref{tab:p03_pytest}.
 
 \subsection{Nguyễn Minh Tuấn --- 20232356: Phần 4 (Phân rã Dữ liệu \& Mùa vụ)}
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 4.)}
@@ -244,7 +280,32 @@ Sản phẩm bàn giao gồm 6 module trực quan hóa trong \texttt{src/06\_mar
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 5.)}
 
 \subsection{Trần Quang Huy --- 20235112: Phần 7 (What-if Engine \& Mạng lưới Rủi ro)}
-\textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 7.)}
+Phần 7 trả lời câu hỏi mà một nhà quản lý quỹ thực sự cần trước giờ họp: \textit{``Nếu Fed tăng lãi suất và đồng USD mạnh lên, VN-Index sẽ đi về đâu trong 12 tháng tới?''}. Trên Tab~4, chỉ cần kéo thanh trượt là có ngay quỹ đạo dự báo, thời gian thị trường hấp thụ cú sốc, mạng lưới lan truyền rủi ro và dòng phân rã phương sai. Em không ước lượng lại mô hình mà tận dụng ma trận phản ứng xung Phần 5 đã lưu sẵn, nên mỗi kịch bản chỉ tốn một phép nhân ma trận.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+{\Large\textbf{$\sim$1,5 ms}} & {\Large\textbf{10,4 lần}} & {\Large\textbf{19/110}} & {\Large\textbf{42}} \\
+tính xong một kịch bản & cú sốc Fed $+1$ điểm \% so với mức bất ngờ thường gặp: hệ thống tự cảnh báo & đường dẫn rủi ro có ý nghĩa ($p \le 0{,}05$) & hàm kiểm thử tự động \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection*{Điểm nhấn 1: Cú sốc 1\% suýt thành 100\%}
+Khi rà soát khung mã nguồn chung, em phát hiện một dòng quy đổi khiến kéo DXY lên $+1\%$ lại cho tác động lớn hơn cả $+10\%$, còn $-1\%$ làm phép tính ra âm vô cùng. Em sửa tận gốc cho mọi biến và khóa lại bằng kiểm thử để lỗi không quay lại.
+
+\subsubsection*{Điểm nhấn 2: Hai thanh trượt kéo cùng lúc không còn ``cãi nhau''}
+Cộng các cú sốc lại với nhau tưởng là hiển nhiên, nhưng lại sai: thanh trượt thứ hai không còn đúng con số người dùng đã chọn. Em thay phép cộng bằng việc giải một hệ phương trình tam giác nhỏ, để mỗi con số trên màn hình đúng là con số người dùng đặt.
+
+\subsubsection*{Điểm nhấn 3: Mô hình biết khi nào không nên tin chính mình}
+Kịch bản ``Fed diều hâu'' cho VN-Index giảm $25{,}77\%$, một con số rất dễ gây sốc. Tab~4 không đưa con số đó ra như một dự báo mà tự bật cảnh báo, vì cú sốc Fed $+1$ điểm \% dồn vào một tháng lớn gấp 10,4 lần mức bất ngờ thường gặp.
+
+\subsubsection*{Điểm nhấn 4: Nghịch lý S\&P 500}
+Trên mạng lưới rủi ro, S\&P 500 không có mũi tên nào chỉ tới VN-Index. Nhưng trên sơ đồ Sankey, nó lại là nguồn bên ngoài lớn nhất, chiếm 20\% biến động dự báo của VN-Index sau 12 tháng. Hai biểu đồ không mâu thuẫn nhau, và lời giải nằm ở cách mỗi phương pháp nhìn vào thời gian.
+
+Phía sau giao diện là bộ kiểm thử 42 hàm (gồm kiểm thử Tab~4 trên CSDL Gold giả lập) và phần lưu đệm giúp mỗi lần kéo thanh trượt bớt khoảng 350~ms vẽ lại. Sản phẩm bàn giao gồm các module \texttt{src/07\_\allowbreak scenario\_\allowbreak sim\_\allowbreak viz/}, component Tab~4, 5 hình cho báo cáo, tài liệu bàn giao và bộ kiểm thử \texttt{tests/\allowbreak test\_\allowbreak simulation.py}; chi tiết tại Chương~8 (Bảng~\ref{tab:p07_scenarios}, Hình~\ref{fig:p07_whatif} và Hình~\ref{fig:p07_graph_sankey}).
 
 \subsection{Nguyễn Hữu Dũng --- 20235052: Phần 8 (Central Dashboard \& Storytelling)}
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 8.)}
@@ -373,7 +434,7 @@ Nếu chỉ dùng một cơ sở dữ liệu duy nhất, hệ thống gặp ngay
 \begin{enumerate}
     \item \textbf{Batch Layer (Kho lưu trữ cố định \texttt{2015--2024}):} Tầng Bronze lưu nguyên trạng 16 tệp CSV gốc gồm 11 chỉ số và 5 cổ phiếu Bluechip. Tầng Silver gồm 11 tệp Parquet (\texttt{1,947.8 KB}, trong đó có \texttt{market\_\allowbreak daily.parquet} 2,606 dòng, \texttt{macro\_\allowbreak monthly.parquet} 120 dòng, \texttt{aligned\_\allowbreak monthly.parquet} 108 dòng, \texttt{vn\_\allowbreak bluechips\_\allowbreak daily.parquet} 12,911 dòng và bộ đệm phát lại) cùng 110 phân vùng Hive (\texttt{partitioned/\allowbreak indicator=\{key\}/\allowbreak year=\{YYYY\}/\allowbreak data.parquet}, nén Snappy cho 11 chỉ số $\times$ 10 năm). Tầng Gold Baseline (\texttt{data/03\_\allowbreak gold/\allowbreak financial\_\allowbreak macro.duckdb}) là tệp DuckDB chỉ đọc dung lượng \texttt{24.26 MB} (\texttt{24,844.0 KB}), giữ cố định tập \texttt{2015--2024} và các bảng kết quả tính sẵn của Phần 3--5.
 
-    \item \textbf{Speed Layer (Luồng cập nhật tăng dần \texttt{2025--2026}):} Khi khởi chạy bản Live, \texttt{DashboardBackend} gọi \texttt{ensure\_\allowbreak live\_\allowbreak db\_\allowbreak clone} trong \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/\allowbreak data\_\allowbreak backend.py} để tạo bản sao \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} (\texttt{27.51 MB}), đảm bảo mọi thao tác ghi không chạm vào tệp Gold gốc. Dữ liệu tăng dần được quản lý qua bộ đệm \texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet} bởi \texttt{IncrementalIngestionPipeline}. Cơ chế watermark chỉ cắt phần dữ liệu sau ngày mới nhất, gộp vào DuckDB không sinh trùng bản ghi và cho phép tua tiến/lùi phiên để kiểm thử. Song song đó, hàm \texttt{compute\_\allowbreak speed\_\allowbreak layer\_\allowbreak drift} theo dõi sai lệch phân phối so với Baseline.
+    \item \textbf{Speed Layer (Luồng cập nhật tăng dần \texttt{2025--2026}):} Khi khởi chạy bản Live, \texttt{DashboardBackend} gọi \texttt{ensure\_\allowbreak live\_\allowbreak db\_\allowbreak clone} trong \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/\allowbreak data\_\allowbreak backend.py} để tạo bản sao \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} (\texttt{27.51 MB}), đảm bảo mọi thao tác ghi không chạm vào tệp Gold gốc. Dữ liệu tăng dần được quản lý qua bộ đệm \texttt{stream\_\allowbreak replay\_\allowbreak buffer.parquet} bởi \texttt{IncrementalIngestionPipeline}. Cơ chế watermark chỉ cắt phần dữ liệu sau ngày mới nhất, gộp vào DuckDB không sinh trùng bản ghi và cho phép tua tiến/lùi phiên để kiểm thử. Song song đó, hàm \texttt{compute\_\allowbreak speed\_\allowbreak layer\_\allowbreak drift} theo dõi sai lệch bằng tỷ số chuẩn hóa theo \texttt{MAD} riêng từng mã trên Baseline ($> 2{,}5 \times \text{MAD}$ cho lợi suất 30 phiên và drawdown 90 phiên) và tự động kích hoạt kiểm định Kolmogorov--Smirnov (\texttt{KS-test}, $p < 0{,}01$ và $D \ge 0{,}08$) khi luồng Live tích lũy đủ $\ge 60$ phiên.
 
     \item \textbf{Serving Layer và tái huấn luyện theo lô (Batch Retraining):} Lớp \texttt{DataLoader} hợp nhất dữ liệu nền với phần cập nhật của Speed Layer. Hàm \texttt{get\_\allowbreak recent\_\allowbreak speed\_\allowbreak shocks(db\_path)} (Phần 7) đọc trực tiếp biến động 30 phiên gần nhất để nạp vào động cơ What-if dưới \texttt{35 ms} mà chưa cần ước lượng lại hệ VAR ngay lập tức. Khi số phiên chờ tích lũy đủ lớn hoặc có cảnh báo Drift, quản trị viên bấm nút \textit{Batch Retraining} ở Tab 5 để gọi \texttt{run\_model(..., db\_path)} (Phần 5) chạy lại mô hình ngay trên \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb}.
 \end{enumerate}

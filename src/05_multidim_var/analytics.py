@@ -1,3 +1,11 @@
+# ==============================================================================
+# TỆP: src/05_multidim_var/analytics.py
+# PHÂN HỆ: Phần 5 — Mô hình Kinh tế lượng Đa biến VAR/VARX
+# PHỤ TRÁCH: Đỗ Hồng Đức (20235040) | Nhóm 8 — IT5425
+# VAI TRÒ: Tính ma trận Granger, IRF trực giao, FEVD và Fan Chart đa biến từ kết quả VAR.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P5-FEVD-FANCHART] Phân rã phương sai sai số dự báo FEVD & hành lang Fan Chart
+# ==============================================================================
 """Tính Granger, IRF trực giao (Cholesky), FEVD và dự báo h-bước kèm dải tin cậy.
 
 Mỗi hàm trả về DataFrame dạng long khớp lược đồ bảng Gold trong gold_writer.py.
@@ -104,6 +112,7 @@ def reconstruct_index_level(
 
 
 def _resolve_model_frequency(model_key: str, model_frequency: str | None = None) -> str:
+    """Xác định tần suất chuẩn hóa (DAILY/MONTHLY) từ model_key hoặc tham số truyền vào."""
     if model_frequency is not None:
         return model_frequency
     cfg = MODEL_CONFIGS.get(model_key, {})
@@ -171,6 +180,7 @@ def irf_table(
     return pd.DataFrame(rows)
 
 
+# [P5-FEVD-FANCHART] Phân rã phương sai sai số dự báo FEVD & hành lang Fan Chart
 def fevd_table(
     results: VARResults,
     model_key: str,

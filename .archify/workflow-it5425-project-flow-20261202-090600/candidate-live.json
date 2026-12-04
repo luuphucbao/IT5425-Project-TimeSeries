@@ -31,16 +31,17 @@
     { "id": "pillar3_viz", "label": "Trụ Cột III · Web (Live)" }
   ],
   "phases": [
-    { "id": "phase_speed", "label": "1. Clone & Nạp Vi Sai (P1)", "fromCol": 0, "toCol": 2 },
-    { "id": "phase_retrain", "label": "2. Auto-Refresh & Retrain (P3–P7)", "fromCol": 3, "toCol": 4, "variant": "emphasis" },
-    { "id": "phase_live_web", "label": "3. Serving Live (P8)", "fromCol": 5, "toCol": 5, "variant": "dashed" }
+    { "id": "phase_speed", "label": "1. Nạp Vi Sai & Pandera (P1–P2)", "fromCol": 0, "toCol": 2 },
+    { "id": "phase_retrain", "label": "2. Quản Trị & Retrain (P3–P8)", "fromCol": 3, "toCol": 3, "variant": "emphasis" },
+    { "id": "phase_live_web", "label": "3. Serving Live & Baseline", "fromCol": 4, "toCol": 4, "variant": "dashed" }
   ],
   "groups": [
-    { "id": "grp_speed_hub", "label": "Cô lập Live Sandbox (Không đè kho gốc)", "lane": "speed_ingest", "fromCol": 0, "toCol": 2, "variant": "dashed" },
-    { "id": "grp_live_econ", "label": "Đọc & Ghi trực tiếp trên Live DuckDB", "lane": "pillar2_econ", "fromCol": 1, "toCol": 4, "variant": "emphasis" }
+    { "id": "grp_speed_hub", "label": "Speed Layer & Pandera Gate (Không đè kho gốc)", "lane": "speed_ingest", "fromCol": 0, "toCol": 2, "variant": "dashed" },
+    { "id": "grp_live_econ", "label": "Kinh tế lượng đọc & ghi trên Live DuckDB", "lane": "pillar2_econ", "fromCol": 2, "toCol": 4, "variant": "emphasis" }
   ],
   "mainPath": [
     "api_replay",
+    "p2_pandera_gate",
     "live_db",
     "p3_stationarity",
     "p5_var",
@@ -64,18 +65,17 @@
       ]
     },
     {
-      "id": "gold_clone",
+      "id": "p2_pandera_gate",
       "lane": "speed_ingest",
       "col": 1,
-      "type": "database",
-      "label": "P1 · Gold Batch",
-      "sublabel": "← Quay lại Batch 2024",
-      "tag": "financial_macro.duckdb",
-      "href": "it5425-project-flow.html",
-      "explanation": "• Kho gốc bất biến (2015–2024): Đóng vai trò bản gốc sạch để nhân bản sang Live Sandbox.\n• Khôi phục tức thì: Bất kỳ lúc nào bấm Reset Sandbox về 2024 sẽ copy lại nguyên trạng từ tệp này.\n• Nhấn vào nút này để quay lại sơ đồ Chế độ 1: Batch Baseline (2015–2024).",
+      "type": "security",
+      "label": "P2 · Pandera Gate",
+      "sublabel": "Speed Delta Validation",
+      "tag": "validate_speed_delta",
+      "explanation": "• Cổng kiểm toán đường nhanh: Mọi lô delta mới từ API/Replay Buffer đều qua Pandera (coerce=True) trước khi ghi vào Live DB.\n• Quy tắc kiểm soát: Chặn Null, giá <= 0, volume âm và vi phạm OHLC (high < low).\n• Cơ chế Quarantine: Tự động cách ly bản ghi lỗi mà không làm gián đoạn các mã sạch khác.",
       "sources": [
-        { "path": "src/08_web_dashboard/data_backend.py", "line": 50, "end_line": 65, "label": "1. ensure_live_db_clone & reset_live_db" },
-        { "path": "src/01_data_engineering/build_lakehouse.py", "line": 33, "end_line": 65, "label": "2. Star Schema gốc 2015–2024" }
+        { "path": "src/02_data_governance/schemas.py", "line": 157, "end_line": 245, "label": "1. Schema & validate_speed_delta (Pandera)" },
+        { "path": "src/01_data_engineering/ingest_incremental.py", "line": 377, "end_line": 394, "label": "2. _run_pandera_speed_gate trước khi MERGE" }
       ]
     },
     {
@@ -96,12 +96,12 @@
     {
       "id": "p8_governance",
       "lane": "speed_ingest",
-      "col": 4,
+      "col": 3,
       "type": "security",
       "label": "P8 · Quản Trị",
-      "sublabel": "Tab 5–6 · Drift >2.5σ",
+      "sublabel": "Tab 5–6 · Drift MAD+KS",
       "tag": "Retrain VAR · Reset 2024",
-      "explanation": "• Giám sát vòng đời Lambda: Theo dõi Batch/Speed Watermark và cảnh báo Drift (>2.5σ như FPT, VCB).\n• Điều khiển nạp luồng: Tua nạp theo ngày giờ VN hoặc kéo phiên mới nhất trực tiếp từ Tab 5.\n• Tái huấn luyện & Khôi phục: Nút bấm Retrain VAR (chỉ ghi vào Live DB) hoặc Reset Sandbox về 2024.",
+      "explanation": "• Giám sát vòng đời Lambda: Theo dõi Batch/Speed Watermark và cảnh báo Model Drift 2 lớp (Z-MAD >2.5 & KS-test trượt theo batch_wm).\n• Điều khiển nạp luồng: Tua nạp theo ngày giờ VN hoặc kéo phiên mới nhất trực tiếp từ Tab 5.\n• Tái huấn luyện & Khôi phục: Nút bấm Retrain VAR (chỉ ghi vào Live DB) hoặc Reset Sandbox về 2024.",
       "sources": [
         { "path": "src/08_web_dashboard/tabs_governance.py", "line": 141, "end_line": 155, "label": "1. Giám sát Watermark & Drift (>2.5σ)" },
         { "path": "src/08_web_dashboard/live_stream_engine.py", "line": 54, "end_line": 120, "label": "2. Điều khiển Speed Layer & tua ngày" },
@@ -111,7 +111,7 @@
     {
       "id": "p4_decomp",
       "lane": "pillar2_econ",
-      "col": 1,
+      "col": 4,
       "type": "backend",
       "label": "P4 · STL & Chow",
       "sublabel": "Robust STL · 33 Chow test",
@@ -124,9 +124,24 @@
       ]
     },
     {
-      "id": "p3_stationarity",
+      "id": "gold_clone",
       "lane": "speed_ingest",
-      "col": 3,
+      "col": 4,
+      "type": "database",
+      "label": "P1 · Gold Batch",
+      "sublabel": "← Quay lại Batch 2024",
+      "tag": "financial_macro.duckdb",
+      "href": "it5425-project-flow.html",
+      "explanation": "• Kho gốc bất biến (2015–2024): Đóng vai trò bản gốc sạch để nhân bản sang Live Sandbox.\n• Khôi phục tức thì: Bất kỳ lúc nào bấm Reset Sandbox về 2024 sẽ copy lại nguyên trạng từ tệp này.\n• Nhấn vào nút này để quay lại sơ đồ Chế độ 1: Batch Baseline (2015–2024).",
+      "sources": [
+        { "path": "src/08_web_dashboard/data_backend.py", "line": 50, "end_line": 65, "label": "1. ensure_live_db_clone & reset_live_db" },
+        { "path": "src/01_data_engineering/build_lakehouse.py", "line": 33, "end_line": 65, "label": "2. Star Schema gốc 2015–2024" }
+      ]
+    },
+    {
+      "id": "p3_stationarity",
+      "lane": "pillar2_econ",
+      "col": 2,
       "type": "security",
       "label": "P3 · Tính Dừng",
       "sublabel": "Auto-refresh ADF/KPSS",
@@ -141,7 +156,7 @@
     {
       "id": "p5_var",
       "lane": "pillar2_econ",
-      "col": 4,
+      "col": 3,
       "type": "backend",
       "label": "P5 · VAR / VARX",
       "sublabel": "Retrain 2015–2026",
@@ -156,7 +171,7 @@
     {
       "id": "p6_market_viz",
       "lane": "pillar3_viz",
-      "col": 3,
+      "col": 2,
       "type": "frontend",
       "label": "P6 · Market EDA",
       "sublabel": "Nến & 5 Ngành (2015–2026)",
@@ -171,7 +186,7 @@
     {
       "id": "p7_scenario",
       "lane": "pillar3_viz",
-      "col": 4,
+      "col": 3,
       "type": "frontend",
       "label": "P7 · What-if Sim",
       "sublabel": "Shock Engine (<35ms Live)",
@@ -186,7 +201,7 @@
     {
       "id": "p8_business",
       "lane": "pillar3_viz",
-      "col": 5,
+      "col": 4,
       "type": "frontend",
       "label": "P8 · Nghiệp Vụ",
       "sublabel": "Anh Minh · Sáng 24/11/2026",
@@ -200,15 +215,16 @@
     }
   ],
   "edges": [
-    { "id": "e-api-live", "from": "api_replay", "to": "live_db", "label": "delta 2025–2026", "variant": "dashed", "role": "async" },
-    { "id": "e-clone-live", "from": "gold_clone", "to": "live_db", "label": "clone 2015–2024", "variant": "dashed", "role": "async" },
+    { "id": "e-api-p2", "from": "api_replay", "to": "p2_pandera_gate", "label": "delta 2025–2026", "variant": "dashed", "role": "async" },
+    { "id": "e-p2-live", "from": "p2_pandera_gate", "to": "live_db", "label": "100% Pass", "variant": "emphasis" },
+    { "id": "e-clone-live", "from": "gold_clone", "to": "live_db", "label": "clone / reset 2024", "variant": "dashed", "role": "return" },
     { "id": "e-live-gov", "from": "live_db", "to": "p8_governance", "label": "Watermark & Drift", "variant": "dashed", "role": "branch" },
     { "id": "e-live-p3", "from": "live_db", "to": "p3_stationarity", "label": "auto-refresh P3", "variant": "default" },
     { "id": "e-live-p4", "from": "live_db", "to": "p4_decomp", "label": "chuỗi & sự kiện", "variant": "default" },
     { "id": "e-live-p6", "from": "live_db", "to": "p6_market_viz", "label": "OHLCV & sự kiện", "variant": "default" },
     { "id": "e-gov-var", "from": "p8_governance", "to": "p5_var", "label": "Retrain VAR", "variant": "dashed", "role": "return" },
     { "id": "e-p3-var", "from": "p3_stationarity", "to": "p5_var", "label": "chuỗi dừng I(0)", "variant": "emphasis" },
-    { "id": "e-p4-biz", "from": "p4_decomp", "to": "p8_business", "label": "Tab 2: STL & Chow", "variant": "default", "fromSide": "bottom", "toSide": "bottom", "route": "bottom-channel", "labelSegment": 0 },
+    { "id": "e-p4-biz", "from": "p4_decomp", "to": "p8_business", "label": "Tab 2: STL & Chow", "variant": "default" },
     { "id": "e-p5-p7", "from": "p5_var", "to": "p7_scenario", "label": "IRF · FEVD · Granger", "variant": "emphasis" },
     { "id": "e-p5-biz", "from": "p5_var", "to": "p8_business", "label": "Tab 3: VAR & Fan", "variant": "default" },
     { "id": "e-p6-biz", "from": "p6_market_viz", "to": "p8_business", "label": "Tab 1: EDA Live", "variant": "default" },

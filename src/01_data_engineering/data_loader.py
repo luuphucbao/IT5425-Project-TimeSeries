@@ -1,5 +1,13 @@
-# data_loader.py - lop tien ich SDK giup cac ban trong nhom lay du lieu de dang
-# Nhom 8 - IT5425
+# ==============================================================================
+# TỆP: src/01_data_engineering/data_loader.py
+# PHÂN HỆ: Phần 1 — Kỹ nghệ Dữ liệu & Kiến trúc Lambda
+# PHỤ TRÁCH: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
+# VAI TRÒ: Thư viện SDK DataLoader dùng chung (read-only + Zero-copy Arrow) cho toàn nhóm.
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P1-DATALOADER-SDK] SDK DataLoader dùng chung (read_only=True + Zero-copy Arrow)
+# ==============================================================================
+# data_loader.py - lớp tiện ích SDK giúp các thành viên trong nhóm truy xuất dữ liệu dễ dàng
+# Nhóm 8 - IT5425
 
 import sys
 from pathlib import Path
@@ -7,7 +15,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
-# Them thu muc hien tai vao path de import config
+# Thêm thư mục hiện tại vào sys.path để import config
 CURRENT_DIR = Path(__file__).resolve().parent
 if str(CURRENT_DIR) not in sys.path:
     sys.path.insert(0, str(CURRENT_DIR))
@@ -30,13 +38,15 @@ except (ImportError, ValueError):
     )
 
 
+# [P1-DATALOADER-SDK] SDK DataLoader dùng chung (read_only=True + Zero-copy Arrow)
 class DataLoader:
     """
-    Class SDK cung cap giao dien truy van du lieu sach tu DuckDB Lakehouse va Silver Parquet.
-    Cac ban trong nhom (P2 -> P8) chi can import DataLoader la lay duoc du lieu ngay.
+    Lớp SDK cung cấp giao diện truy vấn dữ liệu sạch từ DuckDB Lakehouse và Silver Parquet.
+    Các thành viên trong nhóm (P2 -> P8) chỉ cần import DataLoader để khai thác dữ liệu trực tiếp.
     """
 
     def __init__(self, db_path=None, read_only=True):
+        """Khởi tạo DataLoader với đường dẫn DuckDB và chế độ truy cập mặc định read_only."""
         self.db_path = Path(db_path) if db_path else DUCKDB_DATABASE_PATH
         self.read_only = read_only
         self._con = None
@@ -47,18 +57,19 @@ class DataLoader:
 
     @property
     def connection(self):
-        # Ket noi DuckDB theo che do read_only de nhieu tien trinh doc dong thoi khong bi lock
+        """Trả về kết nối DuckDB dùng chung (khởi tạo lười ở chế độ read_only để tránh khóa tệp)."""
+        # Kết nối DuckDB theo chế độ read_only để nhiều tiến trình đọc đồng thời không bị lock
         if self._con is None:
             if self.db_path.exists():
                 self._con = duckdb.connect(str(self.db_path), read_only=self.read_only)
             else:
-                self._con = duckdb.connect()  # in-memory fallback
+                self._con = duckdb.connect()  # dự phòng trong bộ nhớ (in-memory)
         return self._con
 
     def query(self, sql, params=None):
         """
-        Chay cau lenh SQL truc tiep tren DuckDB va tra ve pandas DataFrame.
-        Ho tro OLAP query sieu nhanh (group by, join, window functions).
+        Chạy câu lệnh SQL trực tiếp trên DuckDB và trả về pandas DataFrame.
+        Hỗ trợ truy vấn OLAP tốc độ cao (group by, join, window functions).
         """
         con = self.connection
         if params:
@@ -67,9 +78,9 @@ class DataLoader:
 
     def query_arrow(self, sql, params=None):
         """
-        Chay cau lenh SQL truc tiep tren DuckDB va tra ve pyarrow.Table.
-        Tich hop giao thuc Apache Arrow C Data Interface cho phep Zero-copy IPC
-        memory streaming, khong tieu ton them RAM khi truyen du lieu sang tien trinh khac.
+        Chạy câu lệnh SQL trực tiếp trên DuckDB và trả về pyarrow.Table.
+        Tích hợp giao thức Apache Arrow C Data Interface cho phép Zero-copy IPC
+        memory streaming, không tiêu tốn thêm RAM khi truyền dữ liệu sang tiến trình khác.
         """
         con = self.connection
         rel = con.execute(sql, params) if params else con.execute(sql)
@@ -78,19 +89,19 @@ class DataLoader:
 
     def get_indicator(self, indicator_key, start=None, end=None, include_ohlcv=True):
         """
-        Lay chuoi thoi gian cua 1 chi so cu the.
-        Neu la chi so thi truong (VNINDEX, SP500...) va include_ohlcv=True:
-        se tra ve day du cac cot (open, high, low, close, volume, daily_return, log_return).
+        Lấy chuỗi thời gian của một chỉ số cụ thể.
+        Nếu là chỉ số thị trường (VNINDEX, SP500...) và include_ohlcv=True:
+        trả về đầy đủ các cột (open, high, low, close, volume, daily_return, log_return).
         """
         key = indicator_key.upper().strip()
         silver_file = SILVER_DIR / f"{key}_clean.parquet"
 
-        # 1. Neu can OHLCV day du va co file Silver rieng
+        # 1. Nếu cần OHLCV đầy đủ và có tệp Silver riêng
         if include_ohlcv and silver_file.exists():
             df = pd.read_parquet(silver_file)
             df["date"] = pd.to_datetime(df["date"])
 
-            # Kiem tra xem DuckDB hien tai (vi du Speed Layer Live) co cac ngay moi hon Silver khong
+            # Kiểm tra xem DuckDB hiện tại (ví dụ Speed Layer Live) có các ngày mới hơn Silver không
             try:
                 max_s = df["date"].max()
                 sql_more = """
@@ -110,7 +121,7 @@ class DataLoader:
                 if not df_extra.empty:
                     df_extra["date"] = pd.to_datetime(df_extra["date"])
                     if "open" not in df_extra.columns or df_extra["open"].isna().all():
-                        # Tai tao gia open tu close phien truoc
+                        # Tái tạo giá open từ giá close phiên trước
                         prev_closes = pd.concat([pd.Series([df["close"].iloc[-1]]), df_extra["close"].iloc[:-1]], ignore_index=True)
                         df_extra["open"] = prev_closes.values
 
@@ -136,7 +147,7 @@ class DataLoader:
             df.sort_values("date", inplace=True)
             return df.reset_index(drop=True)
 
-        # 2. Neu lay tu bang fact_timeseries trong DuckDB
+        # 2. Nếu lấy từ bảng fact_timeseries trong DuckDB
         sql = """
         SELECT
             d.full_date AS date,
@@ -166,10 +177,9 @@ class DataLoader:
         return df
 
     def get_stationary_series(self, indicator_keys=None, start=None, end=None):
-        """Get Part 3 series confirmed as I(0), in long format for downstream models.
-
-        The method deliberately does not align daily and monthly observations;
-        callers should model compatible frequencies separately.
+        """
+        Lấy các chuỗi đã xác nhận tính dừng I(0) từ Phần 3 ở dạng long-format cho các mô hình sau.
+        Hàm chủ đích không trộn lẫn tần suất ngày và tháng; bên gọi tự mô hình hóa riêng theo tần suất tương thích.
         """
         output_exists = self.query(
             """
@@ -222,9 +232,9 @@ class DataLoader:
 
     def get_aligned_returns(self, indicator_keys=None, freq="D", start=None, end=None, only_vn_trading_days=False):
         """
-        Lay ma tran log_return da dong bo lich (Calendar Alignment) giua cac thi truong.
-        - freq='D': Du lieu hang ngay (Mon-Fri) da ffill khong ro ri thong tin.
-        - freq='M': Du lieu hop nhat hang thang (kem bien vi mo) phuc vu mo hinh VAR o Phan 5.
+        Lấy ma trận log_return đã đồng bộ lịch (Calendar Alignment) giữa các thị trường.
+        - freq='D': Dữ liệu hằng ngày (Mon-Fri) đã forward-fill không rò rỉ thông tin.
+        - freq='M': Dữ liệu hợp nhất hằng tháng (kèm biến vĩ mô) phục vụ mô hình VAR ở Phần 5.
         """
         freq_upper = freq.upper().strip()
 
@@ -235,7 +245,7 @@ class DataLoader:
             df = pd.read_parquet(view_or_file)
             df["date"] = pd.to_datetime(df["date"])
 
-            # Kiem tra neu DuckDB co du lieu moi hon (Live/Speed Layer 2025-2026)
+            # Kiểm tra nếu DuckDB có dữ liệu mới hơn (Live/Speed Layer 2025-2026)
             try:
                 max_s = df["date"].max()
                 sql_more = """
@@ -305,7 +315,7 @@ class DataLoader:
                 cols = ["date"]
                 for k in indicator_keys:
                     k_clean = k.strip()
-                    # Tim cot phu hop (close, log_return hoac bien vi mo thuong)
+                    # Tìm cột phù hợp (close, log_return hoặc biến vĩ mô viết thường)
                     candidates = [
                         f"{k_clean.upper()}_log_return",
                         f"{k_clean.upper()}_close",
@@ -325,13 +335,13 @@ class DataLoader:
 
     def get_macro(self, start=None, end=None):
         """
-        Lay bang so lieu vi mo hang thang (CPI, FEDFUNDS, INDPRO kem bien YoY, MoM).
+        Lấy bảng số liệu vĩ mô hằng tháng (CPI, FEDFUNDS, INDPRO kèm biến YoY, MoM).
         """
         macro_file = SILVER_DIR / "macro_monthly.parquet"
         if macro_file.exists():
             df = pd.read_parquet(macro_file)
         else:
-            # Fallback truy van tu DuckDB view neu parquet chua san sang
+            # Dự phòng truy vấn từ DuckDB nếu tệp Parquet chưa sẵn sàng
             df = self.query("SELECT * FROM fact_timeseries WHERE indicator_key IN ('CPI', 'FEDFUNDS', 'INDPRO');")
 
         df["date"] = pd.to_datetime(df["date"])
@@ -343,7 +353,7 @@ class DataLoader:
 
     def get_events(self, start=None, end=None, category=None):
         """
-        Lay danh sach cac moc su kien kinh te (cho Phan 3, 4 kiem dinh Chow test).
+        Lấy danh sách các mốc sự kiện kinh tế (cho Phần 3, 4 kiểm định Chow Test).
         """
         sql = "SELECT * FROM dim_events WHERE 1=1"
         params = []
@@ -361,14 +371,14 @@ class DataLoader:
 
     def get_summary(self):
         """
-        Lay thong ke tong hop so dong, khoang thoi gian va gia tri trung binh cua cac chi so.
+        Lấy thống kê tổng hợp số dòng, khoảng thời gian và giá trị trung bình của các chỉ số.
         """
         return self.query("SELECT * FROM v_indicator_summary;")
 
     def get_asof_aligned(self, start=None, end=None):
         """
-        Lay du lieu can chinh da tan so qua toan tu ASOF JOIN trong DuckDB (chong Look-ahead bias).
-        Ghep chuoi ngay thi truong voi cac dot cong bo vi mo (CPI, Fed Funds) gan nhat trong qua khu.
+        Lấy dữ liệu căn chỉnh đa tần số qua toán tử ASOF JOIN trong DuckDB (chống Look-ahead Bias).
+        Ghép chuỗi ngày thị trường với các đợt công bố vĩ mô (CPI, Fed Funds) gần nhất trong quá khứ.
         """
         sql = "SELECT * FROM v_market_macro_asof WHERE 1=1"
         params = []
@@ -386,8 +396,8 @@ class DataLoader:
 
     def get_technical_features(self, indicator_key="VNINDEX", start=None, end=None):
         """
-        Lay cac dac trung ky thuat duoc tinh toan day xuong CSDL (Pushdown Window Functions):
-        SMA-20, SMA-50, Bien dong truot 20 phien (annualized volatility), va cac do tre return.
+        Lấy các đặc trưng kỹ thuật được tính toán đẩy xuống CSDL (Pushdown Window Functions):
+        SMA-20, SMA-50, biến động trượt 20 phiên (annualized volatility) và các độ trễ lợi suất.
         """
         sql = "SELECT * FROM v_technical_window_features WHERE 1=1"
         params = []
@@ -408,9 +418,8 @@ class DataLoader:
 
     def get_decomposition_series(self, indicator_key="VNINDEX", start=None, end=None):
         """
-        Lay chuoi phan ra Robust STL (Observed, Trend, Seasonal, Residual, Seasonally Adjusted)
-        tu bang fact_decomposition (Phan 4).
-        Phuc vu mo hinh VAR o Phan 5 va truc quan hoa tren Dashboard o Phan 8.
+        Lấy chuỗi phân rã Robust STL (Observed, Trend, Seasonal, Residual, Seasonally Adjusted)
+        từ bảng fact_decomposition (Phần 4), phục vụ mô hình VAR ở Phần 5 và trực quan hóa ở Phần 8.
         """
         sql = """
         SELECT
@@ -447,7 +456,7 @@ class DataLoader:
 
     def get_chow_test_results(self, indicator_key=None, event_key=None):
         """
-        Lay ket qua kiem dinh diem gay cau truc Chow Test tu bang fact_chow_test (Phan 4).
+        Lấy kết quả kiểm định điểm gãy cấu trúc Chow Test từ bảng fact_chow_test (Phần 4).
         """
         sql = "SELECT * FROM fact_chow_test WHERE 1=1"
         params = []
@@ -463,8 +472,8 @@ class DataLoader:
 
     def get_bluechips(self, tickers=None, start=None, end=None):
         """
-        Lay chuoi du lieu giao dich OHLCV va loi suat cua 5 ma co phieu Bluechips (VCB, FPT, HPG, VIC, MWG)
-        tu bang fact_vn_bluechips. Phuc vu Phan 6 va Phan 8.
+        Lấy chuỗi dữ liệu giao dịch OHLCV và lợi suất của 5 mã cổ phiếu Bluechips (VCB, FPT, HPG, VIC, MWG)
+        từ bảng fact_vn_bluechips, phục vụ Phần 6 và Phần 8.
         """
         sql = """
         SELECT
@@ -502,8 +511,8 @@ class DataLoader:
 
     def get_sector_relative_strength(self, tickers=None, start=None, end=None):
         """
-        Lay chi so suc manh tuong doi Base 100 va loi suat vuot troi (Excess return vs VN-Index)
-        cua 5 nganh Bluechips tu khung nhin v_sector_relative_strength.
+        Lấy chỉ số sức mạnh tương đối Base 100 và lợi suất vượt trội (Excess return vs VN-Index)
+        của 5 ngành Bluechips từ khung nhìn v_sector_relative_strength.
         """
         sql = "SELECT * FROM v_sector_relative_strength WHERE 1=1"
         params = []
@@ -525,19 +534,21 @@ class DataLoader:
         return df
 
     def close(self):
-        """Dong ket noi DuckDB."""
+        """Đóng kết nối DuckDB hiện tại nếu đang mở."""
         if self._con:
             self._con.close()
             self._con = None
 
     def __enter__(self):
+        """Hỗ trợ context manager, trả về chính thực thể DataLoader."""
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
+        """Tự động đóng kết nối DuckDB khi thoát khối with."""
         self.close()
 
 
-# Chay thu nghiem cac tinh nang cua DataLoader
+# Chạy thử nghiệm các tính năng của DataLoader
 if __name__ == "__main__":
     print("=" * 65)
     print("KIEM TRA CAC HAM CUA DataLoader (SDK DUNG CHUNG CHO NHOM)")
@@ -545,30 +556,30 @@ if __name__ == "__main__":
 
     loader = DataLoader()
 
-    # 1. Test lay du lieu VN-INDEX kem OHLCV cho Phan 6 (EDA)
+    # 1. Kiểm thử lấy dữ liệu VN-INDEX kèm OHLCV cho Phần 6 (EDA)
     print("\n[1] Test get_indicator('VNINDEX', start='2020-01-01', end='2024-12-31'):")
     df_vn = loader.get_indicator("VNINDEX", start="2020-01-01", end="2024-12-31")
     print(f"   -> Lay duoc {len(df_vn)} dong, cac cot: {list(df_vn.columns)}")
     print(df_vn.head(2))
 
-    # 2. Test lay ma tran log_return da dong bo theo ngay cho Phan 5 (VAR)
+    # 2. Kiểm thử lấy ma trận log_return đã đồng bộ theo ngày cho Phần 5 (VAR)
     print("\n[2] Test get_aligned_returns(['VNINDEX', 'SP500', 'OIL_WTI'], freq='D'):")
     df_aligned_d = loader.get_aligned_returns(["VNINDEX", "SP500", "OIL_WTI"], freq="D")
     print(f"   -> Lay duoc {len(df_aligned_d)} ngay giao dich dong bo:")
     print(df_aligned_d.head(2))
 
-    # 3. Test lay du lieu hop nhat thang (kem vi mo) cho mo hinh VAR
+    # 3. Kiểm thử lấy dữ liệu hợp nhất tháng (kèm vĩ mô) cho mô hình VAR
     print("\n[3] Test get_aligned_returns(freq='M'):")
     df_aligned_m = loader.get_aligned_returns(freq="M")
     print(f"   -> Lay duoc {len(df_aligned_m)} thang, {len(df_aligned_m.columns)} bien:")
     print(df_aligned_m[["date", "VNINDEX_close", "SP500_close", "cpi", "fedfunds"]].head(2))
 
-    # 4. Test lay su kien kinh te (dim_events) cho Phan 3 Chow test
+    # 4. Kiểm thử lấy sự kiện kinh tế (dim_events) cho Phần 3 Chow Test
     print("\n[4] Test get_events():")
     df_events = loader.get_events()
     print(df_events[["event_key", "event_date", "event_name", "impact_level"]])
 
-    # 5. Test chay cau lenh SQL OLAP truc tiep
+    # 5. Kiểm thử chạy câu lệnh SQL OLAP trực tiếp
     print("\n[5] Test query() SQL OLAP truc tiep:")
     sql = """
         SELECT
