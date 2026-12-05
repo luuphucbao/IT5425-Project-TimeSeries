@@ -274,7 +274,34 @@ Em lưu vào DuckDB cả chuỗi được chọn, phép biến đổi, khoảng 
 Nếu dùng hệ thống lâu dài, em vẫn giữ hai phép kiểm định này để sàng lọc. Em sẽ lưu phép biến đổi theo từng phiên bản mô hình và xem lại những chuỗi đổi kết luận khi cập nhật dữ liệu, nhất là khi mẫu ngắn hoặc thị trường đổi trạng thái. Với WTI, em sẽ thử thêm cách tính mức thay đổi theo USD/thùng trên chuỗi giữ nguyên giá âm, vì mức sàn dùng trong đồ án có thể làm cú sốc trông lớn hơn. Cách kiểm định và các ca kiểm thử được trình bày chi tiết ở Chương~4, Bảng~\ref{tab:p03_results} và Bảng~\ref{tab:p03_pytest}.
 
 \subsection{Nguyễn Minh Tuấn --- 20232356: Phần 4 (Phân rã Dữ liệu \& Mùa vụ)}
-\textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 4.)}
+Một nhịp tăng của VN-Index có thể đến từ xu thế dài hạn, dao động theo mùa hoặc biến động bất thường. Ba khả năng này khó phân biệt trên cùng một đường giá. Em xây dựng phân hệ Phần 4 để người dùng Tab~2 đọc riêng từng thành phần, sau đó kiểm tra xem quy luật biến động của từng chỉ số có thay đổi quanh các mốc kinh tế lớn hay không. Phần việc gồm phân rã Robust STL, mô hình đối chứng, kiểm định Chow và tổ chức đầu ra để Dashboard và các phân hệ sau truy xuất lại được.
+
+\subsubsection*{1. Chuẩn hóa đầu vào và bảo toàn kết quả phân rã}
+Khó khăn của bài toán là tách được mùa vụ có ý nghĩa từ 11 chuỗi trên tập nền 2015--2024, gồm sáu chuỗi thị trường theo ngày và năm chuỗi vĩ mô theo tháng. Một năm gồm 12 kỳ công bố với chuỗi tháng, nhưng số phiên giao dịch thay đổi theo lịch thị trường. Dùng chung số quan sát cho một chu kỳ sẽ làm sai lệch cách đọc mùa vụ. Em giữ nhịp quan sát của từng chuỗi, sắp dữ liệu theo thời gian, kiểm tra ngày trùng và giá trị thiếu hoặc không hữu hạn, đồng thời yêu cầu tối thiểu hai chu kỳ trước khi phân rã.
+
+Em dùng Robust STL để tách mức quan sát $Y_t$ thành xu thế $T_t$, mùa vụ $S_t$ và phần dư $R_t$. Chuỗi tháng dùng chu kỳ 12, chuỗi ngày dùng 252 phiên, xấp xỉ một năm giao dịch. Trung bình trượt cổ điển dễ bị kéo lệch bởi các phiên cực đoan. STL dùng hồi quy cục bộ LOESS và trọng số \textit{bisquare} để giảm ảnh hưởng của các phiên này khi làm trơn, đồng thời giữ lại quan sát gốc. Em dùng xu thế bậc hai và biến giả mùa vụ làm đối chứng. Với chuỗi ngày, 11 biến giả tháng thay cho 251 biến giả phiên giúp giảm số cột và dễ đọc hiệu ứng theo lịch. Sai số lớn nhất khi cộng đủ $T_t+S_t+R_t$ xấp xỉ $3{,}64 \times 10^{-12}$ trên 11 chuỗi. RMSE và MAE của mô hình tham số đo độ khớp trong mẫu, trong đó RMSE nhạy hơn với sai lệch lớn. Chất lượng dự báo cần được đánh giá trên tập dữ liệu ngoài mẫu (Bảng~\ref{tab:p04_stl_summary}).
+
+\subsubsection*{2. Thiết kế biểu đồ theo câu hỏi người dùng}
+Biểu đồ STL đặt mức quan sát, xu thế, mùa vụ và phần dư trên bốn tầng chung trục thời gian. Người xem có thể lần cùng một mốc từ đường giá xuống phần dư để biết phần biến động nào chưa được xu thế và mùa vụ giải thích. Biểu đồ \textit{Small Multiples} chia thành 12 ô với cùng thang đo, giúp so sánh một tháng qua nhiều năm mà không cần chồng các đường lên nhau. Chẳng hạn, trên 2.499 quan sát VN-Index của tập nền, thành phần mùa vụ trung bình tháng 11 và tháng 12 lần lượt khoảng $-56{,}7$ và $-40{,}6$ điểm. Các giá trị này mô tả phần đóng góp mùa vụ ước lượng trong mẫu, không phải mức giảm giá dự báo cho hai tháng cuối năm (Hình~\ref{fig:p04_stl_vnindex}).
+
+Tab~2 còn có biểu đồ chu kỳ theo năm, đường xu thế gắn mốc sự kiện và bảng chi tiết Chow. Biểu đồ Chow dùng thanh ngang để đọc trọn nhãn chỉ số và sự kiện, bắt đầu trục tại 0 và xếp theo thống kê $F$. Người xem có thể tìm nhanh hai mốc USD/VND được tô cam rồi đối chiếu với bảng chi tiết (Hình~\ref{fig:p04_chow_tab2}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{deliverables/figures/04_decomposition/p4_chow_tab2.png}
+\caption[Biểu đồ thanh ngang kiểm định Chow trên Tab 2]{Biểu đồ thanh ngang kiểm định Chow trên Tab~2, hiển thị các kết quả có $p<0{,}05$. Độ dài thanh biểu diễn thống kê $F$, phản ánh mức cải thiện độ khớp khi cho phép hệ số AR(1) khác nhau trước và sau mốc sự kiện. Hai thanh cam là USD/VND tại mốc Fed tăng lãi suất ngày 16/03/2022 ($F=25{,}53$) và biến động trái phiếu Việt Nam ngày 06/10/2022 ($F=24{,}29$). Cả hai có $p<0{,}001$.}
+\label{fig:p04_chow_tab2}
+\end{figure}
+
+\subsubsection*{3. Kiểm định mốc lịch sử và giới hạn diễn giải}
+Em dùng Chow trên mô hình lợi suất AR(1) để so sánh hệ số trước và sau ba mốc được lưu trong \texttt{dim\_events}: Covid-19, đợt tăng lãi suất của Fed tháng 03/2022 và biến động trái phiếu Việt Nam tháng 10/2022. Hai kết quả USD/VND cho thấy bằng chứng về thay đổi hệ số tại các mốc đã chọn. Độ lớn tác động kinh tế và quan hệ nhân quả cần được đánh giá riêng. Với VN-Index, cả ba phép thử đều chưa bác bỏ giả thuyết hệ số không đổi ở ngưỡng 5\%.
+
+Có 33 cặp chỉ số--sự kiện được xét trên tập nền. Kết quả lưu 28 phép thử hợp lệ, trong đó 10 có $p<0{,}05$ trước hiệu chỉnh đa kiểm định. Năm chuỗi tháng sau mốc tháng 10/2022 chỉ còn 26 quan sát đến hết năm 2024, dưới ngưỡng tối thiểu 30 cặp mỗi phía. Khi đọc bảng, cần phân biệt trường hợp thiếu mẫu để kiểm định với trường hợp đã kiểm định nhưng chưa đủ bằng chứng.
+
+\subsubsection*{4. Bàn giao dữ liệu có thể kiểm tra và tái sử dụng}
+Em lưu kết quả vào hai bảng Gold riêng. \texttt{fact\_decomposition} giữ ngày, mã chỉ số, cấu hình phân rã, mức gốc, ba thành phần, chuỗi đã loại mùa vụ và sai số tái dựng. \texttt{fact\_chow\_test} giữ mốc, biến kiểm định, $F$, $p$-value và số quan sát mỗi đoạn. Khóa của hai bảng phân biệt ngày, chỉ số và cấu hình tính. Pipeline thay thế kết quả trong một giao dịch để chạy lại không nhân bản dữ liệu. Tab~2 đọc các bảng đã tính sẵn từ kho Gold đang chọn, nên thao tác đổi chỉ số hoặc biểu đồ không phải chạy lại STL. Bộ 44 biểu đồ HTML của bản tích hợp dùng chung một tệp Plotly để mở ngoại tuyến. Các kiểm thử Phần 4 bao phủ tái dựng, đầu vào lỗi, Chow, tích hợp DuckDB và tính lặp lại (Bảng~\ref{tab:p04_pytest}).
+
+Phần 5 dùng bảng Chow để chọn mốc biến giả xung khi có kết quả đạt ngưỡng 5\% ở ít nhất một biến nội sinh. Chuỗi đã loại mùa vụ của STL toàn mẫu chỉ dùng để mô tả: phép làm trơn hai phía có thể mang thông tin sau thời điểm dự báo, còn CPI Mỹ và INDPRO đã được điều chỉnh mùa vụ từ nguồn. Việc tách hai đầu ra giúp nhóm dùng được thông tin sự kiện trong mô hình và giữ kết quả phân rã đúng phạm vi sử dụng. Chi tiết phương pháp và kết quả nằm tại Chương~5.
 
 \subsection{Đỗ Hồng Đức --- 20235040: Phần 5 (Mô hình VAR/VARX \& Bất định)}
 \textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 5.)}
