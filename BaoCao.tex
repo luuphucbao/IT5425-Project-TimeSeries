@@ -186,50 +186,26 @@ Kỹ sư dữ liệu và quản trị viên hồ dữ liệu & Tab 5 (Quản tr�
 Mục này tóm tắt phạm vi công việc, những đóng góp quan trọng nhất, các vấn đề kỹ thuật đã xử lý và sản phẩm bàn giao của 7 thành viên trong nhóm. Chi tiết cài đặt và kết quả thực nghiệm của từng mảng được trình bày ở các chương tiếp theo.
 
 \subsection{Lưu Phúc Bảo --- 202416131: Điều phối nhóm, Phần 1 \& Phần 6}
-Trong đồ án, em trực tiếp đảm nhận Phần 1 và Phần 6, đồng thời làm nhóm trưởng điều phối kỹ thuật chung cho 7 thành viên.
+Trong đồ án, em đảm nhận vai trò nhóm trưởng điều phối kỹ thuật cho 7 thành viên, đồng thời trực tiếp xây dựng \textbf{Phần 1} (Hồ dữ liệu \& Kiến trúc Lambda) và \textbf{Phần 6} (Trực quan hóa thị trường \& Nâng cấp Web Dashboard).
 
-\subsubsection*{1. Điều phối nhóm và chuẩn hóa báo cáo}
-Em phụ trách định hình bài toán lan truyền vĩ mô -- chứng khoán Việt Nam (2015--2026), tách hệ thống thành 8 module độc lập (\texttt{src/01\_*..08\_*}) và thiết kế sẵn luồng dữ liệu giao tiếp giữa các phần để phân công cân đối. Em cũng đặt quy chuẩn tổ chức mã nguồn, hợp đồng kiểu dữ liệu, kiểm thử bằng \texttt{pytest} và khởi tạo bộ khung báo cáo \LaTeX{} chung để các thành viên viết nối tiếp đồng bộ. Ở giai đoạn cuối, em trực tiếp rà soát toàn bộ Web Dashboard lần cuối và áp dụng các kỹ thuật trực quan hóa đã học trong học phần vào nhiều biểu đồ trọng tâm của hệ thống. Đồng thời, em xây dựng kịch bản thuyết trình storytelling và slide tương ứng, và đại diện nhóm trình bày trước giảng viên.
-
-\subsubsection*{2. Phần 1: Kỹ nghệ dữ liệu và kiến trúc Lambda}
-Phần 1 xây dựng kho dữ liệu cho 11 chuỗi vĩ mô -- tài chính và 5 cổ phiếu trụ cột (\texttt{VCB}, \texttt{FPT}, \texttt{HPG}, \texttt{VIC}, \texttt{MWG}) theo mô hình Medallion 3 tầng (Bronze $\to$ Silver $\to$ Gold), kết hợp kiến trúc Lambda để tách riêng tập nền 2015--2024 với luồng cập nhật 2025--2026. Các vấn đề kỹ thuật chính đã xử lý gồm:
+\subsubsection*{1. Điều phối kỹ thuật, chuẩn hóa báo cáo và thuyết trình}
 \begin{itemize}
-    \item \textit{Thiết kế kiến trúc Lambda 3 tầng tách biệt tập nền và luồng cập nhật mới:} \textbf{Batch Layer} đóng băng bất biến tập nền 2015--2024 trong \texttt{financial\_\allowbreak macro.duckdb}; \textbf{Speed Layer} cô lập luồng vi sai 2025--2026 vào bản sao \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} kèm \textit{High-Water Mark}, \textit{Replay Buffer} và cảnh báo \textit{Drift} (\texttt{MAD} \& \texttt{KS-test}); \textbf{Serving Layer} hợp nhất dữ liệu cho Dashboard, hỗ trợ tái huấn luyện khép vòng có kiểm soát và khôi phục nhanh về 2024 (chi tiết tại Mục~2.3).
-    \item \textit{Thu thập và hợp nhất dữ liệu đa kênh:} Tích hợp 4 nguồn dữ liệu gồm \texttt{vnstock} cho \texttt{VNINDEX} và 5 cổ phiếu Bluechip HOSE; \texttt{yfinance} cho 5 chuỗi ngày toàn cầu và tỷ giá (\texttt{SP500}, \texttt{OIL\_WTI}, \texttt{US10Y}, \texttt{DXY}, \texttt{USDVND}) kiêm kênh dự phòng Bluechip; FRED CSV API cho 3 chuỗi vĩ mô tháng Hoa Kỳ (\texttt{CPI}, \texttt{FEDFUNDS}, \texttt{INDPRO}); và bộ dữ liệu chuẩn hóa từ GSO/SBV/IMF cho 2 chuỗi vĩ mô nội địa (\texttt{VN\_CPI}, \texttt{VN\_RATE}) (chi tiết tại Mục~2.1).
-    \item \textit{Lệch lịch giao dịch và rò rỉ dữ liệu tương lai:} Chuẩn hóa lịch Mon--Fri trong \texttt{clean\_\allowbreak transform.py}, gắn cờ phiên thực tế \texttt{is\_\allowbreak trading\_\allowbreak day\_\allowbreak vn}, \texttt{is\_\allowbreak trading\_\allowbreak day\_\allowbreak us} trước khi Forward-fill, và xây dựng view \texttt{v\_\allowbreak market\_\allowbreak macro\_\allowbreak asof} dùng \texttt{ASOF LEFT JOIN} theo ngày công bố \texttt{release\_\allowbreak date} đã cộng bù độ trễ 1--16 ngày.
-    \item \textit{Lỗi dữ liệu thực tế từ API mở (\texttt{vnstock}, \texttt{yfinance}):} Xử lý sự cố \texttt{yfinance} ghi nhận muộn 9 ngày mốc chia tách cổ phiếu \texttt{VCB} (tỷ lệ $1{,}495$ ngày 03/03/2025 nhưng báo vào 12/03/2025, gây cú giảm giả gần $-33\%$); chuẩn hóa đơn vị nghìn đồng của \texttt{vnstock}; và chặn lỗi \texttt{yfinance} nhân khối lượng \texttt{FPT}, \texttt{MWG} lên gấp 200 lần vào các phiên 24/09/2021 và 04/10/2021 (chi tiết tại Mục~2.1.2).
-    \item \textit{Chuẩn hóa giao diện truy xuất dùng chung cho toàn nhóm:} Đóng gói thư viện \texttt{DataLoader} giúp thành viên nhóm lấy dữ liệu qua các hàm thống nhất; mặc định mở kết nối chỉ đọc để tránh xung đột khóa tệp DuckDB khi nhiều module và Web Dashboard cùng truy cập, đồng thời tổ chức phân vùng dữ liệu theo năm giúp truy vấn và hiển thị trên Web phản hồi nhanh (chi tiết tại Mục~2.5).
+    \item Định hình bài toán lan truyền vĩ mô -- chứng khoán Việt Nam (2015--2026), phân rã hệ thống thành 8 module độc lập (\texttt{src/01\_*..08\_*}) kèm hợp đồng dữ liệu dùng chung và bộ khung báo cáo \LaTeX{} thống nhất cho cả nhóm.
+    \item Trực tiếp rà soát lần cuối toàn bộ Web Dashboard, chuẩn hóa các biểu đồ trọng tâm theo kỹ thuật trực quan hóa đã học, biên soạn kịch bản storytelling, slide và đại diện nhóm thuyết trình trước giảng viên.
 \end{itemize}
-Sản phẩm bàn giao gồm CSDL DuckDB Gold và Live Clone, kho Silver Parquet phân vùng Hive, \texttt{stream\_replay\_buffer.parquet}, SDK \texttt{DataLoader}, bộ đo hiệu năng \texttt{benchmark\_olap.py} cùng hai bộ kiểm thử \texttt{tests/test\_data\_engineering.py} và \texttt{tests/test\_lambda\_architecture.py}.
 
-\subsubsection*{3. Phần 6: Giám sát thị trường và phân hóa 5 ngành}
-Phần 6 xây dựng trung tâm quan sát thị trường (\textit{Market Explorer} -- Tab 1) gồm biểu đồ nến OHLCV 2015--2026, so sánh sức mạnh tương đối Base-100/Excess Return, độ nhạy Market/FX Beta, tương quan lăn và phân phối đuôi dày. Ngoài ra, sau khi nhận bàn giao khung Web Streamlit, em trực tiếp tái cấu trúc giao diện tổng thể và nâng cấp Tab 1 cùng Tab 5 cho bản demo web:
+\subsubsection*{2. Phần 1: Kỹ nghệ dữ liệu và kiến trúc Lambda (chi tiết xem tại Chương~2)}
 \begin{itemize}
-    \item \textit{Tối ưu khả năng đọc biểu đồ và trải nghiệm tương tác tại Tab~1:} Tự động giãn vị trí nhãn cuối đường để tránh đè chữ trên đồ thị 5 ngành; lọc đúng phiên giao dịch HOSE kèm dung sai ngày nghỉ lễ lệch pha VN--Mỹ và dữ liệu đệm đầu kỳ giúp đường tương quan lăn vừa chính xác vừa liền mạch ngay cả ở khung ngắn (1Y); cô lập vùng cập nhật biểu đồ nến giúp bật/tắt chỉ báo kỹ thuật mượt  không phải tải lại cả trang; và tự động sinh các nhận định tóm tắt bám sát số liệu đang hiển thị, áp dụng các kỹ thuật trực quan hóa đã học.
-    \item \textit{Phân quyền lại giao diện và đồng bộ dữ liệu Live:} Trên \texttt{app.py}, \texttt{ui\_components.py} và \texttt{tabs\_business.py}, loại bỏ các nút kỹ thuật khỏi Chế độ Nghiệp vụ; thay dữ liệu web tĩnh thành động từ DuckDB. Ở Tab 5, gom toàn bộ bộ chuyển đổi Lambda Live / Batch Baseline, giám sát Watermark, cảnh báo Drift ($> 2{,}5 \times \text{MAD}$ \& KS-test) và thao tác nạp luồng.
+    \item \textbf{Kiến trúc Lambda + Medallion 3 tầng:} Đóng băng bất biến tập nền 2015--2024 (\texttt{financial\_\allowbreak macro.duckdb}) và cô lập luồng cập nhật 2025--2026 (\texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb}), tích hợp \textit{High-Water Mark}, \textit{Replay Buffer}, cảnh báo \textit{Drift} (\texttt{MAD} \& \texttt{KS-test}) và cơ chế khôi phục nhanh về 2024 (chi tiết tại Mục~2.3).
+    \item \textbf{Thu thập 4 nguồn và xử lý lỗi API thực tế:} Tích hợp \texttt{vnstock}, \texttt{yfinance}, FRED và GSO/SBV/IMF; phát hiện và khắc phục lỗi lệch mốc chia tách \texttt{VCB} 9 ngày (tránh cú giảm giả gần $-33\%$), chuẩn hóa đơn vị nghìn đồng và chặn lỗi nhân $200\times$ khối lượng \texttt{FPT}, \texttt{MWG} (chi tiết tại Mục~2.1).
+    \item \textbf{Chống rò rỉ dữ liệu tương lai và tối ưu OLAP:} Xử lý lệch lịch giao dịch VN--Mỹ kết hợp \texttt{ASOF LEFT JOIN} theo ngày công bố \texttt{release\_date} có cộng bù độ trễ 1--16 ngày (Mục~2.2 và Mục~2.4); đóng gói thư viện \texttt{DataLoader} chỉ đọc dùng chung trên phân vùng Hive, đạt hiệu năng truy vấn nhanh gấp \textbf{164,4 lần} SQLite và tiết kiệm \textbf{32,6\%} thời gian quét đĩa (chi tiết tại Mục~2.5).
 \end{itemize}
-Sản phẩm bàn giao gồm 6 module trực quan hóa trong \texttt{src/06\_market\_viz/}, component \texttt{market\_explorer.py}, các bản nâng cấp giao diện trong \texttt{src/08\_web\_dashboard/} và bộ kiểm thử \texttt{tests/test\_market\_viz.py} (minh họa tại Hình~\ref{fig:p06_excess_return}--\ref{fig:p06_tab5_engineering}).
 
-\begin{figure}[H]
-    \centering
-    {\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.92\textwidth]{deliverables/figures/06_market_viz/Excess_return.png}}}
-    \caption{Giao diện Tab 1 sau nâng cấp: Lợi suất vượt trội tích lũy 5 ngành Bluechips (\textit{Focus + Context}, chống đè nhãn cuối đường) cùng Sidebar tinh gọn và 4 thẻ KPI trực tiếp từ DuckDB.}
-    \label{fig:p06_excess_return}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    {\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.92\textwidth]{deliverables/figures/06_market_viz/FPT_OHLCV.png}}}
-    \caption{Giao diện Tab 1 (Sub-tab Nến OHLCV \texttt{FPT} khung Tuần 2015--2026): Thanh điều khiển nội tuyến, mốc giá tâm lý bên trái và thẻ giá đóng cửa cuối kỳ bên phải không chồng lấn.}
-    \label{fig:p06_fpt_ohlcv}
-\end{figure}
-
-\begin{figure}[H]
-    \centering
-    {\setlength{\fboxsep}{0pt}\fcolorbox{black!15}{white}{\includegraphics[width=0.92\textwidth]{deliverables/figures/06_market_viz/engineering.png}}}
-    \caption{Giao diện Tab 5 (\textit{Chế độ Quản trị Kỹ thuật}): Bộ chuyển đổi không gian Lambda, giám sát Watermark/Drift, nút \textit{Retrain VAR} và bảng điều khiển Speed Layer thực nghiệm.}
-    \label{fig:p06_tab5_engineering}
-\end{figure}
+\subsubsection*{3. Phần 6: Giám sát thị trường và nâng cấp Web Dashboard (chi tiết xem tại Chương~7)}
+\begin{itemize}
+    \item \textbf{Hệ sinh thái biểu đồ tương tác Tab~1 (\textit{Market Explorer}):} Xây dựng 6 module trực quan hóa trong \texttt{src/06\_market\_viz/} (nến OHLCV, Base-100/Excess Return, Market/FX Beta 5 ngành, Linked Views sự kiện vĩ mô, tương quan lăn và phân phối đuôi dày) cùng 34/34 ca kiểm thử tự động đạt chuẩn (chi tiết tại Mục~7.1--7.3).
+    \item \textbf{Tối ưu trải nghiệm đọc và tái cấu trúc giao diện Web:} Xử lý chống đè nhãn cuối đường, lọc đúng phiên HOSE kèm dữ liệu đệm đầu kỳ cho tương quan lăn, cô lập vùng vẽ nến để bật/tắt chỉ báo mượt mà và sinh nhận định động bám sát số liệu. Đồng thời phân quyền lại Chế độ Nghiệp vụ -- Kỹ thuật, chuyển toàn bộ dữ liệu tĩnh sang đọc trực tiếp từ DuckDB và gom bảng điều khiển Lambda/Drift về Tab~5 (chi tiết tại Mục~7.1.2 và Mục~7.2).
+\end{itemize}
 
 \subsection{Nguyễn Thành Long --- 20235142: Phần 2 (Data Governance \& Quality)}
 Trong đồ án, em phụ trách Phần 2 với vai trò \textbf{Cổng kiểm soát chất lượng (Quality Gate)} đứng giữa Hồ dữ liệu Phần 1 và các phân hệ kinh tế lượng Trụ cột II cùng Tab~5 của Web Dashboard. Thay vì kiểm tra rời rạc bằng các câu lệnh đơn lẻ, phân hệ \texttt{src/02\_\allowbreak data\_\allowbreak governance/} áp dụng chuẩn quản trị \textbf{DAMA-DMBOK \& ISO 8000} qua kiểm định hợp đồng khai báo \texttt{Pandera} và bộ lọc ngoại lai kháng nhiễu \textit{Rolling Hampel Filter}, bao phủ \textbf{11 chỉ số thị trường -- vĩ mô} (\texttt{15.762} bản ghi \texttt{fact\_timeseries}), \textbf{5 cổ phiếu Bluechips} (\texttt{12.911} bản ghi \texttt{fact\_vn\_bluechips}) và cả luồng cập nhật trực tuyến \textbf{Speed Layer (2025--2026)}.
