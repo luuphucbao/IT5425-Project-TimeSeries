@@ -66,7 +66,7 @@ Ba cơ chế bảo vệ bổ sung: (1) sai mật khẩu 5 lần liên tiếp th�
 \end{itemize}
 
 \subsection{Giao diện Sáng/Tối}
-Tệp \texttt{.streamlit/config.toml} khai báo hai bảng màu \texttt{[theme.light]} và \texttt{[theme.dark]} cùng hệ màu Navy của đồ án. Người dùng đổi giao diện tại menu \textit{Settings $\rightarrow$ Theme}; mã nguồn đọc lựa chọn hiện hành qua \texttt{st.context.theme.type} (tag \texttt{[P8-THEME]}) và truyền cờ \texttt{dark\_mode} xuống mọi biểu đồ Plotly và thẻ HTML, nên biểu đồ luôn cùng tông với nền.
+Tệp \texttt{.streamlit/\allowbreak config.toml} khai báo hai bảng màu \texttt{[theme.light]} và \texttt{[theme.dark]} cùng hệ màu Navy của đồ án. Người dùng đổi giao diện tại menu \textit{Settings $\rightarrow$ Theme}; mã nguồn đọc lựa chọn hiện hành qua \texttt{st.context.theme.type} (tag \texttt{[P8-THEME]}) và truyền cờ \texttt{dark\_mode} xuống mọi biểu đồ Plotly và thẻ HTML, nên biểu đồ luôn cùng tông với nền.
 
 \subsection{Tổ chức mã nguồn}
 \begin{table}[H]
@@ -108,7 +108,7 @@ Tệp \texttt{.streamlit/config.toml} khai báo hai bảng màu \texttt{[theme.l
     \item \textbf{SQL Pushdown.} Lọc ngày, xếp hạng \texttt{ROW\_NUMBER()}, lợi suất 30 phiên và đếm khóa mồ côi được tính trong DuckDB; Python chỉ nhận vài dòng kết quả.
     \item \textbf{Chỉ thực thi Tab đang mở.} \texttt{st.tabs} của Streamlit thực thi thân của \emph{tất cả} các Tab ở mỗi lần chạy lại script, chỉ ẩn phần không chọn trên trình duyệt. Phần 8 thay bằng thanh điều hướng \texttt{st.segmented\_control} lưu lựa chọn trong \texttt{session\_state}, nên mỗi lần chạy chỉ một Tab được thực thi (tag \texttt{[P8-LAZY-NAV]}). Dữ liệu Tab 5--6 chỉ được nạp khi quản trị viên chuyển sang chế độ Quản trị.
     \item \textbf{Cô lập tải lại cục bộ.} Các tương tác tần suất cao bên trong Tab 1 (Phần 6) và Tab 4 (Phần 7) nằm trong \texttt{st.fragment}, chỉ chạy lại phần đó thay vì cả trang.
-    \item \textbf{Cô lập không gian tên.} Nhiều phần cùng có tệp \texttt{constants.py}, \texttt{visualizations.py}; hàm \texttt{\_prepare\_module\_env} gỡ module trùng tên khỏi \texttt{sys.modules} trước khi nạp module của Tab tương ứng.
+    \item \textbf{Cô lập không gian tên.} Nhiều phần cùng có tệp \texttt{constants.py}, \texttt{visualizations.\allowbreak py}; hàm \texttt{\_prepare\_\allowbreak module\_\allowbreak env} gỡ module trùng tên khỏi \texttt{sys.modules} trước khi nạp module của Tab tương ứng.
 \end{enumerate}
 
 \subsection{Phương pháp đo độ trễ}
@@ -185,7 +185,7 @@ Không. Khóa của \texttt{@st.cache\_data} gồm \texttt{mtime} của tệp Du
 SHA-256 rất nhanh nên kẻ tấn công thử được hàng tỷ mật khẩu mỗi giây. PBKDF2 lặp HMAC-SHA256 240\,000 lần nên mỗi lần thử đắt hơn tương ứng; salt riêng cho mỗi tài khoản khiến bảng tra sẵn vô dụng. So khớp bằng \texttt{hmac.compare\_digest} để thời gian phản hồi không làm lộ số ký tự đúng. Với tên đăng nhập không tồn tại, hệ thống vẫn băm một lần để thời gian phản hồi không cho biết tài khoản có tồn tại hay không.
 
 \paragraph{Câu 4. Nếu người dùng nghiệp vụ sửa \texttt{session\_state} để vào Tab 5 thì sao?}
-Sidebar chỉ dựng các chế độ có trong \texttt{allowed\_modes(role)}; ngoài ra \texttt{app.py} gọi \texttt{can\_access\_mode} phía máy chủ trước khi dựng chế độ. Vai trò lấy từ hồ sơ đã xác thực chứ không lấy từ lựa chọn trên giao diện. Ca kiểm thử \texttt{test\_business\_user\_cannot\_force\_governance\_mode} kiểm chứng điều này.
+Sidebar chỉ dựng các chế độ có trong \texttt{allowed\_modes(role)}; ngoài ra \texttt{app.py} gọi \texttt{can\_access\_mode} phía máy chủ trước khi dựng chế độ. Vai trò lấy từ hồ sơ đã xác thực chứ không lấy từ lựa chọn trên giao diện. Ca kiểm thử \texttt{test\_\allowbreak business\_\allowbreak user\_\allowbreak cannot\_\allowbreak force\_\allowbreak governance\_\allowbreak mode} kiểm chứng điều này.
 
 \paragraph{Câu 5. Con số độ trễ trong báo cáo được đo thế nào và giới hạn của nó là gì?}
 Bằng \texttt{AppTest}: xóa bộ đệm rồi chạy từng Tab để lấy \textit{cold}, chạy lại để lấy \textit{warm}, báo cáo trung vị. Giới hạn: chỉ đo thời gian thực thi script phía máy chủ trên một máy cụ thể (ghi trong \texttt{latency\_benchmark.json}), chưa gồm độ trễ mạng và thời gian trình duyệt vẽ Plotly/PyVis; muốn đo trọn vẹn cần công cụ đo phía trình duyệt như Playwright.
