@@ -208,36 +208,20 @@ Trong đồ án, em đảm nhận vai trò nhóm trưởng điều phối kỹ t
 \end{itemize}
 
 \subsection{Nguyễn Thành Long --- 20235142: Phần 2 (Data Governance \& Quality)}
-Trong đồ án, em phụ trách Phần 2 với vai trò \textbf{Cổng kiểm soát chất lượng (Quality Gate)} đứng giữa Hồ dữ liệu Phần 1 và các phân hệ kinh tế lượng Trụ cột II cùng Tab~5 của Web Dashboard. Thay vì kiểm tra rời rạc bằng các câu lệnh đơn lẻ, phân hệ \texttt{src/02\_\allowbreak data\_\allowbreak governance/} áp dụng chuẩn quản trị \textbf{DAMA-DMBOK \& ISO 8000} qua kiểm định hợp đồng khai báo \texttt{Pandera} và bộ lọc ngoại lai kháng nhiễu \textit{Rolling Hampel Filter}, bao phủ \textbf{11 chỉ số thị trường -- vĩ mô} (\texttt{15.762} bản ghi \texttt{fact\_timeseries}), \textbf{5 cổ phiếu Bluechips} (\texttt{12.911} bản ghi \texttt{fact\_vn\_bluechips}) và cả luồng cập nhật trực tuyến \textbf{Speed Layer (2025--2026)}.
+Trong đồ án, em phụ trách \textbf{Phần 2 (Quản trị \& Kiểm soát Chất lượng Dữ liệu)} tại \texttt{src/02\_\allowbreak data\_\allowbreak governance/}, đóng vai trò \textbf{Cổng kiểm soát chất lượng (Quality Gate)} đứng giữa Hồ dữ liệu Phần 1 và các mô hình kinh tế lượng Trụ cột II cùng Tab~5 của Web Dashboard.
 
-\begin{table}[H]
-\centering
-\small
-\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
-\toprule
-{\Large\textbf{11/11}} & {\Large\textbf{24+}} & {\Large\textbf{50\%}} & {\Large\textbf{16 / 6}} \\
-đối tượng Silver/Gold đạt chuẩn \texttt{VALIDATED} (\texttt{0,00\%} Null, \texttt{0} khóa mồ côi) & quy tắc Pandera (7 hợp đồng Batch + 2 schema Speed Layer Quarantine) & điểm đổ vỡ (\textit{Breakdown Point}) của bộ lọc Rolling Hampel ($3\times\text{MAD}$) & ca kiểm thử tự động \texttt{pytest} và biểu đồ chẩn đoán 300~DPI \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\subsubsection*{1. Hợp đồng dữ liệu Pandera và cổng kiểm toán Speed Layer (chi tiết tại Mục~3.1--3.2)}
+\begin{itemize}
+    \item \textbf{Chuẩn hóa 24+ quy tắc kiểm định theo khung DAMA-DMBOK \& ISO 8000:} Xây dựng 7 hợp đồng \texttt{Pandera} tầng Batch (\texttt{strict=True}) bao phủ 11 chỉ số thị trường -- vĩ mô (\texttt{15.762} bản ghi \texttt{fact\_timeseries}), 5 cổ phiếu Bluechips (\texttt{12.911} bản ghi \texttt{fact\_vn\_bluechips}) và các bảng kết quả Phần 4 (\texttt{DecompositionSchema}, \texttt{ChowTestSchema}), xác nhận \texttt{0,00\%} Null sau đồng bộ lịch (kèm cờ \texttt{is\_trading\_day\_vn/us}) và \textbf{0 khóa ngoại mồ côi} trên Star Schema.
+    \item \textbf{Xử lý các bài toán thực tế trên dữ liệu 10 năm:} Phối hợp với Phần 1 chuẩn hóa hợp đồng cắt sàn dương kỹ thuật \texttt{+0,01 USD} cho phiên dầu WTI âm ngày \texttt{20/04/2020} (\texttt{-37,63 USD}, bật \texttt{outlier\_flag = True}) để bảo toàn phép tính $\ln(P_t)$; phân hóa biên độ lợi suất theo từng lớp tài sản; cho phép \texttt{nullable=True} với biến vĩ mô trễ 12 tháng (\texttt{cpi\_yoy}, \texttt{vn\_cpi\_yoy}) và bật \texttt{coerce=True} đồng bộ kiểu DuckDB--Pandas.
+    \item \textbf{Cổng kiểm toán đường nhanh Speed Layer (2025--2026):} Cài đặt \texttt{SpeedIndicatorDeltaSchema}, \texttt{SpeedBluechipDeltaSchema} và hàm \texttt{validate\_\allowbreak speed\_\allowbreak delta} cho \texttt{ingest\_\allowbreak incremental.py}, tự động tách cách ly (\textit{Quarantine}) bản ghi lỗi (\texttt{close <= 0}, \texttt{volume < 0}, \texttt{high < low}) trước khi ghi vào \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb} mà không làm gián đoạn Dashboard.
+\end{itemize}
 
-\subsubsection*{Điểm nhấn 1: Khắc phục giả định ban đầu (\textit{Naive Thinking}) và hợp đồng cắt sàn giá dầu WTI \texttt{+0,01 USD}}
-Khi chạy thử nghiệm trên dữ liệu thực tế 10 năm, hàng loạt giả định ban đầu bị đánh \texttt{FAILED}: lợi suất dùng chung khung $[-35\%, +35\%]$ không bao quát được phiên sập giá dầu WTI ngày \texttt{20/04/2020} (\texttt{-37,63 USD}) và biến động lợi suất \texttt{US10Y} tháng \texttt{03/2020} ($+40{,}48\%$); các cột biến vĩ mô trễ 12 tháng như \texttt{cpi\_yoy}, \texttt{vn\_cpi\_yoy} bắt buộc mang giá trị \texttt{NaN} ở năm đầu tiên; và câu lệnh DuckDB trả kiểu \texttt{int32} kèm giá trị \texttt{log\_value = NULL} khi lãi suất hạ sát $0\%$. Em đã chuẩn hóa hợp đồng phối hợp Phần 1--Phần 2: cắt sàn dương kỹ thuật \texttt{+0,01 USD} tại ngày \texttt{20/04/2020} để $\ln(P_t)$ xác định (ghi nhận lợi suất logarit $-751{,}04\%$ và bật \texttt{outlier\_flag = True}, giữ trọn phiên hồi phục \texttt{10,01 USD} ngày \texttt{21/04/2020}), đồng thời phân hóa biên độ riêng theo lớp tài sản (\texttt{OIL\_WTI} trong $[-8{,}0; +8{,}0]$, \texttt{US10Y} trong $[-0{,}75; +0{,}75]$, \texttt{VNINDEX/SP500} trong $[-0{,}35; +0{,}35]$, \texttt{DXY/USDVND} trong $[-0{,}15; +0{,}15]$), cho phép \texttt{nullable=True} với biến trễ và bật \texttt{coerce=True} đồng bộ kiểu DuckDB--Pandas.
-
-\subsubsection*{Điểm nhấn 2: Rolling Hampel Filter ($3\times\text{MAD}$) --- Gắn cờ giữ vết, không xóa biến cố thật}
-Phương pháp Z-score $3\sigma$ truyền thống dựa trên trung bình và độ lệch chuẩn có điểm đổ vỡ $0\%$ và dễ bị hiệu ứng che khuất (\textit{Masking/Swamping}) khi gặp sự kiện \textit{Black Swan}. Em cài đặt \textbf{Rolling Hampel Filter} (cửa sổ trượt 30 phiên) thay trung bình bằng \textbf{Trung vị trượt} và thay độ lệch chuẩn bằng $\text{MAD}$ chuẩn hóa theo hệ số $1{,}4826 = 1/\Phi^{-1}(0{,}75)$, đạt điểm đổ vỡ $50\%$. Quan trọng hơn, hàm \texttt{classify\_anomaly\_reason} chỉ gắn cờ \texttt{OutlierFlag = 1} kèm phân loại nguyên nhân kinh tế cho 6 chuỗi thị trường và rổ 5 Bluechips (\texttt{audit\_bluechips\_outliers}) chứ tuyệt đối không xóa dòng dữ liệu, bảo toàn bằng chứng cho kiểm định điểm gãy Chow Test (Phần 4) và mô hình VAR (Phần 5). Hình~\ref{fig:p02_contribution_return_dist} minh họa đặc tính đuôi dày và cụm biến động mà bộ kiểm định phải tôn trọng.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.92\textwidth]{deliverables/figures/02_data_governance/return_distribution_yearly.png}
-\caption{Phân phối lợi suất logarit theo năm của \texttt{VNINDEX} và \texttt{SP500} (2015--2024): làm nổi bật đặc tính đuôi dày (\textit{Fat Tails}), giới hạn biên độ HOSE ($\pm 7\%$) và cụm biến động cực đoan năm 2020 và 2022.}
-\label{fig:p02_contribution_return_dist}
-\end{figure}
-
-\subsubsection*{Điểm nhấn 3: Cổng kiểm toán đường nhanh Pandera \& cơ chế Quarantine cho Speed Layer (2025--2026)}
-Để bảo vệ luồng nạp gia số hàng ngày trên kiến trúc Lambda mà không làm sập Dashboard khi API bên ngoài trả về nến lỗi, em bổ sung \texttt{SpeedIndicatorDeltaSchema}, \texttt{SpeedBluechipDeltaSchema} và hàm \texttt{validate\_speed\_delta}. Mỗi lô vi sai từ \texttt{ingest\_\allowbreak incremental.py} đều đi qua cổng này trước khi ghi vào \texttt{financial\_\allowbreak macro\_\allowbreak live.duckdb}: hệ thống chạy kiểm tra \texttt{lazy=True} cho các điều kiện \texttt{close > 0}, \texttt{volume >= 0}, \texttt{high >= low}, trích xuất chính xác chỉ số dòng vi phạm từ \texttt{failure\_cases["index"]} để tự động tách cách ly (\textit{Quarantine}) và chỉ cho bản ghi hợp lệ đi tiếp.
-
-Sản phẩm bàn giao gồm module \texttt{src/02\_\allowbreak data\_\allowbreak governance/}, chứng nhận số \texttt{deliverables/\allowbreak docs/\allowbreak 02\_p02/\allowbreak data\_\allowbreak health\_\allowbreak report.\{json,md\}} hiển thị trên Tab~5 Dashboard, 6 biểu đồ 300~DPI tại \texttt{deliverables/\allowbreak figures/\allowbreak 02\_data\_governance/} và bộ kiểm thử \texttt{tests/\allowbreak test\_\allowbreak data\_\allowbreak governance.py}; chi tiết được trình bày tại Chương~3 (Bảng~\ref{tab:p02_files}, Bảng~\ref{tab:p02_hampel}, Hình~\ref{fig:p02_missing}, Hình~\ref{fig:p02_hampel_oil} và Bảng~\ref{tab:p02_pytest}).
+\subsubsection*{2. Bộ lọc ngoại lai Rolling Hampel, trực quan hóa và kiểm thử tự động (chi tiết tại Mục~3.2--3.4)}
+\begin{itemize}
+    \item \textbf{Rolling Hampel Filter ($3\times\text{MAD}$) --- Gắn cờ giữ vết, không xóa biến cố thật:} Thay Z-score cổ điển (điểm đổ vỡ \texttt{0\%}, dễ che khuất ngoại lai khi gặp \textit{Black Swan}) bằng Trung vị trượt và $\text{MAD}$ chuẩn hóa ($1{,}4826$) trên cửa sổ 30 phiên, đạt điểm đổ vỡ \textbf{50\%}. Hệ thống phân loại nguyên nhân cú sốc (\texttt{classify\_\allowbreak anomaly\_\allowbreak reason}) cho 6 chuỗi thị trường và 5 Bluechips, giữ nguyên dữ liệu lịch sử (WTI \texttt{20/04/2020}, Covid-19 \texttt{03/2020}, tỷ giá \texttt{USD/VND} 2022/2024) phục vụ Chow Test (Phần 4) và VAR (Phần 5).
+    \item \textbf{Chứng nhận sức khỏe dữ liệu, biểu đồ 300~DPI và bộ kiểm thử tự động:} Xuất báo cáo \texttt{data\_\allowbreak health\_\allowbreak report.\{json,md\}} (\textbf{11/11} đối tượng đạt \texttt{VALIDATED}) hiển thị trực tiếp trên Tab~5 Web Dashboard, sinh \textbf{6 biểu đồ 300~DPI} (Ma trận Null 6 chuỗi, phân phối lợi suất Violin và 4 Ribbon Plot Hampel) và hoàn thiện bộ kiểm thử \texttt{tests/\allowbreak test\_\allowbreak data\_\allowbreak governance.py} với \textbf{11 hàm / 16 ca thực thi} đạt \texttt{100\%} (chi tiết tại Chương~3, Bảng~\ref{tab:p02_files}, Bảng~\ref{tab:p02_hampel} và Bảng~\ref{tab:p02_pytest}).
+\end{itemize}
 
 \subsection{Vũ Hoàng Dương --- 202416175: Phần 3 (Biến đổi \& Chẩn đoán Dừng)}
 Em phụ trách khâu chọn và kiểm tra dữ liệu đầu vào cho mô hình VAR/VARX ở Phần 5. Nếu hai chỉ số cùng tăng trong nhiều năm, mô hình có thể thấy chúng liên hệ chặt chẽ dù cả hai chỉ đang đi theo xu hướng riêng. Để giảm rủi ro đó, em xây dựng quy trình thử các cách biến đổi, chạy kiểm định và ghi lại lựa chọn cho từng chỉ số. Trên dữ liệu 2015--2024, em kiểm tra \textbf{32 phương án cho 11 chỉ số} và chọn được chuỗi để bàn giao cho \textbf{10 trong số 11 chỉ số}. Hình~\ref{fig:p03_contribution_before_after} cho thấy dữ liệu thay đổi ra sao qua hai ví dụ.
