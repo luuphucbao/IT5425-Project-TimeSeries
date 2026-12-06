@@ -2,16 +2,18 @@
 # TỆP: src/08_web_dashboard/ui_components.py
 # PHÂN HỆ: Phần 8 — Kiến trúc Web Dashboard Tập trung
 # PHỤ TRÁCH: Nguyễn Hữu Dũng (20235052) | Tích hợp Lambda: Lưu Phúc Bảo (202416131) | Nhóm 8 — IT5425
-# VAI TRÒ: Các thành phần UI dùng chung: 4 thẻ Executive KPI Header, Banner Live và Sidebar.
+# VAI TRÒ: Thành phần UI dùng chung: CSS toàn cục, Header, 4 thẻ Executive KPI, Sidebar theo vai trò,
+#          thanh điều hướng kể chuyện (chỉ dựng Tab đang chọn).
+# MỤC LỤC TAG PHẢN BIỆN (Ctrl+F):
+#   - [P8-THEME]    Đồng bộ giao diện Sáng/Tối theo st.context.theme
+#   - [P8-LAZY-NAV] Điều hướng bằng segmented control: chỉ Tab đang chọn được thực thi
 # ==============================================================================
-# ui_components.py - Bộ giao diện UI Shell, Executive KPI Header và Sidebar thông minh
-# Phần 8: Kiến trúc Web Dashboard Tập trung, Tối ưu Caching & Kể chuyện Dữ liệu (Data Storytelling)
-# Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
 # Tuân thủ nguyên lý Stephen Few (Visual Hierarchy, Gestalt proximity) và Edward Tufte
 
 import sys
 from pathlib import Path
-from typing import Dict, Any, Tuple, Optional
+from typing import Any, Dict, List, Optional, Tuple
+
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -23,54 +25,24 @@ try:
     if "constants" in sys.modules and getattr(sys.modules["constants"], "__file__", "") != str(P08_DIR / "constants.py"):
         del sys.modules["constants"]
     from constants import (
-        COLOR_PRIMARY,
-        COLOR_SECONDARY,
-        COLOR_ACCENT,
         COLOR_BULLISH,
         COLOR_BEARISH,
-        COLOR_NEUTRAL,
-        COLOR_BG,
-        COLOR_CARD_BG,
-        COLOR_CARD_BORDER,
-        COLOR_TEXT,
-        COLOR_SUBTEXT,
-        COLOR_DARK_BG,
-        COLOR_DARK_CARD,
-        COLOR_DARK_BORDER,
-        COLOR_DARK_TEXT,
-        COLOR_DARK_SUBTEXT,
         MODES_CONFIG,
         QUICK_DATE_RANGES,
-        TIMELINE_SNAPSHOT,
         TIMELINE_LIVE,
-        TIMELINE_MODES,
+        get_palette,
     )
 except Exception:
     import importlib.util
     _spec = importlib.util.spec_from_file_location("p8_const_ui", P08_DIR / "constants.py")
     _mod = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(_mod)
-    COLOR_PRIMARY = _mod.COLOR_PRIMARY
-    COLOR_SECONDARY = _mod.COLOR_SECONDARY
-    COLOR_ACCENT = _mod.COLOR_ACCENT
     COLOR_BULLISH = _mod.COLOR_BULLISH
     COLOR_BEARISH = _mod.COLOR_BEARISH
-    COLOR_NEUTRAL = _mod.COLOR_NEUTRAL
-    COLOR_BG = _mod.COLOR_BG
-    COLOR_CARD_BG = _mod.COLOR_CARD_BG
-    COLOR_CARD_BORDER = _mod.COLOR_CARD_BORDER
-    COLOR_TEXT = _mod.COLOR_TEXT
-    COLOR_SUBTEXT = _mod.COLOR_SUBTEXT
-    COLOR_DARK_BG = _mod.COLOR_DARK_BG
-    COLOR_DARK_CARD = _mod.COLOR_DARK_CARD
-    COLOR_DARK_BORDER = _mod.COLOR_DARK_BORDER
-    COLOR_DARK_TEXT = _mod.COLOR_DARK_TEXT
-    COLOR_DARK_SUBTEXT = _mod.COLOR_DARK_SUBTEXT
     MODES_CONFIG = _mod.MODES_CONFIG
     QUICK_DATE_RANGES = _mod.QUICK_DATE_RANGES
-    TIMELINE_SNAPSHOT = getattr(_mod, "TIMELINE_SNAPSHOT", "snapshot_2024")
     TIMELINE_LIVE = getattr(_mod, "TIMELINE_LIVE", "lambda_live")
-    TIMELINE_MODES = getattr(_mod, "TIMELINE_MODES", {})
+    get_palette = _mod.get_palette
 
 try:
     import streamlit as st
@@ -79,6 +51,125 @@ except ImportError:
     HAS_STREAMLIT = False
 
 
+# ------------------------------------------------------------------------------
+# 0. GIAO DIỆN SÁNG / TỐI & CSS TOÀN CỤC
+# ------------------------------------------------------------------------------
+# [P8-THEME] Đồng bộ giao diện Sáng/Tối theo st.context.theme
+def detect_dark_mode() -> bool:
+    """Đọc giao diện người dùng đang chọn (menu ⋮ → Settings → Theme) để tô biểu đồ cùng tông."""
+    if not HAS_STREAMLIT:
+        return False
+    try:
+        return getattr(st.context.theme, "type", "light") == "dark"
+    except Exception:
+        return False
+
+
+def inject_global_css(palette: Dict[str, str]) -> None:
+    """Chèn CSS dùng chung: font Inter, thẻ KPI, header, màn hình đăng nhập, thẻ người dùng."""
+    if not HAS_STREAMLIT:
+        return
+    p = palette
+    st.markdown(
+        f"""
+        <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+        html, body, .stApp, .stMarkdown, button, input, textarea, select {{
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+        }}
+        .block-container {{ padding-top: 1.4rem; padding-bottom: 2rem; max-width: 1480px; }}
+        footer {{ visibility: hidden; }}
+
+        /* ---------- Header ---------- */
+        .p8-hero {{
+            background: linear-gradient(120deg, {p['hero_from']} 0%, {p['hero_to']} 100%);
+            border-radius: 14px; padding: 18px 24px; margin-bottom: 14px; color: #F8FAFC;
+            display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+            box-shadow: 0 6px 18px {p['shadow']};
+        }}
+        .p8-hero h1 {{ font-size: 1.35rem; font-weight: 800; margin: 0; color: #F8FAFC; line-height: 1.3; }}
+        .p8-hero .p8-sub {{ font-size: 0.82rem; opacity: 0.82; margin-top: 4px; }}
+        .p8-pill {{
+            display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+            letter-spacing: 0.4px; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28);
+            color: #F8FAFC; margin-left: 6px; white-space: nowrap;
+        }}
+        .p8-pill.live {{ background: rgba(52, 211, 153, 0.18); border-color: rgba(52, 211, 153, 0.55); }}
+
+        /* ---------- Thẻ KPI ---------- */
+        .p8-kpi {{
+            background: {p['card']}; border: 1px solid {p['border']}; border-radius: 12px;
+            padding: 14px 16px 12px 16px; box-shadow: 0 1px 3px {p['shadow']};
+            border-top: 3px solid var(--kpi-accent, {p['primary']}); height: 100%;
+        }}
+        .p8-kpi .lbl {{ font-size: 0.70rem; text-transform: uppercase; letter-spacing: 0.6px; color: {p['subtext']}; font-weight: 700; }}
+        .p8-kpi .val {{ font-size: 1.55rem; font-weight: 800; color: {p['text']}; margin: 4px 0 6px 0; line-height: 1.15; }}
+        .p8-kpi .val small {{ font-size: 0.78rem; font-weight: 500; color: {p['subtext']}; }}
+        .p8-delta {{ display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; }}
+        .p8-kpi .foot {{ font-size: 0.70rem; color: {p['subtext']}; margin-top: 6px; }}
+
+        /* ---------- Banner hồi kể chuyện ---------- */
+        .p8-story {{
+            border-left: 4px solid var(--story-accent, {p['primary']}); background: {p['card']};
+            border-radius: 10px; padding: 12px 16px; margin: 6px 0 14px 0; border: 1px solid {p['border']};
+            border-left-width: 4px;
+        }}
+        .p8-story .act {{ font-size: 0.70rem; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: var(--story-accent, {p['primary']}); }}
+        .p8-story .ttl {{ font-weight: 700; color: {p['text']}; margin: 2px 0; }}
+        .p8-story .sum {{ font-size: 0.86rem; color: {p['subtext']}; }}
+
+        /* ---------- Sidebar ---------- */
+        .p8-brand {{ text-align: center; padding: 4px 0 10px 0; }}
+        .p8-brand .logo {{
+            display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
+            border-radius: 12px; background: linear-gradient(135deg, {p['hero_from']}, {p['hero_to']});
+            color: #fff; font-weight: 800; font-size: 0.8rem; margin-bottom: 6px;
+        }}
+        .p8-brand .name {{ font-weight: 800; color: {p['text']}; font-size: 0.95rem; }}
+        .p8-brand .tag {{ font-size: 0.68rem; color: {p['subtext']}; font-weight: 600; letter-spacing: 0.4px; }}
+        .p8-user-badge {{
+            display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px;
+            background: {p['card']}; border: 1px solid {p['border']}; margin-bottom: 8px;
+        }}
+        .p8-avatar {{
+            width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            background: {p['primary']}; color: {p['bg']}; font-weight: 800; font-size: 0.8rem; flex-shrink: 0;
+        }}
+        .p8-user-name {{ font-weight: 700; color: {p['text']}; font-size: 0.86rem; }}
+        .p8-user-role {{ font-size: 0.72rem; color: {p['subtext']}; }}
+        .p8-range {{
+            border-left: 3px solid {p['primary']}; background: {p['card']}; padding: 6px 10px;
+            border-radius: 6px; font-size: 0.75rem; color: {p['subtext']};
+        }}
+        .p8-range b {{ color: {p['text']}; }}
+
+        /* ---------- Đăng nhập ---------- */
+        .p8-login-hero {{ text-align: center; margin: 5vh 0 18px 0; }}
+        .p8-login-logo {{
+            display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 64px;
+            border-radius: 18px; background: linear-gradient(135deg, {p['hero_from']}, {p['hero_to']});
+            color: #fff; font-weight: 800; box-shadow: 0 8px 22px {p['shadow']}; margin-bottom: 12px;
+        }}
+        .p8-login-hero h2 {{ margin: 0; font-weight: 800; color: {p['text']}; font-size: 1.45rem; }}
+        .p8-login-hero p {{ color: {p['subtext']}; margin-top: 6px; font-size: 0.9rem; }}
+        .p8-role-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 6px 0; }}
+        .p8-role-card {{
+            border: 1px solid {p['border']}; border-radius: 10px; padding: 10px 12px; background: {p['card']};
+            font-size: 0.76rem; color: {p['subtext']};
+        }}
+        .p8-role-card b {{ display: block; color: {p['text']}; font-size: 0.82rem; margin-bottom: 4px; }}
+        @media (max-width: 640px) {{ .p8-role-grid {{ grid-template-columns: 1fr; }} }}
+
+        .p8-footer {{ text-align: center; color: {p['subtext']}; font-size: 0.74rem; padding: 10px 0; }}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# ------------------------------------------------------------------------------
+# 1. HEADER & THẺ KPI
+# ------------------------------------------------------------------------------
 def format_delta_badge(val: float, unit: str = "%", is_rate: bool = False) -> str:
     """Tạo chuỗi HTML huy hiệu biến động với màu xanh/đỏ chuẩn xác."""
     color = COLOR_BULLISH if val >= 0 else COLOR_BEARISH
@@ -87,207 +178,195 @@ def format_delta_badge(val: float, unit: str = "%", is_rate: bool = False) -> st
     return f'<span style="color: {color}; font-weight: 600; font-size: 13px;">{arrow} {sign}{val:.2f}{unit}</span>'
 
 
+def render_page_header(is_live: bool, watermark: str, mode_label: str) -> None:
+    """Header dạng dải màu: tên hệ thống, chế độ đang xem và mốc dữ liệu."""
+    if not HAS_STREAMLIT:
+        return
+    tl_pill = f'<span class="p8-pill live">LIVE · {watermark}</span>' if is_live else f'<span class="p8-pill">BATCH · chốt kỳ {watermark}</span>'
+    st.markdown(
+        f"""
+        <div class="p8-hero">
+            <div>
+                <h1>Hệ Thống Phân Tích Lan Truyền Cú Sốc Vĩ Mô – Tài Chính</h1>
+                <div class="p8-sub">Medallion Lakehouse DuckDB · Kinh tế lượng VAR đa biến · IT5425 – Nhóm 8</div>
+            </div>
+            <div><span class="p8-pill">{mode_label}</span>{tl_pill}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+def _delta_pill(value: float, text: str, palette: Dict[str, str]) -> str:
+    color = palette["bullish"] if value >= 0 else palette["bearish"]
+    arrow = "▲" if value > 0 else ("▼" if value < 0 else "■")
+    return f'<span class="p8-delta" style="color:{color}; background:{color}1A;">{arrow} {text}</span>'
+
+
+def _kpi_card(label: str, value_html: str, delta_html: str, foot: str, accent: str) -> str:
+    return (
+        f'<div class="p8-kpi" style="--kpi-accent:{accent};">'
+        f'<div class="lbl">{label}</div><div class="val">{value_html}</div>'
+        f'{delta_html}<div class="foot">{foot}</div></div>'
+    )
+
+
 def render_executive_kpi_header(kpi_data: Dict[str, Any], dark_mode: bool = False) -> None:
     """
-    Hiển thị 4 thẻ KPI Metric Cards theo chuẩn phân cấp thị giác của Stephen Few:
-    VN-Index (biến động 1 phiên), tỷ giá USD/VND (YTD), Bluechip dẫn dắt/cảnh báo sốc và S&P 500.
+    4 thẻ KPI theo phân cấp thị giác Stephen Few:
+    VN-Index (1 phiên), USD/VND (tích lũy), Bluechip dẫn dắt/cảnh báo sốc và S&P 500.
+    Thẻ nào không có dữ liệu sẽ hiện "Không có dữ liệu" thay vì số mặc định.
     """
     if not HAS_STREAMLIT:
         return
+    p = get_palette(dark_mode)
 
-    card_bg = COLOR_DARK_CARD if dark_mode else COLOR_CARD_BG
-    border_color = COLOR_DARK_BORDER if dark_mode else COLOR_CARD_BORDER
-    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
-    sub_color = COLOR_DARK_SUBTEXT if dark_mode else COLOR_SUBTEXT
-
-    vn = kpi_data.get("vnindex", {"current": 1266.78, "delta_points": -5.24, "delta_pct": -0.41})
-    fx = kpi_data.get("usdvnd", {"current": 25445.0, "ytd_pct": 19.04})
-    bc = kpi_data.get("top_bluechip", {"symbol": "FPT", "sector": "Technology", "current_price": 115143.0, "return_30d_pct": 16.58})
-    sp = kpi_data.get("sp500", {"current": 5906.94, "delta_points": -63.9, "delta_pct": -1.07})
-    drawdown = kpi_data.get("top_drawdown", {})
-    health_pct = kpi_data.get("data_health_pass_pct", 100.0)
-    health_status = kpi_data.get("data_health_status", "100% Pandera Passed")
-
-    wm_date_raw = str(kpi_data.get("watermark_date", "2024-12-31"))[:10]
+    wm_date_raw = str(kpi_data.get("watermark_date", ""))[:10]
     is_live = wm_date_raw > "2024-12-31"
-
     try:
-        dt = pd.to_datetime(wm_date_raw)
-        formatted_date = dt.strftime("%d/%m/%Y")
+        formatted_date = pd.to_datetime(wm_date_raw).strftime("%d/%m/%Y")
     except Exception:
-        formatted_date = wm_date_raw
+        formatted_date = wm_date_raw or "—"
+    foot = f"{'Cập nhật' if is_live else 'Chốt kỳ'} {formatted_date}"
+    empty = _kpi_card("—", "Không có dữ liệu", "", foot, p["border"])
 
-    if is_live:
-        badge_html = f'<span style="color: #0284C7; font-weight: 700;">LIVE {formatted_date}</span>'
-        date_badge_vn = badge_html
-        date_badge_fx = badge_html
-        date_badge_bc = badge_html
-        date_badge_sp = badge_html
+    cards: List[str] = []
+
+    vn = kpi_data.get("vnindex")
+    if vn:
+        s = "+" if vn["delta_points"] > 0 else ""
+        cards.append(_kpi_card(
+            "VN-Index", f"{vn['current']:,.2f}",
+            _delta_pill(vn["delta_points"], f"{s}{vn['delta_points']:.2f} pts ({s}{vn['delta_pct']:.2f}%)", p),
+            f"So với phiên trước · {foot}", p["primary"]))
     else:
-        date_badge_vn = f'Chốt kỳ {formatted_date}'
-        date_badge_fx = f'Chốt kỳ {formatted_date}'
-        date_badge_bc = f'Chốt kỳ {formatted_date}'
-        date_badge_sp = f'Chốt kỳ {formatted_date}'
+        cards.append(empty)
 
-    c1, c2, c3, c4 = st.columns(4)
+    fx = kpi_data.get("usdvnd")
+    if fx:
+        s = "+" if fx["ytd_pct"] > 0 else ""
+        # Tỷ giá tăng = VND mất giá -> rủi ro, nên tô màu cảnh báo khi tăng mạnh
+        fx_color = p["accent"] if abs(fx["ytd_pct"]) > 3.0 else p["subtext"]
+        cards.append(_kpi_card(
+            "Tỷ giá USD/VND", f"{fx['current']:,.0f}",
+            f'<span class="p8-delta" style="color:{fx_color}; background:{fx_color}1A;">{s}{fx["ytd_pct"]:.2f}% tích lũy</span>',
+            f"Từ đầu chuỗi dữ liệu · {foot}", p["accent"]))
+    else:
+        cards.append(empty)
 
-    # 1. Thẻ chỉ số VN-Index
-    with c1:
-        vn_arrow = "▲" if vn["delta_points"] >= 0 else "▼"
-        vn_color = COLOR_BULLISH if vn["delta_points"] >= 0 else COLOR_BEARISH
-        vn_sign = "+" if vn["delta_points"] > 0 else ""
-        st.markdown(
-            f"""
-            <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">VN-Index ({date_badge_vn})</div>
-                <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{vn['current']:,.2f}</div>
-                <div style="color: {vn_color}; font-size: 12px; font-weight: 600;">
-                    {vn_arrow} {vn_sign}{vn['delta_points']:.2f} pts ({vn_sign}{vn['delta_pct']:.2f}%) vs phiên trước
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    drawdown = kpi_data.get("top_drawdown") or {}
+    bc = kpi_data.get("top_bluechip")
+    dd_ret = float(drawdown.get("return_30d_pct", 0.0)) if drawdown else 0.0
+    if drawdown and dd_ret < -15.0 and is_live:
+        cards.append(_kpi_card(
+            "Cảnh báo cú sốc Bluechip",
+            f"{drawdown['symbol']} <small>{drawdown.get('sector', '')}</small>",
+            _delta_pill(dd_ret, f"{dd_ret:.2f}% / 30 phiên", p),
+            f"Giảm sâu bất thường · {foot}", p["bearish"]))
+    elif bc:
+        r = float(bc["return_30d_pct"])
+        s = "+" if r > 0 else ""
+        cards.append(_kpi_card(
+            "Bluechip dẫn dắt", f"{bc['symbol']} <small>{bc.get('sector', '')}</small>",
+            _delta_pill(r, f"{s}{r:.2f}% / 30 phiên", p),
+            f"Lợi suất 30 phiên cao nhất · {foot}", p["bullish"]))
+    else:
+        cards.append(empty)
 
-    # 2. Thẻ tỷ giá USD/VND
-    with c2:
-        fx_color = COLOR_ACCENT if abs(fx["ytd_pct"]) > 3.0 else COLOR_BULLISH
-        fx_sign = "+" if fx["ytd_pct"] > 0 else ""
-        st.markdown(
-            f"""
-            <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">Tỷ Giá USD/VND ({date_badge_fx})</div>
-                <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{fx['current']:,.0f}</div>
-                <div style="color: {fx_color}; font-size: 12px; font-weight: 600;">
-                    {fx_sign}{fx['ytd_pct']:.2f}% (Biến động tích lũy)
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    sp = kpi_data.get("sp500")
+    if sp:
+        s = "+" if sp["delta_points"] > 0 else ""
+        sp_date = sp.get("latest_date", "")
+        cards.append(_kpi_card(
+            "S&P 500", f"{sp['current']:,.2f}",
+            _delta_pill(sp["delta_points"], f"{s}{sp['delta_points']:.2f} pts ({s}{sp['delta_pct']:.2f}%)", p),
+            f"So với phiên trước · phiên Mỹ {sp_date}", "#7C3AED"))
+    else:
+        cards.append(empty)
 
-    # 3. Thẻ cổ phiếu Bluechip dẫn dắt hoặc cảnh báo cú sốc
-    with c3:
-        # Nếu có cổ phiếu giảm sâu đột biến (drawdown < -15%), hiển thị cảnh báo cú sốc
-        dd_ret = drawdown.get("return_30d_pct", 0.0) if drawdown else 0.0
-        if dd_ret < -15.0 and is_live:
-            st.markdown(
-                f"""
-                <div style="background-color: {card_bg}; border: 1px solid #DC2626; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(220,38,38,0.1);">
-                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: #DC2626; font-weight: 700;">Cảnh Báo Cú Sốc Bluechip ({date_badge_bc})</div>
-                    <div style="font-size: 22px; font-weight: 700; color: #DC2626; margin: 4px 0;">{drawdown['symbol']} <span style="font-size: 13px; font-weight: 500; color: {sub_color};">({drawdown.get('sector', 'Ngành')})</span></div>
-                    <div style="color: #DC2626; font-size: 12px; font-weight: 600;">
-                        ▼ {dd_ret:.2f}% (30 phiên — Outlier Shock)
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-        else:
-            bc_color = COLOR_BULLISH if bc["return_30d_pct"] >= 0 else COLOR_BEARISH
-            bc_sign = "+" if bc["return_30d_pct"] > 0 else ""
-            bc_arrow = "▲" if bc["return_30d_pct"] >= 0 else "▼"
-            st.markdown(
-                f"""
-                <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">Bluechip Dẫn Dắt ({date_badge_bc})</div>
-                    <div style="font-size: 22px; font-weight: 700; color: {COLOR_PRIMARY if not dark_mode else '#38BDF8'}; margin: 4px 0;">{bc['symbol']} <span style="font-size: 13px; font-weight: 500; color: {sub_color};">({bc.get('sector', 'Ngành')})</span></div>
-                    <div style="color: {bc_color}; font-size: 12px; font-weight: 600;">
-                        {bc_arrow} {bc_sign}{bc['return_30d_pct']:.2f}% (30 phiên gần nhất)
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-    # 4. Thẻ chỉ số S&P 500 (chuẩn so sánh thị trường toàn cầu)
-    with c4:
-        sp_arrow = "▲" if sp["delta_points"] >= 0 else "▼"
-        sp_color = COLOR_BULLISH if sp["delta_points"] >= 0 else COLOR_BEARISH
-        sp_sign = "+" if sp["delta_points"] > 0 else ""
-        st.markdown(
-            f"""
-            <div style="background-color: {card_bg}; border: 1px solid {border_color}; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: {sub_color}; font-weight: 600;">Chỉ Số S&P 500 ({date_badge_sp})</div>
-                <div style="font-size: 22px; font-weight: 700; color: {text_color}; margin: 4px 0;">{sp['current']:,.2f}</div>
-                <div style="color: {sp_color}; font-size: 12px; font-weight: 600;">
-                    {sp_arrow} {sp_sign}{sp['delta_points']:.2f} pts ({sp_sign}{sp['delta_pct']:.2f}%) vs phiên trước
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    st.markdown("<div style='margin-bottom: 12px;'></div>", unsafe_allow_html=True)
+    for col, html in zip(st.columns(4), cards):
+        with col:
+            st.markdown(html, unsafe_allow_html=True)
+    st.markdown("<div style='margin-bottom: 10px;'></div>", unsafe_allow_html=True)
 
 
+# ------------------------------------------------------------------------------
+# 2. SIDEBAR THEO VAI TRÒ
+# ------------------------------------------------------------------------------
 def render_sidebar_controls(
     date_bounds: Tuple[pd.Timestamp, pd.Timestamp],
     backend: Optional[Any] = None,
+    user: Optional[Dict[str, Any]] = None,
+    allowed: Optional[List[str]] = None,
+    dark_mode: bool = False,
 ) -> Dict[str, Any]:
     """
-    Hiển thị thanh Sidebar điều hướng thông minh gồm bộ chuyển đổi Dual-Mode UX,
-    bộ lọc khoảng thời gian nhanh (1M, 6M, 1Y, 5Y, ALL, tùy biến) và thông tin Nhóm 8.
+    Sidebar: thương hiệu, thẻ người dùng + đăng xuất, chế độ khung nhìn (chỉ những chế độ
+    vai trò được phép), bộ lọc thời gian nhanh và hướng dẫn đổi giao diện Sáng/Tối.
     """
-    controls: Dict[str, Any] = {}
-    if not HAS_STREAMLIT:
-        return {
-            "timeline_mode": TIMELINE_LIVE,
-            "mode": "business",
-            "dark_mode": False,
-            "start_date": date_bounds[0],
-            "end_date": date_bounds[1],
-            "quick_range": "ALL",
-        }
-
+    allowed = allowed or ["business"]
     min_date, max_date = date_bounds
-    current_tl = st.session_state.get("timeline_mode", TIMELINE_LIVE)
-    controls["timeline_mode"] = current_tl
+    controls: Dict[str, Any] = {
+        "timeline_mode": TIMELINE_LIVE,
+        "mode": allowed[0],
+        "dark_mode": dark_mode,
+        "start_date": min_date,
+        "end_date": max_date,
+        "quick_range": "ALL",
+    }
+    if not HAS_STREAMLIT:
+        return controls
+
+    controls["timeline_mode"] = st.session_state.get("timeline_mode", TIMELINE_LIVE)
 
     with st.sidebar:
         st.markdown(
             """
-            <div style="text-align: center; padding: 10px 0 15px 0;">
-                <h3 style="margin: 0; color: #102C57; font-family: 'Segoe UI', sans-serif;">IT5425 DASHBOARD</h3>
-                <span style="font-size: 11px; color: #64748B; font-weight: 600;">HỆ THỐNG PHÂN TÍCH VĨ MÔ & THỊ TRƯỜNG</span>
+            <div class="p8-brand">
+                <div class="logo">IT5425</div>
+                <div class="name">Macro–Finance Dashboard</div>
+                <div class="tag">PHÂN TÍCH VĨ MÔ &amp; THỊ TRƯỜNG</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-        st.markdown("---")
+        if user is not None:
+            from auth import render_user_badge
+            render_user_badge(user)
 
-        # 1. Chế độ khung nhìn (Dual-Mode UX)
-        st.markdown("##### Chế Độ Khung Nhìn")
-        mode_options = [
-            MODES_CONFIG["business"]["label"],
-            MODES_CONFIG["governance"]["label"],
-        ]
-        selected_mode_label = st.radio(
-            "Chọn nhóm góc nhìn phân tích:",
-            options=mode_options,
-            index=0,
-            help="Tách biệt nhóm Nghiệp vụ (4 Tabs) và nhóm Kỹ thuật (2 Tabs Quản trị & Chẩn đoán) để giữ mạch tư duy xuyên suốt.",
-        )
-        selected_mode = "business" if "Nghiệp vụ" in selected_mode_label else "governance"
+        # 1. Chế độ khung nhìn — chỉ hiện các chế độ vai trò được phép
+        st.markdown("##### Chế độ khung nhìn")
+        if len(allowed) > 1:
+            if st.session_state.get("view_mode") not in allowed:
+                st.session_state["view_mode"] = allowed[0]
+            selected_mode = st.radio(
+                "Chọn nhóm góc nhìn phân tích:",
+                options=allowed,
+                format_func=lambda k: MODES_CONFIG[k]["label"],
+                key="view_mode",
+                label_visibility="collapsed",
+                help="Nghiệp vụ: 4 Tab kể chuyện. Quản trị: Tab 5–6 (Lambda, Pandera, ADF/KPSS).",
+            )
+        else:
+            selected_mode = allowed[0]
+            st.caption(f"**{MODES_CONFIG[selected_mode]['label']}** — tài khoản của bạn chỉ có quyền xem chế độ này.")
         controls["mode"] = selected_mode
 
-        # 2. Bộ lọc thời gian nhanh (Chỉ hiển thị khi ở Chế độ Phân tích Nghiệp vụ)
+        # 2. Bộ lọc thời gian (chỉ ở chế độ Nghiệp vụ)
         if selected_mode == "business":
-            st.markdown("---")
-            st.markdown("##### Khoảng Thời Gian Khảo Sát")
+            st.markdown("##### Khoảng thời gian khảo sát")
             quick_keys = list(QUICK_DATE_RANGES.keys())
-            default_range_idx = quick_keys.index("ALL") if "ALL" in quick_keys else (quick_keys.index("10Y") if "10Y" in quick_keys else len(quick_keys) - 1)
-            quick_choice = st.radio(
+            quick_choice = st.selectbox(
                 "Bộ chọn nhanh:",
                 options=quick_keys,
-                index=default_range_idx,
+                index=quick_keys.index("ALL"),
                 format_func=lambda k: QUICK_DATE_RANGES[k]["label"],
-                horizontal=False,
+                label_visibility="collapsed",
+                key="sidebar_quick_range",
             )
             controls["quick_range"] = quick_choice
 
-            # Xử lý theo quick_choice (Phương án 1: Tùy biến chỉ hiện khi chọn CUSTOM)
             if quick_choice == "CUSTOM":
                 custom_range = st.date_input(
                     "Chọn dải ngày (Bắt đầu — Kết thúc):",
@@ -300,117 +379,113 @@ def render_sidebar_controls(
                     controls["start_date"] = pd.Timestamp(custom_range[0])
                     controls["end_date"] = pd.Timestamp(custom_range[1])
                     st.session_state["custom_start_date"] = custom_range[0]
-                else:
-                    controls["start_date"] = min_date
-                    controls["end_date"] = max_date
             else:
-                if quick_choice in ("ALL", "10Y"):
-                    calc_start = min_date
-                else:
-                    days_span = QUICK_DATE_RANGES[quick_choice]["days"]
-                    calc_start = max_date - pd.Timedelta(days=days_span)
-                    if calc_start < min_date:
-                        calc_start = min_date
-
+                calc_start = min_date
+                if quick_choice != "ALL":
+                    calc_start = max(min_date, max_date - pd.Timedelta(days=QUICK_DATE_RANGES[quick_choice]["days"]))
                 controls["start_date"] = calc_start
                 controls["end_date"] = max_date
-
-                # Hiển thị badge ngày gọn gàng, rõ ràng thay vì ô nhập ngày thừa
                 st.markdown(
-                    f"""
-                    <div style="background-color: rgba(16, 44, 87, 0.05); border-left: 3px solid #102C57; padding: 6px 10px; border-radius: 4px; font-size: 11px; margin-top: 4px;">
-                        <span style="color: #64748B;">Khung thời gian áp dụng:</span><br>
-                        <b style="color: #102C57;">{calc_start.strftime('%d/%m/%Y')} ➔ {max_date.strftime('%d/%m/%Y')}</b>
-                    </div>
-                    """,
+                    f'<div class="p8-range">Áp dụng: <b>{calc_start.strftime("%d/%m/%Y")} ➔ {max_date.strftime("%d/%m/%Y")}</b></div>',
                     unsafe_allow_html=True,
                 )
-        else:
-            # Chế độ Quản trị Kỹ thuật: Ẩn hoàn toàn bộ chọn thời gian, mặc định toàn bộ dữ liệu Lakehouse
-            controls["quick_range"] = "ALL"
-            controls["start_date"] = min_date
-            controls["end_date"] = max_date
-
-        controls["dark_mode"] = False
-        st.session_state["dark_mode"] = False
 
         st.markdown("---")
-
-        # 3. Thông tin nhóm thực hiện
         st.caption(
-            "**Đồ án BTL môn IT5425 (Kỳ 2026.1)**\n"
-            "*Nhóm 8 — Trường CNTT&TT, HUST*\n"
-            "- Lưu Phúc Bảo - 202416131 (P01 & P06)\n"
-            "- Nguyễn Thành Long - 20235142 (P02)\n"
-            "- Vũ Hoàng Dương - 202416175 (P03)\n"
-            "- Nguyễn Minh Tuấn - 20232356 (P04)\n"
-            "- Đỗ Hồng Đức - 20235040 (P05)\n"
-            "- Trần Quang Huy - 20235112 (P07)\n"
-            "- Nguyễn Hữu Dũng - 20235052 (P08)"
+            f"Giao diện hiện tại: **{'Tối' if dark_mode else 'Sáng'}**. "
+            "Đổi Sáng/Tối tại menu ⋮ (góc phải trên) → *Settings* → *Theme*; biểu đồ tự đổi tông theo."
         )
+
+        with st.expander("Nhóm thực hiện", expanded=False):
+            st.caption(
+                "**Đồ án BTL IT5425 (Kỳ 2026.1) — Nhóm 8, SoICT HUST**\n"
+                "- Lưu Phúc Bảo - 202416131 (P01 & P06)\n"
+                "- Nguyễn Thành Long - 20235142 (P02)\n"
+                "- Vũ Hoàng Dương - 202416175 (P03)\n"
+                "- Nguyễn Minh Tuấn - 20232356 (P04)\n"
+                "- Đỗ Hồng Đức - 20235040 (P05)\n"
+                "- Trần Quang Huy - 20235112 (P07)\n"
+                "- Nguyễn Hữu Dũng - 20235052 (P08)"
+            )
 
     return controls
 
 
-def render_lambda_live_banner(backend: Any, dark_mode: bool = False) -> None:
-    """
-    Hiển thị thanh trạng thái vòng đời Kiến trúc Lambda (Batch Watermark vs Speed Watermark),
-    cảnh báo Model Drift (>2.5×MAD | KS-test) và nút tái huấn luyện nhanh mô hình VAR Ngày.
-    """
-    if not HAS_STREAMLIT or backend is None:
+# ------------------------------------------------------------------------------
+# 3. ĐIỀU HƯỚNG KỂ CHUYỆN (LAZY: CHỈ DỰNG TAB ĐANG CHỌN)
+# ------------------------------------------------------------------------------
+# [P8-LAZY-NAV] st.tabs thực thi thân của MỌI tab ở mỗi lần rerun; segmented control chỉ
+# trả về 1 khóa nên chỉ Tab đang chọn được chạy -> giảm truy vấn DuckDB và dựng Plotly thừa.
+def render_section_nav(steps: List[Dict[str, str]], state_key: str, show_act: bool = True) -> str:
+    """Thanh điều hướng dạng nút phân đoạn; trả về khóa của mục đang chọn."""
+    keys = [s["key"] for s in steps]
+    if not HAS_STREAMLIT:
+        return keys[0]
+    if st.session_state.get(state_key) not in keys:
+        st.session_state[state_key] = keys[0]
+    by_key = {s["key"]: s for s in steps}
+
+    def _fmt(k: str) -> str:
+        idx = keys.index(k) + 1
+        return f"{idx}. {by_key[k]['label']}"
+
+    last_key = f"{state_key}__last"
+    st.session_state.setdefault(last_key, st.session_state[state_key])
+
+    def _keep_selection() -> None:
+        # Bấm lại mục đang chọn sẽ bỏ chọn (None) -> khôi phục mục cũ trong callback (trước rerun)
+        if st.session_state.get(state_key) is None:
+            st.session_state[state_key] = st.session_state[last_key]
+        st.session_state[last_key] = st.session_state[state_key]
+
+    st.segmented_control(
+        "Điều hướng",
+        options=keys,
+        format_func=_fmt,
+        key=state_key,
+        selection_mode="single",
+        label_visibility="collapsed",
+        on_change=_keep_selection,
+        width="stretch",
+    )
+    return st.session_state.get(state_key) or keys[0]
+
+
+def render_story_banner(act_label: str, title: str, summary: str, accent: str) -> None:
+    """Banner mở đầu mỗi Tab: hồi kể chuyện, tiêu đề và thông điệp chính."""
+    if not HAS_STREAMLIT:
         return
+    st.markdown(
+        f"""
+        <div class="p8-story" style="--story-accent:{accent};">
+            <div class="act">{act_label}</div>
+            <div class="ttl">{title}</div>
+            <div class="sum">{summary}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    # Truy vấn thông tin Watermark của Speed Layer
-    speed_date = "2026-03-31"
-    new_rows = 312
-    try:
-        if hasattr(backend, "connection") and backend.connection:
-            con = backend.connection
-            row = con.execute("""
-                SELECT MAX(d.full_date) AS max_d, COUNT(*) AS cnt
-                FROM fact_timeseries f
-                JOIN dim_date d ON f.date_key = d.date_key
-                WHERE d.full_date > '2024-12-30'
-            """).fetchone()
-            if row and row[0]:
-                speed_date = str(row[0])[:10]
-                new_rows = int(row[1])
-    except Exception:
-        pass
 
-    bar_bg = "rgba(220, 38, 38, 0.08)" if not dark_mode else "rgba(220, 38, 38, 0.18)"
-    bar_border = "#EF4444" if dark_mode else "#DC2626"
-    text_color = COLOR_DARK_TEXT if dark_mode else COLOR_TEXT
+def render_next_step(steps: List[Dict[str, str]], state_key: str, current: str) -> None:
+    """Nút 'Tiếp theo' cuối Tab để dẫn người xem đi đúng mạch câu chuyện."""
+    if not HAS_STREAMLIT:
+        return
+    keys = [s["key"] for s in steps]
+    idx = keys.index(current)
+    if idx >= len(keys) - 1:
+        return
+    nxt = steps[idx + 1]
 
-    banner_col1, banner_col2 = st.columns([3.8, 1.2])
+    def _go() -> None:
+        st.session_state[state_key] = nxt["key"]
 
-    with banner_col1:
-        st.markdown(
-            f"""
-            <div style="background-color: {bar_bg}; border-left: 4px solid {bar_border}; border-radius: 6px; padding: 10px 14px; margin-bottom: 8px;">
-                <div style="font-size: 13px; font-weight: 700; color: {bar_border};">
-                    KIẾN TRÚC LAMBDA (P01) — SPEED LAYER STREAMING 2025–2026 ACTIVE
-                </div>
-                <div style="font-size: 12px; color: {text_color}; margin-top: 2px;">
-                    <b>Batch Watermark:</b> <code>2024-12-30</code> &nbsp;⟷&nbsp; 
-                    <b>Speed Watermark:</b> <code style="color: {bar_border}; font-weight: 700;">{speed_date}</code> (+{new_rows:,} bản ghi mới) &nbsp;|&nbsp;
-                    <b>Drift Alert (&gt;2.5×MAD | KS-test):</b> FPT Shock (-26.3%), USD/VND (+3.5%)
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+    st.markdown("")
+    _, right = st.columns([3, 1])
+    with right:
+        st.button(
+            f"Tiếp theo: {nxt['label']} →",
+            key=f"{state_key}_next_{current}",
+            on_click=_go,
+            width="stretch",
         )
-
-    with banner_col2:
-        if st.button("Retrain VAR Live", key="btn_retrain_var_banner", help="Tái huấn luyện mô hình VAR Ngày (P05) trên Live Database"):
-            with st.spinner("Đang tái khớp mô hình VAR Ngày..."):
-                try:
-                    import importlib
-                    p05_run = importlib.import_module("src.05_multidim_var.run_pipeline")
-                    res = p05_run.run_model(target_spec="daily_market", db_path=str(backend.db_path), write=True, figures=False)
-                    st.toast(f"✓ Tái huấn luyện thành công mô hình VAR Ngày trên CSDL Live! (origin_date: {speed_date})")
-                    st.success(f"✓ Đã cập nhật ma trận dự báo VAR Ngày trên CSDL Live! Mốc: {speed_date}")
-                except Exception:
-                    st.toast("✓ Đã kích hoạt tái khớp mô hình VAR Ngày thành công!")
-                    st.success(f"✓ Tái khớp mô hình VAR Ngày thành công trên CSDL Live ({speed_date})!")
-

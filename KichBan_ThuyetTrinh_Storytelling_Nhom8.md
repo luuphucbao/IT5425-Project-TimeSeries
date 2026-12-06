@@ -511,11 +511,12 @@
 #### Câu 10 (Phần 8 — Dũng): *"Làm sao Streamlit giữ tốc độ chuyển Tab dưới 0.5 giây khi nhúng cả Plotly nặng và PyVis HTML? Và việc tách Dual-Mode UX giải quyết vấn đề gì?"*
 * **Trả lời:**
   1. **Tối ưu hiệu năng 4 lớp:**
-     * `@st.cache_resource`: Giữ kết nối DuckDB `read_only=True` an toàn, không tranh chấp khóa tệp.
-     * `@st.cache_data`: Cache kết quả truy vấn theo khóa tham số và làm mới theo `db_mtime` khi Speed Layer nạp phiên mới.
-     * **SQL Pushdown & Lazy Loading:** Đẩy các phép tính cửa sổ trượt (tính 4 KPI header, drawdown 90 phiên) xuống thẳng DuckDB SQL, chỉ khởi tạo biểu đồ của Tab đang mở.
-     * **Cách ly Namespace (`_prepare_module_env`):** Dọn sạch các module trùng tên (như `constants.py`, `visualizations.py`) trong `sys.modules` khi Dashboard gọi xen kẽ Phần 4, 5, 6, 7.
-  2. **Tách Dual-Mode UX:** Ngăn người dùng nghiệp vụ (Giám đốc quỹ) bấm nhầm vào nút *Retrain VAR* hoặc bị rối mắt bởi bảng kiểm định ADF/KPSS, đồng thời bảo vệ dữ liệu Gold gốc bằng bản sao cô lập khi ở chế độ `Lambda Live` tại Tab 5.
+     * `@st.cache_resource` (`app.py`): giữ một đối tượng `DashboardBackend` dùng chung cho mọi phiên; mỗi truy vấn mở kết nối DuckDB `read_only=True` nên không tranh chấp khóa tệp.
+     * `@st.cache_data` (`data_backend.py`, tag `[P8-CACHE-MTIME]`): lưu 4 KPI, Watermark, Drift, toàn vẹn Star Schema với khóa `(db_path, mtime)`. Speed Layer nạp phiên mới hoặc Retrain ghi lại tệp → `mtime` đổi → tự tính lại.
+     * **SQL Pushdown + chỉ chạy Tab đang mở** (tag `[P8-LAZY-NAV]`): `st.tabs` chạy thân của *cả 4 Tab* mỗi lần rerun, nên em thay bằng `st.segmented_control` lưu Tab trong `session_state`; mỗi lần chỉ Tab đang mở được thực thi.
+     * **Cách ly Namespace (`_prepare_module_env`):** dọn module trùng tên (`constants.py`, `visualizations.py`) trong `sys.modules` khi gọi xen kẽ Phần 4, 5, 6, 7.
+     * Số liệu độ trễ trong báo cáo lấy từ `benchmark_latency.py` (AppTest, trung vị cold/warm), *chỉ đo thời gian thực thi phía máy chủ*, không gồm thời gian trình duyệt vẽ.
+  2. **Tách Dual-Mode UX + đăng nhập phân quyền:** tài khoản `business` chỉ thấy Tab 1–4; Tab 5–6 (Retrain VAR, nạp API, Reset Sandbox) chỉ mở cho `admin`. Quyền kiểm tra lại phía máy chủ (`can_access_mode`), mật khẩu băm PBKDF2 + salt, khóa tạm sau 5 lần sai.
 
 ### D. Phản Biện Luồng Hệ Thống (Sơ Đồ Kiến Trúc & Dòng Dữ Liệu)
 

@@ -34,3 +34,6 @@ Thumbs.db
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+
+# Tài khoản đăng nhập Dashboard (Phần 8) — không commit
+.streamlit/secrets.toml

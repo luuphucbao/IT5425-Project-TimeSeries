@@ -380,7 +380,30 @@ Trên mạng lưới rủi ro, S\&P 500 không có mũi tên nào chỉ tới VN
 Phía sau giao diện là bộ kiểm thử 42 hàm (gồm kiểm thử Tab~4 trên CSDL Gold giả lập) và phần lưu đệm giúp mỗi lần kéo thanh trượt bớt khoảng 350~ms vẽ lại. Sản phẩm bàn giao gồm các module \texttt{src/07\_\allowbreak scenario\_\allowbreak sim\_\allowbreak viz/}, component Tab~4, 5 hình cho báo cáo, tài liệu bàn giao và bộ kiểm thử \texttt{tests/\allowbreak test\_\allowbreak simulation.py}; chi tiết tại Chương~8 (Bảng~\ref{tab:p07_scenarios}, Hình~\ref{fig:p07_whatif} và Hình~\ref{fig:p07_graph_sankey}).
 
 \subsection{Nguyễn Hữu Dũng --- 20235052: Phần 8 (Central Dashboard \& Storytelling)}
-\textit{(Đang cập nhật hồ sơ đóng góp chi tiết từ thành viên phụ trách Phần 8.)}
+Phần 8 là nơi người dùng thực sự chạm vào kết quả của cả nhóm. Em gom 7 phần còn lại vào một ứng dụng Streamlit 6 Tab, đặt cổng đăng nhập phía trước, và sắp các Tab theo đúng mạch kể chuyện 3 hồi để một chuyên viên phân tích đi từ \textit{``thị trường đang thế nào''} tới \textit{``nếu Fed tăng lãi suất thì sao''} mà không bị lạc giữa các bảng kiểm định kỹ thuật.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
+\toprule
+{\Large\textbf{6 Tab}} & {\Large\textbf{2 vai trò}} & {\Large\textbf{1/4}} & {\Large\textbf{29}} \\
+gom đủ Phần 1--7 vào một ứng dụng & Nghiệp vụ chỉ đọc; Quản trị mới được Retrain & số Tab nghiệp vụ được thực thi mỗi lần tương tác (trước đây là cả 4) & ca kiểm thử tự động của Phần 8 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection*{Điểm nhấn 1: Người xem nghiệp vụ không bao giờ thấy nút ``Retrain''}
+Một giám đốc quỹ vô tình bấm \textit{Reset Sandbox} là mất phiên dữ liệu mới. Em thêm đăng nhập với mật khẩu băm PBKDF2 có salt và phân quyền theo vai trò: tài khoản nghiệp vụ chỉ thấy 4 Tab kể chuyện, còn Tab 5--6 cùng mọi thao tác ghi dữ liệu chỉ mở cho quản trị viên. Quyền được kiểm tra lại phía máy chủ, nên sửa trạng thái trên trình duyệt cũng không vượt qua được.
+
+\subsubsection*{Điểm nhấn 2: \texttt{st.tabs} chạy cả 4 Tab dù chỉ mở 1}
+Khi đo, em nhận ra \texttt{st.tabs} chỉ ẩn Tab trên trình duyệt, còn phía máy chủ vẫn chạy truy vấn STL, VAR và Market Explorer ở mỗi lần kéo thanh trượt What-if. Em thay bằng thanh điều hướng lưu lựa chọn trong \texttt{session\_state}, để mỗi lần chỉ Tab đang mở được thực thi.
+
+\subsubsection*{Điểm nhấn 3: Bộ đệm tự biết khi nào dữ liệu đã cũ}
+Kết quả truy vấn được lưu bằng \texttt{@st.cache\_data} với khóa gồm thời điểm sửa tệp DuckDB. Khi Speed Layer nạp phiên mới hay mô hình VAR được huấn luyện lại, khóa đổi và số liệu tự làm mới, không cần khởi động lại máy chủ.
+
+\subsubsection*{Điểm nhấn 4: Không con số nào trên màn hình được gõ tay}
+Em rà lại và thay các chỉ số viết sẵn (``100\% Pandera'', ``0 khóa mồ côi'', độ trễ từng Tab, lợi suất 5 ngành) bằng truy vấn SQL hoặc kết quả đo thật từ \texttt{benchmark\_latency.py}; khi thiếu báo cáo chất lượng, giao diện báo ``chưa kiểm định'' thay vì mặc định là đạt. Chi tiết tại Chương~\ref{chap:p08} (Bảng~\ref{tab:p08_roles}, Hình~\ref{fig:p08_caching}).
 
 \chapter{CHI TIẾT CHUYÊN MÔN PHẦN 1: KỸ THUẬT DỮ LIỆU VÀ HỒ DỮ LIỆU THỜI GIAN}
 

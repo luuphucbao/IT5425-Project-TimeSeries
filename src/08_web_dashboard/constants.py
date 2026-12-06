@@ -33,13 +33,47 @@ COLOR_GRID = "rgba(0, 0, 0, 0.06)"  # Đường lưới mờ tối đa, giảm t
 COLOR_TEXT = "#0F172A"          # Màu chữ chính Slate 900
 COLOR_SUBTEXT = "#64748B"       # Màu chữ phụ Slate 500
 
-# Tokens tương ứng cho Dark mode
-COLOR_DARK_BG = "#0E1117"
-COLOR_DARK_CARD = "#1E293B"
-COLOR_DARK_BORDER = "#334155"
-COLOR_DARK_TEXT = "#F8FAFC"
+# Tokens tương ứng cho Dark mode (khớp [theme.dark] trong .streamlit/config.toml)
+COLOR_DARK_BG = "#0B1220"
+COLOR_DARK_CARD = "#131C2E"
+COLOR_DARK_BORDER = "#24324A"
+COLOR_DARK_TEXT = "#E2E8F0"
 COLOR_DARK_SUBTEXT = "#94A3B8"
 COLOR_DARK_GRID = "rgba(255, 255, 255, 0.08)"
+COLOR_DARK_PRIMARY = "#38BDF8"
+
+
+def get_palette(dark_mode: bool = False) -> Dict[str, str]:
+    """Bộ token màu dùng chung cho thẻ HTML, CSS toàn cục và tiêu đề (Light/Dark)."""
+    if dark_mode:
+        return {
+            "bg": COLOR_DARK_BG,
+            "card": COLOR_DARK_CARD,
+            "border": COLOR_DARK_BORDER,
+            "text": COLOR_DARK_TEXT,
+            "subtext": COLOR_DARK_SUBTEXT,
+            "primary": COLOR_DARK_PRIMARY,
+            "accent": "#FBBF24",
+            "bullish": "#34D399",
+            "bearish": "#F87171",
+            "hero_from": "#0F2A4A",
+            "hero_to": "#0B1220",
+            "shadow": "rgba(0, 0, 0, 0.35)",
+        }
+    return {
+        "bg": COLOR_BG,
+        "card": COLOR_BG,
+        "border": COLOR_CARD_BORDER,
+        "text": COLOR_TEXT,
+        "subtext": COLOR_SUBTEXT,
+        "primary": COLOR_PRIMARY,
+        "accent": COLOR_ACCENT,
+        "bullish": COLOR_BULLISH,
+        "bearish": COLOR_BEARISH,
+        "hero_from": "#102C57",
+        "hero_to": "#1D4E89",
+        "shadow": "rgba(15, 23, 42, 0.06)",
+    }
 
 # Bảng màu phân kỳ cho ma trận tương quan (Coolwarm diverging)
 HEATMAP_COLORSCALE = "RdBu_r"
@@ -164,6 +198,19 @@ STORYTELLING_ACTS = {
         "tab_index": 3,
     },
 }
+
+# Ánh xạ 4 Tab nghiệp vụ vào 3 hồi kể chuyện (Knaflic: Bối cảnh -> Xung đột -> Giải pháp)
+STORY_STEPS: List[Dict[str, str]] = [
+    {"key": "tab1", "act": "Hồi 1 · Bối cảnh", "label": "Thị trường & 5 Ngành", "story_key": "act_1"},
+    {"key": "tab2", "act": "Hồi 2 · Xung đột", "label": "Phân rã STL & Chow", "story_key": "act_2"},
+    {"key": "tab3", "act": "Hồi 2 · Xung đột", "label": "VAR & Fan Chart", "story_key": "act_3"},
+    {"key": "tab4", "act": "Hồi 3 · Giải pháp", "label": "What-if & Mạng lưới", "story_key": "act_4"},
+]
+
+GOVERNANCE_STEPS: List[Dict[str, str]] = [
+    {"key": "tab5", "label": "Hồ dữ liệu & Data Health"},
+    {"key": "tab6", "label": "Tính dừng ADF/KPSS"},
+]
 
 # ==============================================================================
 # 6. HÀM BỐ CỤC GIAO DIỆN TUFTE MINIMALIST

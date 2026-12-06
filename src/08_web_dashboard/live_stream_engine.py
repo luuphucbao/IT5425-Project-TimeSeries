@@ -122,7 +122,7 @@ def render_speed_layer_controls(backend: Any) -> None:
 
     if st.button(
         "Nạp đến mốc thời gian này",
-        use_container_width=True,
+        width="stretch",
         help="Bơm/tua dữ liệu vi sai đến đúng thời điểm giờ Việt Nam đã chọn, tách riêng giờ đóng cửa sàn VN (15:00 VN) và sàn Mỹ (16:00 NY).",
     ):
         with st.spinner(f"Đang đồng bộ dữ liệu đến mốc {seek_dt.strftime('%Y-%m-%d %H:%M')} VN..."):
@@ -151,7 +151,7 @@ def render_speed_layer_controls(backend: Any) -> None:
     st.markdown("###### Thao Tác Toàn Phần")
     col_pull, col_reset = st.columns(2)
     with col_pull:
-        if st.button("Kéo dữ liệu mới nhất", use_container_width=True, help="Tự động đồng bộ các phiên còn thiếu từ API (vnstock, yfinance) vào kho đệm rồi nạp lên Speed Layer."):
+        if st.button("Kéo dữ liệu mới nhất", width="stretch", help="Tự động đồng bộ các phiên còn thiếu từ API (vnstock, yfinance) vào kho đệm rồi nạp lên Speed Layer."):
             with st.spinner("Đang kết nối API (vnstock & yfinance) và nạp dữ liệu mới nhất..."):
                 try:
                     added_api = pipeline.sync_online_delta_to_replay_buffer()
@@ -182,7 +182,7 @@ def render_speed_layer_controls(backend: Any) -> None:
                 st.rerun()
 
     with col_reset:
-        if st.button("Reset Sandbox về 2024", use_container_width=True, help="Khôi phục CSDL Live Sandbox về vạch xuất phát 31/12/2024 để sẵn sàng thử nghiệm nạp lại từ đầu."):
+        if st.button("Reset Sandbox về 2024", width="stretch", help="Khôi phục CSDL Live Sandbox về vạch xuất phát 31/12/2024 để sẵn sàng thử nghiệm nạp lại từ đầu."):
             backend.reset_live_db_to_baseline()
             st.session_state.pop("last_pull_report", None)
             st.toast("Đã khôi phục Sandbox Live về mốc xuất phát 2024!")
