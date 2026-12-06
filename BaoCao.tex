@@ -224,43 +224,16 @@ Trong đồ án, em phụ trách \textbf{Phần 2 (Quản trị \& Kiểm soát 
 \end{itemize}
 
 \subsection{Vũ Hoàng Dương --- 202416175: Phần 3 (Biến đổi \& Chẩn đoán Dừng)}
-Em phụ trách khâu chọn và kiểm tra dữ liệu đầu vào cho mô hình VAR/VARX ở Phần 5. Nếu hai chỉ số cùng tăng trong nhiều năm, mô hình có thể thấy chúng liên hệ chặt chẽ dù cả hai chỉ đang đi theo xu hướng riêng. Để giảm rủi ro đó, em xây dựng quy trình thử các cách biến đổi, chạy kiểm định và ghi lại lựa chọn cho từng chỉ số. Trên dữ liệu 2015--2024, em kiểm tra \textbf{32 phương án cho 11 chỉ số} và chọn được chuỗi để bàn giao cho \textbf{10 trong số 11 chỉ số}. Hình~\ref{fig:p03_contribution_before_after} cho thấy dữ liệu thay đổi ra sao qua hai ví dụ.
+Phụ trách \textbf{Phần 3}, từ biến đổi chuỗi thời gian, kiểm định tính dừng đến bàn giao đầu vào cho mô hình VAR/VARX ở Phần~5. Quy trình giúp giảm nguy cơ hồi quy giả khi các chỉ số cùng có xu hướng dài hạn.
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.485\textwidth,viewport=0 484 502 723,clip]{deliverables/figures/03_stationarity/p3_before_after_comparison.png}
-\hfill
-\includegraphics[width=0.485\textwidth,viewport=0 245 502 478,clip]{deliverables/figures/03_stationarity/p3_before_after_comparison.png}
-\caption{VN-Index và dầu WTI trước và sau biến đổi. Đường xanh đậm là giá trị trong bộ dữ liệu ban đầu. Đường xanh lục là chuỗi đã biến đổi và được bàn giao.}
-\label{fig:p03_contribution_before_after}
-\end{figure}
+\begin{itemize}
+    \item \textbf{Biến đổi chuỗi theo ý nghĩa kinh tế.} So sánh \textbf{32 phương án biến đổi cho 11 chỉ số}, từ lợi suất đối với chuỗi giá đến mức thay đổi theo điểm phần trăm đối với lãi suất. Với sản xuất công nghiệp Mỹ, dùng tốc độ tăng để dễ diễn giải tác động của cú sốc lên đà tăng sản xuất.
+    \item \textbf{Kiểm định chéo ADF và KPSS.} Bàn giao chuỗi đạt tiêu chí của cả hai kiểm định cho \textbf{10/11 chỉ số}. Riêng lãi suất Fed được đánh dấu \textit{chưa kết luận} và để ngoài bộ đầu vào mặc định vì hai kiểm định cho kết quả khác nhau.
+    \item \textbf{Trực quan hóa chẩn đoán trên Tab~6.} Xây dựng biểu đồ so sánh chuỗi trước và sau biến đổi, bản đồ nhiệt kết quả ADF/KPSS và đồ thị ACF/PACF kèm dải Bartlett để theo dõi tự tương quan còn lại.
+    \item \textbf{Bàn giao qua DuckDB và kiểm thử tự động.} Lưu chuỗi đã chọn cùng kết quả kiểm định vào kho Gold để Phần~5 đọc trực tiếp. Xây dựng \textbf{12 ca kiểm thử}, bao gồm xử lý giá dầu WTI âm và kiểm tra việc loại chuỗi chưa đủ điều kiện bàn giao.
+\end{itemize}
 
-{\clubpenalty=10000
-Em dùng ADF và KPSS vì hai phép kiểm định nhìn tính dừng từ hai giả thuyết khác nhau. Một chuỗi chỉ đủ điều kiện bàn giao khi đáp ứng cả hai tiêu chí. Với sản xuất công nghiệp Mỹ (INDPRO), cả mức chỉ số và tốc độ tăng đều đạt. Em chọn tốc độ tăng để khi đọc kết quả, nhóm biết cú sốc tác động thế nào đến đà tăng của sản xuất. Với CPI, em giữ mức tăng giá theo tháng cho Việt Nam, còn CPI Mỹ phải biến đổi thêm một bước để đo xem đà tăng giá đang nhanh lên hay chậm lại.\par}
-
-Lãi suất Fed là trường hợp em chủ động để ngoài danh sách bàn giao mặc định. Chuỗi đi ngang trong nhiều tháng rồi thay đổi theo các đợt điều chỉnh chính sách. Sau khi lấy chênh lệch giữa hai tháng liên tiếp, hai kiểm định vẫn cho kết quả khác nhau nên em ghi \textbf{chưa kết luận}. Phần 5 có thể nạp riêng chuỗi này khi cấu hình mô hình tháng cần đến, và kết quả kiểm định ban đầu vẫn còn để đối chiếu.
-
-\begin{figure}[H]
-\centering
-\small
-\renewcommand{\arraystretch}{1.22}
-\begin{tabularx}{0.95\textwidth}{@{}l >{\raggedright\arraybackslash}X cc@{}}
-\toprule
-\textbf{Chỉ số} & \textbf{Dạng đem kiểm tra} & \textbf{ADF} & \textbf{KPSS} \\
-\midrule
-CPI Mỹ & Mức tăng giá theo tháng & \colorbox{orange!17}{\strut Chưa đạt} & \colorbox{orange!17}{\strut Chưa đạt} \\
-CPI Mỹ & Thay đổi của mức tăng giá & \colorbox{teal!16}{\strut Đạt} & \colorbox{teal!16}{\strut Đạt} \\
-INDPRO & Tốc độ tăng sản xuất & \colorbox{teal!16}{\strut Đạt} & \colorbox{teal!16}{\strut Đạt} \\
-Lãi suất Fed & Mức thay đổi so với tháng trước & \colorbox{orange!17}{\strut Chưa đạt} & \colorbox{teal!16}{\strut Đạt} \\
-\bottomrule
-\end{tabularx}
-\caption{Trích kết quả kiểm định trên Tab~6. CPI Mỹ đạt sau khi biến đổi thêm một bước. Lãi suất Fed chỉ đạt một trong hai tiêu chí.}
-\label{fig:p03_contribution_decisions}
-\end{figure}
-
-Em lưu vào DuckDB cả chuỗi được chọn, phép biến đổi, khoảng dữ liệu đã kiểm tra và kết quả của từng phương án. Nhờ vậy, Phần 5 có thể đọc trực tiếp đầu vào, còn người xem Tab~6 có thể tra lại vì sao một chuỗi được chọn, như ở Hình~\ref{fig:p03_contribution_decisions}. Em viết \textbf{12 ca kiểm thử} để kiểm tra cả lúc ghi vào kho và lúc đọc ra. Trong đó có ca kiểm tra chuỗi chưa được xác nhận bị loại đúng theo quy tắc và ca kiểm tra phép biến đổi trên dữ liệu dầu WTI sau phiên giá âm ngày 20/04/2020.
-
-Nếu dùng hệ thống lâu dài, em vẫn giữ hai phép kiểm định này để sàng lọc. Em sẽ lưu phép biến đổi theo từng phiên bản mô hình và xem lại những chuỗi đổi kết luận khi cập nhật dữ liệu, nhất là khi mẫu ngắn hoặc thị trường đổi trạng thái. Với WTI, em sẽ thử thêm cách tính mức thay đổi theo USD/thùng trên chuỗi giữ nguyên giá âm, vì mức sàn dùng trong đồ án có thể làm cú sốc trông lớn hơn. Cách kiểm định và các ca kiểm thử được trình bày chi tiết ở Chương~4, Bảng~\ref{tab:p03_results} và Bảng~\ref{tab:p03_pytest}.
+Chi tiết về cách biến đổi, kết quả kiểm định và bộ kiểm thử xem ở Chương~4.
 
 \subsection{Nguyễn Minh Tuấn --- 20232356: Phần 4 (Phân rã Dữ liệu \& Mùa vụ)}
 \begin{itemize}
