@@ -41,8 +41,17 @@
 | **P7** | Trần Quang Huy (20235112) | `src/07_scenario_sim_viz/whatif_engine.py` | `L146` | `[P7-WHATIF-RAM]` — Động cơ mô phỏng What-if trong RAM (<35ms) từ ma trận IRF |
 | **P7** | Trần Quang Huy (20235112) | `src/07_scenario_sim_viz/network_graph.py` | `L176` | `[P7-PYVIS-FILTER]` — Mạng lưới rủi ro PyVis lọc p-value chống Hairball & sinh HTML in-memory |
 | **P7** | Trần Quang Huy (20235112) | `src/07_scenario_sim_viz/sankey_diagram.py` | `L154` | `[P7-SANKEY-FEVD]` — Biểu đồ Sankey dòng chảy phương sai rủi ro FEVD |
-| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/app.py` | `L82` | `[P8-DUAL-MODE]` — Phân tách Dual-Mode UX (Nghiệp vụ vs. Quản trị Kỹ thuật) |
-| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/data_backend.py` | `L68` | `[P8-RESET-SANDBOX]` — Khôi phục Live Sandbox về mốc bất biến 2024 bằng bản gốc Gold |
-| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/data_backend.py` | `L188` | `[P8-DRIFT-MAD-KS]` — Phát hiện Model Drift 2 lớp (Z-MAD > 2.5 & KS-test trượt theo batch_wm) |
-| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/data_backend.py` | `L320` | `[P8-KPI-SQL]` — Truy vấn SQL Pushdown cho 4 thẻ Executive KPI Header |
-| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/tabs_governance.py` | `L68` | `[P8-RETRAIN-TRIGGER]` — Tab 5–6 quản trị Lambda & luồng bấm Retrain VAR (P1 -> P3 -> P5) |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/app.py` | `L85` | `[P8-AUTH-GATE]` — Cổng đăng nhập: chặn mọi truy cập dữ liệu khi chưa xác thực |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/app.py` | `L74` | `[P8-DUAL-MODE]` — Phân tách Dual-Mode UX theo vai trò (Nghiệp vụ vs. Quản trị Kỹ thuật) |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/auth.py` | `L82` | `[P8-AUTH-HASH]` — Băm mật khẩu PBKDF2-HMAC-SHA256 + salt, so sánh hằng thời gian |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/auth.py` | `L45` | `[P8-AUTH-RBAC]` — Ánh xạ vai trò -> chế độ được phép (least privilege) |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/auth.py` | `L191` | `[P8-AUTH-LOCKOUT]` — Khóa tạm sau 5 lần sai & hết hạn phiên 30 phút |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/data_backend.py` | `L70` | `[P8-RESET-SANDBOX]` — Khôi phục Live Sandbox về mốc bất biến 2024 bằng bản gốc Gold |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/data_backend.py` | `L191` | `[P8-DRIFT-MAD-KS]` — Phát hiện Model Drift 2 lớp (Z-MAD > 2.5 & KS-test trượt theo batch_wm) |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/data_backend.py` | `L325` | `[P8-KPI-SQL]` — Truy vấn SQL Pushdown cho 4 thẻ Executive KPI Header |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/data_backend.py` | `L568` | `[P8-INTEGRITY-SQL]` — Đếm khóa mồ côi & ngoại lai thật cho Tab 5 |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/data_backend.py` | `L668` | `[P8-CACHE-MTIME]` — @st.cache_data khóa theo (db_path, mtime) — tự làm mới khi DB đổi |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/ui_components.py` | `L57` | `[P8-THEME]` — Đồng bộ giao diện Sáng/Tối theo st.context.theme |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/ui_components.py` | `L417` | `[P8-LAZY-NAV]` — Segmented control: chỉ Tab đang chọn được thực thi |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/tabs_governance.py` | `L325` | `[P8-RETRAIN-TRIGGER]` — Tab 5–6 quản trị Lambda & luồng bấm Retrain VAR (P1 -> P3 -> P5) |
+| **P8** | Nguyễn Hữu Dũng (20235052) | `src/08_web_dashboard/benchmark_latency.py` | `L75` | `[P8-BENCHMARK]` — Phương pháp đo độ trễ cold/warm bằng AppTest |

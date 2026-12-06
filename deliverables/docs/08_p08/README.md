@@ -1,60 +1,79 @@
-# 📦 Hướng Dẫn Bàn Giao & Tiêu Thụ Dữ Liệu — Mảng P08
+# 📦 Hướng Dẫn Bàn Giao — Mảng P08
 
-> **Chuyên đề:** Kiến Trúc Web Dashboard Streamlit Tập Trung, Tối Ưu Hóa Caching & Kể Chuyện Dữ Liệu (Data Storytelling)  
-> **Phụ trách:** Nguyễn Hữu Dũng (MSSV: 20235052)  
-> **Trạng thái:** 🚀 Đang triển khai (Sprint 4)
-
----
-
-## 1. Danh Mục Sản Phẩm Bàn Giao (Deliverables)
-- **Ứng dụng Web Dashboard Tập trung (`src/08_web_dashboard/`):**
-  * Tích hợp toàn diện 6 Tabs nghiệp vụ phân cấp:
-    - Tab 1: Khám phá thị trường & Nến OHLCV (Phần 6)
-    - Tab 2: Quản trị dữ liệu & Sức khỏe Data (Phần 2)
-    - Tab 3: Chẩn đoán tính dừng & Bartlett (Phần 3)
-    - Tab 4: Phân rã Robust STL & Mùa vụ (Phần 4)
-    - Tab 5: Mô hình VAR, Granger & Fan Chart (Phần 5)
-    - Tab 6: Giả lập What-if & Mạng lưới rủi ro (Phần 7)
-- **Hạ tầng Caching Đa tầng:** Tận dụng `@st.cache_data` và `@st.cache_resource` để độ trễ chuyển tab $< 0.5$ giây.
-- **Kịch bản Kể chuyện Dữ liệu (Visual Storytelling 3 hồi):**
-  * Hồi 1 (Thiết lập bối cảnh): Động thái thị trường 10 năm và các cú sốc lịch sử.
-  * Hồi 2 (Xung đột & Thử thách): Kiểm định tính dừng, điểm gãy cấu trúc và bóc tách thành phần mùa vụ.
-  * Hồi 3 (Giải pháp & Định hướng tương lai): Mô hình VAR lan truyền cú sốc và công cụ giả lập chính sách What-if.
-- **Master Slide Thuyết trình Nhóm:** File slide PowerPoint / PDF chuẩn nhận diện đồ án phục vụ bảo vệ đồ án.
+> **Chuyên đề:** Kiến trúc Web Dashboard Streamlit tập trung, đăng nhập phân quyền, tối ưu Caching & Kể chuyện dữ liệu
+> **Phụ trách:** Nguyễn Hữu Dũng (MSSV: 20235052)
+> **Trạng thái:** ✅ Hoàn thành
 
 ---
 
-## 2. Hướng Dẫn Vận Hành Ứng Dụng (Runbook)
+## 1. Sản phẩm bàn giao
 
-Khởi chạy Web Dashboard Streamlit từ thư mục gốc của repository:
+| Sản phẩm | Vị trí |
+| :--- | :--- |
+| Ứng dụng Web 6 Tab (Dual-Mode, đăng nhập theo vai trò) | `src/08_web_dashboard/app.py` |
+| Đăng nhập & phân quyền (PBKDF2, RBAC, khóa tạm, hết hạn phiên) | `src/08_web_dashboard/auth.py` |
+| Tầng truy vấn DuckDB + `@st.cache_data` theo `(db_path, mtime)` | `src/08_web_dashboard/data_backend.py` |
+| Giao diện Sáng/Tối, header, thẻ KPI, điều hướng kể chuyện | `src/08_web_dashboard/ui_components.py`, `.streamlit/config.toml` |
+| Đo độ trễ thật từng Tab | `src/08_web_dashboard/benchmark_latency.py` → `latency_benchmark.json` |
+| 5 hình minh họa (vẽ từ dữ liệu / kết quả đo) | `deliverables/figures/08_web_dashboard/` |
+| Chương báo cáo + 5 câu vấn đáp | `deliverables/chapters/08_web_dashboard.tex` |
+| Kiểm thử | `tests/test_dashboard.py` (19 ca), `tests/test_dashboard_auth.py` (10 ca) |
+
+**6 Tab:**
+- *Nghiệp vụ (mọi tài khoản):* Tab 1 Thị trường & 5 ngành (P6) · Tab 2 STL & Chow (P4) · Tab 3 VAR & Fan Chart (P5) · Tab 4 What-if & mạng lưới (P7)
+- *Quản trị (chỉ `admin`):* Tab 5 Lambda, Pandera, toàn vẹn Star Schema, Retrain VAR · Tab 6 ADF/KPSS & Bartlett (P3)
+
+---
+
+## 2. Vận hành
 
 ```bash
-# 1. Cài đặt các thư viện phụ thuộc
-pip install -r requirements.txt
-
-# 2. Khởi chạy ứng dụng Streamlit
+pip install -r requirements.txt                     # cần streamlit >= 1.50
 streamlit run src/08_web_dashboard/app.py
+```
+
+**Tài khoản DEMO** (dùng khi chưa có `.streamlit/secrets.toml`):
+
+| Tài khoản | Mật khẩu | Vai trò | Thấy gì |
+| :--- | :--- | :--- | :--- |
+| `analyst` | `analyst@2026` | Chuyên viên Nghiệp vụ | Tab 1–4, chỉ đọc |
+| `admin` | `admin@2026` | Quản trị viên | Tab 1–6, gồm Retrain/nạp API/Reset Sandbox |
+
+**Khai báo tài khoản thật** — tạo `.streamlit/secrets.toml` (đã nằm trong `.gitignore`, không commit):
+
+```bash
+python src/08_web_dashboard/auth.py hash "mat-khau-moi"   # in ra chuỗi băm
+```
+
+```toml
+[auth.users.dung]
+display_name = "Nguyễn Hữu Dũng"
+role = "admin"              # hoặc "business"
+password_hash = "pbkdf2_sha256$240000$...$..."
+```
+
+**Đổi giao diện Sáng/Tối:** menu ⋮ (góc phải trên) → *Settings* → *Theme*. Biểu đồ tự đổi tông theo.
+
+**Đo độ trễ & vẽ lại hình** (cần `data/03_gold/financial_macro.duckdb`):
+
+```bash
+python src/08_web_dashboard/benchmark_latency.py    # ghi latency_benchmark.json
+python src/08_web_dashboard/export_figures.py       # vẽ lại 5 hình từ dữ liệu + kết quả đo
 ```
 
 ---
 
-## 3. Quy Cách Lược Đồ & Ràng Buộc Tích Hợp (Integration Notes)
+## 3. Ghi chú tích hợp
 
-### 3.1. Phân Cấp Thị Giác & Bố Cục Bảng Điều Khiển (Stephen Few)
-* **Quy chuẩn điều hướng:** Thanh Sidebar tinh giản chứa bộ lọc khung thời gian, lựa chọn chuỗi tài sản, công tắc chuyển đổi chế độ xem.
-* **Thứ tự ưu tiên thị giác:** Hàng trên cùng đặt KPI Metric Cards (Giá trị hiện tại, Thay đổi phiên, Biến động 30 phiên, Tỷ lệ khuyết thiếu). Tiếp theo là biểu đồ nến/chuỗi thời gian trung tâm, phía dưới là các biểu đồ phân tích chuyên sâu (Ma trận tương quan, Phân phối violin).
-
-### 3.2. Cấu Trúc Kể Chuyện Dữ Liệu (Data Storytelling 3 Hồi)
-1. **Hồi 1 (Thiết lập bối cảnh):** Khám phá toàn cảnh 10 năm chuyển động của thị trường tài chính Việt Nam trong mối tương quan với các chỉ số kinh tế toàn cầu và nhận diện các cú sốc lịch sử.
-2. **Hồi 2 (Xung đột & Thử thách):** Phân tích các cạm bẫy chuỗi thời gian (Hồi quy giả mạo, điểm gãy cấu trúc sau khủng hoảng, tính chất phi chuẩn đuôi dày và biến động mùa vụ).
-3. **Hồi 3 (Giải pháp & Định hướng):** Mô hình hóa VAR đa chiều, phân tích mức độ lan truyền rủi ro hệ thống và cung cấp công cụ thử nghiệm kịch bản chính sách What-if.
-
-### 3.3. Tối Ưu Hóa Caching & Bộ Nhớ
-- **Tối ưu hóa bộ nhớ:** Tuyệt đối không sao chép lại DataFrame lớn trong session state; sử dụng kết nối DuckDB in-process thông qua SDK `DataLoader`.
-- **Đa tầng Caching:** Sử dụng `@st.cache_data` cho các truy vấn SQL tốn chi phí và `@st.cache_resource` cho kết nối DuckDB, đảm bảo thời gian chuyển Tab tức thì $< 0.5$ giây.
+- **Không mở DuckDB trước khi đăng nhập.** `app.py` dừng ở màn hình đăng nhập nếu chưa xác thực.
+- **Chỉ Tab đang mở được thực thi.** Điều hướng dùng `st.segmented_control` (khóa `nav_business`, `nav_governance` trong `session_state`) thay cho `st.tabs`. Module của phần khác chỉ cần cung cấp hàm `render(...)` — không phụ thuộc vào cơ chế điều hướng.
+- **Bộ đệm tự làm mới:** khóa `@st.cache_data` gồm `mtime` của tệp DuckDB; nút Retrain còn gọi `st.cache_data.clear()`.
+- **Không có số gõ cứng:** Tab 5 lấy tỷ lệ Pandera từ `deliverables/docs/02_p02/data_health_report.json` và đếm khóa mồ côi/ngoại lai bằng SQL. Thiếu báo cáo thì hiển thị "chưa kiểm định".
+- **Dùng màu:** token Sáng/Tối trong `constants.get_palette(dark_mode)`; biểu đồ Plotly nhận cờ `dark_mode`.
 
 ---
 
-## 4. Tài Liệu Nghiên Cứu Chi Tiết (Deep-Dive References)
-- Kế hoạch BTL IT5425: Mục 3.8 (Đặc tả chuyên môn Phần 8).
-- Báo cáo chương LaTeX: `reports/chapters/08_web_dashboard.tex` (được `\input` vào `BaoCao.tex`).
+## 4. Tham chiếu
+- Kế hoạch BTL IT5425: Mục 3.2 — Phần 8.
+- Chương báo cáo: `deliverables/chapters/08_web_dashboard.tex` (`\input` trong `BaoCao.tex`).
+- Tag phản biện: `src/CODE_MAP.md` (các dòng `P8`).

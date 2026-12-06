@@ -169,12 +169,24 @@ Màn hình Terminal sẽ xuất hiện thông báo:
 
 ## 🎯 Bước 6: Hướng Dẫn Thao Tác Trải Nghiệm Trên Dashboard
 
-Sau khi trang web tải xong, bạn sẽ thấy giao diện Dashboard chuyên nghiệp với **Thanh Sidebar** bên trái và **6 Tabs nội dung** ở giữa:
+### 0. Đăng nhập theo vai trò
+Trang đầu tiên là màn hình đăng nhập. Khi chưa cấu hình `.streamlit/secrets.toml`, dùng tài khoản DEMO:
 
-### 1. Trải nghiệm Bộ Điều Khiển Trục Thời Gian (Kiến trúc Lambda)
-- Mặc định, Dashboard khởi động ở chế độ: **`📦 Batch Baseline (Chốt kỳ 2015-2024)`**.
-- Tại **Sidebar**, mục **"Trục thời gian phân tích"**, hãy chọn:
-  👉 **`⚡ Lambda Live (Real-time Stream 2025-2026)`**
+| Tài khoản | Mật khẩu | Quyền |
+| :--- | :--- | :--- |
+| `analyst` | `analyst@2026` | Chế độ Nghiệp vụ (Tab 1–4), chỉ đọc |
+| `admin` | `admin@2026` | Thêm chế độ Quản trị (Tab 5–6): nạp API, Retrain VAR, Reset Sandbox |
+
+- Sai mật khẩu 5 lần sẽ bị khóa 60 giây; không thao tác 30 phút sẽ tự đăng xuất.
+- Đổi giao diện **Sáng/Tối**: menu ⋮ góc phải trên → *Settings* → *Theme*.
+- Tạo tài khoản thật: xem `deliverables/docs/08_p08/README.md` mục 2.
+
+Sau khi đăng nhập, bạn sẽ thấy **Thanh Sidebar** bên trái, 4 thẻ KPI phía trên và thanh điều hướng Tab ở giữa (cuối mỗi Tab có nút *Tiếp theo* để đi đúng mạch kể chuyện):
+
+### 1. Trải nghiệm Bộ Điều Khiển Trục Thời Gian (Kiến trúc Lambda) — cần tài khoản `admin`
+- Ở Sidebar chọn chế độ **Quản trị Kỹ thuật**, mở **Tab 5: Hồ dữ liệu & Data Health**.
+- Tại mục **"Chọn phân vùng dữ liệu hoạt động trên toàn hệ thống"**, chuyển giữa
+  👉 **`Luồng Thời Gian Thực (Lambda Live 2025–2026)`** và **`Chốt Kỳ Báo Cáo Nghiệm Thu (Batch 2015–2024)`**
 - Ngay lập tức, bên dưới sẽ xuất hiện **Bảng điều khiển Speed Layer**:
   - Nhấn thử **`▶ +5 phiên`** hoặc **`⏩ +20 phiên`**: Bạn sẽ thấy ngày chốt phiên trên Header Stephen Few nhảy dần từ `2024-12-31` sang `2025`, `2026`!
   - Bật công tắc **`Tự động phát luồng (Auto Streaming)`**: Hệ thống tự động bơm dữ liệu mỗi 1.5 giây mô phỏng thị trường thực tế.

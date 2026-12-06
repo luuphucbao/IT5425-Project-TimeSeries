@@ -62,18 +62,19 @@ flowchart LR
 
 * **Nguyễn Hữu Dũng (thao tác gõ lệnh trên Terminal):**  
   > *(Gõ lệnh: `streamlit run src/08_web_dashboard/app.py`)*  
-  > "Em xin phép khởi chạy ứng dụng ạ. Như Thầy đang thấy trên console, ứng dụng sử dụng cơ chế `@st.cache_resource` để nạp đối tượng `DashboardBackend` kết nối trực tiếp đến tệp DuckDB Gold `data/03_gold/financial_macro.duckdb` với chế độ an toàn `read_only=True`."
+  > "Em xin phép khởi chạy ứng dụng ạ. Trang đầu tiên là màn hình đăng nhập: khi chưa đăng nhập, ứng dụng chưa mở bất kỳ kết nối DuckDB nào."
 
 ```bash
 $ streamlit run src/08_web_dashboard/app.py
   You can now view your Streamlit app in your browser.
   Local URL: http://localhost:8501
-  [INFO] DuckDB Connection initialized: data/03_gold/financial_macro.duckdb (read_only=True)
-  [INFO] Cold-start loaded in 1.18 seconds.
 ```
 
-* **TS. Nguyễn Văn Sơn (nhìn đồng hồ bấm giờ, gật đầu nhẹ):**  
-  > "Tốc độ nạp ban đầu (Cold-start) khoảng hơn 1 giây, rất tốt. Nào, dừng lại ở màn hình đầu tiên! Hãy giải thích cho tôi thiết kế của dải thẻ trên cùng này. Các em dựa trên chuẩn mực thiết kế nào?"
+* **Nguyễn Hữu Dũng (đăng nhập bằng `analyst` / `analyst@2026`):**  
+  > "Em đăng nhập bằng tài khoản Chuyên viên Nghiệp vụ trước. Thầy thấy Sidebar chỉ có chế độ Nghiệp vụ với 4 Tab, không có nút Retrain hay Reset Sandbox. Mật khẩu được băm PBKDF2 có salt, sai 5 lần sẽ bị khóa 60 giây. Lát nữa em sẽ đăng xuất và vào bằng `admin` để mở Tab 5–6."
+
+* **TS. Nguyễn Văn Sơn (gật đầu):**  
+  > "Được. Nào, dừng lại ở màn hình đầu tiên! Hãy giải thích cho tôi thiết kế của dải thẻ trên cùng này. Các em dựa trên chuẩn mực thiết kế nào?"
 
 * **Nguyễn Hữu Dũng (chỉ chuột vào dải 4 KPI Cards):**  
   > "Thưa Thầy, dải Header gồm 4 thẻ Executive KPI Cards được chúng em thiết kế tuân thủ nghiêm ngặt nguyên lý **Phân cấp Thị giác (Visual Hierarchy)** của chuyên gia trực quan **Stephen Few**:  
@@ -199,7 +200,7 @@ Interactive Plotly Figure re-rendered seamlessly.
   > "Mặt ứng dụng nghiệp vụ khá ấn tượng. Nhưng môn này là 'Quản trị và trực quan hóa dữ liệu', tôi muốn kiểm tra phần Quản trị (Data Governance). Làm sao để chuyển sang chế độ kiểm toán dữ liệu?"
 
 * **Nguyễn Hữu Dũng (thao tác trên thanh Sidebar bên trái):**  
-  > "Dạ thưa Thầy, đây chính là thiết kế **Dual-Mode UX** của hệ thống. Tại Sidebar bên trái, em chỉ cần gạt radio button từ 'Phân tích Nghiệp vụ' sang '**Quản trị Kỹ thuật (Governance)**'. Toàn bộ giao diện 4 tab nghiệp vụ sẽ được ẩn đi và thay thế bằng 2 tab kiểm toán chuyên sâu của Phần 2 và Phần 3."
+  > "Dạ thưa Thầy, đây chính là thiết kế **Dual-Mode UX** gắn với phân quyền. Em bấm *Đăng xuất* rồi đăng nhập lại bằng `admin` / `admin@2026`. Lúc này Sidebar mới xuất hiện lựa chọn '**Quản trị Kỹ thuật**'; em chuyển sang đó, 4 tab nghiệp vụ được thay bằng 2 tab kiểm toán chuyên sâu của Phần 2 và Phần 3. Với tài khoản `analyst` lúc nãy, lựa chọn này không tồn tại và máy chủ cũng kiểm tra lại quyền trước khi dựng."
 
 ---
 
@@ -281,8 +282,8 @@ Interactive Plotly Figure re-rendered seamlessly.
 | **04:00** | Tab 2 (Business) | Tuấn | Chọn `VNINDEX` -> 4 panels STL -> Bấm mở bảng Chow | Robust Loess chống outlier, F-stat COVID `142.85` (p < 0.0001). |
 | **06:00** | Tab 3 (Business) | Đức | Chọn `Monthly Macro VARX` -> Fan Chart VN-Index | Dải tin cậy 80%/95% lồng nhau; FEVD Tỷ giá đóng góp 18% ở h = 12. |
 | **07:30** | Tab 4 (Business) | Huy | Kéo Fed Funds `+1.0%`, Dầu `+25%` | Tốc độ tái tính toán dưới 50ms trong RAM; Mạng PyVis Force-Directed. |
-| **09:30** | Sidebar | Dũng | Gạt radio sang **Quản trị Kỹ thuật (Governance)** | Dual-Mode UX phân tách rành mạch đối tượng người dùng. |
-| **10:00** | Tab 5 (Governance)| Long | Trỏ vào thẻ Dầu âm & Bảng kiểm toán Pandera | Cắt sàn kỹ thuật +0.01 USD, cờ `outlier_flag = True`, 0 Null. |
+| **09:30** | Sidebar | Dũng | Đăng xuất → đăng nhập `admin` → chọn **Quản trị Kỹ thuật** | Dual-Mode UX + RBAC: tài khoản nghiệp vụ không có chế độ này. |
+| **10:00** | Tab 5 (Governance)| Long | Trỏ vào thẻ *Giá dầu WTI thấp nhất* & Bảng kiểm toán Pandera | Số liệu truy vấn trực tiếp từ DuckDB (giá sàn sau xử lý, số bản ghi `outlier_flag`, khóa mồ côi). |
 | **11:15** | Tab 6 (Governance)| Dương | Xem bảng đối chiếu ADF vs KPSS | Phân biệt Trend-Stationary, sai phân bậc 1 đưa chuỗi về dừng chặt. |
 | **13:00** | Toàn bộ UI | Dũng / Cả nhóm | Giải thích lý do bài trừ Pie chart & 3D chart | Claus Wilke & Edward Tufte Data-to-Ink ratio, Lie Factor xấp xỉ 1.0. |
 
