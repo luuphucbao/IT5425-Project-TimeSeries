@@ -79,7 +79,9 @@ def cleanup_after_each_dashboard_test():
 # ==============================================================================
 @pytest.fixture(scope="module")
 def backend():
-    """Khoi tao doi tuong DashboardBackend ket noi DuckDB Gold."""
+    """Khoi tao doi tuong DashboardBackend ket noi DuckDB Gold (bo qua neu chua co CSDL)."""
+    if not DashboardBackend.BASELINE_DB_PATH.exists():
+        pytest.skip("Chua co data/03_gold/financial_macro.duckdb")
     return DashboardBackend()
 
 
@@ -327,3 +329,38 @@ def test_dual_mode_tab_routing_logic():
     # Tabs quan tri phai chua Lakehouse va Tinh dung
     assert any("Hồ Dữ Liệu" in t for t in governance_tabs)
     assert any("Tính Dừng" in t for t in governance_tabs)
+
+
+# ==============================================================================
+# CA KIEM THU BO SUNG: TOAN VEN DU LIEU THAT, CACHE THEO MTIME, KHONG GO CUNG
+# ==============================================================================
+def test_health_summary_without_report_is_not_reported_as_pass(tmp_path):
+    """16. Thieu bao cao Pandera thi KHONG duoc mac dinh la 100% dat chuan."""
+    b = DashboardBackend(db_path=tmp_path / "khong_ton_tai.duckdb")
+    b.report_path = tmp_path / "missing.json"
+    health = b.get_data_health_summary()
+    assert health["available"] is False
+    assert health["pass_pct"] == 0.0
+
+
+def test_governance_integrity_from_sql(backend):
+    """17. Chi so Tab 5 tinh bang SQL: khong co khoa mo coi, WTI thap nhat khong am sau xu ly."""
+    integ = backend.get_governance_integrity()
+    assert integ["orphan_keys"] == 0
+    assert integ["fact_rows"] > 0
+    assert integ["oil_min_value"] is not None and integ["oil_min_value"] > 0
+
+
+def test_cached_kpis_match_direct_query(backend):
+    """18. Lop @st.cache_data tra ve dung ket qua nhu truy van truc tiep."""
+    from data_backend import cached_executive_kpis
+    direct = DashboardBackend(db_path=backend.db_path).get_executive_kpis()
+    cached = cached_executive_kpis(backend)
+    assert cached["vnindex"] == direct["vnindex"]
+    assert cached["usdvnd"] == direct["usdvnd"]
+
+
+def test_no_hardcoded_banner_left():
+    """19. Ham banner chua so lieu go cung da bi go bo khoi ui_components."""
+    import ui_components
+    assert not hasattr(ui_components, "render_lambda_live_banner")

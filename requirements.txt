@@ -18,7 +18,7 @@ matplotlib>=3.8.0
 seaborn>=0.13.0
 plotly>=6.1.0
 kaleido>=1.0.0
-streamlit>=1.35.0
+streamlit>=1.50.0   # can [theme.light]/[theme.dark], st.context.theme, segmented_control(width=)
 pyvis>=0.3.2
 
 # --- Testing ---

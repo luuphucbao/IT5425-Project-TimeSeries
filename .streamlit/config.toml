@@ -1,3 +1,32 @@
 [server]
 runOnSave = true
 fileWatcherType = "watchdog"
+
+[client]
+# Ẩn menu "Deploy" và các mục dành cho nhà phát triển khỏi người dùng nghiệp vụ
+toolbarMode = "viewer"
+
+# ------------------------------------------------------------------------------
+# Hai bảng màu Sáng/Tối (Phần 8). Khi khai báo cả [theme.light] và [theme.dark],
+# người dùng đổi giao diện qua menu ⋮ → Settings → Theme (Light / Dark / System).
+# Code đọc lựa chọn hiện hành qua st.context.theme.type để tô biểu đồ Plotly cùng tông.
+# ------------------------------------------------------------------------------
+[theme]
+baseRadius = "0.6rem"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#102C57"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F6FA"
+textColor = "#0F172A"
+linkColor = "#0284C7"
+borderColor = "#E2E8F0"
+
+[theme.dark]
+primaryColor = "#38BDF8"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#131C2E"
+textColor = "#E2E8F0"
+linkColor = "#38BDF8"
+borderColor = "#24324A"
