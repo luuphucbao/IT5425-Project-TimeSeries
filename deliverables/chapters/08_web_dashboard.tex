@@ -1,102 +1,191 @@
 % ===========================================================================
 % CHUONG 8: CHI TIET CHUYEN MON PHAN 8: WEB DASHBOARD & VISUAL STORYTELLING
+% Phu trach: Nguyen Huu Dung - 20235052
 % ===========================================================================
 
 \chapter{CHI TIẾT CHUYÊN MÔN PHẦN 8: KIẾN TRÚC WEB DASHBOARD TẬP TRUNG, TỐI ƯU HIỆU NĂNG VÀ KỂ CHUYỆN DỮ LIỆU}
+\label{chap:p08}
 
 \begin{tcolorbox}[colback=blue!4!white, colframe=blue!65!black, boxrule=0.8pt, arc=3pt, left=8pt, right=8pt, top=6pt, bottom=6pt]
-\textbf{Định hướng kiến trúc Phần 8 (Trụ cột III -- Tích hợp Ứng dụng \& Kể chuyện Dữ liệu):} Phân hệ tại \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/} là điểm hội tụ của toàn bộ 7 phân hệ trước vào một ứng dụng Web Streamlit thống nhất gồm \textbf{6 Tabs}. Thiết kế xoay quanh ba mục tiêu thực chiến: (i) phân tách rạch ròi trải nghiệm giữa người dùng nghiệp vụ và kỹ sư quản trị (\textit{Dual-Mode UX}), (ii) bảo đảm tốc độ chuyển tab và tương tác mượt mà nhờ cơ chế lưu đệm đa tầng gắn liền vòng đời Kiến trúc Lambda, và (iii) dẫn dắt người xem theo mạch kể chuyện dữ liệu 3 hồi đi tới quyết định hành động.
+\textbf{Định hướng Phần 8 (Trụ cột III -- Tích hợp ứng dụng \& kể chuyện dữ liệu):} Mã nguồn tại \texttt{src/08\_\allowbreak web\_\allowbreak dashboard/} gom kết quả của 7 phần trước vào một ứng dụng Streamlit gồm \textbf{6 Tab}. Thiết kế hướng tới bốn mục tiêu: (i) \textbf{đăng nhập và phân quyền theo vai trò}, để người dùng nghiệp vụ không chạm được vào thao tác ghi dữ liệu; (ii) tách trải nghiệm \textit{Nghiệp vụ} và \textit{Quản trị kỹ thuật} (\textit{Dual-Mode UX}); (iii) giữ độ trễ thấp bằng bộ đệm hai tầng gắn với dấu thời gian tệp CSDL và chỉ thực thi Tab đang mở; (iv) dẫn người xem theo mạch kể chuyện 3 hồi đi tới quyết định hành động.
 \end{tcolorbox}
 
 % ---------------------------------------------------------------------------
-\section{Kiến trúc Web Dashboard 6 Tabs và mô hình Dual-Mode UX}
+\section{Cơ sở lý thuyết}
 % ---------------------------------------------------------------------------
 
-Nếu đặt chung mọi bảng kiểm toán kỹ thuật, nút tái huấn luyện mô hình và biểu đồ phân tích thị trường lên cùng một màn hình, người dùng nghiệp vụ sẽ bị quá tải thông tin và có nguy cơ bấm nhầm vào các thao tác thay đổi dữ liệu. Để giải quyết bài toán này, ứng dụng triển khai mô hình \textbf{Dual-Mode UX} điều khiển qua thanh Sidebar bên trái:
+\subsection{Thiết kế bảng điều khiển theo Stephen Few}
+Few định nghĩa dashboard là \textit{màn hình trực quan tập trung những thông tin quan trọng nhất, sắp xếp trên một khung nhìn để theo dõi trong một cái liếc mắt}. Từ định nghĩa đó, Phần 8 áp dụng ba nguyên tắc:
 \begin{itemize}
-    \item \textbf{Chế độ Phân tích Nghiệp vụ (4 Tabs -- Góc nhìn Quản lý Danh mục):} Hiển thị thanh lọc khung thời gian (\texttt{1Y}, \texttt{3Y}, \texttt{5Y}, \texttt{Toàn bộ}), dải 4 thẻ \textit{Executive KPI Header} (\texttt{VN-Index}, \texttt{USD/VND}, cảnh báo Bluechip \texttt{FPT} và \texttt{S\&P 500}) cùng 4 tab kể chuyện tuần tự: \textbf{Tab 1} (\textit{Thị trường \& 5 Ngành}), \textbf{Tab 2} (\textit{Phân rã STL \& Chow Test}), \textbf{Tab 3} (\textit{Mô hình VAR \& Fan Chart}) và \textbf{Tab 4} (\textit{Giả lập What-if \& Mạng lưới Rủi ro}). Toàn bộ nút kỹ thuật được ẩn hoàn toàn.
-    \item \textbf{Chế độ Quản trị Kỹ thuật (2 Tabs -- Góc nhìn Kỹ sư Dữ liệu):} Tự động ẩn bộ lọc ngày của người dùng nghiệp vụ, mở ra \textbf{Tab 5} (\textit{Hồ Dữ Liệu Lambda, Speed Layer \& Pandera Health}) và \textbf{Tab 6} (\textit{Chẩn đoán Tính dừng ADF/KPSS}), nơi kỹ sư chuyển đổi chế độ \textit{Batch Baseline (2015--2024)} vs. \textit{Lambda Live (2025--2026)}, kéo API mới nhất, theo dõi Drift và kích hoạt \textit{Retrain VAR}.
+    \item \textbf{Phân cấp thị giác (Visual Hierarchy):} vùng trên cùng (góc trái được đọc đầu tiên) dành cho 4 thẻ KPI; vùng giữa là biểu đồ phân tích; bảng chi tiết nằm dưới hoặc trong \texttt{expander}.
+    \item \textbf{Tỷ lệ dữ liệu trên mực (Data-to-Ink, Tufte):} lưới mờ \texttt{rgba(0,0,0,0.06)}, bỏ đường viền trục thừa, màu nhấn chỉ dùng cho thông điệp chính (đỏ/xanh cho biến động, hổ phách cho cảnh báo tỷ giá).
+    \item \textbf{Luật Gestalt về sự gần nhau và tương đồng:} 4 thẻ KPI cùng kích thước, cùng cấu trúc (nhãn -- giá trị -- biến động -- mốc thời gian) nên được đọc như một nhóm; màu viền trên của từng thẻ mã hóa loại chỉ số.
 \end{itemize}
 
-Cấu trúc mã nguồn \texttt{src/08\_web\_dashboard/} gồm 9 tệp tách biệt rõ tầng truy xuất dữ liệu, tầng thành phần UI, tầng điều phối hai chế độ và động cơ nạp luồng trực tuyến (Bảng~\ref{tab:p08_files}).
+\subsection{Kể chuyện bằng dữ liệu theo Cole Nussbaumer Knaflic}
+Knaflic tách câu chuyện thành ba hồi: \textit{bối cảnh} (điều gì đang xảy ra), \textit{xung đột} (vì sao đáng lo) và \textit{giải pháp} (cần làm gì). Thứ tự 4 Tab nghiệp vụ được cố định theo đúng ba hồi này, và cuối mỗi Tab có nút \textit{``Tiếp theo''} để người xem không nhảy cóc khỏi mạch lập luận.
+
+\subsection{Luồng dữ liệu một chiều và quản lý trạng thái}
+Streamlit chạy lại toàn bộ script từ trên xuống mỗi khi người dùng tương tác. Vì vậy ứng dụng được tổ chức theo \textbf{luồng dữ liệu một chiều}: \texttt{st.session\_state} (người dùng, chế độ, Tab đang chọn, phân vùng thời gian) $\rightarrow$ tầng truy vấn có bộ đệm $\rightarrow$ thẻ KPI $\rightarrow$ Tab đang chọn. Thành phần giao diện chỉ đọc trạng thái và phát sự kiện qua \textit{callback}; không thành phần nào ghi ngược vào dữ liệu của thành phần khác.
+
+\subsection{Xác thực và phân quyền}
+Mật khẩu không bao giờ được lưu dạng rõ. Hệ thống lưu chuỗi băm \textbf{PBKDF2-HMAC-SHA256} với \textit{salt} ngẫu nhiên 16 byte và 240\,000 vòng lặp:
+\[
+H = \mathrm{PBKDF2}\big(\mathrm{HMAC\text{-}SHA256},\ \text{mật khẩu},\ \text{salt},\ c = 240\,000\big).
+\]
+Salt làm cho hai người dùng cùng mật khẩu có hai chuỗi băm khác nhau (vô hiệu hóa bảng tra sẵn), còn số vòng lặp lớn làm tăng chi phí dò mật khẩu. Phép so khớp dùng \texttt{hmac.compare\_digest} có thời gian không phụ thuộc vị trí ký tự sai. Quyền truy cập theo \textbf{nguyên tắc đặc quyền tối thiểu} (RBAC): mỗi vai trò chỉ được cấp đúng các chế độ khung nhìn cần cho công việc.
+
+% ---------------------------------------------------------------------------
+\section{Kiến trúc ứng dụng 6 Tab, đăng nhập và Dual-Mode UX}
+% ---------------------------------------------------------------------------
+
+\subsection{Cổng đăng nhập và phân quyền theo vai trò}
+Khi chưa đăng nhập, \texttt{app.py} chỉ dựng màn hình đăng nhập rồi dừng, \textbf{không mở kết nối DuckDB nào} (tag \texttt{[P8-AUTH-GATE]}). Bảng~\ref{tab:p08_roles} tóm tắt hai vai trò.
 
 \begin{table}[H]
 \centering
-\caption{Danh mục và vai trò các tệp mã nguồn trong module \texttt{src/08\_web\_dashboard/}}
-\label{tab:p08_files}
+\caption{Phân quyền theo vai trò trên Web Dashboard}
+\label{tab:p08_roles}
 \footnotesize
-\begin{tabularx}{\textwidth}{l r >{\raggedright\arraybackslash}X}
+\begin{tabularx}{\textwidth}{l l >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Tệp mã nguồn} & \textbf{Quy mô} & \textbf{Vai trò chuyên môn trong hệ thống} \\
+\textbf{Vai trò} & \textbf{Chế độ được phép} & \textbf{Phạm vi thao tác} \\
 \midrule
-\texttt{app.py} & 163 dòng (6.5 KB) & Điểm vào ứng dụng Streamlit, cấu hình trang, điều hướng Dual-Mode UX và gắn CSS toàn cục. \\
-\texttt{data\_backend.py} & 575 dòng (26.1 KB) & Lớp trung gian truy vấn DuckDB OLAP, tính 4 thẻ KPI, quản lý bản sao Live Clone và giám sát Drift. \\
-\texttt{ui\_components.py} & 420 dòng (19.6 KB) & Dựng Sidebar, dải 4 thẻ Executive KPI Header, biểu ngữ cảnh báo và thẻ nhận định chuẩn hóa. \\
-\texttt{tabs\_business.py} & 285 dòng (13.0 KB) & Tích hợp 4 Tab nghiệp vụ (Phần 6, 4, 5, 7), cách ly namespace \texttt{sys.modules} khi nạp chéo module. \\
-\texttt{tabs\_governance.py} & 292 dòng (16.1 KB) & Tích hợp Tab 5 (Quản trị Lambda, Pandera, Hampel) và Tab 6 (Chẩn đoán tính dừng ADF/KPSS). \\
-\texttt{live\_stream\_engine.py} & 182 dòng (8.3 KB) & Giao diện điều khiển Speed Layer: nạp theo ngày, kéo dữ liệu mới, \textit{Retrain VAR} và \textit{Reset Sandbox}. \\
-\texttt{constants.py} & 199 dòng (9.9 KB) & Bảng màu thống nhất Light/Dark, cấu hình định danh 6 Tabs và mô tả chế độ khung nhìn. \\
-\texttt{export\_figures.py} & 422 dòng (21.0 KB) & Xuất 5 ảnh minh họa kiến trúc, luồng Storytelling và biểu đồ đo độ trễ Caching (300 DPI). \\
-\texttt{\_\_init\_\_.py} & 59 dòng (1.6 KB) & Khai báo giao diện gói module Phần 8. \\
+Chuyên viên Nghiệp vụ (\texttt{business}) & Nghiệp vụ (Tab 1--4) & Chỉ đọc: xem thị trường, phân rã STL, VAR, chạy mô phỏng What-if. Không thấy nút nạp API, \textit{Retrain VAR}, \textit{Reset Sandbox}. \\
+Quản trị viên (\texttt{admin}) & Nghiệp vụ + Quản trị (Tab 1--6) & Thêm Tab 5 (vòng đời Lambda, Pandera, toàn vẹn Star Schema, \textit{Retrain VAR}) và Tab 6 (ADF/KPSS). \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
+Ba cơ chế bảo vệ bổ sung: (1) sai mật khẩu 5 lần liên tiếp thì khóa tạm 60 giây; (2) phiên tự hết hạn sau 30 phút không thao tác; (3) quyền được kiểm tra lại phía máy chủ trước khi dựng chế độ, nên dù \texttt{session\_state} bị sửa thì tài khoản nghiệp vụ vẫn không vào được Tab 5--6. Tài khoản thật được khai báo trong \texttt{.streamlit/secrets.toml} (không đưa lên Git); khi chưa cấu hình, hệ thống dùng hai tài khoản DEMO và hiển thị rõ điều đó trên màn hình đăng nhập.
+
+\subsection{Hai chế độ khung nhìn}
+\begin{itemize}
+    \item \textbf{Nghiệp vụ (4 Tab):} thanh lọc thời gian (\texttt{1M}, \texttt{6M}, \texttt{1Y}, \texttt{5Y}, \texttt{ALL}, tùy biến), 4 thẻ KPI và 4 Tab kể chuyện: \textbf{Tab 1} Thị trường \& 5 ngành (Phần 6), \textbf{Tab 2} Phân rã STL \& Chow (Phần 4), \textbf{Tab 3} VAR \& Fan Chart (Phần 5), \textbf{Tab 4} What-if \& mạng lưới rủi ro (Phần 7).
+    \item \textbf{Quản trị kỹ thuật (2 Tab, chỉ \texttt{admin}):} ẩn bộ lọc ngày, mở \textbf{Tab 5} (chuyển phân vùng \textit{Batch 2015--2024} / \textit{Lambda Live 2025--2026}, Watermark, cảnh báo Drift, \textit{Retrain VAR}, Pandera, toàn vẹn Star Schema) và \textbf{Tab 6} (ADF/KPSS, ACF/PACF với dải Bartlett của Phần 3).
+\end{itemize}
+
+\subsection{Giao diện Sáng/Tối}
+Tệp \texttt{.streamlit/config.toml} khai báo hai bảng màu \texttt{[theme.light]} và \texttt{[theme.dark]} cùng hệ màu Navy của đồ án. Người dùng đổi giao diện tại menu \textit{Settings $\rightarrow$ Theme}; mã nguồn đọc lựa chọn hiện hành qua \texttt{st.context.theme.type} (tag \texttt{[P8-THEME]}) và truyền cờ \texttt{dark\_mode} xuống mọi biểu đồ Plotly và thẻ HTML, nên biểu đồ luôn cùng tông với nền.
+
+\subsection{Tổ chức mã nguồn}
+\begin{table}[H]
+\centering
+\caption{Danh mục tệp mã nguồn trong \texttt{src/08\_web\_dashboard/}}
+\label{tab:p08_files}
+\footnotesize
+\begin{tabularx}{\textwidth}{l r >{\raggedright\arraybackslash}X}
+\toprule
+\textbf{Tệp} & \textbf{Số dòng} & \textbf{Vai trò} \\
+\midrule
+\texttt{app.py} & 163 & Điểm vào: cổng đăng nhập, phân quyền, điều phối Dual-Mode, cache tầng resource. \\
+\texttt{auth.py} & 295 & Băm/kiểm tra mật khẩu PBKDF2, RBAC, khóa tạm, hết hạn phiên, màn hình đăng nhập. \\
+\texttt{data\_backend.py} & 741 & Truy vấn DuckDB chỉ đọc, 4 KPI (SQL Pushdown), Drift MAD + KS-test, toàn vẹn Star Schema, tầng \texttt{@st.cache\_data}. \\
+\texttt{ui\_components.py} & 491 & CSS toàn cục, header, thẻ KPI, Sidebar theo vai trò, thanh điều hướng kể chuyện. \\
+\texttt{tabs\_business.py} & 293 & 4 Tab nghiệp vụ, cô lập không gian tên khi nạp module Phần 4--7. \\
+\texttt{tabs\_governance.py} & 341 & Tab 5 (Lambda, Pandera, Retrain) và Tab 6 (tính dừng). \\
+\texttt{live\_stream\_engine.py} & 211 & Điều khiển Speed Layer: nạp API, tua Replay Buffer, \textit{Reset Sandbox}. \\
+\texttt{constants.py} & 252 & Token màu Sáng/Tối, cấu hình chế độ, các bước kể chuyện. \\
+\texttt{benchmark\_latency.py} & 138 & Đo độ trễ thực thi từng Tab (bộ đệm trống/đã nạp). \\
+\texttt{export\_figures.py} & 483 & Xuất 5 hình minh họa từ dữ liệu và kết quả đo. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{deliverables/figures/08_web_dashboard/p08_dashboard_executive_overview.png}
+\caption{Bố cục tổng quan: 4 thẻ KPI phía trên, Sidebar theo vai trò, vùng Tab ở giữa}
+\label{fig:p08_overview}
+\end{figure}
+
 % ---------------------------------------------------------------------------
-\section{Chiến lược tối ưu hiệu năng và vận hành vòng đời Lambda trên Web}
+\section{Chiến lược tối ưu hiệu năng}
 % ---------------------------------------------------------------------------
 
-Do ứng dụng kết nối đồng thời dữ liệu lịch sử 10--11 năm, biểu đồ nến OHLCV, mạng lưới PyVis và mô phỏng VAR, Phần 8 áp dụng bốn lớp tối ưu kỹ thuật giúp duy trì độ trễ chuyển tab thấp (Hình~\ref{fig:p08_caching}):
 \begin{enumerate}
-    \item \textbf{Caching đa tầng gắn dấu thời gian tệp (\texttt{db\_mtime}):} Kết nối DuckDB chỉ đọc và các service nặng được giữ trong \texttt{@st.cache\_resource}, còn các truy vấn KPI và bảng phân tích dùng \texttt{@st.cache\_data} kèm khóa \texttt{db\_mtime}. Ngay khi kỹ sư kéo phiên mới hoặc bấm \textit{Retrain VAR} trên Tab 5, dấu thời gian tệp thay đổi sẽ tự động làm mới cache mà không cần khởi động lại máy chủ Web.
-    \item \textbf{Đẩy tính toán xuống SQL (Pushdown OLAP) \& Lazy Loading:} Thay vì nạp toàn bộ bảng vào Pandas rồi mới lọc trong Python, \texttt{data\_backend.py} đẩy các phép lọc ngày, tổng hợp và tính lợi suất 30/90 ngày xuống DuckDB SQL. Đồng thời, dữ liệu của Tab 5--6 chỉ được nạp khi người dùng thực sự chuyển sang chế độ Quản trị Kỹ thuật.
-    \item \textbf{Cô lập tải lại cục bộ bằng \texttt{@st.fragment}:} Các thao tác tương tác tần suất cao (chuyển khung nến, bật/tắt SMA và Bollinger Bands ở Tab 1) được cô lập trong fragment riêng để tránh chạy lại toàn bộ trang web.
-    \item \textbf{Cô lập không gian tên (\texttt{\_prepare\_module\_env}):} Do nhiều phân hệ (Phần 6, 7, 8) cùng đặt tên tệp cấu hình là \texttt{constants.py}, tầng điều phối chủ động làm sạch và điều hướng \texttt{sys.modules} trước khi nạp từng Tab, loại bỏ hoàn toàn lỗi xung đột import khi chạy hợp nhất.
+    \item \textbf{Bộ đệm hai tầng gắn dấu thời gian tệp.} Tầng \texttt{@st.cache\_resource} giữ đối tượng \texttt{DashboardBackend} dùng chung cho mọi phiên. Tầng \texttt{@st.cache\_data} lưu kết quả truy vấn (4 KPI, biên ngày, Watermark, cảnh báo Drift, toàn vẹn Star Schema, thống kê bảng) với khóa là cặp $(\texttt{db\_path}, \texttt{mtime})$ (tag \texttt{[P8-CACHE-MTIME]}). Khi kỹ sư nạp phiên mới hoặc bấm \textit{Retrain VAR}, tệp DuckDB được ghi lại, \texttt{mtime} đổi nên khóa đổi và kết quả được tính lại mà không cần khởi động lại máy chủ. Các Phần 3, 6, 7 dùng \texttt{@st.cache\_data} riêng cho truy vấn của mình.
+    \item \textbf{SQL Pushdown.} Lọc ngày, xếp hạng \texttt{ROW\_NUMBER()}, lợi suất 30 phiên và đếm khóa mồ côi được tính trong DuckDB; Python chỉ nhận vài dòng kết quả.
+    \item \textbf{Chỉ thực thi Tab đang mở.} \texttt{st.tabs} của Streamlit thực thi thân của \emph{tất cả} các Tab ở mỗi lần chạy lại script, chỉ ẩn phần không chọn trên trình duyệt. Phần 8 thay bằng thanh điều hướng \texttt{st.segmented\_control} lưu lựa chọn trong \texttt{session\_state}, nên mỗi lần chạy chỉ một Tab được thực thi (tag \texttt{[P8-LAZY-NAV]}). Dữ liệu Tab 5--6 chỉ được nạp khi quản trị viên chuyển sang chế độ Quản trị.
+    \item \textbf{Cô lập tải lại cục bộ.} Các tương tác tần suất cao bên trong Tab 1 (Phần 6) và Tab 4 (Phần 7) nằm trong \texttt{st.fragment}, chỉ chạy lại phần đó thay vì cả trang.
+    \item \textbf{Cô lập không gian tên.} Nhiều phần cùng có tệp \texttt{constants.py}, \texttt{visualizations.py}; hàm \texttt{\_prepare\_module\_env} gỡ module trùng tên khỏi \texttt{sys.modules} trước khi nạp module của Tab tương ứng.
 \end{enumerate}
+
+\subsection{Phương pháp đo độ trễ}
+Script \texttt{benchmark\_latency.py} chạy ứng dụng ở chế độ không giao diện bằng \texttt{streamlit.testing.v1.AppTest} trên phân vùng Batch cố định. Với mỗi Tab: đo \textit{cold} sau khi xóa cả hai tầng bộ đệm, và đo \textit{warm} khi chạy lại với bộ đệm đã nạp; báo cáo trung vị của nhiều lần đo. Con số phản ánh thời gian thực thi script phía máy chủ (truy vấn, tính toán, dựng đối tượng biểu đồ), \textbf{không} gồm thời gian truyền mạng và vẽ trên trình duyệt. Kết quả thô lưu ở \texttt{deliverables/docs/08\_p08/latency\_benchmark.json} và Hình~\ref{fig:p08_caching} được vẽ trực tiếp từ tệp này.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.92\textwidth]{deliverables/figures/08_web_dashboard/p08_multi_tier_caching_latency.png}
-\caption{Hiệu quả tối ưu độ trễ tải trang và chuyển Tab nhờ cơ chế Caching đa tầng kết hợp DuckDB OLAP}
+\caption{Độ trễ thực thi từng Tab khi bộ đệm trống và đã nạp (trung vị, đo bằng \texttt{benchmark\_latency.py})}
 \label{fig:p08_caching}
 \end{figure}
 
 % ---------------------------------------------------------------------------
-\section{Tổ chức mạch kể chuyện dữ liệu (Visual Storytelling 3 Hồi)}
+\section{Mạch kể chuyện dữ liệu 3 hồi}
 % ---------------------------------------------------------------------------
 
-Thay vì trình bày rời rạc từng đồ thị như một bảng báo cáo tĩnh, 4 Tab nghiệp vụ được sắp xếp đúng theo cấu trúc kể chuyện \textit{Data + Visualization + Narrative $\to$ CHANGE} (Hình~\ref{fig:p08_storytelling}):
 \begin{itemize}
-    \item \textbf{Hồi 1 -- Thiết lập bối cảnh \& Bóc tách nghịch lý (KPI Header + Tab 1):} Mở màn bằng sự đối lập trực diện trên 4 thẻ KPI (thị trường chung đi ngang trong khi Wall Street giật mạnh và cổ phiếu trụ \texttt{FPT} bị bán tháo), từ đó kiểm chứng bằng nến tuần OHLCV, bóc trần "cái bẫy điểm neo" qua biểu đồ Excess Return 5 ngành và đo "ADN rủi ro" bất biến qua cột kép Market/FX Beta, tương quan lăn và phân phối Violin đuôi béo.
-    \item \textbf{Hồi 2 -- Truy tìm căn nguyên vĩ mô (Tab 2 + Tab 3):} Dùng phân rã Robust STL và bảng Chow Test ở Tab 2 để xác định tỷ giá \texttt{USD/VND} là biến số gãy cấu trúc sớm nhất, sau đó chuyển sang Tab 3 đọc Fan Chart bất định, nhân quả Granger và phân rã rủi ro FEVD để định lượng tỷ trọng rủi ro đến từ quốc tế.
-    \item \textbf{Hồi 3 -- Giả lập kịch bản \& Ra quyết định hành động (Tab 4):} Mở mạng lưới PyVis lọc các đường dẫn rủi ro thực sự có ý nghĩa thống kê, kéo thanh trượt mô phỏng kịch bản căng thẳng khả thi (\texttt{FEDFUNDS}, \texttt{DXY}, \texttt{USD/VND}) với phản hồi $< 35$ ms (kèm phanh cảnh báo vàng khi vượt ngưỡng ngoại suy tuyến tính), làm cơ sở định lượng cho quyết định cơ cấu danh mục và dự phòng tiền mặt.
+    \item \textbf{Hồi 1 -- Bối cảnh (KPI + Tab 1):} 4 thẻ KPI đặt cạnh nhau VN-Index, tỷ giá, cổ phiếu trụ và S\&P 500; Tab 1 kiểm chứng bằng nến OHLCV, lợi suất vượt trội 5 ngành, Beta thị trường/tỷ giá, tương quan lăn và phân phối Violin.
+    \item \textbf{Hồi 2 -- Xung đột (Tab 2, Tab 3):} Robust STL và Chow test xác định điểm gãy cấu trúc; Fan Chart, Granger và FEVD định lượng phần rủi ro đến từ biến vĩ mô và thị trường quốc tế.
+    \item \textbf{Hồi 3 -- Giải pháp (Tab 4):} mạng lưới rủi ro chỉ giữ cạnh có ý nghĩa thống kê; thanh trượt What-if mô phỏng cú sốc \texttt{FEDFUNDS}, \texttt{DXY}, \texttt{USD/VND} kèm cảnh báo khi cú sốc vượt vùng ngoại suy tin cậy.
 \end{itemize}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.95\textwidth]{deliverables/figures/08_web_dashboard/p08_storytelling_flow_architecture.png}
-\caption{Kiến trúc luồng trải nghiệm Web Dashboard 6 Tabs gắn với mạch kể chuyện dữ liệu 3 Hồi}
+\caption{Luồng trải nghiệm 6 Tab gắn với mạch kể chuyện 3 hồi}
 \label{fig:p08_storytelling}
 \end{figure}
 
-% ---------------------------------------------------------------------------
-\section{Kiểm thử tự động bộ module Phần 8}
-% ---------------------------------------------------------------------------
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{deliverables/figures/08_web_dashboard/p08_tab_market_and_macro_view.png}
+\caption{Hồi 1 -- VN-Index, tỷ giá USD/VND và lợi suất năm 2024 của 5 cổ phiếu trụ (tính từ \texttt{fact\_vn\_bluechips})}
+\label{fig:p08_market}
+\end{figure}
 
-Bộ kiểm thử tại \texttt{tests/test\_dashboard.py} gồm \textbf{15 ca kiểm thử tự động} (Bảng~\ref{tab:p08_pytest}), xác minh tính toàn vẹn của lớp truy vấn \texttt{DashboardBackend}, logic tính 4 thẻ KPI, chuyển đổi an toàn giữa kho Baseline và Live Clone, giám sát Drift và độ ổn định của các thành phần giao diện.
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{deliverables/figures/08_web_dashboard/p08_governance_and_diagnostics_view.png}
+\caption{Chế độ Quản trị -- thống kê bảng Gold và p-value ADF/KPSS lấy từ \texttt{p3\_stationarity\_diagnostics}}
+\label{fig:p08_governance}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Kiểm thử tự động}
+% ---------------------------------------------------------------------------
 
 \begin{table}[H]
 \centering
-\caption{Tổng hợp phạm vi kiểm thử tự động module Phần 8 (\texttt{tests/test\_dashboard.py})}
+\caption{Phạm vi kiểm thử tự động của Phần 8}
 \label{tab:p08_pytest}
 \footnotesize
-\begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X}
+\begin{tabularx}{\textwidth}{l c >{\raggedright\arraybackslash}X}
 \toprule
-\textbf{Nhóm kiểm chứng chính (Tổng 15 ca)} & \textbf{Nội dung kiểm định cốt lõi} \\
+\textbf{Tệp kiểm thử} & \textbf{Số ca} & \textbf{Nội dung} \\
 \midrule
-Backend \& KPI Header & Kết nối DuckDB chỉ đọc, tính chính xác 4 thẻ KPI (\texttt{VN-Index}, \texttt{USD/VND}, Bluechip, \texttt{S\&P 500}). \\
-Vòng đời Lambda Live & Tạo bản sao \texttt{financial\_macro\_live.duckdb}, giám sát Watermark/Drift và \textit{Reset Sandbox}. \\
-Cấu hình \& Giao diện & Kiểm tra ánh xạ 6 Tabs, Dual-Mode UX, hằng số thiết kế và tính sẵn sàng của bộ ảnh xuất mẫu. \\
+\texttt{tests/test\_dashboard.py} & 19 & Kết nối DuckDB chỉ đọc, 4 KPI, biên ngày, tích hợp Tab 1--6, toàn vẹn Star Schema bằng SQL, kết quả qua \texttt{@st.cache\_data} khớp truy vấn trực tiếp, thiếu báo cáo Pandera không được coi là đạt. \\
+\texttt{tests/test\_dashboard\_auth.py} & 10 & Băm có salt, đúng/sai mật khẩu, RBAC, vai trò lạ bị từ chối, màn hình đăng nhập hiện trước mọi truy cập dữ liệu, khóa tạm sau 5 lần sai, tài khoản nghiệp vụ không ép được vào chế độ Quản trị (chạy thật bằng \texttt{AppTest}). \\
 \bottomrule
 \end{tabularx}
 \end{table}
+
+% ---------------------------------------------------------------------------
+\section{Câu hỏi vấn đáp cá nhân}
+% ---------------------------------------------------------------------------
+
+\paragraph{Câu 1. Vì sao không dùng \texttt{st.tabs} cho 4 Tab nghiệp vụ?}
+\texttt{st.tabs} chỉ ẩn/hiện trên trình duyệt; phía máy chủ, thân của cả 4 Tab vẫn chạy ở mỗi lần tương tác, tức là mỗi lần kéo một thanh trượt ở Tab 4 cũng kéo theo truy vấn STL, VAR và Market Explorer. Thanh điều hướng \texttt{segmented\_control} lưu Tab đang chọn trong \texttt{session\_state} và chỉ gọi hàm dựng của Tab đó.
+
+\paragraph{Câu 2. Bộ đệm có thể trả về dữ liệu cũ sau khi Retrain VAR không?}
+Không. Khóa của \texttt{@st.cache\_data} gồm \texttt{mtime} của tệp DuckDB. Retrain và nạp phiên mới đều ghi vào tệp, \texttt{mtime} thay đổi nên lần đọc sau là một khóa mới và được tính lại. Nút Retrain còn gọi \texttt{st.cache\_data.clear()} để xóa ngay cả các bộ đệm của Phần 3, 6, 7 không dùng \texttt{mtime}.
+
+\paragraph{Câu 3. Mật khẩu được bảo vệ thế nào, và vì sao không dùng SHA-256 trực tiếp?}
+SHA-256 rất nhanh nên kẻ tấn công thử được hàng tỷ mật khẩu mỗi giây. PBKDF2 lặp HMAC-SHA256 240\,000 lần nên mỗi lần thử đắt hơn tương ứng; salt riêng cho mỗi tài khoản khiến bảng tra sẵn vô dụng. So khớp bằng \texttt{hmac.compare\_digest} để thời gian phản hồi không làm lộ số ký tự đúng. Với tên đăng nhập không tồn tại, hệ thống vẫn băm một lần để thời gian phản hồi không cho biết tài khoản có tồn tại hay không.
+
+\paragraph{Câu 4. Nếu người dùng nghiệp vụ sửa \texttt{session\_state} để vào Tab 5 thì sao?}
+Sidebar chỉ dựng các chế độ có trong \texttt{allowed\_modes(role)}; ngoài ra \texttt{app.py} gọi \texttt{can\_access\_mode} phía máy chủ trước khi dựng chế độ. Vai trò lấy từ hồ sơ đã xác thực chứ không lấy từ lựa chọn trên giao diện. Ca kiểm thử \texttt{test\_business\_user\_cannot\_force\_governance\_mode} kiểm chứng điều này.
+
+\paragraph{Câu 5. Con số độ trễ trong báo cáo được đo thế nào và giới hạn của nó là gì?}
+Bằng \texttt{AppTest}: xóa bộ đệm rồi chạy từng Tab để lấy \textit{cold}, chạy lại để lấy \textit{warm}, báo cáo trung vị. Giới hạn: chỉ đo thời gian thực thi script phía máy chủ trên một máy cụ thể (ghi trong \texttt{latency\_benchmark.json}), chưa gồm độ trễ mạng và thời gian trình duyệt vẽ Plotly/PyVis; muốn đo trọn vẹn cần công cụ đo phía trình duyệt như Playwright.
