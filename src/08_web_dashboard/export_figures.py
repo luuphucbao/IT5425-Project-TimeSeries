@@ -9,6 +9,7 @@
 # Nhóm 8 - Học phần IT5425: Quản trị dữ liệu và Trực quan hóa
 # Tuân thủ nguyên lý thị giác: Edward Tufte, Stephen Few và Cole Knaflic
 
+import json
 import sys
 import os
 from pathlib import Path
@@ -50,6 +51,10 @@ def export_figure_1_executive_overview(backend: DashboardBackend, output_path: P
     vn = kpis["vnindex"]
     fx = kpis["usdvnd"]
     bc = kpis["top_bluechip"]
+    health = backend.get_data_health_summary()
+    vn_sign = "+" if vn["delta_points"] > 0 else ""
+    health_val = f"{health['pass_pct']:.0f}% PANDERA" if health.get("available") else "CHƯA KIỂM ĐỊNH"
+    health_sub = f"{health['passed_targets']}/{health['total_targets']} mục tiêu · Null {health['null_rate']}"
 
     fig, ax = plt.subplots(figsize=(13, 7.5), dpi=300)
     fig.patch.set_facecolor("#FFFFFF")
@@ -61,10 +66,10 @@ def export_figure_1_executive_overview(backend: DashboardBackend, output_path: P
 
     # Vẽ 4 thẻ KPI Cards
     cards_meta = [
-        {"title": "THỊ TRƯỜNG VIỆT NAM", "val": f"VN-INDEX {vn['current']:,.2f}", "sub": f"- {abs(vn['delta_points']):.2f} pts ({vn['delta_pct']:.2f}%)", "color": COLOR_BEARISH, "box": (0.03, 0.68, 0.21, 0.18)},
-        {"title": "TỶ GIÁ HỐI ĐOÁI", "val": f"USD/VND {fx['current']:,.0f}", "sub": f"+{fx['ytd_pct']:.2f}% (Từ đầu năm)", "color": COLOR_ACCENT, "box": (0.27, 0.68, 0.21, 0.18)},
-        {"title": "BLUECHIP DẪN DẮT", "val": f"{bc['symbol']} ({bc.get('sector', 'Tech')})", "sub": f"+{bc['return_30d_pct']:.2f}% (30 phiên)", "color": COLOR_BULLISH, "box": (0.51, 0.68, 0.21, 0.18)},
-        {"title": "HỒ DỮ LIỆU LAKEHOUSE", "val": "100% SẠCH", "sub": "Pandera Validated (0 Null)", "color": COLOR_BULLISH, "box": (0.75, 0.68, 0.22, 0.18)},
+        {"title": "THỊ TRƯỜNG VIỆT NAM", "val": f"VN-INDEX {vn['current']:,.2f}", "sub": f"{vn_sign}{vn['delta_points']:.2f} pts ({vn_sign}{vn['delta_pct']:.2f}%)", "color": COLOR_BULLISH if vn["delta_points"] >= 0 else COLOR_BEARISH, "box": (0.03, 0.68, 0.21, 0.18)},
+        {"title": "TỶ GIÁ HỐI ĐOÁI", "val": f"USD/VND {fx['current']:,.0f}", "sub": f"{fx['ytd_pct']:+.2f}% (tích lũy từ đầu chuỗi)", "color": COLOR_ACCENT, "box": (0.27, 0.68, 0.21, 0.18)},
+        {"title": "BLUECHIP DẪN DẮT", "val": f"{bc['symbol']} ({bc.get('sector', 'Tech')})", "sub": f"{bc['return_30d_pct']:+.2f}% (30 phiên)", "color": COLOR_BULLISH if bc["return_30d_pct"] >= 0 else COLOR_BEARISH, "box": (0.51, 0.68, 0.21, 0.18)},
+        {"title": "HỒ DỮ LIỆU LAKEHOUSE", "val": health_val, "sub": health_sub, "color": COLOR_BULLISH if health.get("pass_pct", 0) >= 100 else COLOR_ACCENT, "box": (0.75, 0.68, 0.22, 0.18)},
     ]
 
     for c in cards_meta:
@@ -82,15 +87,17 @@ def export_figure_1_executive_overview(backend: DashboardBackend, output_path: P
     # Thanh bên (Sidebar) mô phỏng
     sb_rect = patches.Rectangle((0.03, 0.06), 0.20, 0.56, facecolor="#F8FAFC", edgecolor="#E2E8F0", linewidth=1)
     ax.add_patch(sb_rect)
-    ax.text(0.045, 0.58, "CHẾ ĐỘ KHUNG NHÌN", fontsize=8, fontweight="bold", color=COLOR_PRIMARY)
-    ax.text(0.045, 0.53, "(*) Nghiệp vụ (Storytelling)", fontsize=7.5, color=COLOR_PRIMARY, fontweight="bold")
-    ax.text(0.045, 0.49, "( ) Quản trị (Governance)", fontsize=7.5, color=COLOR_SUBTEXT)
-    ax.text(0.045, 0.43, "BỘ LỌC THỜI GIAN", fontsize=8, fontweight="bold", color=COLOR_PRIMARY)
-    ax.text(0.045, 0.38, "[1M]  [6M]  [1Y]  [5Y]  [10Y]", fontsize=7, color=COLOR_SECONDARY, fontweight="bold")
-    ax.text(0.045, 0.30, "TÙY BIẾN GIAO DIỆN", fontsize=8, fontweight="bold", color=COLOR_PRIMARY)
-    ax.text(0.045, 0.25, "[x] Chế độ Dark/Light", fontsize=7.5, color=COLOR_SUBTEXT)
-    ax.text(0.045, 0.17, "DAMA DATA HEALTH", fontsize=8, fontweight="bold", color=COLOR_BULLISH)
-    ax.text(0.045, 0.12, "100% Passed (11/11 Series)", fontsize=7, color=COLOR_BULLISH)
+    ax.text(0.045, 0.58, "TÀI KHOẢN (RBAC)", fontsize=8, fontweight="bold", color=COLOR_PRIMARY)
+    ax.text(0.045, 0.54, "analyst → Nghiệp vụ (Tab 1–4)", fontsize=7.2, color=COLOR_SUBTEXT)
+    ax.text(0.045, 0.51, "admin → + Quản trị (Tab 5–6)", fontsize=7.2, color=COLOR_SUBTEXT)
+    ax.text(0.045, 0.45, "CHẾ ĐỘ KHUNG NHÌN", fontsize=8, fontweight="bold", color=COLOR_PRIMARY)
+    ax.text(0.045, 0.41, "(*) Nghiệp vụ  ( ) Quản trị", fontsize=7.2, color=COLOR_PRIMARY, fontweight="bold")
+    ax.text(0.045, 0.35, "BỘ LỌC THỜI GIAN", fontsize=8, fontweight="bold", color=COLOR_PRIMARY)
+    ax.text(0.045, 0.31, "1M · 6M · 1Y · 5Y · ALL · Tùy biến", fontsize=7, color=COLOR_SECONDARY, fontweight="bold")
+    ax.text(0.045, 0.25, "GIAO DIỆN", fontsize=8, fontweight="bold", color=COLOR_PRIMARY)
+    ax.text(0.045, 0.21, "Sáng / Tối (Settings → Theme)", fontsize=7.2, color=COLOR_SUBTEXT)
+    ax.text(0.045, 0.15, "DAMA DATA HEALTH", fontsize=8, fontweight="bold", color=COLOR_BULLISH)
+    ax.text(0.045, 0.11, health["status"][:34], fontsize=7, color=COLOR_BULLISH)
 
     # 4 Tabs mô phỏng trong khu vực chính
     tabs_x = 0.25
@@ -204,30 +211,38 @@ def export_figure_2_storytelling_architecture(output_path: Path) -> Path:
     return output_path
 
 
+LATENCY_JSON = PROJECT_ROOT / "deliverables" / "docs" / "08_p08" / "latency_benchmark.json"
+
+
 def export_figure_3_caching_latency(output_path: Path) -> Path:
-    """Xuất Hình 3: Biểu đồ thực nghiệm độ trễ Caching đa tầng và Lazy Loading (< 0.3s)."""
+    """
+    Xuất Hình 3 từ KẾT QUẢ ĐO THẬT (benchmark_latency.py -> latency_benchmark.json).
+    Không có tệp kết quả đo thì dừng, tuyệt đối không vẽ số giả định.
+    """
+    if not LATENCY_JSON.exists():
+        raise FileNotFoundError(
+            f"Chua co ket qua do do tre tai {LATENCY_JSON}. "
+            "Chay truoc: python src/08_web_dashboard/benchmark_latency.py"
+        )
+    bench = json.loads(LATENCY_JSON.read_text(encoding="utf-8"))
+    rows = [r for r in bench["tabs"] if r.get("valid", True)]
+    excluded = [r["label"] for r in bench["tabs"] if not r.get("valid", True)]
+    if not rows:
+        raise RuntimeError("Khong co Tab nao do hop le trong latency_benchmark.json")
+
     fig, ax = plt.subplots(figsize=(12, 6.5), dpi=300)
     fig.patch.set_facecolor("#FFFFFF")
     ax.set_facecolor("#FFFFFF")
 
-    tabs = [
-        "Tab 1: Thị Trường\n(OHLCV + 5 Ngành)",
-        "Tab 2: Phân Rã\n(STL + Chow Test)",
-        "Tab 3: Mô Hình\n(VAR + Fan Chart)",
-        "Tab 4: Giả Lập\n(What-if + PyVis)",
-        "Tab 5: Quản Trị\n(Pandera Health)",
-        "Tab 6: Tính Dừng\n(ADF/KPSS Heatmap)",
-    ]
-
-    # Số liệu thực nghiệm (ms)
-    cold_start_latencies = [2850, 3120, 3450, 4200, 2600, 2400]   # Chưa có Caching / Tính toán lại toàn bộ
-    cached_latencies = [185, 210, 240, 290, 140, 160]             # @st.cache_resource + @st.cache_data + Lazy Loading
+    tabs = [r["label"].replace(": ", ":\n", 1) for r in rows]
+    cold_start_latencies = [r["cold_ms_median"] for r in rows]
+    cached_latencies = [r["warm_ms_median"] for r in rows]
 
     x = np.arange(len(tabs))
     width = 0.35
 
-    rects1 = ax.bar(x - width/2, cold_start_latencies, width, label="Không áp dụng Caching (Tải lại từ đầu)", color="#CBD5E1", edgecolor="#94A3B8")
-    rects2 = ax.bar(x + width/2, cached_latencies, width, label="Hạ tầng Caching đa tầng & Lazy Loading", color=COLOR_BULLISH, edgecolor="#047857")
+    rects1 = ax.bar(x - width/2, cold_start_latencies, width, label="Lần chạy đầu — bộ đệm trống (cold)", color="#CBD5E1", edgecolor="#94A3B8")
+    rects2 = ax.bar(x + width/2, cached_latencies, width, label="Lần chạy lặp lại — bộ đệm đã nạp (warm)", color=COLOR_BULLISH, edgecolor="#047857")
 
     # Đường ngưỡng Stephen Few 500ms
     ax.axhline(500, color=COLOR_BEARISH, linestyle="--", linewidth=1.5, label="Ngưỡng phản hồi tức thì (< 0.5s)")
@@ -244,7 +259,7 @@ def export_figure_3_caching_latency(output_path: Path) -> Path:
     ax.set_ylabel("Thời gian phản hồi (Mili-giây / ms)", fontsize=11, fontweight="bold", color=COLOR_TEXT)
     ax.set_xticks(x)
     ax.set_xticklabels(tabs, fontsize=9.5)
-    ax.set_ylim(0, 4800)
+    ax.set_ylim(0, max(max(cold_start_latencies), 500) * 1.18)
 
     # Định dạng tối giản theo nguyên lý Tufte
     ax.spines["top"].set_visible(False)
@@ -252,11 +267,21 @@ def export_figure_3_caching_latency(output_path: Path) -> Path:
     ax.spines["left"].set_color("#CBD5E1")
     ax.spines["bottom"].set_color("#CBD5E1")
     ax.grid(axis="y", linestyle=":", color="#E2E8F0", alpha=0.9)
-    ax.legend(frameon=True, facecolor="#FFFFFF", edgecolor="#E2E8F0", loc="upper right", fontsize=9.5)
+    ax.legend(frameon=True, facecolor="#FFFFFF", edgecolor="#E2E8F0", loc="upper right", fontsize=9, bbox_to_anchor=(1.0, 0.86))
 
-    # Chú thích tối ưu
-    ax.text(0.02, 0.88, "[OK] Độ trễ chuyển tab giảm trung bình 93.4% nhờ DuckDB Pushdown & Caching in-memory\n[OK] Toàn bộ 6 Tabs đều đạt chuẩn chuyển tab tức thì < 0.3 giây",
-            transform=ax.transAxes, fontsize=9, bbox=dict(boxstyle="round,pad=0.5", facecolor="#F0FDF4", edgecolor="#86EFAC"))
+    # Chú thích tính từ số đo (không viết sẵn kết luận)
+    reductions = [(c - w) / c * 100.0 for c, w in zip(cold_start_latencies, cached_latencies) if c > 0]
+    n_under = sum(1 for w in cached_latencies if w < 500)
+    note = (
+        f"Giảm độ trễ trung bình {np.mean(reductions):.1f}% khi bộ đệm đã nạp · "
+        f"{n_under}/{len(cached_latencies)} Tab < 0.5 s (warm)\n"
+        f"Trung vị {bench['meta']['repeats_warm']} lần đo · đo thời gian thực thi script phía máy chủ "
+        f"(AppTest, không gồm thời gian vẽ trên trình duyệt) · {bench['meta']['measured_at']}"
+    )
+    if excluded:
+        note += "\nKhông đưa vào hình (Tab báo lỗi dữ liệu khi đo): " + ", ".join(excluded)
+    ax.text(0.02, 0.97, note, transform=ax.transAxes, fontsize=8.5, va="top",
+            bbox=dict(boxstyle="round,pad=0.5", facecolor="#F8FAFC", edgecolor="#CBD5E1"))
 
     plt.tight_layout()
     plt.savefig(output_path, dpi=300, bbox_inches="tight")
@@ -292,20 +317,41 @@ def export_figure_4_market_tab_view(backend: DashboardBackend, output_path: Path
     ax1_twin.spines["top"].set_visible(False)
 
     # Subplot 2: Sức mạnh tương đối 5 ngành Bluechips
-    sectors = ["Công nghệ (FPT)", "Bán lẻ (MWG)", "Ngân hàng (VCB)", "Thép (HPG)", "Bất động sản (VIC)"]
-    returns_2024 = [42.5, 28.3, 14.2, -6.8, -21.4]
+    con = backend.get_connection()
+    try:
+        df_ret = con.execute("""
+            WITH y AS (
+                SELECT f.ticker, f.sector_name, d.full_date, f.close,
+                       ROW_NUMBER() OVER (PARTITION BY f.ticker ORDER BY d.full_date ASC)  AS rn_first,
+                       ROW_NUMBER() OVER (PARTITION BY f.ticker ORDER BY d.full_date DESC) AS rn_last
+                FROM fact_vn_bluechips f JOIN dim_date d ON f.date_key = d.date_key
+                WHERE d.full_date BETWEEN DATE '2024-01-01' AND DATE '2024-12-31'
+            )
+            SELECT a.ticker, a.sector_name,
+                   (b.close / NULLIF(a.close, 0) - 1) * 100.0 AS ret_pct
+            FROM (SELECT * FROM y WHERE rn_first = 1) a
+            JOIN (SELECT * FROM y WHERE rn_last = 1) b ON a.ticker = b.ticker
+            ORDER BY ret_pct DESC
+        """).df()
+    finally:
+        con.close()
+    sectors = [f"{sec} ({tk})" for tk, sec in zip(df_ret["ticker"], df_ret["sector_name"])]
+    returns_2024 = df_ret["ret_pct"].round(1).tolist()
     colors = [COLOR_BULLISH if r >= 0 else COLOR_BEARISH for r in returns_2024]
 
     y_pos = np.arange(len(sectors))
     bars = ax2.barh(y_pos, returns_2024, color=colors, height=0.55, edgecolor="none")
     ax2.axvline(0, color="#64748B", linestyle="--", lw=1)
+    span = max(abs(min(returns_2024 + [0])), abs(max(returns_2024 + [0])))
+    ax2.set_xlim(min(min(returns_2024), 0) - 0.18 * span, max(max(returns_2024), 0) + 0.15 * span)
     ax2.set_yticks(y_pos)
     ax2.set_yticklabels(sectors, fontsize=9.5, fontweight="500")
     ax2.invert_yaxis()
 
     for bar, val in zip(bars, returns_2024):
-        x_pos = val + (1.5 if val >= 0 else -4.5)
-        ax2.text(x_pos, bar.get_y() + bar.get_height()/2, f"{val:+.1f}%", va="center", fontsize=9, fontweight="bold", color=COLOR_TEXT)
+        x_pos = val + (0.015 * span if val >= 0 else -0.015 * span)
+        ax2.text(x_pos, bar.get_y() + bar.get_height()/2, f"{val:+.1f}%", va="center", ha="left" if val >= 0 else "right",
+                 fontsize=9, fontweight="bold", color=COLOR_TEXT)
 
     ax2.set_title("B. Phân Hóa Sức Mạnh Tương Đối 5 Ngành Trụ (YTD 2024)", fontsize=11, fontweight="bold", pad=12, color=COLOR_PRIMARY)
     ax2.set_xlabel("Tỷ suất sinh lời lũy kế (%)", fontsize=10, fontweight="bold")
@@ -328,10 +374,13 @@ def export_figure_5_governance_tab_view(backend: DashboardBackend, output_path: 
     ax2.set_facecolor("#FFFFFF")
 
     # Biểu đồ con 1: Bảng tổng hợp 10 bảng Star Schema DuckDB Gold
-    df_stats = backend.get_gold_table_statistics().head(8)
+    df_all = backend.get_gold_table_statistics()
+    df_tables = df_all[df_all["Loại"] == "Bảng"].sort_values("Số lượng bản ghi", ascending=False)
+    n_tables, n_views = len(df_tables), int((df_all["Loại"] == "View").sum())
+    df_stats = df_tables.head(10)
     table_data = []
     for _, row in df_stats.iterrows():
-        table_data.append([row["Tên bảng"], f"{row['Số lượng bản ghi']:,}", f"{row['Số thuộc tính (Cột)']} cột"])
+        table_data.append([row["Tên bảng"], f"{int(row['Số lượng bản ghi']):,}", f"{row['Số thuộc tính (Cột)']} cột"])
 
     ax1.axis("tight")
     ax1.axis("off")
@@ -354,26 +403,42 @@ def export_figure_5_governance_tab_view(backend: DashboardBackend, output_path: 
         else:
             cell.set_edgecolor("#E2E8F0")
 
-    ax1.set_title("A. Quản Trị Hồ Dữ Liệu: Thống Kê 10 Bảng Medallion Gold", fontsize=11, fontweight="bold", pad=14, color=COLOR_PRIMARY)
+    ax1.set_title(f"A. Hồ Dữ Liệu Gold: {len(df_stats)}/{n_tables} bảng lớn nhất (+{n_views} view)", fontsize=11, fontweight="bold", pad=14, color=COLOR_PRIMARY)
 
-    # Biểu đồ con 2: Ma trận đối chiếu kiểm định tính dừng ADF vs KPSS (Phần 3)
-    indicators = ["VNINDEX", "SP500", "OIL_WTI", "US10Y", "DXY", "USDVND", "CPI", "FEDFUNDS", "VN_CPI", "VN_RATE"]
-    adf_status = [1] * 10    # 1: Bác bỏ H0 -> Chuỗi sai phân dừng I(0)
-    kpss_status = [1] * 10   # 1: Không bác bỏ H0 -> Chuỗi dừng
-
-    matrix = np.array([adf_status, kpss_status])
-    im = ax2.imshow(matrix, cmap="Greens", aspect="auto", vmin=0, vmax=1)
+    # Biểu đồ con 2: p-value ADF vs KPSS của phép biến đổi được chọn cho P5 (bảng p3_stationarity_diagnostics)
+    con = backend.get_connection()
+    try:
+        diag = con.execute("""
+            SELECT indicator_key, transform_name, adf_pvalue, kpss_pvalue, stationarity_status
+            FROM p3_stationarity_diagnostics
+            WHERE selected_for_p5
+            ORDER BY indicator_key
+        """).df()
+    finally:
+        con.close()
+    indicators = diag["indicator_key"].tolist()
+    alpha = 0.05
+    adf_ok = (diag["adf_pvalue"] < alpha).astype(int).to_numpy()      # Bác bỏ H0 nghiệm đơn vị
+    kpss_ok = (diag["kpss_pvalue"] >= alpha).astype(int).to_numpy()   # Không bác bỏ H0 dừng
+    matrix = np.array([adf_ok, kpss_ok])
+    ax2.imshow(matrix, cmap="RdYlGn", aspect="auto", vmin=-0.4, vmax=1.4)
 
     ax2.set_xticks(np.arange(len(indicators)))
     ax2.set_xticklabels(indicators, rotation=45, ha="right", fontsize=9, fontweight="bold")
     ax2.set_yticks([0, 1])
-    ax2.set_yticklabels(["ADF Test (H0: Unit Root)", "KPSS Test (H0: Stationary)"], fontsize=9.5, fontweight="bold")
+    ax2.set_yticklabels(["ADF p (H0: nghiệm đơn vị)", "KPSS p (H0: dừng)"], fontsize=9.5, fontweight="bold")
 
-    for i in range(2):
-        for j in range(len(indicators)):
-            ax2.text(j, i, "Dừng I(0)\n✓ Đạt", ha="center", va="center", color="#047857", fontsize=8.5, fontweight="bold")
+    pvals = [diag["adf_pvalue"].tolist(), diag["kpss_pvalue"].tolist()]
+    for i_row in range(2):
+        for j_col in range(len(indicators)):
+            pv = pvals[i_row][j_col]
+            ok = matrix[i_row, j_col] == 1
+            ax2.text(j_col, i_row, f"p={pv:.3f}\n{'Đạt' if ok else 'Không đạt'}", ha="center", va="center",
+                     color="#064E3B" if ok else "#7F1D1D", fontsize=7.5, fontweight="bold")
 
-    ax2.set_title("B. Chẩn Đoán Tính Dừng: 100% Chuỗi Đạt I(0) Sau Biến Đổi", fontsize=11, fontweight="bold", pad=14, color=COLOR_PRIMARY)
+    n_both = int((adf_ok & kpss_ok).sum())
+    ax2.set_title(f"B. Chẩn Đoán Tính Dừng (α = {alpha}): {n_both}/{len(indicators)} chuỗi đạt cả ADF và KPSS",
+                  fontsize=11, fontweight="bold", pad=14, color=COLOR_PRIMARY)
     ax2.spines["top"].set_visible(False)
     ax2.spines["right"].set_visible(False)
     ax2.spines["left"].set_visible(False)

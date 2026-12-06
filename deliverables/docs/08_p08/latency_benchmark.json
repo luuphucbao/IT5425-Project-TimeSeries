@@ -1,0 +1,138 @@
+{
+  "meta": {
+    "measured_at": "2026-12-06 08:53",
+    "method": "streamlit.testing.v1.AppTest; median; server-side script execution only",
+    "repeats_cold": 3,
+    "repeats_warm": 5,
+    "timeline": "snapshot_2024",
+    "python": "3.13.7",
+    "streamlit": "1.68.0",
+    "duckdb": "2.0.1",
+    "machine": "Darwin arm64"
+  },
+  "tabs": [
+    {
+      "key": "tab1",
+      "label": "Tab 1: Thị trường & 5 Ngành",
+      "cold_ms_median": 284.1,
+      "warm_ms_median": 47.6,
+      "cold_ms_all": [
+        284.1,
+        281.8,
+        286.3
+      ],
+      "warm_ms_all": [
+        45.7,
+        47.7,
+        45.6,
+        47.6,
+        47.9
+      ],
+      "valid": false,
+      "errors": [
+        "DataFrame phai co cot 'close' de tinh chi bao ky thuat.",
+        "Lỗi khi tải giao diện Market Explorer (Phần 6): DataFrame phai co cot 'close' de tinh chi bao ky thuat."
+      ]
+    },
+    {
+      "key": "tab2",
+      "label": "Tab 2: Phân rã STL & Chow",
+      "cold_ms_median": 303.2,
+      "warm_ms_median": 159.0,
+      "cold_ms_all": [
+        415.2,
+        292.4,
+        303.2
+      ],
+      "warm_ms_all": [
+        160.8,
+        158.0,
+        162.3,
+        159.0,
+        157.5
+      ],
+      "valid": true,
+      "errors": []
+    },
+    {
+      "key": "tab3",
+      "label": "Tab 3: VAR & Fan Chart",
+      "cold_ms_median": 191.3,
+      "warm_ms_median": 63.5,
+      "cold_ms_all": [
+        465.6,
+        191.3,
+        187.5
+      ],
+      "warm_ms_all": [
+        62.3,
+        75.4,
+        63.5,
+        64.5,
+        61.9
+      ],
+      "valid": true,
+      "errors": []
+    },
+    {
+      "key": "tab4",
+      "label": "Tab 4: What-if & Mạng lưới",
+      "cold_ms_median": 411.1,
+      "warm_ms_median": 79.8,
+      "cold_ms_all": [
+        507.1,
+        397.6,
+        411.1
+      ],
+      "warm_ms_all": [
+        77.9,
+        79.8,
+        82.1,
+        78.8,
+        82.2
+      ],
+      "valid": true,
+      "errors": []
+    },
+    {
+      "key": "tab5",
+      "label": "Tab 5: Lakehouse & Data Health",
+      "cold_ms_median": 337.5,
+      "warm_ms_median": 66.5,
+      "cold_ms_all": [
+        337.5,
+        318.1,
+        408.1
+      ],
+      "warm_ms_all": [
+        67.0,
+        66.5,
+        66.0,
+        66.5,
+        66.1
+      ],
+      "valid": true,
+      "errors": []
+    },
+    {
+      "key": "tab6",
+      "label": "Tab 6: Tính dừng ADF/KPSS",
+      "cold_ms_median": 238.4,
+      "warm_ms_median": 68.5,
+      "cold_ms_all": [
+        383.2,
+        238.4,
+        231.0
+      ],
+      "warm_ms_all": [
+        69.2,
+        68.6,
+        67.4,
+        68.5,
+        68.2
+      ],
+      "valid": true,
+      "errors": []
+    }
+  ]
+}
