@@ -3,6 +3,7 @@
 % ===========================================================================
 
 \chapter{CHI TIẾT CHUYÊN MÔN PHẦN 7: GIẢ LẬP KỊCH BẢN WHAT-IF VÀ MẠNG LƯỚI LAN TRUYỀN RỦI RO}
+\label{chap:p07}
 
 \begin{tcolorbox}[colback=blue!4!white, colframe=blue!65!black, boxrule=0.8pt, arc=3pt, left=8pt, right=8pt, top=6pt, bottom=6pt]
 \textbf{Định hướng kiến trúc Phần 7 (Trụ cột III -- Giả lập Quyết định \& Trực quan hóa Đồ thị):} Phân hệ tại \texttt{src/07\_\allowbreak scenario\_\allowbreak sim\_\allowbreak viz/} chuyển hóa các bảng ma trận kinh tế lượng đúc sẵn ở Phần 5 (\texttt{fact\_irf}, \texttt{fact\_fevd}, \texttt{fact\_granger\_causality}, \texttt{fact\_var\_forecast}) thành phòng thí nghiệm khủng hoảng tương tác trên \textbf{Tab 4} của Web Dashboard. Người dùng có thể kéo thanh trượt mô phỏng đa cú sốc vĩ mô với thời gian tính lõi \textbf{$\sim$1.5 ms} (phản hồi giao diện $< 35$ ms), truy vết đường dẫn rủi ro qua mạng lưới \textbf{PyVis} và theo dõi dòng chảy tỷ trọng phương sai qua sơ đồ \textbf{Sankey}.
@@ -39,10 +40,12 @@ Phân hệ Phần 7 giải quyết bài toán này qua 8 tệp mã nguồn tách
 
 % ---------------------------------------------------------------------------
 \section{Cơ chế động cơ What-if, phanh an toàn và trực quan hóa đồ thị}
+\label{sec:p07_engine}
 % ---------------------------------------------------------------------------
 
 \begin{enumerate}
     \item \textbf{Tính toán trong RAM ($\sim$1.5 ms) không ước lượng lại VAR:} Nhờ hệ VAR có tính tuyến tính và ma trận phản ứng xung trực giao đã được lưu sẵn trong \texttt{fact\_irf}, mỗi khi người dùng kéo thanh trượt, \texttt{whatif\_engine.py} chỉ thực hiện phép nhân ma trận trực tiếp trong RAM rồi quy đổi từ độ lệch lợi suất sang quỹ đạo mức điểm \texttt{VN-Index} (kèm dải tin cậy Fan Chart).
+    \item \textbf{Quy đổi đơn vị thống nhất cho mọi cú sốc:} Khung mã nguồn ban đầu chỉ chia cho 100 khi giá trị nhập lớn hơn 1, nên các mức $0{,}5\%$, $1\%$, $-1\%$ bị hiểu thành $50\%$, $100\%$, $-100\%$ (riêng $-1\%$ dẫn tới $\ln 0$) và cú sốc $+1\%$ cho tác động lớn hơn cả $+10\%$. Động cơ nay quy đổi mọi biến dạng log-return theo $\ln(1 + x/100)$, lấy danh sách biến trực tiếp từ cấu hình Phần 5 và được khóa bằng kiểm thử ở các mức $0{,}5\%$, $1\%$, $-1\%$, $1{,}5\%$ và $10\%$.
     \item \textbf{Giữ đúng giá trị thanh trượt khi kết hợp đa cú sốc:} Khi kéo đồng thời 2--3 thanh trượt (ví dụ \texttt{FEDFUNDS}, \texttt{DXY}, \texttt{USD/VND}), nếu cộng dồn từng cú sốc rời rạc thì biến đứng trước trong thứ tự Cholesky sẽ lan sang biến đứng sau ngay ở kỳ $h=0$, làm sai lệch mức sốc người dùng nhập. Động cơ giải ngược đồng thời vector kích thích tại kỳ đầu để mỗi biến được kéo thay đổi \textbf{đúng bằng con số trên thanh trượt}.
     \item \textbf{Phanh an toàn đạo đức dữ liệu (Cảnh báo vượt $3\times$ độ lệch chuẩn):} Mô hình tuyến tính chỉ đáng tin trong vùng dao động gần bình thường. Khi người dùng chọn kịch bản cực đoan vượt quá \textbf{3 lần} độ bất ngờ chuẩn một tháng của phần dư (như \textit{Fed Diều Hâu 2022} gấp hơn 10 lần chuẩn), hệ thống tự động bật \textbf{hộp cảnh báo màu vàng} nhắc nhở giới hạn ngoại suy thay vì trình bày con số như dự báo chắc chắn.
     \item \textbf{Mạng lưới PyVis chống rối (Anti-Hairball) \& Sơ đồ Sankey FEVD:} Đồ thị mạng lưới chỉ giữ lại các cạnh nhân quả Granger đạt ngưỡng $p \le 0.05$ (lọc bỏ hơn 80\% đường nhiễu), kích thước nút mã hóa mức độ phát tán rủi ro; còn sơ đồ Sankey tách riêng cột nguồn cú sốc và cột biến chịu tác động để người xem đọc ngay tỷ trọng rủi ro truyền từ quốc tế vào \texttt{VN-Index}.
@@ -50,6 +53,7 @@ Phân hệ Phần 7 giải quyết bài toán này qua 8 tệp mã nguồn tách
 
 % ---------------------------------------------------------------------------
 \section{Kết quả thực nghiệm trên Tab 4 và giới hạn mô hình}
+\label{sec:p07_results}
 % ---------------------------------------------------------------------------
 
 Thử nghiệm trên mô hình tháng 11 biến Baseline (\texttt{2015--2024}) trong DuckDB Gold cho thấy sức mạnh định lượng rõ rệt của cả ba công cụ trực quan:
@@ -97,6 +101,7 @@ Khủng hoảng năng lượng & Dầu $+35\%$, \texttt{FEDFUNDS +0.5\%}, \textt
 
 % ---------------------------------------------------------------------------
 \section{Kiểm thử tự động bộ module Phần 7}
+\label{sec:p07_tests}
 % ---------------------------------------------------------------------------
 
 Phân hệ Phần 7 sở hữu bộ kiểm thử quy mô lớn nhất trong Trụ cột III tại \texttt{tests/test\_simulation.py} với \textbf{42 hàm kiểm thử (50 ca thực thi tham số hóa)}, kiểm tra toàn diện động cơ What-if (đối chiếu tính tay, đo độ trễ lõi trung vị \texttt{$\sim$1.5 ms}), mạng lưới PyVis, sơ đồ Sankey và tích hợp giao diện Streamlit qua \texttt{AppTest} (Bảng~\ref{tab:p07_pytest}).

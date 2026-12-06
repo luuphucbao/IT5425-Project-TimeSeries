@@ -286,32 +286,15 @@ Vì vậy báo cáo trình bày 32\% như một cận trên, còn kết luận `
 Dự báo lợi suất VN-Index tháng 01/2025 là $-1{,}2\%$, nhưng khoảng tin cậy 95\% trải từ $-10{,}6\%$ đến $+8{,}3\%$. Nếu chỉ vẽ một đường dự báo, người xem sẽ tưởng mô hình biết chắc thị trường đi xuống. Em vẽ ba dải 50\%, 80\% và 95\% đậm dần vào tâm theo chuẩn Bank of England, đặt mốc màu trung tính của heatmap Granger tại ngưỡng $0{,}05$, và vẽ mọi hàm phản ứng xung kèm dải tin cậy.
 
 \subsection{Trần Quang Huy --- 20235112: Phần 7 (What-if Engine \& Mạng lưới Rủi ro)}
-Phần 7 trả lời câu hỏi mà một nhà quản lý quỹ thực sự cần trước giờ họp: \textit{``Nếu Fed tăng lãi suất và đồng USD mạnh lên, VN-Index sẽ đi về đâu trong 12 tháng tới?''}. Trên Tab~4, chỉ cần kéo thanh trượt là có ngay quỹ đạo dự báo, thời gian thị trường hấp thụ cú sốc, mạng lưới lan truyền rủi ro và dòng phân rã phương sai. Em không ước lượng lại mô hình mà tận dụng ma trận phản ứng xung Phần 5 đã lưu sẵn, nên mỗi kịch bản chỉ tốn một phép nhân ma trận.
-
-\begin{table}[H]
-\centering
-\small
-\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
-\toprule
-{\Large\textbf{$\sim$1,5 ms}} & {\Large\textbf{10,4 lần}} & {\Large\textbf{19/110}} & {\Large\textbf{42}} \\
-tính xong một kịch bản & cú sốc Fed $+1$ điểm \% so với mức bất ngờ thường gặp: hệ thống tự cảnh báo & đường dẫn rủi ro có ý nghĩa ($p \le 0{,}05$) & hàm kiểm thử tự động \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\subsubsection*{Điểm nhấn 1: Cú sốc 1\% suýt thành 100\%}
-Khi rà soát khung mã nguồn chung, em phát hiện một dòng quy đổi khiến kéo DXY lên $+1\%$ lại cho tác động lớn hơn cả $+10\%$, còn $-1\%$ làm phép tính ra âm vô cùng. Em sửa tận gốc cho mọi biến và khóa lại bằng kiểm thử để lỗi không quay lại.
-
-\subsubsection*{Điểm nhấn 2: Hai thanh trượt kéo cùng lúc không còn ``cãi nhau''}
-Cộng các cú sốc lại với nhau tưởng là hiển nhiên, nhưng lại sai: thanh trượt thứ hai không còn đúng con số người dùng đã chọn. Em thay phép cộng bằng việc giải một hệ phương trình tam giác nhỏ, để mỗi con số trên màn hình đúng là con số người dùng đặt.
-
-\subsubsection*{Điểm nhấn 3: Mô hình biết khi nào không nên tin chính mình}
-Kịch bản ``Fed diều hâu'' cho VN-Index giảm $25{,}77\%$, một con số rất dễ gây sốc. Tab~4 không đưa con số đó ra như một dự báo mà tự bật cảnh báo, vì cú sốc Fed $+1$ điểm \% dồn vào một tháng lớn gấp 10,4 lần mức bất ngờ thường gặp.
-
-\subsubsection*{Điểm nhấn 4: Nghịch lý S\&P 500}
-Trên mạng lưới rủi ro, S\&P 500 không có mũi tên nào chỉ tới VN-Index. Nhưng trên sơ đồ Sankey, nó lại là nguồn bên ngoài lớn nhất, chiếm 20\% biến động dự báo của VN-Index sau 12 tháng. Hai biểu đồ không mâu thuẫn nhau, và lời giải nằm ở cách mỗi phương pháp nhìn vào thời gian.
-
-Phía sau giao diện là bộ kiểm thử 42 hàm (gồm kiểm thử Tab~4 trên CSDL Gold giả lập) và phần lưu đệm giúp mỗi lần kéo thanh trượt bớt khoảng 350~ms vẽ lại. Sản phẩm bàn giao gồm các module \texttt{src/07\_\allowbreak scenario\_\allowbreak sim\_\allowbreak viz/}, component Tab~4, 5 hình cho báo cáo, tài liệu bàn giao và bộ kiểm thử \texttt{tests/\allowbreak test\_\allowbreak simulation.py}; chi tiết tại Chương~8 (Bảng~\ref{tab:p07_scenarios}, Hình~\ref{fig:p07_whatif} và Hình~\ref{fig:p07_graph_sankey}).
+Trong đồ án, em phụ trách \textbf{Phần 7} (Giả lập What-if \& Mạng lưới rủi ro) trên Tab~4: chỉ cần kéo thanh trượt là biết VN-Index phản ứng ra sao trong 12 tháng khi lãi suất Fed, tỷ giá hay giá dầu thay đổi. Phân hệ gồm ba công cụ: động cơ giả lập kịch bản, mạng lưới lan truyền rủi ro và sơ đồ dòng phân rã phương sai (chi tiết xem tại Chương~\ref{chap:p07}).
+\begin{itemize}
+    \item \textbf{Bắt lỗi cú sốc $+1\%$ bị tính thành $+100\%$:} Rà soát khung mã nguồn chung, phát hiện kéo $+1\%$ lại cho tác động lớn hơn cả $+10\%$, còn $-1\%$ làm phép tính ra âm vô cùng; sửa tận gốc cho mọi biến và khóa bằng kiểm thử (chi tiết tại Mục~\ref{sec:p07_engine}).
+    \item \textbf{Kéo nhiều thanh trượt cùng lúc mà từng con số vẫn đúng:} Thay phép cộng cú sốc bằng giải một hệ tam giác nhỏ, nên khi đặt cùng lúc Fed $+1$ điểm \% và dầu $+25\%$, kỳ đầu vẫn đúng là hai con số đó. Mỗi kịch bản tính xong trong khoảng \textbf{1,5~ms} vì dùng lại ma trận phản ứng xung của Phần~5 (Mục~\ref{sec:p07_engine}).
+    \item \textbf{Kiểm tra sức chịu đựng 4 kịch bản lịch sử:} Tác động lên VN-Index sau 12 tháng trải từ $+15{,}99\%$ (Covid-19, nới lỏng tiền tệ) đến $-25{,}77\%$ (Fed diều hâu), kèm thời gian thị trường hấp thụ cú sốc từ 5 đến 9 tháng (Bảng~\ref{tab:p07_scenarios}).
+    \item \textbf{``Phanh an toàn'' cho mô hình tuyến tính:} Tab~4 tự cảnh báo khi cú sốc vượt 3 lần mức bất ngờ thường gặp, như Fed $+1$ điểm \% gấp \textbf{10,4 lần}, để con số $-25{,}77\%$ không bị đọc như một dự báo (Mục~\ref{sec:p07_results}).
+    \item \textbf{Mạng lưới rủi ro và ``nghịch lý S\&P 500'':} Lọc 110 cặp quan hệ còn \textbf{19} đường dẫn có ý nghĩa; S\&P 500 không có mũi tên nào tới VN-Index nhưng vẫn chiếm \textbf{20\%} biến động dự báo của VN-Index sau 12 tháng (Mục~\ref{sec:p07_results}, Hình~\ref{fig:p07_graph_sankey}).
+    \item \textbf{42 hàm kiểm thử tự động}, gồm kiểm thử giao diện Tab~4 trên CSDL Gold giả lập (Mục~\ref{sec:p07_tests}).
+\end{itemize}
 
 \subsection{Nguyễn Hữu Dũng --- 20235052: Phần 8 (Central Dashboard \& Storytelling)}
 Phần 8 là nơi người dùng thực sự chạm vào kết quả của cả nhóm. Em gom 7 phần còn lại vào một ứng dụng Streamlit 6 Tab, đặt cổng đăng nhập phía trước, và sắp các Tab theo đúng mạch kể chuyện 3 hồi để một chuyên viên phân tích đi từ \textit{``thị trường đang thế nào''} tới \textit{``nếu Fed tăng lãi suất thì sao''} mà không bị lạc giữa các bảng kiểm định kỹ thuật.
