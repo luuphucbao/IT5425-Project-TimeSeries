@@ -243,29 +243,16 @@ Chi tiết về cách biến đổi, kết quả kiểm định và bộ kiểm 
 \end{itemize}
 
 \subsection{Đỗ Hồng Đức --- 20235040: Phần 5 (Mô hình VAR/VARX \& Bất định)}
-Phần 5 trả lời ba câu hỏi mà tương quan từng cặp ở Tab~1 chưa trả lời được: thị trường nào đi trước, cú sốc từ Mỹ lan sang VN-Index nhanh đến đâu, và bao nhiêu phần biến động của VN-Index đến từ bên ngoài. Em nhận các chuỗi đã biến đổi từ Phần 3 và các mốc gãy cấu trúc từ Phần 4, ước lượng mô hình VAR/VARX bằng \texttt{statsmodels}, rồi lưu sẵn kết quả vào 4 bảng Gold.
-
-\begin{table}[H]
-\centering
-\small
-\begin{tabularx}{\textwidth}{>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X}
-\toprule
-{\Large\textbf{$F = 113{,}85$}} & {\Large\textbf{$> 90\%$}} & {\Large\textbf{1.165}} & {\Large\textbf{$< 15$ ms}} \\
-S\&P 500 dẫn dắt VN-Index theo ngày & biến động ngắn hạn của VN-Index đến từ trong nước & dòng kết quả trong 4 bảng Gold & mô phỏng một cú sốc từ dữ liệu đã lưu \\
-\bottomrule
-\end{tabularx}
-\end{table}
+Phần 5 trả lời ba câu hỏi mà tương quan từng cặp ở Tab~1 chưa trả lời được: thị trường nào đi trước, cú sốc từ Mỹ lan sang VN-Index nhanh đến đâu, và bao nhiêu phần biến động của VN-Index đến từ bên ngoài. Em ước lượng mô hình VAR/VARX bằng \texttt{statsmodels} trên các chuỗi từ Phần~3 và mốc gãy cấu trúc từ Phần~4, rồi lưu sẵn kết quả vào 4 bảng Gold.
 
 \subsubsection*{Điểm nhấn 1: Ngày nghỉ lễ không được biến thành lợi suất bằng 0}
-HOSE và NYSE nghỉ lễ vào những ngày khác nhau. Bảng Silver điền tiếp mức giá để biểu đồ liền mạch, nhưng nếu tính lợi suất từ giá đã điền, mỗi ngày nghỉ sẽ sinh ra một lợi suất bằng 0 giả và làm thị trường trông ít biến động hơn thực tế. Em chỉ giữ 2.418 phiên mà cả 5 chuỗi cùng giao dịch. Lợi suất của phiên sau kỳ nghỉ đã gồm biến động của cả kỳ nghỉ nên không mất thông tin.
+HOSE và NYSE nghỉ lễ khác ngày. Tính lợi suất từ giá đã điền tiếp sẽ sinh ra lợi suất bằng 0 giả ở mỗi ngày nghỉ, làm thị trường trông ít biến động hơn thực tế. Em chỉ giữ 2.418 phiên mà cả 5 chuỗi cùng giao dịch; lợi suất phiên sau kỳ nghỉ đã gồm biến động của cả kỳ nghỉ.
 
 \subsubsection*{Điểm nhấn 2: Chọn độ trễ để sai số không còn lặp lại quy luật}
-Tiêu chí BIC chọn độ trễ 1 tháng cho mô hình tháng, nhưng khi đó sai số của mô hình vẫn còn lặp lại theo quy luật. Em tăng dần tới 3 tháng, bậc nhỏ nhất mà sai số qua kiểm định ($p = 0{,}088$). Với mô hình ngày, không bậc nào đạt vì lợi suất tài chính có giai đoạn biến động dồn cục, nên em giữ bậc 1 và ghi nhận đúng tình trạng này thay vì tăng độ trễ một cách tùy tiện.
-
-Ba sự kiện mà Phần 4 xác nhận làm gãy cấu trúc (Covid-19, Fed tăng lãi suất 2022, khủng hoảng trái phiếu Việt Nam 2022) được đưa vào thành biến giả để không làm lệch kết quả của cả 10 năm.
+Với mô hình tháng, BIC chọn bậc 1 nhưng sai số vẫn lặp lại theo quy luật, nên em tăng tới bậc 3, bậc nhỏ nhất qua kiểm định ($p = 0{,}088$). Mô hình ngày không bậc nào đạt do mẫu lớn và biến động dồn cục, nên em giữ bậc 1 và ghi nhận đúng tình trạng này. Ba sự kiện gãy cấu trúc từ Phần~4 được đưa vào thành biến giả.
 
 \subsubsection*{Điểm nhấn 3: Con số 32\% chỉ là cận trên}
-Theo tháng, S\&P 500 giải thích 32,3\% biến động của VN-Index sau 12 tháng. Con số này phụ thuộc vào giả định biến nào tác động trước trong cùng một kỳ. Em viết thêm hàm đảo ngược giả định đó để kiểm tra:
+Theo tháng, S\&P 500 giải thích 32,3\% biến động của VN-Index sau 12 tháng, nhưng con số này phụ thuộc vào thứ tự biến. Em viết thêm hàm đảo ngược thứ tự để kiểm tra:
 
 \begin{table}[H]
 \centering
@@ -280,10 +267,10 @@ Tháng & 32,3\% & 2,2\% & Rất nhạy \\
 \end{tabular}
 \end{table}
 
-Vì vậy báo cáo trình bày 32\% như một cận trên, còn kết luận ``thị trường Mỹ dẫn dắt VN-Index'' dựa trên dữ liệu ngày, nơi cả Granger và phân rã phương sai đều vững.
+Vì vậy kết luận ``thị trường Mỹ dẫn dắt VN-Index'' dựa trên dữ liệu ngày, nơi kết quả vững.
 
 \subsubsection*{Điểm nhấn 4: Fan Chart không hứa hẹn quá mức}
-Dự báo lợi suất VN-Index tháng 01/2025 là $-1{,}2\%$, nhưng khoảng tin cậy 95\% trải từ $-10{,}6\%$ đến $+8{,}3\%$. Nếu chỉ vẽ một đường dự báo, người xem sẽ tưởng mô hình biết chắc thị trường đi xuống. Em vẽ ba dải 50\%, 80\% và 95\% đậm dần vào tâm theo chuẩn Bank of England, đặt mốc màu trung tính của heatmap Granger tại ngưỡng $0{,}05$, và vẽ mọi hàm phản ứng xung kèm dải tin cậy.
+Dự báo lợi suất VN-Index tháng 01/2025 là $-1{,}2\%$, nhưng dải 95\% trải từ $-10{,}6\%$ đến $+8{,}3\%$. Vì một đường dự báo đơn lẻ dễ tạo ảo tưởng chính xác, em vẽ ba dải 50\%, 80\% và 95\% theo chuẩn Bank of England, và mọi hàm phản ứng xung đều kèm dải tin cậy.
 
 \subsection{Trần Quang Huy --- 20235112: Phần 7 (What-if Engine \& Mạng lưới Rủi ro)}
 Trong đồ án, em phụ trách \textbf{Phần 7} (Giả lập What-if \& Mạng lưới rủi ro) trên Tab~4: chỉ cần kéo thanh trượt là biết VN-Index phản ứng ra sao trong 12 tháng khi lãi suất Fed, tỷ giá hay giá dầu thay đổi. Phân hệ gồm ba công cụ: động cơ giả lập kịch bản, mạng lưới lan truyền rủi ro và sơ đồ dòng phân rã phương sai (chi tiết xem tại Chương~\ref{chap:p07}).
